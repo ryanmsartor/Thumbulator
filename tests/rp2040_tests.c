@@ -1187,6 +1187,43 @@ static int test_byte_transfers_immediate(void)
     return 0;
 }
 
+static int test_byte_transfers_register(void)
+{
+    new_rom();
+    put16(0x100, 0x5499); /* STRB r1, [r3, r2] */
+    put16(0x102, 0x5c99); /* LDRB r1, [r3, r2] */
+    put16(0x104, 0x5c9b); /* LDRB r3, [r3, r2] */
+    put16(0x106, 0x5c9a); /* LDRB r2, [r3, r2] */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[1] = 0x123456ab;
+    chip.cpu.registers[2] = 3;
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.negative = true;
+    chip.cpu.zero = true;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.sram[3] == 0xab);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0xab);
+    CHECK(chip.cpu.registers[2] == 3 && chip.cpu.registers[3] == RP2040_SRAM_BASE);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0xab);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[2] == 0xab);
+    chip.cpu.registers[15] = 0x102;
+    chip.cpu.registers[2] = RP2040_SRAM_SIZE;
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_READ);
+    CHECK(chip.fault_address == RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    CHECK(chip.cpu.registers[1] == 0xab && chip.cpu.registers[15] == 0x102);
+    chip.cpu.registers[15] = 0x100;
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_WRITE);
+    CHECK(chip.fault_address == RP2040_SRAM_BASE + RP2040_SRAM_SIZE && chip.cpu.registers[15] == 0x100);
+    chip.cpu.registers[15] = 0x102;
+    chip.cpu.registers[3] = UINT32_MAX;
+    chip.cpu.registers[2] = RP2040_SRAM_BASE + 4;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0xab);
+    return 0;
+}
+
 static int test_unsigned_extend_byte(void)
 {
     new_rom();
@@ -2366,7 +2403,8 @@ int main(int argc, char **argv)
            test_store_register_offset() || test_load_register_offset() || test_xip_control() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
-           test_byte_transfers_immediate() || test_unsigned_extend_byte() || test_reverse_bytes() ||
+           test_byte_transfers_immediate() || test_byte_transfers_register() ||
+           test_unsigned_extend_byte() || test_reverse_bytes() ||
            test_stack_relative_transfers() ||
            test_small_immediate_and_or();
 }

@@ -166,6 +166,20 @@ rp2040_status rp2040_step(rp2040 *chip)
         status = rp2040_read32(chip, address, &value);
         if (status != RP2040_OK) return status;
         cpu->registers[opcode & 7u] = value;
+    } else if ((opcode & 0xfe00u) == 0x5400u) {
+        unsigned base = (opcode >> 3) & 7u;
+        unsigned offset = (opcode >> 6) & 7u;
+        uint32_t address = cpu->registers[base] + cpu->registers[offset];
+        status = rp2040_write8(chip, address, (uint8_t)cpu->registers[opcode & 7u]);
+        if (status != RP2040_OK) return status;
+    } else if ((opcode & 0xfe00u) == 0x5c00u) {
+        unsigned base = (opcode >> 3) & 7u;
+        unsigned offset = (opcode >> 6) & 7u;
+        uint32_t address = cpu->registers[base] + cpu->registers[offset];
+        uint8_t byte;
+        status = rp2040_read8(chip, address, &byte);
+        if (status != RP2040_OK) return status;
+        cpu->registers[opcode & 7u] = byte;
     } else if ((opcode & 0xf800u) == 0x7800u) {
         unsigned base = (opcode >> 3) & 7u;
         uint32_t address = cpu->registers[base] + ((opcode >> 6) & 31u);
