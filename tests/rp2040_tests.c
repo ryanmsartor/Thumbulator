@@ -1676,6 +1676,32 @@ static int test_ssi_quad_read(void)
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0x03) == RP2040_OK);
     CHECK(rp2040_advance_ssi(&chip, 16) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_reset(&chip) == RP2040_OK && chip.flash.quad_continuous);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI) == RP2040_OK);
+    for (i = 0; i < 6; ++i) {
+        CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 4 + 8 * i, 0) == RP2040_OK);
+    }
+    for (i = 2; i < 6; ++i) {
+        CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 4 * i, 0xd6) == RP2040_OK);
+    }
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE, 0x70000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x14, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x10, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x3a) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(chip.flash.quad_continuous);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x3e) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 12, 0x56) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 12, 0xd6) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_OK);
+    CHECK(chip.flash.quad_continuous);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0x60, &value) == RP2040_OK && value == 0xff);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(!chip.flash.quad_continuous);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
     CHECK(!chip.flash.quad_continuous && !chip.flash.status2_configured);
     return 0;
@@ -2662,7 +2688,7 @@ static int test_bootrom(const char *path, const char *firmware_path)
         CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x17a2));
         CHECK(chip.fault_instruction == 0x6627 && chip.fault_address == RP2040_XIP_SSI_BASE + 0x60);
-        CHECK(chip.flash.quad_continuous);
+        CHECK(chip.flash.quad_continuous && chip.peripherals.ssi.rx_count == 1);
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);

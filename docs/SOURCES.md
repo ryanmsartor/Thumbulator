@@ -154,8 +154,12 @@ needed by the boot ROM's exit sequence when already in SPI mode. The modeled
 quad read requires QE and enters continuous-read mode when complete. That
 mode survives chip-select deassertion and RP2040 reset; attaching an image
 starts a new flash instance in ordinary SPI mode. The supported main-window
-XIP reads use that continuous-read state. Other transactions and recovery from
-continuous-read or QPI modes are not modeled and return errors.
+XIP reads use that continuous-read state. One eight-clock continuous-read
+transaction with all four externally supplied data levels high and their
+outputs disabled sets an exit mode; chip-select deassertion then restores
+ordinary SPI. Continuing that transaction into dummy/data clocks is not yet
+modeled and returns an error. Other continuous-read transactions and recovery
+from QPI mode are not modeled and return errors.
 Reset during an active quad transaction is unsupported because its
 intermediate flash state is not modeled. Other commands and reads
 beyond the image return errors. Deasserting chip select or resetting the

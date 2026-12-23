@@ -8,7 +8,8 @@ enum {
     FLASH_ADDRESS,
     FLASH_READ,
     FLASH_STATUS2,
-    FLASH_IGNORE
+    FLASH_IGNORE,
+    FLASH_QUAD_EXIT
 };
 
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size)
@@ -43,6 +44,9 @@ rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value)
 
 void rp2040_flash_deselect(rp2040 *chip)
 {
+    if (chip->flash.phase == FLASH_QUAD_EXIT) {
+        chip->flash.quad_continuous = false;
+    }
     chip->flash.phase = FLASH_COMMAND;
     chip->flash.address = 0;
     chip->flash.address_bytes = 0;
@@ -59,12 +63,19 @@ void rp2040_flash_qspi_changed(rp2040 *chip)
     }
 }
 
-rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input, bool *driven)
+rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high, uint8_t *input, bool *driven)
 {
     rp2040_flash_state *flash = &chip->flash;
     *driven = false;
-    if (flash->image == NULL || flash->quad_continuous) {
+    if (flash->image == NULL) {
         return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    if (flash->quad_continuous) {
+        if (flash->phase != FLASH_COMMAND || !quad_high) {
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        }
+        flash->phase = FLASH_QUAD_EXIT;
+        return RP2040_OK;
     }
     switch (flash->phase) {
     case FLASH_COMMAND:

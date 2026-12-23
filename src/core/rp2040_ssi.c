@@ -88,6 +88,8 @@ static rp2040_status transfer(rp2040 *chip, uint32_t address, uint32_t value, bo
         unsigned sd0_out = (sd0_ctrl >> 8) & 3u;
         unsigned sd1_in = (chip->peripherals.io_qspi_ctrl[3] >> 16) & 3u;
         bool driven;
+        bool quad_high = (chip->qspi_input_levels & 0x3cu) == 0x3cu;
+        unsigned i;
         uint8_t output = (uint8_t)value;
 
         if ((sd0_ctrl & 0x1fu) != 0 || sd0_oe == 1 ||
@@ -107,7 +109,12 @@ static rp2040_status transfer(rp2040 *chip, uint32_t address, uint32_t value, bo
         } else if (sd0_out >= 2) {
             output = sd0_out == 3 ? 0xff : 0;
         }
-        status = rp2040_flash_transfer(chip, output, &input, &driven);
+        for (i = 0; i < 4; ++i) {
+            if ((chip->peripherals.pads_qspi[i + 2] & 0x80u) == 0) {
+                quad_high = false;
+            }
+        }
+        status = rp2040_flash_transfer(chip, output, quad_high, &input, &driven);
         if (status != RP2040_OK) {
             return rp2040_fault(chip, status, address);
         }
