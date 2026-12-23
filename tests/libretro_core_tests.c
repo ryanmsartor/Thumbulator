@@ -1,0 +1,111 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#define _POSIX_C_SOURCE 200809L
+#include "libretro.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
+static bool pressed, first, second, pixels_valid, audio_valid;
+static unsigned shutdowns, polls;
+
+static bool RETRO_CALLCONV environment(unsigned command, void *data)
+{
+    if (command == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
+        *(const char **)data = system_dir;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
+        return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
+        ++shutdowns;
+        return true;
+    }
+    return false;
+}
+static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
+{
+    const uint32_t *pixels = data;
+    pixels_valid = data != NULL && width == 72 && height == 40 && pitch == 72 * sizeof(*pixels);
+    if (pixels_valid && pixels[0] == 0x00ffffff) first = true;
+    if (pixels_valid && pixels[1] == 0x00ffffff) second = true;
+}
+static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
+{
+    if (frames == 800 && samples != NULL) audio_valid = true;
+    return frames;
+}
+static void RETRO_CALLCONV poll_input(void) { ++polls; }
+static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+    return port == 0 && device == RETRO_DEVICE_JOYPAD && index == 0 &&
+           id == RETRO_DEVICE_ID_JOYPAD_A && pressed;
+}
+
+int main(int argc, char **argv)
+{
+    static const char source[] =
+        "import thumby\n"
+        "thumby.display.setPixel(0, 0, 1)\n"
+        "thumby.display.update()\n"
+        "while not thumby.buttonA.pressed(): thumby.display.update()\n"
+        "thumby.display.setPixel(0, 0, 0)\n"
+        "thumby.display.setPixel(1, 0, 1)\n"
+        "while True: thumby.display.update()\n";
+    struct retro_game_info game = { "test.py", source, sizeof(source) - 1, NULL };
+    struct retro_system_info info;
+    struct retro_system_av_info av;
+    char directory[256], worker[256], font_path[256];
+    uint8_t font[480] = { 0 };
+    FILE *file;
+    const struct timespec delay = { 0, 1000000 };
+    unsigned i;
+    CHECK(argc == 2 && mkdtemp(system_dir) != NULL);
+    CHECK(snprintf(directory, sizeof(directory), "%s/thumbulator", system_dir) < (int)sizeof(directory));
+    CHECK(snprintf(worker, sizeof(worker), "%s/thumbulator_native_worker", directory) < (int)sizeof(worker));
+    CHECK(snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", directory) < (int)sizeof(font_path));
+    CHECK(mkdir(directory, 0700) == 0 && symlink(argv[1], worker) == 0);
+    file = fopen(font_path, "wb");
+    CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
+    retro_set_environment(environment);
+    retro_set_video_refresh(video);
+    retro_set_audio_sample_batch(audio);
+    retro_set_input_poll(poll_input);
+    retro_set_input_state(input);
+    retro_init();
+    CHECK(retro_api_version() == RETRO_API_VERSION);
+    retro_get_system_info(&info);
+    CHECK(strcmp(info.valid_extensions, "py") == 0 && !info.need_fullpath);
+    CHECK(retro_load_game(&game));
+    retro_get_system_av_info(&av);
+    CHECK(av.geometry.base_width == 72 && av.geometry.base_height == 40 &&
+          av.timing.fps == 60.0 && av.timing.sample_rate == 48000.0);
+    for (i = 0; i < 3000 && !first; ++i) {
+        retro_run();
+        if (!first) nanosleep(&delay, NULL);
+    }
+    CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0);
+    pressed = true;
+    for (i = 0; i < 3000 && !second; ++i) {
+        retro_run();
+        if (!second) nanosleep(&delay, NULL);
+    }
+    CHECK(second && shutdowns == 0);
+    retro_unload_game();
+    retro_deinit();
+    CHECK(unlink(worker) == 0 && unlink(font_path) == 0 && rmdir(directory) == 0 && rmdir(system_dir) == 0);
+    return 0;
+}

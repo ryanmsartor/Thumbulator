@@ -24,7 +24,8 @@ emulation or translation on hosts that cannot execute it directly.
   boot or execute the RP2040 firmware image. Host-port availability and fork
   compatibility must be verified before choosing an implementation.
 
-No backend is complete or currently selectable. A future libretro core option
+No backend is complete. An opt-in experimental native libretro core is
+available for development; it does not yet expose a backend selector. A future core option
 may select the backend; define restart and save-state compatibility before
 exposing it. Actual performance and compatibility differences must be measured.
 Keep reusable RP2040 components separate from Thumby board wiring and devices.
@@ -44,8 +45,8 @@ save states and licensing before promising compatibility or distribution.
 The optional native development build embeds the pinned fork's Unix port and
 can execute one named source buffer in a fresh runtime, reporting exceptions and
 rejecting embedded NUL bytes. It also
-builds the Unix executable as a separate smoke test. This prototype is not a
-libretro backend and accepts only trusted code: the Unix runtime is not a
+builds the Unix executable as a separate smoke test. It accepts only trusted code:
+the Unix runtime is not a
 sandbox. The low-level runner is synchronous, rejects concurrent or reentrant calls, and
 can request a `KeyboardInterrupt` at bytecode jump checks via a host poll
 callback. This is cooperative: scripts may catch the exception, and native
@@ -109,7 +110,7 @@ default font and named font assets. Calls on a session must be serialized by the
 the single interpreter still rejects concurrent runs. Stop is cooperative, so
 blocked native code or a script that catches interrupts may prevent completion;
 destroy is allowed only after the worker finishes. This is not yet a libretro
-core. Safe frontend shutdown remains unresolved.
+core. The thread-backed session is not safe for frontend shutdown.
 An experimental process protocol is being developed to isolate interpreter
 execution and permit the host to terminate non-cooperative games. Process
 isolation will not sandbox scripts or restrict their OS permissions.
@@ -124,16 +125,28 @@ frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.
 An experimental process bridge connects it to libretro-style video, input, and
 audio callbacks. Its frontend-side library links independently of MicroPython;
-the interpreter remains in the worker executable. Named font mappings are not yet supported by this process
-protocol. Tests forcibly stop scripts that catch
+the interpreter remains in the worker executable. Named font mappings are not
+yet supported by this process protocol. Tests forcibly stop scripts that catch
 interrupts or sleep in native code; the host must still poll until the child
 is reaped and respect the child-management restrictions above.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
 buttons to session button levels. An experimental nonblocking bridge polls
 input, resumes the session and presents its most recent frame as XRGB8888.
-It is not a libretro core and does not resolve session shutdown.
+The thread-backed bridge does not resolve session shutdown.
 An independent libretro audio adapter retains partially consumed PCM batches
 until the frontend accepts them, reporting backpressure and invalid responses.
+With `THUMBULATOR_NATIVE_DEV=ON` and
+`THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON`, the build also produces
+`thumbulator_native_libretro` as a development-only shared core. Place the
+matching `thumbulator_native_worker` executable and a separately acquired
+480-byte `font5x7.bin` under `<system directory>/thumbulator/`. Asset
+redistribution terms remain unresolved; see [SOURCES.md](SOURCES.md).
+The core loads trusted `.py` content, uses XRGB8888, 60 Hz video and 48 kHz
+audio, and supports reset by restarting the script. Save states and cheats are
+unsupported. Audio timing is approximate and backpressure may skip output.
+The core's unload/reset waits for the killed child and **can block indefinitely**;
+it requires exclusive child reaping and compatible `SIGCHLD` handling. It is
+not yet suitable for general frontend distribution or untrusted code.
 An optional `THUMBULATOR_1NVADER_SOURCE` CMake path enables a test of the
 local, user-supplied 1nvader game's initialization and sprite data; it does not
 run the game's main loop. Supplying `THUMBULATOR_FONT_FILE` as well enables a

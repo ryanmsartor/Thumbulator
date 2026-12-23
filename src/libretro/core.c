@@ -1,0 +1,257 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "assets.h"
+#include "process_bridge.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { CORE_RATE = 48000, CORE_FPS = 60, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS, CORE_PATH_SIZE = 4096 };
+
+static retro_environment_t environment;
+static retro_video_refresh_t video_refresh;
+static retro_audio_sample_batch_t audio_batch;
+static retro_input_poll_t input_poll;
+static retro_input_state_t input_state;
+static retro_log_printf_t logger;
+static thumbulator_process_session *session;
+static thumbulator_libretro_process_bridge bridge;
+static char *source_copy, *name_copy;
+static size_t source_length;
+static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
+static char worker_path[CORE_PATH_SIZE];
+static bool runtime_failed, audio_backpressure;
+
+static void report(enum retro_log_level level, const char *message, int error)
+{
+    const char *detail = error != 0 ? strerror(error) : "";
+    if (logger != NULL) logger(level, "Thumbulator: %s%s%s\n", message, error != 0 ? ": " : "", detail);
+    else fprintf(stderr, "Thumbulator: %s%s%s\n", message, error != 0 ? ": " : "", detail);
+}
+
+static void request_shutdown(const char *message, int error)
+{
+    if (runtime_failed) return;
+    runtime_failed = true;
+    report(RETRO_LOG_ERROR, message, error);
+    if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+}
+
+static bool close_session(void)
+{
+    int error, status;
+    if (session == NULL) return true;
+    error = thumbulator_process_session_stop(session);
+    if (error != 0 && error != ESRCH) {
+        report(RETRO_LOG_ERROR, "could not terminate native worker", error);
+        return false;
+    }
+    error = thumbulator_process_session_wait(session, &status);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not reap native worker", error);
+        return false;
+    }
+    error = thumbulator_process_session_close(session);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not close native worker", error);
+        return false;
+    }
+    session = NULL;
+    memset(&bridge, 0, sizeof(bridge));
+    return true;
+}
+
+static bool start_session(void)
+{
+    thumbulator_process_start start = { name_copy, source_copy, source_length, font, sizeof(font) };
+    int error = thumbulator_process_session_create(worker_path, &start, &session);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not start native worker", error);
+        return false;
+    }
+    if (!thumbulator_libretro_process_bridge_init(&bridge, session, CORE_RATE)) {
+        report(RETRO_LOG_ERROR, "could not initialize process bridge", 0);
+        return false;
+    }
+    runtime_failed = false;
+    audio_backpressure = false;
+    return true;
+}
+
+RETRO_API void retro_set_environment(retro_environment_t cb) { environment = cb; }
+RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
+RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { (void)cb; }
+RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
+RETRO_API void retro_set_input_poll(retro_input_poll_t cb) { input_poll = cb; }
+RETRO_API void retro_set_input_state(retro_input_state_t cb) { input_state = cb; }
+
+RETRO_API void retro_init(void)
+{
+    struct retro_log_callback callback = { 0 };
+    logger = NULL;
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
+        logger = callback.log;
+}
+
+RETRO_API void retro_unload_game(void)
+{
+    if (!close_session()) return;
+    free(source_copy);
+    free(name_copy);
+    source_copy = name_copy = NULL;
+    source_length = 0;
+    runtime_failed = audio_backpressure = false;
+}
+
+RETRO_API void retro_deinit(void)
+{
+    retro_unload_game();
+    logger = NULL;
+    environment = NULL;
+    video_refresh = NULL;
+    audio_batch = NULL;
+    input_poll = NULL;
+    input_state = NULL;
+}
+
+RETRO_API unsigned retro_api_version(void) { return RETRO_API_VERSION; }
+
+RETRO_API void retro_get_system_info(struct retro_system_info *info)
+{
+    if (info == NULL) return;
+    *info = (struct retro_system_info){ "Thumbulator Native (Experimental)", "0.1",
+                                        "py", false, true };
+}
+
+RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
+{
+    if (info == NULL) return;
+    *info = (struct retro_system_av_info){
+        { THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH, THUMBY_HEIGHT, (float)THUMBY_WIDTH / THUMBY_HEIGHT },
+        { CORE_FPS, CORE_RATE }
+    };
+}
+
+RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
+{
+    (void)port;
+    (void)device;
+}
+
+RETRO_API bool retro_load_game(const struct retro_game_info *game)
+{
+    enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
+    const char *system_dir = NULL, *name;
+    char font_path[CORE_PATH_SIZE];
+    size_t name_length;
+    int error;
+    if (environment == NULL || game == NULL || game->data == NULL || game->size == 0 ||
+        game->size > THUMBULATOR_PROCESS_MAX_START || session != NULL || source_copy != NULL) {
+        report(RETRO_LOG_ERROR, "invalid content or core state", 0);
+        return false;
+    }
+    if (!environment(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
+        report(RETRO_LOG_ERROR, "frontend does not support XRGB8888", 0);
+        return false;
+    }
+    if (!environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) || system_dir == NULL) {
+        report(RETRO_LOG_ERROR, "frontend did not provide a system directory", 0);
+        return false;
+    }
+    error = thumbulator_libretro_asset_path(system_dir, "thumbulator_native_worker", worker_path, sizeof(worker_path));
+    if (error == 0)
+        error = thumbulator_libretro_asset_path(system_dir, "font5x7.bin", font_path, sizeof(font_path));
+    if (error == 0) error = thumbulator_libretro_read_font(font_path, font);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not load native assets", error);
+        return false;
+    }
+    name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
+    name_length = strlen(name);
+    if (name_length >= THUMBULATOR_PROCESS_MAX_START || memchr(game->data, '\0', game->size) != NULL) {
+        report(RETRO_LOG_ERROR, "invalid Python source", 0);
+        return false;
+    }
+    name_copy = malloc(name_length + 1);
+    source_copy = malloc(game->size);
+    if (name_copy == NULL || source_copy == NULL) {
+        report(RETRO_LOG_ERROR, "could not copy game", ENOMEM);
+        retro_unload_game();
+        return false;
+    }
+    memcpy(name_copy, name, name_length + 1);
+    memcpy(source_copy, game->data, game->size);
+    source_length = game->size;
+    if (!start_session()) {
+        retro_unload_game();
+        return false;
+    }
+    return true;
+}
+
+RETRO_API void retro_reset(void)
+{
+    if (session == NULL) return;
+    if (!close_session() || !start_session()) request_shutdown("could not reset native game", 0);
+}
+
+RETRO_API void retro_run(void)
+{
+    thumbulator_libretro_audio_status audio_status;
+    int error;
+    if (session == NULL || runtime_failed) return;
+    if (video_refresh == NULL || audio_batch == NULL || input_poll == NULL || input_state == NULL) {
+        request_shutdown("frontend callbacks unavailable", 0);
+        return;
+    }
+    error = thumbulator_libretro_process_bridge_step(&bridge, input_poll, input_state, video_refresh);
+    if (error != 0) {
+        request_shutdown("native worker communication failed", error);
+        return;
+    }
+    if (bridge.has_result) {
+        if (bridge.result != THUMBULATOR_NATIVE_OK) request_shutdown("native game failed", 0);
+        else {
+            runtime_failed = true;
+            if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+        }
+        return;
+    }
+    if (bridge.audio.count != 0) {
+        audio_status = thumbulator_libretro_audio_flush(&bridge.audio, audio_batch);
+        if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) return;
+        if (audio_status != THUMBULATOR_LIBRETRO_AUDIO_OK) {
+            request_shutdown("frontend audio callback failed", 0);
+            return;
+        }
+    }
+    audio_status = thumbulator_libretro_process_bridge_audio(&bridge, audio_batch, CORE_AUDIO_FRAMES);
+    if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) {
+        if (!audio_backpressure) report(RETRO_LOG_WARN, "frontend audio is backpressured", 0);
+        audio_backpressure = true;
+    } else if (audio_status != THUMBULATOR_LIBRETRO_AUDIO_OK) {
+        request_shutdown("frontend audio callback failed", 0);
+    } else {
+        audio_backpressure = false;
+    }
+}
+
+RETRO_API size_t retro_serialize_size(void) { return 0; }
+RETRO_API bool retro_serialize(void *data, size_t len) { (void)data; (void)len; return false; }
+RETRO_API bool retro_unserialize(const void *data, size_t len) { (void)data; (void)len; return false; }
+RETRO_API void retro_cheat_reset(void) {}
+RETRO_API void retro_cheat_set(unsigned index, bool enabled, const char *code)
+{
+    (void)index; (void)enabled; (void)code;
+    report(RETRO_LOG_WARN, "cheats are not supported", 0);
+}
+RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t count)
+{
+    (void)type; (void)info; (void)count; return false;
+}
+RETRO_API unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
+RETRO_API void *retro_get_memory_data(unsigned id) { (void)id; return NULL; }
+RETRO_API size_t retro_get_memory_size(unsigned id) { (void)id; return 0; }
