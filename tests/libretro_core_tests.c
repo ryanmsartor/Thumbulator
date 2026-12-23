@@ -5,6 +5,7 @@
 #include "libretro.h"
 #include "native_test_file.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,21 @@
         return 1; \
     } \
 } while (0)
+
+#ifdef THUMBULATOR_TEST_WRAP_MALLOC
+static int allocations_before_failure = -1;
+void *__real_malloc(size_t size);
+void *__wrap_malloc(size_t size)
+{
+    if (allocations_before_failure == 0) {
+        allocations_before_failure = -1;
+        errno = ENOMEM;
+        return NULL;
+    }
+    if (allocations_before_failure > 0) --allocations_before_failure;
+    return __real_malloc(size);
+}
+#endif
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
@@ -236,6 +252,16 @@ int main(int argc, char **argv)
         CHECK(symlink(argv[1], worker) == 0);
         CHECK(errors >= 3);
     }
+#ifdef THUMBULATOR_TEST_WRAP_MALLOC
+    {
+        int status;
+        allocations_before_failure = 3;
+        CHECK(!retro_load_game(&game));
+        CHECK(allocations_before_failure == -1);
+        CHECK(strstr(last_message, "could not start native worker") != NULL);
+        CHECK(waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD);
+    }
+#endif
     CHECK(retro_load_game(&game));
     CHECK(controller_info_valid);
     free(game_source);

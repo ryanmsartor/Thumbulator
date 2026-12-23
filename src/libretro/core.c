@@ -145,6 +145,13 @@ static bool start_session(void)
         report(RETRO_LOG_ERROR, "could not start native worker", error);
         return false;
     }
+    if (thumbulator_process_session_state(session) == THUMBULATOR_PROCESS_FAILED) {
+        thumbulator_process_event event;
+        bool available;
+        error = thumbulator_process_session_pump(session, &event, &available);
+        report(RETRO_LOG_ERROR, "could not start native worker", error);
+        return false;
+    }
     if (!thumbulator_libretro_process_bridge_init(&bridge, session, CORE_RATE)) {
         report(RETRO_LOG_ERROR, "could not initialize process bridge", 0);
         return false;
