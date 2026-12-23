@@ -4,6 +4,7 @@
 #include "runtime.h"
 #include "buttons.h"
 #include "display.h"
+#include "sprite.h"
 #include "usermods/vm_hook/vm_hook.h"
 
 #include <stdio.h>
@@ -59,6 +60,7 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
     if (nlr_push(&nlr) == 0) {
         thumbulator_native_display_register(config);
         thumbulator_native_buttons_register(config);
+        thumbulator_native_sprite_register();
         qstr source_name = qstr_from_str(name);
         mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);

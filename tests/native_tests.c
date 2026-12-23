@@ -128,6 +128,32 @@ static int test_game_loop(void)
     return 0;
 }
 
+static int test_sprite(void)
+{
+    thumby_framebuffer buffer;
+    thumbulator_native_config config = { .framebuffer = &buffer };
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "from thumbySprite import Sprite\n"
+          "assert thumby.Sprite is Sprite\n"
+          "data = bytearray([1, 0, 0, 2])\n"
+          "s = Sprite(2, 2, data, 3, 4, 0, True, False)\n"
+          "assert s.frameCount == 2 and s.getFrame() == 0\n"
+          "thumby.display.drawSprite(s)\n"
+          "assert thumby.display.getPixel(4, 4)\n"
+          "s.setFrame(3)\n"
+          "assert s.getFrame() == 1\n"
+          "thumby.display.drawSprite(s)\n"
+          "assert thumby.display.getPixel(3, 5)\n"
+          "s.setFrame(-1)\n"
+          "assert s.getFrame() == 1\n"
+          "data[3] = 1\n"
+          "assert s.bitmap[1] == 1\n"
+    ) == THUMBULATOR_NATIVE_OK);
+    return 0;
+}
+
 int main(void)
 {
     thumby_framebuffer buffer;
@@ -249,5 +275,5 @@ int main(void)
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    return test_game_loop() || test_interrupt();
+    return test_game_loop() || test_sprite() || test_interrupt();
 }

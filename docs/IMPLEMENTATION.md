@@ -56,7 +56,10 @@ only `width`, `height`, `fill`, `setPixel`, `getPixel`, `drawLine`,
 `drawRectangle`, `drawFilledRectangle`, `blit`, `blitWithMask`, `drawSprite`, and
 `drawSpriteWithMask` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
-callback. It does not yet load the canonical Thumby API library, implement
+callback. It loads the canonical `thumbySprite` module after removing its
+`micropython.native` decorators, which the host port cannot compile, and exposes
+its `Sprite` class through `thumby`. It does not yet load the rest of the
+canonical Thumby API library, implement
 frame-rate control, or connect to a frontend. Missing API features and
 unavailable or failed presentation raise errors.
 The host can supply current button levels for the six `pressed` methods and
@@ -76,8 +79,7 @@ nonblocking state polling. Calls on a session must be serialized by the host;
 the single interpreter still rejects concurrent runs. Stop is cooperative, so
 blocked native code or a script that catches interrupts may prevent completion;
 destroy is allowed only after the worker finishes. This is not yet a libretro
-core. Next, connect the session to libretro and investigate running the
-canonical API library.
+core. Safe frontend shutdown remains unresolved.
 
 ## Fast MVP
 

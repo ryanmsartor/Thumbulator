@@ -15,6 +15,15 @@ if(THUMBULATOR_NATIVE_DEV)
         message(FATAL_ERROR "GNU Make is required for the MicroPython development runtime")
     endif()
     find_package(Threads REQUIRED)
+    set(THUMBULATOR_SPRITE_SOURCE "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${THUMBULATOR_SPRITE_SOURCE}")
+    file(READ "${THUMBULATOR_SPRITE_SOURCE}" THUMBULATOR_SPRITE_CODE)
+    string(REPLACE "    @micropython.native\n" "" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
+    string(REPLACE "\\" "\\\\" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
+    string(REPLACE "\"" "\\\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
+    string(REPLACE "\n" "\\n\"\n\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h"
+         "static const char thumbulator_sprite_source[] =\n\"${THUMBULATOR_SPRITE_CODE}\";\n")
     set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-hook")
     set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
     set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
@@ -30,12 +39,12 @@ if(THUMBULATOR_NATIVE_DEV)
                 "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all lib
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
-    add_library(thumbulator_native STATIC src/native/runtime.c src/native/display.c src/native/buttons.c
+    add_library(thumbulator_native STATIC src/native/runtime.c src/native/display.c src/native/buttons.c src/native/sprite.c
                 src/native/session.c)
     add_dependencies(thumbulator_native micropython_native)
     target_include_directories(thumbulator_native PUBLIC src/native src/thumby PRIVATE
         deps/micropython deps/micropython/ports/unix
-        deps/micropython/ports/unix/variants/standard "${THUMBULATOR_MP_BUILD}")
+        deps/micropython/ports/unix/variants/standard "${THUMBULATOR_MP_BUILD}" "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(thumbulator_native PRIVATE UNIX MICROPY_NLR_SETJMP=1)
     target_compile_features(thumbulator_native PUBLIC c_std_11)
     target_link_libraries(thumbulator_native PUBLIC thumbulator_core "${THUMBULATOR_MP_LIB}" Threads::Threads m)
