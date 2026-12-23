@@ -68,10 +68,14 @@ or the GPL obligations for the combined distribution. For this build:
   above; the fallback font and libretro header have their separate notices
   described below.
 
-The tested AArch64 Linux worker dynamically requires the system C and math
-libraries and dynamic loader; exact dependencies and their distribution terms
-vary with the toolchain and platform. Check the actual release binaries and
-any libraries distributed with them. A single core file is not a substitute for
+The default tested AArch64 Linux worker dynamically requires the system C and
+math libraries and dynamic loader. An opt-in static worker includes library
+code in the core instead; for example, distributing a worker statically linked
+with LGPL-licensed glibc requires satisfying the applicable relinking and
+source/notice obligations. The core itself still dynamically links the C
+runtime. Exact dependencies and their distribution terms vary with the
+toolchain and platform. Check the actual release binaries and any libraries
+distributed with them. A single core file is not a substitute for
 the applicable notices, GPL corresponding source and installation information
 where required. This is not a complete release license audit or legal advice.
 

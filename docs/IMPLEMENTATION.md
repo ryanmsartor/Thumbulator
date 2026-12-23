@@ -148,7 +148,11 @@ With `THUMBULATOR_NATIVE_DEV=ON` and
 core embeds the matching worker executable and runs it from a sealed anonymous
 file through `/proc/self/fd`; execution requires kernel and frontend policies
 that permit executable `memfd` files and access to procfs. The worker still
-requires the dynamic libraries and loader for which it was built. On other supported
+requires the dynamic libraries and loader for which it was built by default.
+Linux builds may set `THUMBULATOR_NATIVE_STATIC_WORKER=ON` to link the worker
+statically instead; this requires the toolchain's static development libraries.
+Rebuild static workers when their libraries receive security updates. The
+shared core itself still requires its platform C runtime. On other supported
 Unix hosts, place `thumbulator_native_worker` under
 `<system directory>/thumbulator/`. The core embeds a public-domain 5x7
 fallback font. To use a different font, place a 480-byte `font5x7.bin` directly
