@@ -22,7 +22,7 @@
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, accept_format = true;
-static unsigned shutdowns, polls, errors;
+static unsigned shutdowns, polls, errors, videos, audio_calls;
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -51,12 +51,14 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
 static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     const uint32_t *pixels = data;
+    ++videos;
     pixels_valid = data != NULL && width == 72 && height == 40 && pitch == 72 * sizeof(*pixels);
     if (pixels_valid && pixels[game_mode ? 14 * 72 + 18 : 0] == 0x00ffffff) first = true;
     if (pixels_valid && pixels[game_mode ? 0 : 1] == 0x00ffffff) second = true;
 }
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 {
+    ++audio_calls;
     if (frames == 800 && samples != NULL) audio_valid = true;
     if (frames == 800 && samples[0] == 8192 && samples[40] == -8192) sound = true;
     return frames;
@@ -176,6 +178,12 @@ int main(int argc, char **argv)
             if (shutdowns == 0) nanosleep(&delay, NULL);
         }
         CHECK(shutdowns == 1 && errors > previous_errors);
+        {
+            unsigned old_polls = polls, old_videos = videos, old_audio = audio_calls;
+            retro_run();
+            CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio + 1 &&
+                  shutdowns == 1);
+        }
         retro_unload_game();
     }
     retro_deinit();
