@@ -41,11 +41,19 @@ native/Viper code, inline assembly, direct register access, timing, multicore
 behavior and grayscale support require separate investigation and may be
 unsupported. Verify runtime isolation, execution scheduling, host portability,
 save states and licensing before promising compatibility or distribution.
-The pinned fork's Unix port now builds as an optional development executable
-and runs a smoke test. It is not yet embedded in the core. Next, run a small
-representative script with Thumby API adapters and document unsupported features.
+The optional native development build embeds the pinned fork's Unix port and
+can execute one source string in a fresh runtime, reporting exceptions. It also
+builds the Unix executable as a separate smoke test. This prototype is not a
+libretro backend and accepts only trusted code: the Unix runtime is not a
+sandbox. Execution is synchronous, does not support concurrent instances or
+interruption of infinite loops, and has no Thumby API adapters yet.
+
 The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
+It uses MicroPython's setjmp-based non-local returns because the pinned
+AArch64 assembly build did not retain the raised exception with GCC 14.2.
+Next, run a small representative script with Thumby API adapters and document
+unsupported features.
 
 ## Fast MVP
 

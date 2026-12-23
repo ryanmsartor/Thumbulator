@@ -34,11 +34,12 @@ For the experimental native-backend development runtime on a Unix host:
 ```sh
 cmake -S . -B build/native -DTHUMBULATOR_NATIVE_DEV=ON
 cmake --build build/native
-ctest --test-dir build/native -R native_runtime_smoke --output-on-failure
+ctest --test-dir build/native -R native_ --output-on-failure
 ```
 
-This builds the pinned MicroPython fork's Unix port, not an embedded backend or
-a game-capable libretro core. The build requires GNU Make and Python 3; optional
+This builds the pinned MicroPython fork's Unix port and an experimental embedded
+source runner, not a game-capable libretro core. Run only trusted code: the
+runtime is not sandboxed. The build requires GNU Make and Python 3; optional
 Unix-port dependencies are disabled.
 
 ## License

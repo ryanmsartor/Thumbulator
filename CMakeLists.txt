@@ -14,17 +14,28 @@ if(THUMBULATOR_NATIVE_DEV)
     if(NOT THUMBULATOR_MAKE)
         message(FATAL_ERROR "GNU Make is required for the MicroPython development runtime")
     endif()
-    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native")
+    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-setjmp")
     set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
+    set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
     add_custom_target(micropython_native ALL
         COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
                 VARIANT=standard "BUILD=${THUMBULATOR_MP_BUILD}" "PROG=${THUMBULATOR_MP_EXE}"
                 "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                 MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
-                MICROPY_USE_READLINE=0 "CWARN=-Wall -Wextra -Wno-unused-parameter"
-        BYPRODUCTS "${THUMBULATOR_MP_EXE}"
+                MICROPY_USE_READLINE=0 CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1
+                "CWARN=-Wall -Wextra -Wno-unused-parameter"
+                "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all lib
+        BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
+    add_library(thumbulator_native STATIC src/native/runtime.c)
+    add_dependencies(thumbulator_native micropython_native)
+    target_include_directories(thumbulator_native PUBLIC src/native PRIVATE
+        deps/micropython deps/micropython/ports/unix
+        deps/micropython/ports/unix/variants/standard "${THUMBULATOR_MP_BUILD}")
+    target_compile_definitions(thumbulator_native PRIVATE UNIX MICROPY_NLR_SETJMP=1)
+    target_compile_features(thumbulator_native PUBLIC c_std_11)
+    target_link_libraries(thumbulator_native PUBLIC "${THUMBULATOR_MP_LIB}" m)
 endif()
 
 include(CTest)
@@ -41,5 +52,8 @@ if(BUILD_TESTING)
                  "print('Thumbulator native MicroPython')")
         set_tests_properties(native_runtime_smoke PROPERTIES
                              PASS_REGULAR_EXPRESSION "Thumbulator native MicroPython")
+        add_executable(native_tests tests/native_tests.c)
+        target_link_libraries(native_tests PRIVATE thumbulator_native)
+        add_test(NAME native_embed COMMAND native_tests)
     endif()
 endif()

@@ -1,0 +1,57 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "runtime.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "py/compile.h"
+#include "py/gc.h"
+#include "py/runtime.h"
+#include "py/stackctrl.h"
+
+static void error_print(void *context, const char *text, size_t length)
+{
+    (void)context;
+    fwrite(text, 1, length, stderr);
+}
+
+const mp_print_t mp_stderr_print = { NULL, error_print };
+
+void nlr_jump_fail(void *value)
+{
+    (void)value;
+    fputs("Fatal uncaught MicroPython exception\n", stderr);
+    abort();
+}
+
+thumbulator_native_status thumbulator_native_run(const char *source)
+{
+    enum { HEAP_SIZE = 2 * 1024 * 1024 };
+    thumbulator_native_status status = THUMBULATOR_NATIVE_OK;
+    void *heap;
+    nlr_buf_t nlr;
+    if (source == NULL) return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
+    heap = malloc(HEAP_SIZE);
+    if (heap == NULL) return THUMBULATOR_NATIVE_OUT_OF_MEMORY;
+    mp_stack_ctrl_init();
+    mp_stack_set_limit(40000 * (sizeof(void *) / 4));
+    gc_init(heap, (char *)heap + HEAP_SIZE);
+    mp_init();
+    if (nlr_push(&nlr) == 0) {
+        qstr name = qstr_from_str("<thumbulator>");
+        mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, source, strlen(source), false);
+        mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
+        mp_obj_t code = mp_compile(&tree, name, false);
+        mp_call_function_0(code);
+        nlr_pop();
+    } else {
+        mp_obj_print_exception(&mp_stderr_print, MP_OBJ_FROM_PTR(nlr.ret_val));
+        status = THUMBULATOR_NATIVE_EXCEPTION;
+    }
+    mp_deinit();
+    free(heap);
+    return status;
+}
