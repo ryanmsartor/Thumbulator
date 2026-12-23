@@ -53,7 +53,7 @@ code, blocking calls, compilation and execution between checks cannot be
 forcibly stopped. It is not a security or timeout guarantee.
 An interim `thumby.display` adapter implements
 only `width`, `height`, `fill`, `setPixel`, `getPixel`, `drawLine`,
-`drawRectangle` and `drawFilledRectangle` against a caller-owned
+`drawRectangle`, `drawFilledRectangle` and `blit` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
 callback. It does not yet load the canonical Thumby API library, implement
 frame-rate control, or connect to a frontend. Missing API features and
@@ -104,7 +104,7 @@ advance a trace. Review timing approximations and mode differences explicitly.
 ## Current model and limitations
 
 A reusable 72x40 Thumby framebuffer stores pixels in the API's vertical-page
-format and provides fill, clipped pixels and filled rectangles, and XRGB8888 conversion for
+format and provides drawing, clipped bitmap blitting, and XRGB8888 conversion for
 future frontend use. It is not yet connected to the firmware-emulation backend
 or a frontend; native execution uses it.
 

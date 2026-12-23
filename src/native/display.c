@@ -76,6 +76,24 @@ static mp_obj_t display_rect(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_rect_obj, 5, 5, display_rect);
 
+static mp_obj_t display_blit(size_t count, const mp_obj_t *args)
+{
+    mp_buffer_info_t bitmap;
+    int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
+    int width = thumbulator_native_int(args[3]), height = thumbulator_native_int(args[4]);
+    mp_int_t key = mp_obj_get_int(args[5]);
+    bool mirror_x = mp_obj_get_int(args[6]) == 1;
+    bool mirror_y = mp_obj_get_int(args[7]) == 1;
+    (void)count;
+    mp_get_buffer_raise(args[0], &bitmap, MP_BUFFER_READ);
+    if (!thumby_framebuffer_blit(active_config->framebuffer, bitmap.buf, bitmap.len,
+                                 x, y, width, height, key == 0 ? 0 : key == 1 ? 1 : -1,
+                                 mirror_x, mirror_y))
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid bitmap size"));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_blit_obj, 8, 8, display_blit);
+
 static mp_obj_t display_update(void)
 {
     if (active_config->present == NULL)
@@ -99,6 +117,7 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "drawFilledRectangle", MP_OBJ_FROM_PTR(&display_fill_rect_obj));
     thumbulator_native_add_attribute(display, "drawLine", MP_OBJ_FROM_PTR(&display_line_obj));
     thumbulator_native_add_attribute(display, "drawRectangle", MP_OBJ_FROM_PTR(&display_rect_obj));
+    thumbulator_native_add_attribute(display, "blit", MP_OBJ_FROM_PTR(&display_blit_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(thumby, "display", display);
 }

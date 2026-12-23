@@ -72,6 +72,7 @@ static int test_thumby_lines(void)
 static int test_thumby_framebuffer(void)
 {
     thumby_framebuffer buffer;
+    static const uint8_t bitmap[] = { 0x01, 0x80, 0x01, 0x01 };
     uint32_t image[(THUMBY_WIDTH + 1) * THUMBY_HEIGHT];
     int pixel = -1;
     CHECK(!thumby_framebuffer_fill(NULL, 0));
@@ -104,6 +105,15 @@ static int test_thumby_framebuffer(void)
     CHECK(thumby_framebuffer_fill_rect(&buffer, INT_MAX, INT_MAX, INT_MAX, INT_MAX, 1));
     CHECK(thumby_framebuffer_fill_rect(&buffer, 0, 0, -1, 10, 1));
     CHECK(buffer.pixels[0] == 0);
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(!thumby_framebuffer_blit(&buffer, bitmap, 3, 0, 0, 2, 9, -1, false, false));
+    CHECK(buffer.pixels[0] == 0);
+    CHECK(thumby_framebuffer_blit(&buffer, bitmap, sizeof(bitmap), -1, 0, 2, 9, -1, false, false));
+    CHECK(buffer.pixels[0] == 0x80 && buffer.pixels[THUMBY_WIDTH] == 1);
+    CHECK(thumby_framebuffer_fill(&buffer, 0xff));
+    CHECK(thumby_framebuffer_blit(&buffer, bitmap, sizeof(bitmap), 0, 0, 2, 9, 1, true, true));
+    CHECK(thumby_framebuffer_get(&buffer, 0, 1, &pixel) && pixel == 1);
+    CHECK(thumby_framebuffer_get(&buffer, 0, 2, &pixel) && pixel == 0);
     return 0;
 }
 

@@ -108,6 +108,34 @@ bool thumby_framebuffer_rect(thumby_framebuffer *buffer, int x, int y, int width
     return true;
 }
 
+bool thumby_framebuffer_blit(thumby_framebuffer *buffer, const uint8_t *bitmap, size_t length,
+                             int x, int y, int width, int height, int key, bool mirror_x, bool mirror_y)
+{
+    int64_t left = x, top = y, right = left + width, bottom = top + height;
+    int64_t px, py;
+    size_t pages;
+    if (buffer == NULL || width < 0 || height < 0) return false;
+    if (width == 0 || height == 0) return true;
+    pages = ((size_t)height + 7u) / 8u;
+    if (bitmap == NULL || (size_t)width > SIZE_MAX / pages || length < (size_t)width * pages)
+        return false;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
+    if (bottom > THUMBY_HEIGHT) bottom = THUMBY_HEIGHT;
+    for (py = top; py < bottom; ++py) {
+        for (px = left; px < right; ++px) {
+            size_t sx = (size_t)(px - x), sy = (size_t)(py - y);
+            int color;
+            if (mirror_x) sx = (size_t)width - 1 - sx;
+            if (mirror_y) sy = (size_t)height - 1 - sy;
+            color = (bitmap[(sy / 8u) * (size_t)width + sx] >> (sy % 8u)) & 1u;
+            if (color != key) thumby_framebuffer_set(buffer, (int)px, (int)py, color);
+        }
+    }
+    return true;
+}
+
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity)
 {

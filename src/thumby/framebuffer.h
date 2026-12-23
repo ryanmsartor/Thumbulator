@@ -22,6 +22,9 @@ bool thumby_framebuffer_get(const thumby_framebuffer *buffer, int x, int y, int 
 bool thumby_framebuffer_fill_rect(thumby_framebuffer *buffer, int x, int y, int width, int height, int color);
 bool thumby_framebuffer_line(thumby_framebuffer *buffer, int x1, int y1, int x2, int y2, int color);
 bool thumby_framebuffer_rect(thumby_framebuffer *buffer, int x, int y, int width, int height, int color);
+/* Bitmap bytes use vertical pages; key 0 or 1 is transparent, other keys are opaque. */
+bool thumby_framebuffer_blit(thumby_framebuffer *buffer, const uint8_t *bitmap, size_t length,
+                             int x, int y, int width, int height, int key, bool mirror_x, bool mirror_y);
 /* Output is native-endian XRGB8888, with pitch and capacity in uint32_t pixels. */
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity);
