@@ -117,6 +117,7 @@ static void reset_usb(rp2040 *chip)
     chip->peripherals.usb_power = 0;
     chip->peripherals.usb_phy_direct = 0;
     chip->peripherals.usb_phy_override = 0;
+    chip->peripherals.usb_phy_trim = 0x1f1f;
     chip->peripherals.usb_phy_inputs = 0;
     chip->peripherals.usb_phy_inputs_configured = false;
 }
@@ -426,6 +427,13 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
         *value = chip->peripherals.usb_phy_override;
+        return RP2040_OK;
+    }
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x84) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        *value = chip->peripherals.usb_phy_trim;
         return RP2040_OK;
     }
     if (address == RP2040_SIO_BASE) {
@@ -751,6 +759,18 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             chip->peripherals.usb_sie_status_configured = false;
         }
         chip->peripherals.usb_phy_override = next;
+        return RP2040_OK;
+    }
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x84) {
+        uint32_t next = value & UINT32_C(0x00001f1f);
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (next != chip->peripherals.usb_phy_trim) {
+            chip->peripherals.usb_phy_inputs_configured = false;
+            chip->peripherals.usb_sie_status_configured = false;
+        }
+        chip->peripherals.usb_phy_trim = next;
         return RP2040_OK;
     }
     if (address == RP2040_VREG_BASE + 8) {
