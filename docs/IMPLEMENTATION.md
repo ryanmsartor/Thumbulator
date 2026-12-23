@@ -197,6 +197,10 @@ using the null video driver, initialized SDL dummy audio, and unloaded. This
 does not verify a real display, audible sound, or interactive controller input.
 A user also reported that a windowed 1nvader trial worked; audio, controller
 behavior, reset and unload still need focused interactive verification.
+In an interactive Magic8Ball trial, its B-button branch raised `NameError`:
+the game calls `thumby.reset()` without importing `thumby`. The canonical
+firmware imports games as separate modules, so the native runtime does not
+inject that missing global. This is separate from implementing the reset API.
 An optional `THUMBULATOR_1NVADER_SOURCE` CMake path enables a test of the
 local, user-supplied 1nvader game's initialization and sprite data; it does not
 run the game's main loop. Supplying `THUMBULATOR_FONT_FILE` as well enables a
