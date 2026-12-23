@@ -363,6 +363,13 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = released & (MODELED_RESETS | chip->peripherals.reset_done_inputs);
         return RP2040_OK;
     }
+    if (address == RP2040_TIMER_BASE + 0x20) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        *value = 0;
+        return RP2040_OK;
+    }
     if (address == RP2040_TIMER_BASE + 0x08 || address == RP2040_TIMER_BASE + 0x0c ||
         address == RP2040_TIMER_BASE + 0x24 || address == RP2040_TIMER_BASE + 0x28) {
         if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
@@ -465,6 +472,12 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         chip->peripherals.reset_control = next;
         if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
             rp2040_flash_qspi_changed(chip);
+        }
+        return RP2040_OK;
+    }
+    if (address == RP2040_TIMER_BASE + 0x20) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
         return RP2040_OK;
     }
