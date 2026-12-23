@@ -150,6 +150,21 @@ approximate and backpressure may skip output.
 The core's unload/reset waits for the killed child and **can block indefinitely**;
 it requires exclusive child reaping and compatible `SIGCHLD` handling. It is
 not yet suitable for general frontend distribution or untrusted code.
+
+For a local, experimental RetroArch trial:
+
+1. Configure and build with `THUMBULATOR_NATIVE_DEV=ON` and
+   `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON`.
+2. Put the resulting worker and a separately acquired 480-byte `font5x7.bin`
+   in the RetroArch system directory's `thumbulator` subdirectory. The worker
+   must be executable and match the core build.
+3. Load `thumbulator_native_libretro.so` as the core and a trusted `.py` game
+   as content. Use a disposable RetroArch instance and be prepared to terminate
+   it externally if unload or reset blocks.
+
+A headless RetroArch 1.20.0 check loaded Fifteen, captured its title screen
+using the null video driver, initialized SDL dummy audio, and unloaded. This
+does not verify a real display, audible sound, or interactive controller input.
 An optional `THUMBULATOR_1NVADER_SOURCE` CMake path enables a test of the
 local, user-supplied 1nvader game's initialization and sprite data; it does not
 run the game's main loop. Supplying `THUMBULATOR_FONT_FILE` as well enables a
