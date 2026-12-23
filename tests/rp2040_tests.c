@@ -1813,6 +1813,7 @@ static int test_gpio_control(void)
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x7c, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x7c, &value) == RP2040_OK && value == 0x1f);
     CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x7c, UINT32_MAX) == RP2040_OK);
@@ -1838,6 +1839,25 @@ static int test_gpio_control(void)
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x10, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x20, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(NULL, 0) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_gpio_inputs(&chip, UINT32_C(0x40000000)) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_gpio_inputs(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 4, 0x1001f) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_gpio_inputs(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 4, 0x3001f) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 8, 0x16) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 2) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x24, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 4, &value) == RP2040_INPUT_UNAVAILABLE);
     return 0;
 }
 
@@ -3283,7 +3303,7 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 10000000 && status == RP2040_UNMAPPED_READ);
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
             CHECK(chip.cpu.registers[15] == UINT32_C(0x10027114));
             CHECK(chip.fault_instruction == 0x685b && chip.fault_address == RP2040_SIO_BASE + 0x04);
         }

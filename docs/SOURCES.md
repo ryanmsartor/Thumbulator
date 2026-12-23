@@ -111,8 +111,11 @@ Both PIO blocks accept writes to their 32 instruction-memory locations.
 Their reset contents are treated as unknown; PIO execution, state machines,
 and other PIO registers are not modeled.
 GPIO bank control registers retain function selection and override fields,
-but GPIO status, pin levels, peripheral connections and interrupts are not
-modeled. SIO GPIO output and output-enable registers and their set, clear and
+but GPIO status, pin drive, peripheral connections and interrupts are not
+modeled. SIO input reads apply input-enable and input-override settings to
+physical pin levels supplied via `rp2040_set_gpio_inputs`. The caller must
+update these levels when external or output conditions change; configuration,
+output and pad changes invalidate them. SIO GPIO output and output-enable registers and their set, clear and
 XOR aliases retain their values, without yet driving pins. GPIO bank reset
 completion remains caller-supplied.
 Atomic write aliases are

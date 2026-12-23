@@ -176,6 +176,8 @@ typedef struct {
     uint32_t gpio_ctrl[30];
     uint32_t gpio_sio_out;
     uint32_t gpio_sio_oe;
+    uint32_t gpio_input_levels;
+    bool gpio_inputs_configured;
     uint32_t io_qspi_ctrl[6];
     uint32_t pads_qspi[7];
     uint64_t timer_time;
@@ -269,6 +271,7 @@ rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
 rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active);
 rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time);
+rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_send_event(rp2040 *chip);
 /* Supply a one-hot SELECTED value or zero; control changes and chip reset invalidate it. */
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
