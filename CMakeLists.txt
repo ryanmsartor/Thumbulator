@@ -77,7 +77,8 @@ if(THUMBULATOR_NATIVE_DEV)
                         -P "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
                 DEPENDS thumbulator_native_worker "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
                 VERBATIM)
-            target_sources(thumbulator_native_libretro PRIVATE "${THUMBULATOR_WORKER_IMAGE}")
+            add_library(thumbulator_worker_image OBJECT "${THUMBULATOR_WORKER_IMAGE}")
+            target_sources(thumbulator_native_libretro PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
             target_compile_definitions(thumbulator_native_libretro PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
         endif()
         target_link_libraries(thumbulator_native_libretro PRIVATE thumbulator_frontend)
@@ -119,7 +120,7 @@ if(BUILD_TESTING)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
                 add_executable(libretro_core_alloc_tests tests/libretro_core_tests.c src/libretro/core.c
                                src/libretro/options.c)
-                target_sources(libretro_core_alloc_tests PRIVATE "${THUMBULATOR_WORKER_IMAGE}")
+                target_sources(libretro_core_alloc_tests PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
                 target_link_libraries(libretro_core_alloc_tests PRIVATE thumbulator_frontend)
                 target_compile_definitions(libretro_core_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1
                                            THUMBULATOR_EMBEDDED_WORKER=1)
