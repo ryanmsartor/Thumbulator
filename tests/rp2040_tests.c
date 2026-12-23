@@ -1807,6 +1807,27 @@ static int test_pio_instruction_memory(void)
     return 0;
 }
 
+static int test_gpio_control(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x7c, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x7c, &value) == RP2040_OK && value == 0x1f);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x7c, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x307c, 0x10000001) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x7c, &value) == RP2040_OK &&
+          value == UINT32_C(0x2003331e));
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x78, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xec, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_IO_BANK0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x7c, &value) == RP2040_OK && value == 0x1f);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xec, &value) == RP2040_OK && value == 0x1f);
+    return 0;
+}
+
 static int test_ssi_automatic_transfers(void)
 {
     uint32_t value;
@@ -3142,6 +3163,116 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a78a));
             CHECK(chip.fault_instruction == 0x68a3 && chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
             CHECK(chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0);
+            /* Test-only assumption: the system clock has switched to the reference clock. */
+            CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b8));
+            CHECK(chip.fault_instruction == 0x68a2 && chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+            CHECK(chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0x21);
+            /* Test-only assumption: the system clock has switched to the auxiliary source. */
+            CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b7c2));
+            CHECK(chip.fault_instruction == 0x6822 && chip.fault_address == RP2040_PLL_SYS_BASE);
+            CHECK(chip.peripherals.pll[RP2040_PLL_SYS].cs == 1 &&
+                  chip.peripherals.pll[RP2040_PLL_SYS].pwr == 4 &&
+                  chip.peripherals.pll[RP2040_PLL_SYS].fbdiv == 125);
+            /* Test-only assumption: the newly configured system PLL has locked. */
+            CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b818));
+            CHECK(chip.fault_instruction == 0x6821 && chip.fault_address == RP2040_PLL_SYS_BASE);
+            /* Test-only assumption: lock remains asserted after post-divider setup. */
+            CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a78a));
+            CHECK(chip.fault_instruction == 0x68a3 && chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+            CHECK(chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0x20);
+            /* Test-only assumption: the reference clock has been selected again. */
+            CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b8));
+            CHECK(chip.fault_instruction == 0x68a2 && chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+            CHECK(chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 1);
+            /* Test-only assumption: the system PLL auxiliary clock is now selected. */
+            CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_READ);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a768));
+            CHECK(chip.fault_instruction == 0x6863 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+            /* Apply the same test-only reserved-slot hypothesis as the earlier clock setup. */
+            chip.cpu.registers[3] = 0;
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a76e));
+            CHECK(chip.fault_instruction == 0x6060 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7cc));
+            CHECK(chip.fault_instruction == 0x6066 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x100271c8));
+            CHECK(chip.fault_instruction == 0x6293 && chip.fault_address == RP2040_SIO_BASE + 0x28);
         }
     }
 
@@ -3207,7 +3338,7 @@ int main(int argc, char **argv)
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
            test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() ||
-           test_pio_instruction_memory() || test_ssi_registers() ||
+           test_pio_instruction_memory() || test_gpio_control() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||

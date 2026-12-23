@@ -24,6 +24,7 @@
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
 #define RP2040_CLOCKS_BASE UINT32_C(0x40008000)
 #define RP2040_RESETS_BASE UINT32_C(0x4000c000)
+#define RP2040_IO_BANK0_BASE UINT32_C(0x40014000)
 #define RP2040_IO_QSPI_BASE UINT32_C(0x40018000)
 #define RP2040_PADS_BANK0_BASE UINT32_C(0x4001c000)
 #define RP2040_PADS_QSPI_BASE UINT32_C(0x40020000)
@@ -41,6 +42,7 @@
 #define RP2040_PIO0_BASE UINT32_C(0x50200000)
 #define RP2040_PIO1_BASE UINT32_C(0x50300000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
+#define RP2040_RESET_IO_BANK0 UINT32_C(0x00000020)
 #define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
 #define RP2040_RESET_PADS_QSPI UINT32_C(0x00000200)
@@ -171,6 +173,7 @@ typedef struct {
     uint32_t reset_done_inputs;
     bool reset_done_inputs_configured;
     uint32_t pads_bank0[33];
+    uint32_t gpio_ctrl[30];
     uint32_t io_qspi_ctrl[6];
     uint32_t pads_qspi[7];
     uint64_t timer_time;

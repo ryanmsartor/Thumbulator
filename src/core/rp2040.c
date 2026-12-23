@@ -149,6 +149,7 @@ static void reset_pll(rp2040_pll_state *pll)
 static uint32_t peripheral_reset_bit(uint32_t address)
 {
     switch (address & ~UINT32_C(0x3fff)) {
+    case RP2040_IO_BANK0_BASE: return RP2040_RESET_IO_BANK0;
     case RP2040_IO_QSPI_BASE: return RP2040_RESET_IO_QSPI;
     case RP2040_PADS_BANK0_BASE: return RP2040_RESET_PADS_BANK0;
     case RP2040_PADS_QSPI_BASE: return RP2040_RESET_PADS_QSPI;
@@ -282,6 +283,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_PADS_BANK0_BASE && offset <= 0x80) {
         *mask = offset == 0 ? 1u : 0xffu;
         return &chip->peripherals.pads_bank0[offset / 4];
+    } else if (block == RP2040_IO_BANK0_BASE && offset <= 0xec && (offset & 7u) == 4) {
+        *mask = UINT32_C(0x3003331f);
+        return &chip->peripherals.gpio_ctrl[offset / 8];
     } else if (block == RP2040_IO_QSPI_BASE && offset <= 0x2c && (offset & 7u) == 4) {
         *mask = UINT32_C(0x3003331f);
         return &chip->peripherals.io_qspi_ctrl[offset / 8];
@@ -921,6 +925,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((next & RP2040_RESET_IO_QSPI) != 0) {
             reset_io_qspi(chip);
         }
+        if ((next & RP2040_RESET_IO_BANK0) != 0) {
+            rp2040_gpio_reset(chip);
+        }
         if ((next & RP2040_RESET_PADS_QSPI) != 0) {
             reset_pads_qspi(chip);
         }
@@ -1161,6 +1168,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.watchdog_tick_status_configured = false;
     reset_pads_bank0(chip);
     reset_io_qspi(chip);
+    rp2040_gpio_reset(chip);
     reset_pads_qspi(chip);
     reset_timer(chip);
     reset_rtc(chip);
