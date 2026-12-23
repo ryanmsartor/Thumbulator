@@ -39,5 +39,9 @@ uint32_t *rp2040_spi_register(rp2040 *chip, uint32_t address, uint32_t *mask);
 rp2040_status rp2040_spi_fifo_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_spi_fifo_write(rp2040 *chip, uint32_t address, uint32_t value);
 bool rp2040_spi_can_enable(const rp2040 *chip, unsigned spi, uint32_t ctrl1);
+void rp2040_timer_advance(rp2040 *chip, uint64_t ticks);
+void rp2040_timer_update_irq(rp2040 *chip);
+rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);
 
 #endif

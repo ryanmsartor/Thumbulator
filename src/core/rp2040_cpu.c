@@ -86,6 +86,7 @@ rp2040_status rp2040_step(rp2040 *chip)
     }
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
+    rp2040_timer_update_irq(chip);
     if (!cpu->primask && (cpu->interrupt_pending & cpu->interrupt_enabled) != 0) {
         return rp2040_fault(chip, RP2040_UNSUPPORTED_EXCEPTION, pc);
     }

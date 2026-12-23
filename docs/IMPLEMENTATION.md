@@ -64,8 +64,9 @@ subset of Thumb instructions.
 The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
 not yet control clock gating, interrupts, or exception handling; reset causes
 are not yet modeled.
-NVIC enable and pending registers track software writes only; peripheral
-interrupt signals and exception delivery are not modeled. A step with an
+NVIC enable and pending registers track software writes and the modeled timer
+interrupt signals; other peripheral interrupt signals and exception delivery
+are not modeled. A step with an
 enabled, software-pending interrupt and PRIMASK clear returns
 `RP2040_UNSUPPORTED_EXCEPTION` instead of silently skipping the exception.
 USB endpoint address registers store their documented writable fields and
@@ -285,8 +286,11 @@ unimplemented. Configuration writes while enabled also return errors.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
-it automatically. Counter reads, staged writes, and pause are modeled, but
-alarms, interrupts, and debug pause are not. TBMAN reports a hard-wired ASIC
+it automatically. Counter reads, staged writes, pause, alarm matching on
+advanced ticks, and timer interrupt state are modeled. Arming an alarm equal
+to the current low counter value is unsupported; debug pause is not modeled.
+Alarm matching is not evaluated when software writes the counter. Timer IRQs
+can become pending, but exception delivery is not implemented. TBMAN reports a hard-wired ASIC
 identity, including while its reset bit is asserted. Watchdog scratch
 registers initialize to zero and persist across `rp2040_reset`; the watchdog
 timer and reset causes are not modeled. Watchdog tick ENABLE and CYCLES are

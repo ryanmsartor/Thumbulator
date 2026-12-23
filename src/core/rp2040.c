@@ -97,6 +97,10 @@ static void reset_timer(rp2040 *chip)
     chip->peripherals.timer_write_low = 0;
     chip->peripherals.timer_pause = 0;
     chip->peripherals.timer_interrupt_enable = 0;
+    chip->peripherals.timer_interrupt_force = 0;
+    chip->peripherals.timer_interrupt_raw = 0;
+    memset(chip->peripherals.timer_alarm, 0, sizeof(chip->peripherals.timer_alarm));
+    chip->peripherals.timer_armed = 0;
 }
 
 static void reset_rtc(rp2040 *chip)
@@ -321,6 +325,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_TIMER_BASE && offset == 0x38) {
         *mask = 0xfu;
         return &chip->peripherals.timer_interrupt_enable;
+    } else if (block == RP2040_TIMER_BASE && offset == 0x3c) {
+        *mask = 0xfu;
+        return &chip->peripherals.timer_interrupt_force;
     } else if (block == RP2040_RTC_BASE && offset == 0) {
         *mask = 0xffffu;
         return &chip->peripherals.rtc_clkdiv_m1;
@@ -365,6 +372,7 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return RP2040_OK;
     }
     if (address == RP2040_NVIC_ISPR || address == RP2040_NVIC_ICPR) {
+        rp2040_timer_update_irq(chip);
         *value = chip->cpu.interrupt_pending;
         return RP2040_OK;
     }
@@ -623,12 +631,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = released & (MODELED_RESETS | chip->peripherals.reset_done_inputs);
         return RP2040_OK;
     }
-    if (address == RP2040_TIMER_BASE + 0x20) {
-        if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
-            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
-        }
-        *value = 0;
-        return RP2040_OK;
+    if ((address >= RP2040_TIMER_BASE + 0x10 && address <= RP2040_TIMER_BASE + 0x20) ||
+        address == RP2040_TIMER_BASE + 0x34 || address == RP2040_TIMER_BASE + 0x40) {
+        return rp2040_timer_read(chip, address, value);
     }
     if (address == RP2040_TIMER_BASE + 0x08 || address == RP2040_TIMER_BASE + 0x0c ||
         address == RP2040_TIMER_BASE + 0x24 || address == RP2040_TIMER_BASE + 0x28) {
@@ -988,11 +993,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         return RP2040_OK;
     }
-    if (address == RP2040_TIMER_BASE + 0x20) {
-        if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
-            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
-        }
-        return RP2040_OK;
+    if ((address >= RP2040_TIMER_BASE + 0x10 && address <= RP2040_TIMER_BASE + 0x20) ||
+        address == RP2040_TIMER_BASE + 0x34) {
+        return rp2040_timer_write(chip, address, value);
     }
     if (address == RP2040_TIMER_BASE || address == RP2040_TIMER_BASE + 4) {
         if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
@@ -1039,6 +1042,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
         *reg = next;
+        if (reg == &chip->peripherals.timer_interrupt_enable ||
+            reg == &chip->peripherals.timer_interrupt_force) {
+            rp2040_timer_update_irq(chip);
+        }
         if (reg == &chip->peripherals.watchdog_tick_control && *reg != previous) {
             chip->peripherals.watchdog_tick_status_configured = false;
         }
@@ -1244,7 +1251,7 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
     }
     if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) == 0 &&
         chip->peripherals.timer_pause == 0) {
-        chip->peripherals.timer_time += microseconds;
+        rp2040_timer_advance(chip, microseconds);
     }
     return RP2040_OK;
 }

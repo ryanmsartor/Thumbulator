@@ -74,6 +74,8 @@ initialization sequence follows the SDK's
 PLL initialization follows its [PLL implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_pll/pll.c).
 SPI initialization and FIFO usage were checked against its
 [SPI implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_spi/spi.c).
+Timer alarm and interrupt behavior was also checked against the pinned
+MIT-licensed [rp2040js timer](../deps/thumby-code-editor/rp2040js/src/peripherals/timer.ts).
 Barrier and spinlock usage follows its [synchronization header](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_sync/include/hardware/sync.h).
 The XOSC startup
 sequence follows its [XOSC implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_xosc/xosc.c).
