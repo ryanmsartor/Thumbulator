@@ -113,6 +113,11 @@ core. Safe frontend shutdown remains unresolved.
 An experimental process protocol is being developed to isolate interpreter
 execution and permit the host to terminate non-cooperative games. Process
 isolation will not sandbox scripts or restrict their OS permissions.
+The experimental child manager uses `posix_spawn`, a nonblocking parent
+socket, targeted `SIGKILL`, and nonblocking reaping. It requires the host not
+to reap its child or change `SIGCHLD` handling concurrently; automatic child
+reaping is rejected. Reaping is not guaranteed to complete within a deadline.
+The interpreter is not yet connected to this manager.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
 buttons to session button levels. An experimental nonblocking bridge polls
 input, resumes the session and presents its most recent frame as XRGB8888.

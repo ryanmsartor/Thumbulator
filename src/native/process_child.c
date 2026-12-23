@@ -1,0 +1,95 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#define _POSIX_C_SOURCE 200809L
+#include "process_child.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stddef.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+extern char **environ;
+
+int thumbulator_process_child_spawn(thumbulator_process_child *child, const char *path, char *const argv[])
+{
+    posix_spawn_file_actions_t actions;
+    struct sigaction sigchld;
+    int sockets[2], error, flags;
+    pid_t pid;
+    if (child == NULL || path == NULL || path[0] == '\0' || argv == NULL || argv[0] == NULL)
+        return EINVAL;
+    if (sigaction(SIGCHLD, NULL, &sigchld) != 0) return errno;
+    if (sigchld.sa_handler == SIG_IGN || (sigchld.sa_flags & SA_NOCLDWAIT) != 0) return ENOTSUP;
+#ifdef SOCK_CLOEXEC
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets) != 0) return errno;
+#else
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) != 0) return errno;
+    if (fcntl(sockets[0], F_SETFD, FD_CLOEXEC) < 0 || fcntl(sockets[1], F_SETFD, FD_CLOEXEC) < 0) {
+        error = errno;
+        close(sockets[0]);
+        close(sockets[1]);
+        return error;
+    }
+#endif
+    flags = fcntl(sockets[0], F_GETFL);
+    if (flags < 0 || fcntl(sockets[0], F_SETFL, flags | O_NONBLOCK) < 0) {
+        error = errno;
+        close(sockets[0]);
+        close(sockets[1]);
+        return error;
+    }
+    error = posix_spawn_file_actions_init(&actions);
+    if (error == 0) {
+        error = posix_spawn_file_actions_addclose(&actions, sockets[0]);
+        if (error == 0) error = posix_spawn_file_actions_adddup2(&actions, sockets[1], STDIN_FILENO);
+        if (error == 0 && sockets[1] != STDIN_FILENO)
+            error = posix_spawn_file_actions_addclose(&actions, sockets[1]);
+        if (error == 0) error = posix_spawn(&pid, path, &actions, NULL, argv, environ);
+        posix_spawn_file_actions_destroy(&actions);
+    }
+    close(sockets[1]);
+    if (error != 0) {
+        close(sockets[0]);
+        return error;
+    }
+    *child = (thumbulator_process_child){ pid, sockets[0], false, 0 };
+    return 0;
+}
+
+int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done)
+{
+    pid_t result;
+    if (child == NULL || done == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
+    if (child->reaped) {
+        *done = true;
+        return 0;
+    }
+    result = waitpid(child->pid, &child->wait_status, WNOHANG);
+    if (result < 0) return errno;
+    child->reaped = result == child->pid;
+    *done = child->reaped;
+    return 0;
+}
+
+int thumbulator_process_child_terminate(thumbulator_process_child *child)
+{
+    bool done;
+    int error = thumbulator_process_child_poll(child, &done);
+    if (error != 0 || done) return error;
+    if (kill(child->pid, SIGKILL) != 0) return errno;
+    return 0;
+}
+
+int thumbulator_process_child_close(thumbulator_process_child *child)
+{
+    if (child == NULL || child->socket_fd < 0 || !child->reaped) return EINVAL;
+    if (close(child->socket_fd) != 0) return errno;
+    child->socket_fd = -1;
+    child->pid = 0;
+    return 0;
+}
