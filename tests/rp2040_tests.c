@@ -248,6 +248,7 @@ static void put_le32(uint8_t *bytes, uint32_t value)
 static int test_thumby_machine(void)
 {
     static thumby_machine machine;
+    size_t completed;
     memset(rom, 0, sizeof(rom));
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
     put32(4, 0x101);
@@ -267,6 +268,24 @@ static int test_thumby_machine(void)
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 2);
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_CPU_ERROR);
     CHECK(machine.cpu_status == RP2040_UNSUPPORTED_INSTRUCTION && machine.chip.cpu.registers[15] == 0x104);
+    put16(0x100, 0xbf40); /* sev */
+    put16(0x102, 0xbf20); /* consume event */
+    put16(0x104, 0xbf20); /* wait */
+    put16(0x106, 0x2107); /* movs r1, #7 */
+    put16(0x108, 0xde00); /* undefined */
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run(&machine, 0, 0, &completed) == THUMBY_MACHINE_OK && completed == 0);
+    CHECK(thumby_machine_run(&machine, 2, 0, &completed) == THUMBY_MACHINE_OK && completed == 2);
+    CHECK(thumby_machine_run(&machine, 3, 0, &completed) == THUMBY_MACHINE_WAITING && completed == 1);
+    CHECK(machine.chip.cpu.registers[15] == 0x106 && machine.cpu_status == RP2040_WAITING_EVENT);
+    CHECK(rp2040_send_event(&machine.chip) == RP2040_OK);
+    CHECK(thumby_machine_run(&machine, 4, 0, &completed) == THUMBY_MACHINE_CPU_ERROR && completed == 1);
+    CHECK(machine.chip.cpu.registers[1] == 7 && machine.cpu_status == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(thumby_machine_run(&machine, 1, 0, NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    machine.chip.peripherals.spi[0].tx_count = 1;
+    CHECK(thumby_machine_run(&machine, 1, 0, &completed) == THUMBY_MACHINE_DISPLAY_ERROR && completed == 1);
+    CHECK(machine.chip.cpu.registers[15] == 0x102 && machine.display_status == THUMBY_DISPLAY_SPI_ERROR);
     return 0;
 }
 

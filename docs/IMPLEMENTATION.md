@@ -387,9 +387,10 @@ missing blocks, other families, and unsupported UF2 flags without modifying the
 destination. Sparse and extended UF2 files are not yet supported.
 
 An in-process board object combines the processor, attached flash and display,
-and can execute one instruction while servicing one display transfer. It does
-not yet supply pin levels, advance clocks or run a libretro frame; errors from
-the processor and display are reported separately.
+and can execute a bounded number of CPU steps while servicing display
+transfers. Waiting for an event is reported separately from faults. It does not
+yet supply pin levels, advance clocks or run a libretro frame; errors from the
+processor and display are reported separately.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register

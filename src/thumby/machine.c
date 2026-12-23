@@ -26,7 +26,22 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 {
     if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
     machine->cpu_status = rp2040_step(&machine->chip);
+    if (machine->cpu_status == RP2040_WAITING_EVENT) return THUMBY_MACHINE_WAITING;
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     machine->display_status = thumby_display_poll(&machine->display, &machine->chip, spi_input);
     return machine->display_status == THUMBY_DISPLAY_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_DISPLAY_ERROR;
+}
+
+thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
+                                         uint16_t spi_input, size_t *completed)
+{
+    size_t i;
+    if (machine == NULL || !machine->initialized || completed == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    *completed = 0;
+    for (i = 0; i < budget; ++i) {
+        thumby_machine_status status = thumby_machine_step(machine, spi_input);
+        if (status == THUMBY_MACHINE_OK || status == THUMBY_MACHINE_DISPLAY_ERROR) ++*completed;
+        if (status != THUMBY_MACHINE_OK) return status;
+    }
+    return THUMBY_MACHINE_OK;
 }
