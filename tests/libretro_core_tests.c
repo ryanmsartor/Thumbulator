@@ -22,7 +22,7 @@
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, accept_format = true;
-static unsigned shutdowns, polls, errors, videos, audio_calls;
+static unsigned shutdowns, polls, errors, videos, audio_calls, single_samples;
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -62,6 +62,12 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
     if (frames == 800 && samples != NULL) audio_valid = true;
     if (frames == 800 && samples[0] == 8192 && samples[40] == -8192) sound = true;
     return frames;
+}
+static void RETRO_CALLCONV single_audio(int16_t left, int16_t right)
+{
+    (void)left;
+    (void)right;
+    ++single_samples;
 }
 static void RETRO_CALLCONV poll_input(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
@@ -136,6 +142,13 @@ int main(int argc, char **argv)
         if (!first) nanosleep(&delay, NULL);
     }
     CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 && (!game_mode || sound));
+    if (!game_mode) {
+        retro_set_audio_sample(single_audio);
+        retro_set_audio_sample_batch(NULL);
+        retro_run();
+        CHECK(single_samples == 800 && shutdowns == 0);
+        retro_set_audio_sample_batch(audio);
+    }
     pressed = true;
     retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
     for (i = 0; i < 30; ++i) {
@@ -177,8 +190,12 @@ int main(int argc, char **argv)
         old_polls = polls;
         old_videos = videos;
         old_audio = audio_calls;
+        retro_set_audio_sample_batch(NULL);
+        single_samples = 0;
         retro_run();
-        CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio + 1);
+        CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio &&
+              single_samples == 800);
+        retro_set_audio_sample_batch(audio);
         retro_unload_game();
         CHECK(symlink(argv[1], worker) == 0);
         shutdowns = 0;

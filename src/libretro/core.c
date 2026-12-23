@@ -13,6 +13,7 @@ enum { CORE_RATE = 48000, CORE_FPS = 60, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FP
 
 static retro_environment_t environment;
 static retro_video_refresh_t video_refresh;
+static retro_audio_sample_t audio_sample;
 static retro_audio_sample_batch_t audio_batch;
 static retro_input_poll_t input_poll;
 static retro_input_state_t input_state;
@@ -24,6 +25,14 @@ static size_t source_length;
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 static char worker_path[CORE_PATH_SIZE];
 static bool runtime_failed, audio_backpressure, joypad_connected;
+
+static size_t RETRO_CALLCONV core_audio_output(const int16_t *samples, size_t frames)
+{
+    size_t i;
+    if (audio_batch != NULL) return audio_batch(samples, frames);
+    for (i = 0; i < frames; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
+    return frames;
+}
 
 static void publish_input_descriptors(void)
 {
@@ -105,7 +114,7 @@ static bool start_session(void)
 
 RETRO_API void retro_set_environment(retro_environment_t cb) { environment = cb; }
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
-RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { (void)cb; }
+RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
 RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
 RETRO_API void retro_set_input_poll(retro_input_poll_t cb) { input_poll = cb; }
 RETRO_API void retro_set_input_state(retro_input_state_t cb) { input_state = cb; }
@@ -136,6 +145,7 @@ RETRO_API void retro_deinit(void)
     logger = NULL;
     environment = NULL;
     video_refresh = NULL;
+    audio_sample = NULL;
     audio_batch = NULL;
     input_poll = NULL;
     input_state = NULL;
@@ -234,11 +244,12 @@ RETRO_API void retro_run(void)
         if (input_poll != NULL) input_poll();
         if (video_refresh != NULL)
             video_refresh(bridge.pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge.pixels[0]));
-        if (audio_batch != NULL) (void)audio_batch(silence, CORE_AUDIO_FRAMES);
+        if (audio_batch != NULL || audio_sample != NULL) (void)core_audio_output(silence, CORE_AUDIO_FRAMES);
         return;
     }
     if (session == NULL) return;
-    if (video_refresh == NULL || audio_batch == NULL || input_poll == NULL || input_state == NULL) {
+    if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL) ||
+        input_poll == NULL || input_state == NULL) {
         request_shutdown("frontend callbacks unavailable", 0);
         return;
     }
@@ -256,14 +267,14 @@ RETRO_API void retro_run(void)
         return;
     }
     if (bridge.audio.count != 0) {
-        audio_status = thumbulator_libretro_audio_flush(&bridge.audio, audio_batch);
+        audio_status = thumbulator_libretro_audio_flush(&bridge.audio, core_audio_output);
         if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) return;
         if (audio_status != THUMBULATOR_LIBRETRO_AUDIO_OK) {
             request_shutdown("frontend audio callback failed", 0);
             return;
         }
     }
-    audio_status = thumbulator_libretro_process_bridge_audio(&bridge, audio_batch, CORE_AUDIO_FRAMES);
+    audio_status = thumbulator_libretro_process_bridge_audio(&bridge, core_audio_output, CORE_AUDIO_FRAMES);
     if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) {
         if (!audio_backpressure) report(RETRO_LOG_WARN, "frontend audio is backpressured", 0);
         audio_backpressure = true;
