@@ -56,7 +56,9 @@ endpoint processing, or USB interrupts. USB main control stores mode and
 simulation-timing bits only while the controller is disabled; attempts to
 enable it return an error. The write-only host start-of-frame counter stores
 its 11-bit value; the read-only last-frame register remains zero while the
-controller is disabled. No frame generation is modeled. Other USB registers and endpoint
+controller is disabled. SIE control stores EP0 buffering and interrupt
+configuration; other SIE control functions return an error. No frame
+generation is modeled. Other USB registers and endpoint
 address atomic aliases remain unsupported. USB reset completion is still
 caller-supplied.
 Atomic write aliases are
