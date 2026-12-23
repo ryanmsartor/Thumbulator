@@ -566,6 +566,29 @@ static int test_high_register_compare(void)
     return 0;
 }
 
+static int test_cpu_events(void)
+{
+    new_rom();
+    put16(0x100, 0xbf40); /* SEV */
+    put16(0x102, 0xbf20); /* WFE consumes event */
+    put16(0x104, 0xbf20); /* WFE sleeps */
+    put16(0x106, 0x2107); /* MOVS r1, #7 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_send_event(NULL) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.event_pending);
+    CHECK(rp2040_step(&chip) == RP2040_OK && !chip.cpu.event_pending && !chip.cpu.waiting_for_event);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.waiting_for_event && chip.cpu.registers[15] == 0x106);
+    CHECK(rp2040_step(&chip) == RP2040_WAITING_EVENT && chip.cpu.registers[15] == 0x106);
+    CHECK(rp2040_send_event(&chip) == RP2040_OK);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 7 &&
+          !chip.cpu.event_pending && !chip.cpu.waiting_for_event);
+    CHECK(rp2040_send_event(&chip) == RP2040_OK);
+    CHECK(rp2040_reset(&chip) == RP2040_OK && !chip.cpu.event_pending && !chip.cpu.waiting_for_event);
+    chip.cpu.registers[15] = 0x104;
+    CHECK(rp2040_step(&chip) == RP2040_INPUT_UNAVAILABLE && chip.cpu.registers[15] == 0x104);
+    return 0;
+}
+
 static int test_branches_and_faults(void)
 {
     static const struct {
@@ -3073,9 +3096,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x200002e2));
-            CHECK(chip.fault_instruction == 0xbf40 && chip.fault_address == UINT32_C(0x200002e2));
+            CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002beba));
+            CHECK(chip.fault_instruction == 0x5113 && chip.fault_address == UINT32_C(0x50200048));
         }
     }
 
@@ -3127,6 +3150,7 @@ int main(int argc, char **argv)
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
            test_register_lsl() || test_register_lsr() || test_register_asr() ||
            test_unsigned_extend_halfword() || test_signed_extend() || test_high_register_compare() ||
+           test_cpu_events() ||
            test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||

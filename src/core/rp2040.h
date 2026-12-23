@@ -62,7 +62,8 @@ typedef enum {
     RP2040_UNSUPPORTED_PERIPHERAL,
     RP2040_PERIPHERAL_IN_RESET,
     RP2040_INPUT_UNAVAILABLE,
-    RP2040_UNSUPPORTED_EXCEPTION
+    RP2040_UNSUPPORTED_EXCEPTION,
+    RP2040_WAITING_EVENT
 } rp2040_status;
 
 typedef enum {
@@ -86,6 +87,9 @@ typedef struct {
     bool zero;
     bool carry;
     bool overflow;
+    bool event_pending;
+    bool event_state_known;
+    bool waiting_for_event;
 } rp2040_cpu;
 
 typedef struct {
@@ -251,6 +255,7 @@ rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 /* Supply RUNNING and COUNT (0..511); configuration changes and chip reset invalidate them. */
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
 rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active);
+rp2040_status rp2040_send_event(rp2040 *chip);
 /* Supply a one-hot SELECTED value or zero; control changes and chip reset invalidate it. */
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
 /* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */

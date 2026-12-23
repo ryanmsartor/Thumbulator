@@ -320,6 +320,12 @@ carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
 handle immediate and register-controlled shift counts. `DMB SY` advances as
 a no-op while CPU memory accesses are synchronous and ordered; multicore
 ordering and CPU timing are not modeled.
+`SEV` sets the modeled core's event latch; `WFE` consumes it or enters a wait
+that returns `RP2040_WAITING_EVENT` on subsequent steps until
+`rp2040_send_event` supplies an event. Other event sources, including
+interrupt-driven wakeup and signaling a second core, are not modeled. The
+event latch's reset value is not assumed: `WFE` returns an input error until
+an explicit event establishes it.
 `MRS`, `MSR`, `CPSID i` and `CPSIE i` can read or change PRIMASK, but
 interrupt delivery, privilege levels, and exceptions are not modeled.
 Register `BX` and `BLX` accept only Thumb

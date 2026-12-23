@@ -1198,6 +1198,16 @@ rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active)
     return RP2040_OK;
 }
 
+rp2040_status rp2040_send_event(rp2040 *chip)
+{
+    if (chip == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    chip->cpu.event_pending = true;
+    chip->cpu.event_state_known = true;
+    return RP2040_OK;
+}
+
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected)
 {
     if (chip == NULL || (clock != RP2040_CLOCK_REF && clock != RP2040_CLOCK_SYS) ||

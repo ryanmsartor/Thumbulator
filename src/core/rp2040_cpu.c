@@ -89,6 +89,13 @@ rp2040_status rp2040_step(rp2040 *chip)
     if (!cpu->primask && (cpu->interrupt_pending & cpu->interrupt_enabled) != 0) {
         return rp2040_fault(chip, RP2040_UNSUPPORTED_EXCEPTION, pc);
     }
+    if (cpu->waiting_for_event) {
+        if (!cpu->event_pending) {
+            return RP2040_WAITING_EVENT;
+        }
+        cpu->event_pending = false;
+        cpu->waiting_for_event = false;
+    }
     status = rp2040_read16(chip, pc, &opcode);
     if (status != RP2040_OK) {
         return status;
@@ -493,6 +500,18 @@ rp2040_status rp2040_step(rp2040 *chip)
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
         next_pc = pc + 4 + (uint32_t)offset;
+    } else if (opcode == 0xbf40u) {
+        cpu->event_pending = true;
+        cpu->event_state_known = true;
+    } else if (opcode == 0xbf20u) {
+        if (!cpu->event_state_known) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, pc);
+        }
+        if (cpu->event_pending) {
+            cpu->event_pending = false;
+        } else {
+            cpu->waiting_for_event = true;
+        }
     } else if (opcode == 0xb662u || opcode == 0xb672u) {
         cpu->primask = opcode == 0xb672u;
     } else if (opcode == 0xf3efu) {
