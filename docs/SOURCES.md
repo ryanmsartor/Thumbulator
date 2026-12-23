@@ -35,24 +35,38 @@ be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM and SRAM access, the SIO core ID, clock wake/sleep enable, system NMI
-mask, chip-reset status, reset control, GPIO pad and watchdog scratch
-registers, and a small subset of Thumb instructions.
+mask, chip-reset status, reset control, GPIO/QSPI pad and QSPI control
+registers, a timer counter, watchdog scratch registers, the TBMAN platform
+identity, and a small subset of Thumb instructions.
 The clock and NMI registers store values but do not yet control clock gating or
 interrupts; reset causes are not yet modeled. Atomic write aliases are
-supported for the clock, NMI, reset control, GPIO pad and watchdog scratch
-registers, but not for chip-reset status; reads through those aliases are not
-implemented. Only the GPIO pad bank can be taken out of reset; attempts to
-change other reset bits return an error. Pad reset completion is treated as
-immediate, pad access while reset is asserted returns an error, and pad
-electrical behavior is not yet modeled. Watchdog scratch registers initialize
-to zero and persist across `rp2040_reset`; the watchdog timer and reset causes
-are not modeled.
+supported for the clock, NMI, reset control, GPIO/QSPI pads, QSPI controls,
+timer pause and watchdog scratch registers, but not for chip-reset status or
+timer counter writes; reads through those aliases are not implemented. Only
+the GPIO pad bank, QSPI pads and controls, and timer can be taken out of reset;
+attempts to change other reset bits return an error. Reset completion for these
+partially modeled blocks is treated as immediate; it does not imply full
+peripheral functionality. Access to their modeled registers while reset is
+asserted returns an error. Pad electrical behavior, QSPI signals, and QSPI
+status and interrupts are not modeled.
+
+The timer advances only when its caller supplies microsecond ticks using
+`rp2040_advance_time`; instruction execution and clock sources do not advance
+it automatically. Counter reads, staged writes, and pause are modeled, but
+alarms, interrupts, and debug pause are not. TBMAN reports a hard-wired ASIC
+identity, including while its reset bit is asserted. Watchdog scratch
+registers initialize to zero and persist across `rp2040_reset`; the watchdog
+timer and reset causes are not modeled.
 Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
 [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h),
 [chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h),
 [reset controller](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/resets.h),
 [GPIO pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h),
+[QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
+[QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),
+[timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
+[TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
 headers from the Pico SDK revision pinned by MicroPython. Unimplemented
 accesses and instructions return errors; they are not yet modeled as hardware

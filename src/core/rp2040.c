@@ -8,6 +8,9 @@ enum {
     REG_PC = 15
 };
 
+#define MODELED_RESETS (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_BANK0 | \
+                        RP2040_RESET_PADS_QSPI | RP2040_RESET_TIMER)
+
 static rp2040_status fault(rp2040 *chip, rp2040_status status, uint32_t address)
 {
     chip->fault_address = address;
@@ -29,6 +32,44 @@ static void reset_pads_bank0(rp2040 *chip)
     }
     chip->peripherals.pads_bank0[31] = 0xda;
     chip->peripherals.pads_bank0[32] = 0x5a;
+}
+
+static void reset_io_qspi(rp2040 *chip)
+{
+    unsigned i;
+    for (i = 0; i < 6; ++i) {
+        chip->peripherals.io_qspi_ctrl[i] = 0x1f;
+    }
+}
+
+static void reset_pads_qspi(rp2040 *chip)
+{
+    unsigned i;
+    chip->peripherals.pads_qspi[0] = 0;
+    chip->peripherals.pads_qspi[1] = 0x56;
+    for (i = 2; i <= 5; ++i) {
+        chip->peripherals.pads_qspi[i] = 0x52;
+    }
+    chip->peripherals.pads_qspi[6] = 0x5a;
+}
+
+static void reset_timer(rp2040 *chip)
+{
+    chip->peripherals.timer_time = 0;
+    chip->peripherals.timer_latched_high = 0;
+    chip->peripherals.timer_write_low = 0;
+    chip->peripherals.timer_pause = 0;
+}
+
+static uint32_t peripheral_reset_bit(uint32_t address)
+{
+    switch (address & ~UINT32_C(0x3fff)) {
+    case RP2040_IO_QSPI_BASE: return RP2040_RESET_IO_QSPI;
+    case RP2040_PADS_BANK0_BASE: return RP2040_RESET_PADS_BANK0;
+    case RP2040_PADS_QSPI_BASE: return RP2040_RESET_PADS_QSPI;
+    case RP2040_TIMER_BASE: return RP2040_RESET_TIMER;
+    default: return 0;
+    }
 }
 
 static uint32_t atomic_write_value(uint32_t current, uint32_t value, uint32_t address)
@@ -82,6 +123,15 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_PADS_BANK0_BASE && offset <= 0x80) {
         *mask = offset == 0 ? 1u : 0xffu;
         return &chip->peripherals.pads_bank0[offset / 4];
+    } else if (block == RP2040_IO_QSPI_BASE && offset <= 0x2c && (offset & 7u) == 4) {
+        *mask = UINT32_C(0x3003331f);
+        return &chip->peripherals.io_qspi_ctrl[offset / 8];
+    } else if (block == RP2040_PADS_QSPI_BASE && offset <= 0x18) {
+        *mask = offset == 0 ? 1u : 0xffu;
+        return &chip->peripherals.pads_qspi[offset / 4];
+    } else if (block == RP2040_TIMER_BASE && offset == 0x30) {
+        *mask = 1u;
+        return &chip->peripherals.timer_pause;
     } else if (block == RP2040_WATCHDOG_BASE && offset >= 0x0c && offset <= 0x28) {
         return &chip->peripherals.watchdog_scratch[(offset - 0x0c) / 4];
     }
@@ -104,6 +154,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
     }
+    if (address == RP2040_TBMAN_BASE) {
+        *value = 1; /* Physical RP2040 ASIC, not an FPGA. */
+        return RP2040_OK;
+    }
     if (address == RP2040_VREG_BASE + 8) {
         *value = chip->peripherals.chip_reset_status & UINT32_C(0x01110100);
         return RP2040_OK;
@@ -113,14 +167,30 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return RP2040_OK;
     }
     if (address == RP2040_RESETS_BASE + 8) {
-        *value = ~chip->peripherals.reset_control & RP2040_RESET_PADS_BANK0;
+        *value = ~chip->peripherals.reset_control & MODELED_RESETS;
+        return RP2040_OK;
+    }
+    if (address == RP2040_TIMER_BASE + 0x08 || address == RP2040_TIMER_BASE + 0x0c ||
+        address == RP2040_TIMER_BASE + 0x24 || address == RP2040_TIMER_BASE + 0x28) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
+            return fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (address == RP2040_TIMER_BASE + 0x0c) {
+            chip->peripherals.timer_latched_high = (uint32_t)(chip->peripherals.timer_time >> 32);
+            *value = (uint32_t)chip->peripherals.timer_time;
+        } else if (address == RP2040_TIMER_BASE + 0x08) {
+            *value = chip->peripherals.timer_latched_high;
+        } else if (address == RP2040_TIMER_BASE + 0x24) {
+            *value = (uint32_t)(chip->peripherals.timer_time >> 32);
+        } else {
+            *value = (uint32_t)chip->peripherals.timer_time;
+        }
         return RP2040_OK;
     }
     if ((address & UINT32_C(0x3000)) == 0) {
         reg = peripheral_register(chip, address, &mask);
         if (reg != NULL) {
-            if ((address & ~UINT32_C(0x3fff)) == RP2040_PADS_BANK0_BASE &&
-                (chip->peripherals.reset_control & RP2040_RESET_PADS_BANK0) != 0) {
+            if ((chip->peripherals.reset_control & peripheral_reset_bit(address)) != 0) {
                 return fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
             }
             *value = *reg;
@@ -155,19 +225,38 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         (address & UINT32_C(0xfff)) == 0) {
         uint32_t current = chip->peripherals.reset_control;
         uint32_t next = atomic_write_value(current, value, address) & UINT32_C(0x01ffffff);
-        if (((current ^ next) & ~RP2040_RESET_PADS_BANK0) != 0) {
+        if (((current ^ next) & ~MODELED_RESETS) != 0) {
             return fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
         if ((next & RP2040_RESET_PADS_BANK0) != 0) {
             reset_pads_bank0(chip);
         }
+        if ((next & RP2040_RESET_IO_QSPI) != 0) {
+            reset_io_qspi(chip);
+        }
+        if ((next & RP2040_RESET_PADS_QSPI) != 0) {
+            reset_pads_qspi(chip);
+        }
+        if ((next & RP2040_RESET_TIMER) != 0) {
+            reset_timer(chip);
+        }
         chip->peripherals.reset_control = next;
+        return RP2040_OK;
+    }
+    if (address == RP2040_TIMER_BASE || address == RP2040_TIMER_BASE + 4) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) != 0) {
+            return fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (address == RP2040_TIMER_BASE + 4) {
+            chip->peripherals.timer_write_low = value;
+        } else {
+            chip->peripherals.timer_time = ((uint64_t)value << 32) | chip->peripherals.timer_write_low;
+        }
         return RP2040_OK;
     }
     reg = peripheral_register(chip, address, &mask);
     if (reg != NULL) {
-        if ((address & ~UINT32_C(0x3fff)) == RP2040_PADS_BANK0_BASE &&
-            (chip->peripherals.reset_control & RP2040_RESET_PADS_BANK0) != 0) {
+        if ((chip->peripherals.reset_control & peripheral_reset_bit(address)) != 0) {
             return fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
         *reg = atomic_write_value(*reg, value, address) & mask;
@@ -232,8 +321,23 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.chip_reset_status = 0;
     chip->peripherals.reset_control = UINT32_C(0x01ffffff);
     reset_pads_bank0(chip);
+    reset_io_qspi(chip);
+    reset_pads_qspi(chip);
+    reset_timer(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
+{
+    if (chip == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if ((chip->peripherals.reset_control & RP2040_RESET_TIMER) == 0 &&
+        chip->peripherals.timer_pause == 0) {
+        chip->peripherals.timer_time += microseconds;
+    }
     return RP2040_OK;
 }
 
@@ -470,6 +574,10 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned dest = opcode & 7u;
         cpu->registers[dest] ^= cpu->registers[source];
         set_nz(cpu, cpu->registers[dest]);
+    } else if ((opcode & 0xffc0u) == 0x4200u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        set_nz(cpu, cpu->registers[dest] & cpu->registers[source]);
     } else if ((opcode & 0xffc0u) == 0x4280u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

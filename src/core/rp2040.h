@@ -11,11 +11,18 @@
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
 #define RP2040_CLOCKS_BASE UINT32_C(0x40008000)
 #define RP2040_RESETS_BASE UINT32_C(0x4000c000)
+#define RP2040_IO_QSPI_BASE UINT32_C(0x40018000)
 #define RP2040_PADS_BANK0_BASE UINT32_C(0x4001c000)
+#define RP2040_PADS_QSPI_BASE UINT32_C(0x40020000)
+#define RP2040_TIMER_BASE UINT32_C(0x40054000)
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
+#define RP2040_TBMAN_BASE UINT32_C(0x4006c000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
+#define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
+#define RP2040_RESET_PADS_QSPI UINT32_C(0x00000200)
+#define RP2040_RESET_TIMER UINT32_C(0x00200000)
 
 typedef enum {
     RP2040_OK,
@@ -45,6 +52,12 @@ typedef struct {
     uint32_t chip_reset_status;
     uint32_t reset_control;
     uint32_t pads_bank0[33];
+    uint32_t io_qspi_ctrl[6];
+    uint32_t pads_qspi[7];
+    uint64_t timer_time;
+    uint32_t timer_latched_high;
+    uint32_t timer_write_low;
+    uint32_t timer_pause;
     uint32_t watchdog_scratch[8];
 } rp2040_peripherals;
 
@@ -64,6 +77,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
 /* Reset CPU and modeled peripherals; SRAM and watchdog scratch are preserved. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
+/* Advance the timer by externally supplied microsecond ticks. */
+rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value);
 
