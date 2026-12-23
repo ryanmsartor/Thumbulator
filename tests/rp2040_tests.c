@@ -1515,6 +1515,8 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_DPRAM_BASE, 0) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 1) == RP2040_PERIPHERAL_IN_RESET &&
+          chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x204c);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
@@ -1551,9 +1553,14 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x48, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x48, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x4c, 0x90000000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 0x20000000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x104c, 0x10000000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x304c, 0x20000000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 0x10000) ==
+          RP2040_UNSUPPORTED_PERIPHERAL && chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x204c);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x4c, 0x10000) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x4c, &value) == RP2040_OK &&
-          value == UINT32_C(0x90000000));
+          value == UINT32_C(0x80000000));
     CHECK(rp2040_set_usb_sie_status(NULL, 0) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_set_usb_sie_status(&chip, 2) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x50, &value) == RP2040_INPUT_UNAVAILABLE);
@@ -2907,6 +2914,21 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(chip.cpu.registers[15] == UINT32_C(0x100302a0));
             CHECK(chip.fault_instruction == 0x6423 &&
                   chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x40);
+            CHECK(chip.cpu.registers[3] == 1 && chip.peripherals.usb_main_ctrl == 0);
+            /* Test-only hypothesis: skip USB enable to explore later instructions. */
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1003025a));
+            CHECK(chip.fault_instruction == 0x64da && chip.cpu.registers[2] == 0x10000 &&
+                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x204c);
         }
     }
 

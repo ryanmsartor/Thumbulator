@@ -621,6 +621,17 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
         return usb_dpram_write(chip, address, value, 4);
     }
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x104c ||
+        address == RP2040_USBCTRL_REGS_BASE + 0x204c ||
+        address == RP2040_USBCTRL_REGS_BASE + 0x304c) {
+        rp2040_status status = rp2040_write32(
+            chip, RP2040_USBCTRL_REGS_BASE + 0x4c,
+            atomic_write_value(chip->peripherals.usb_sie_ctrl, value, address));
+        if (status != RP2040_OK) {
+            chip->fault_address = address;
+        }
+        return status;
+    }
     if (address == RP2040_VTOR) {
         chip->cpu.vector_table_offset = value & UINT32_C(0xffffff00);
         return RP2040_OK;
