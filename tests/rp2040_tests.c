@@ -270,6 +270,27 @@ static int test_register_lsl(void)
     return 0;
 }
 
+static int test_unsigned_extend_halfword(void)
+{
+    new_rom();
+    put16(0x100, 0xb293); /* UXTH r3, r2 */
+    put16(0x102, 0xb289); /* UXTH r1, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[2] = UINT32_C(0xdead8001);
+    chip.cpu.negative = true;
+    chip.cpu.zero = true;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0x8001);
+    CHECK(chip.cpu.registers[2] == UINT32_C(0xdead8001));
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    chip.cpu.registers[1] = UINT32_C(0xffff0000);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(chip.cpu.registers[15] == 0x104);
+    return 0;
+}
+
 static int test_branches_and_faults(void)
 {
     static const struct {
@@ -2091,6 +2112,16 @@ static int test_bootrom(const char *path, const char *firmware_path)
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b8));
         CHECK(chip.fault_instruction == 0x68a2 && chip.fault_address == RP2040_CLOCKS_BASE + 0x38);
         CHECK(chip.peripherals.clock_ctrl[RP2040_CLOCK_REF] == 2);
+        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 4) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002db1a));
+        CHECK(chip.fault_instruction == 0x44b6 && chip.fault_address == UINT32_C(0x1002db1a));
         CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
     }
 
@@ -2138,6 +2169,7 @@ int main(int argc, char **argv)
     }
     return test_reset_and_memory() || test_vector_table_offset() || test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_multiply() || test_register_lsl() ||
+           test_unsigned_extend_halfword() ||
            test_branches_and_faults() || test_high_register_moves() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||
