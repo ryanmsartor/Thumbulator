@@ -17,12 +17,41 @@ static rp2040_status fault(rp2040 *chip, rp2040_status status, uint32_t address)
     return status;
 }
 
+static rp2040_status read_qspi_inputs(rp2040 *chip, uint32_t *value)
+{
+    static const unsigned pad_index[6] = {1, 6, 2, 3, 4, 5};
+    uint32_t result = 0;
+    unsigned i;
+    if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+        return fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_SIO_BASE + 8);
+    }
+    for (i = 0; i < 6; ++i) {
+        unsigned override = (chip->peripherals.io_qspi_ctrl[i] >> 16) & 3u;
+        bool level = false;
+        if (override < 2 && (chip->peripherals.pads_qspi[pad_index[i]] & 0x40u) != 0) {
+            if (!chip->qspi_inputs_configured) {
+                return fault(chip, RP2040_INPUT_UNAVAILABLE, RP2040_SIO_BASE + 8);
+            }
+            level = (chip->qspi_input_levels & (1u << i)) != 0;
+        }
+        if (override == 1) {
+            level = !level;
+        } else if (override >= 2) {
+            level = override == 3;
+        }
+        if (level) {
+            result |= 1u << i;
+        }
+    }
+    *value = result;
+    return RP2040_OK;
+}
+
 static uint32_t read_le32(const uint8_t *bytes)
 {
     return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
            ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
 }
-
 static void reset_pads_bank0(rp2040 *chip)
 {
     unsigned i;
@@ -153,6 +182,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if (address == RP2040_SIO_BASE) {
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
+    }
+    if (address == RP2040_SIO_BASE + 8) {
+        return read_qspi_inputs(chip, value);
     }
     if (address == RP2040_TBMAN_BASE) {
         *value = 1; /* Physical RP2040 ASIC, not an FPGA. */
@@ -341,6 +373,16 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
     return RP2040_OK;
 }
 
+rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels)
+{
+    if (chip == NULL || (levels & ~UINT32_C(0x3f)) != 0) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    chip->qspi_input_levels = levels;
+    chip->qspi_inputs_configured = true;
+    return RP2040_OK;
+}
+
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
 {
     if (chip == NULL || bootrom == NULL || size != RP2040_BOOTROM_SIZE) {
@@ -350,6 +392,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     memset(&chip->cpu, 0, sizeof(chip->cpu));
     memset(chip->sram, 0, sizeof(chip->sram));
     memset(chip->peripherals.watchdog_scratch, 0, sizeof(chip->peripherals.watchdog_scratch));
+    chip->qspi_input_levels = 0;
+    chip->qspi_inputs_configured = false;
     chip->fault_address = 0;
     chip->fault_instruction = 0;
     return rp2040_reset(chip);
@@ -485,6 +529,13 @@ rp2040_status rp2040_step(rp2040 *chip)
         if ((registers & (1u << reg)) == 0) {
             cpu->registers[reg] = address;
         }
+    } else if ((opcode & 0xff00u) == 0xb000u) {
+        uint32_t offset = (opcode & 0x7fu) << 2;
+        if ((opcode & 0x80u) != 0) {
+            cpu->registers[REG_SP] -= offset;
+        } else {
+            cpu->registers[REG_SP] += offset;
+        }
     } else if ((opcode & 0xfe00u) == 0xb400u) {
         unsigned registers = opcode & 0xffu;
         unsigned include_lr = (opcode >> 8) & 1u;
@@ -568,6 +619,11 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;
         cpu->registers[dest] &= ~cpu->registers[source];
+        set_nz(cpu, cpu->registers[dest]);
+    } else if ((opcode & 0xffc0u) == 0x4000u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] &= cpu->registers[source];
         set_nz(cpu, cpu->registers[dest]);
     } else if ((opcode & 0xffc0u) == 0x4040u) {
         unsigned source = (opcode >> 3) & 7u;

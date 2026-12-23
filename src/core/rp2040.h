@@ -34,7 +34,8 @@ typedef enum {
     RP2040_UNMAPPED_WRITE,
     RP2040_UNSUPPORTED_INSTRUCTION,
     RP2040_UNSUPPORTED_PERIPHERAL,
-    RP2040_PERIPHERAL_IN_RESET
+    RP2040_PERIPHERAL_IN_RESET,
+    RP2040_INPUT_UNAVAILABLE
 } rp2040_status;
 
 typedef struct {
@@ -66,6 +67,8 @@ typedef struct {
     rp2040_peripherals peripherals;
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
     uint8_t sram[RP2040_SRAM_SIZE];
+    uint32_t qspi_input_levels;
+    bool qspi_inputs_configured;
     /* Most recent fault address and most recently fetched instruction. */
     uint32_t fault_address;
     uint16_t fault_instruction;
@@ -74,11 +77,13 @@ typedef struct {
 /* PC is the next instruction address, not the pipelined PC value.
  * A failed step leaves PC at the instruction that could not execute. */
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
-/* Reset CPU and modeled peripherals; SRAM and watchdog scratch are preserved. */
+/* Reset CPU and modeled peripherals; SRAM, watchdog scratch and external inputs are preserved. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
+/* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
+rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value);
 

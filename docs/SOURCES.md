@@ -34,10 +34,10 @@ images. A user-supplied image does not itself establish that its contents may
 be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
-boot ROM and SRAM access, the SIO core ID, clock wake/sleep enable, system NMI
-mask, chip-reset status, reset control, GPIO/QSPI pad and QSPI control
-registers, a timer counter, watchdog scratch registers, the TBMAN platform
-identity, and a small subset of Thumb instructions.
+boot ROM and SRAM access, the SIO core ID and QSPI inputs, clock wake/sleep
+enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
+QSPI control registers, a timer counter, watchdog scratch registers, the TBMAN
+platform identity, and a small subset of Thumb instructions.
 The clock and NMI registers store values but do not yet control clock gating or
 interrupts; reset causes are not yet modeled. Atomic write aliases are
 supported for the clock, NMI, reset control, GPIO/QSPI pads, QSPI controls,
@@ -47,8 +47,13 @@ the GPIO pad bank, QSPI pads and controls, and timer can be taken out of reset;
 attempts to change other reset bits return an error. Reset completion for these
 partially modeled blocks is treated as immediate; it does not imply full
 peripheral functionality. Access to their modeled registers while reset is
-asserted returns an error. Pad electrical behavior, QSPI signals, and QSPI
-status and interrupts are not modeled.
+asserted returns an error. SIO QSPI input reads use the six physical levels
+provided by `rp2040_set_qspi_inputs`, applying pad input-enable and QSPI input
+overrides. Reads needing levels that have not been supplied return an error.
+Levels persist across `rp2040_reset` but must be supplied again after
+`rp2040_init`. The caller must resolve output feedback, pulls, external wiring,
+and contention; these electrical behaviors, QSPI status and interrupts are not
+modeled.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
@@ -65,6 +70,7 @@ Register definitions and reset values were checked against the
 [GPIO pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h),
 [QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),
+[SIO](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h),
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)

@@ -433,6 +433,89 @@ static int test_tst_register(void)
     return 0;
 }
 
+static int test_qspi_inputs(void)
+{
+    const uint32_t resets = RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI;
+    uint32_t value = 0xabcdef01;
+    unsigned i;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_qspi_inputs(NULL, 0) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x40) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, resets) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(chip.fault_address == RP2040_SIO_BASE + 8 && value == 0xabcdef01);
+    for (i = 1; i <= 6; ++i) {
+        CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 0x3000 + 4 * i, 0x40) == RP2040_OK);
+    }
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x3001f) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x1f) == RP2040_OK);
+    for (i = 1; i <= 6; ++i) {
+        CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 0x2000 + 4 * i, 0x40) == RP2040_OK);
+    }
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x2a) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x2a);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 0x300c, 0x40) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x22);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 0x200c, 0x40) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x1001f) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x28);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 4, 0x3001f) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x29);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_QSPI_BASE + 0x3018, 0x40) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x2b);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x2001f) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x29);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x3f) == RP2040_OK);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x80) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, resets) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_OK && value == 0x3f);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 8, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, resets) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 8, &value) == RP2040_INPUT_UNAVAILABLE);
+    return 0;
+}
+
+static int test_stack_pointer_adjustment(void)
+{
+    new_rom();
+    put16(0x100, 0xb085); /* SUB sp, #20 */
+    put16(0x102, 0xb005); /* ADD sp, #20 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x100;
+    chip.cpu.negative = true;
+    chip.cpu.zero = true;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[13] == RP2040_SRAM_BASE + 0xec);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[13] == RP2040_SRAM_BASE + 0x100);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    return 0;
+}
+
+static int test_bit_and(void)
+{
+    new_rom();
+    put16(0x100, 0x4008); /* ANDS r0, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[0] = 0x80000001;
+    chip.cpu.registers[1] = 0x80000000;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[0] == 0x80000000);
+    CHECK(chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    chip.cpu.registers[15] = 0x100;
+    chip.cpu.registers[1] = 1;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[0] == 0);
+    CHECK(!chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    return 0;
+}
+
 static int test_load_multiple(void)
 {
     new_rom();
@@ -672,8 +755,27 @@ static int test_bootrom(const char *path)
         CHECK(rp2040_step(&chip) == RP2040_OK);
     }
     CHECK(chip.cpu.registers[15] == 0x24da);
-    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_step(&chip) == RP2040_INPUT_UNAVAILABLE);
     CHECK(chip.fault_address == RP2040_SIO_BASE + 8 && chip.fault_instruction == 0x6883);
+    CHECK(rp2040_set_qspi_inputs(&chip, 2) == RP2040_OK);
+    for (i = 0; i < 5; ++i) {
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+    }
+    CHECK(chip.cpu.registers[2] == 1 && chip.cpu.registers[15] == 0x24e4);
+    for (i = 0; i < 159; ++i) {
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+    }
+    CHECK(chip.cpu.registers[15] == 0x23b4);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x23b6);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.fault_address == 0x23b6 && chip.fault_instruction == 0x425b);
+
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0) == RP2040_OK);
+    for (i = 0; i < 883; ++i) {
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+    }
+    CHECK(chip.cpu.registers[2] == 0 && chip.cpu.registers[15] == 0x24e4);
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x1c, 0xb007c0d3) == RP2040_OK);
@@ -716,5 +818,6 @@ int main(int argc, char **argv)
            test_branch_exchange() || test_reset_controller_and_pads() ||
            test_bit_clear() || test_load_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
-           test_qspi_registers_and_timer() || test_tst_register();
+           test_qspi_registers_and_timer() || test_tst_register() ||
+           test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and();
 }
