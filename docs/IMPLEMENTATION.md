@@ -51,7 +51,17 @@ An independent SSD1306 model supports selected configuration commands and
 horizontal, vertical and page-addressed display RAM writes. RAM bytes are
 unknown until written. Rendering, scrolling, analog behavior, and unrecognized
 commands are not modeled; unsupported commands return an error. It is not yet
-connected to the Thumby board or libretro.
+connected to libretro.
+
+The Thumby SPI display adapter connects SPI0 SCK 18 and MOSI 19 to the
+controller, with SIO-driven CS 16, D/C 17 and reset 20. The caller must poll
+after every CPU step to observe reset changes and supply the SPI input level;
+each poll completes at most one queued frame. This is a frame-level
+approximation, not a timing or electrical model. It accepts only 8-bit mode-0
+SPI and the modeled normal GPIO configuration; unknown or unsupported pin
+configurations return an error when a frame is queued. An unsupported display
+command also returns an error without consuming the frame. The I2C display
+variant is not modeled.
 
 The Thumby firmware decoder accepts complete 2 MiB RP2040 UF2 flash images
 with 256-byte payloads, including out-of-order blocks. It rejects duplicates,
@@ -311,8 +321,9 @@ notes that this tick also supplies the timer reference, this model's
 After the exploratory firmware trace reaches its first timer wait, the test
 advances one microsecond per instruction solely to explore later execution;
 this is not an RP2040 timing model. It also supplies synthetic zero SPI input
-while observing the first display initialization commands; no display device
-or SPI input pin is modeled by that test.
+while feeding display initialization commands to the board adapter. It stops
+at command `AD`, whose applicability to the modeled SSD1306 is unresolved;
+the SPI input pin is not modeled by that test.
 The single modeled core's SIO divider supports signed and unsigned operands,
 result save/restore, READY and DIRTY. Each operand write restarts an
 eight-system-clock calculation; callers advance it with

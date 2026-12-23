@@ -1,0 +1,31 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef THUMBULATOR_THUMBY_DISPLAY_H
+#define THUMBULATOR_THUMBY_DISPLAY_H
+
+#include "rp2040.h"
+#include "ssd1306.h"
+
+typedef enum {
+    THUMBY_DISPLAY_OK,
+    THUMBY_DISPLAY_INVALID_ARGUMENT,
+    THUMBY_DISPLAY_INPUT_UNAVAILABLE,
+    THUMBY_DISPLAY_UNSUPPORTED,
+    THUMBY_DISPLAY_SPI_ERROR
+} thumby_display_status;
+
+typedef struct {
+    ssd1306 controller;
+    bool reset_asserted;
+    rp2040_status spi_status;
+    uint16_t rejected_frame;
+} thumby_display;
+
+thumby_display_status thumby_display_init(thumby_display *display);
+/* Call after every CPU step, including while reset changes; complete at most
+ * one queued SPI0 frame with caller-supplied, externally determined input. */
+thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
+                                         uint16_t spi_input);
+
+#endif

@@ -1,0 +1,66 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "display.h"
+
+enum { DISPLAY_CS = 16, DISPLAY_DC = 17, DISPLAY_SCK = 18,
+       DISPLAY_MOSI = 19, DISPLAY_RESET = 20 };
+
+static bool sio_output(const rp2040 *chip, unsigned pin, bool *level)
+{
+    uint32_t mask = UINT32_C(1) << pin;
+    if ((chip->peripherals.reset_control & (RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0)) != 0 ||
+        chip->peripherals.gpio_ctrl[pin] != 5 ||
+        (chip->peripherals.pads_bank0[pin + 1] & 0x80u) != 0 ||
+        (chip->peripherals.gpio_sio_oe & mask) == 0) return false;
+    *level = (chip->peripherals.gpio_sio_out & mask) != 0;
+    return true;
+}
+
+static bool spi_output(const rp2040 *chip, unsigned pin)
+{
+    return chip->peripherals.gpio_ctrl[pin] == 1 &&
+           (chip->peripherals.pads_bank0[pin + 1] & 0x80u) == 0;
+}
+
+thumby_display_status thumby_display_init(thumby_display *display)
+{
+    if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    display->reset_asserted = false;
+    display->spi_status = RP2040_OK;
+    display->rejected_frame = 0;
+    return ssd1306_reset(&display->controller) == SSD1306_OK ?
+           THUMBY_DISPLAY_OK : THUMBY_DISPLAY_INVALID_ARGUMENT;
+}
+
+thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
+                                         uint16_t spi_input)
+{
+    bool reset, cs, dc;
+    bool reset_known;
+    uint16_t frame;
+    if (display == NULL || chip == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    reset_known = sio_output(chip, DISPLAY_RESET, &reset);
+    if (reset_known && !reset) {
+        if (!display->reset_asserted &&
+            ssd1306_reset(&display->controller) != SSD1306_OK) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+        display->reset_asserted = true;
+    } else {
+        display->reset_asserted = false;
+    }
+    if (chip->peripherals.spi[0].tx_count == 0) return THUMBY_DISPLAY_OK;
+    display->spi_status = rp2040_spi_peek(chip, 0, &frame);
+    if (display->spi_status != RP2040_OK) return THUMBY_DISPLAY_SPI_ERROR;
+    if (!reset_known || !sio_output(chip, DISPLAY_CS, &cs) ||
+        !sio_output(chip, DISPLAY_DC, &dc) ||
+        !spi_output(chip, DISPLAY_SCK) || !spi_output(chip, DISPLAY_MOSI))
+        return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
+    if ((chip->peripherals.spi_ctrl0[0] & 0xffu) != 7u)
+        return THUMBY_DISPLAY_UNSUPPORTED;
+    if (reset && !cs && ssd1306_write(&display->controller, dc, (uint8_t)frame) != SSD1306_OK) {
+        display->rejected_frame = frame;
+        return THUMBY_DISPLAY_UNSUPPORTED;
+    }
+    display->spi_status = rp2040_spi_exchange(chip, 0, spi_input);
+    return display->spi_status == RP2040_OK ? THUMBY_DISPLAY_OK : THUMBY_DISPLAY_SPI_ERROR;
+}

@@ -4,6 +4,7 @@
 #include "rp2040_internal.h"
 #include "firmware.h"
 #include "ssd1306.h"
+#include "display.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -2068,6 +2069,60 @@ static int test_spi_prescaler(void)
     return 0;
 }
 
+static int test_thumby_display(void)
+{
+    thumby_display display;
+    uint32_t value;
+    unsigned pin;
+    const uint32_t controls = (1u << 16) | (1u << 17) | (1u << 20);
+    new_rom();
+    CHECK(thumby_display_init(NULL) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_poll(&display, NULL, 0) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0 | RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 4, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x20) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
+    CHECK(chip.peripherals.spi[0].tx_count == 1);
+    for (pin = 16; pin <= 20; ++pin) {
+        CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + pin * 8 + 4,
+                             pin == 18 || pin == 19 ? 1 : 5) == RP2040_OK);
+    }
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x24, controls) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, 1u << 20) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0xa5) == THUMBY_DISPLAY_OK);
+    CHECK(display.controller.arguments_remaining == 1);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 8, &value) == RP2040_OK && value == 0xa5);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(display.controller.addressing_mode == 0);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, 1u << 17) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x55) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(display.controller.ram_valid[0][0] && display.controller.ram[0][0] == 0x55);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, 1u << 16) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaa) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(!display.controller.ram_valid[0][1]);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 1u << 20) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(!display.controller.ram_valid[0][0] && display.reset_asserted);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 1u << 16) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaa) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(!display.controller.ram_valid[0][0] && chip.peripherals.spi[0].tx_count == 0);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, 1u << 20) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, (1u << 16) | (1u << 17)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xad) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(display.rejected_frame == 0xad && chip.peripherals.spi[0].tx_count == 1);
+    return 0;
+}
+
 static int test_spi_exchange(void)
 {
     uint32_t value;
@@ -2878,6 +2933,7 @@ static int test_sio_divider(void)
 
 static int test_bootrom(const char *path, const char *firmware_path)
 {
+    thumby_display display;
     FILE *file = fopen(path, "rb");
     unsigned i;
     uint32_t value;
@@ -3570,9 +3626,11 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(chip.fault_instruction == 0x685b && chip.fault_address == RP2040_SIO_BASE + 0x04);
             /* Test-only input: pin 14 is low; other pin levels are synthetic. */
             CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+            CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
             status = RP2040_OK;
             for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
                 status = rp2040_step(&chip);
+                CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
@@ -3590,6 +3648,8 @@ static int test_bootrom(const char *path, const char *firmware_path)
             for (i = 0; i < 10000000 && status == RP2040_OK &&
                         chip.peripherals.spi[0].tx_count == 0; ++i) {
                 status = rp2040_step(&chip);
+                if (chip.peripherals.spi[0].tx_count == 0)
+                    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
                 if (status == RP2040_OK) status = rp2040_advance_time(&chip, 1);
@@ -3598,25 +3658,32 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 static const uint8_t expected[] = {0x20, 0x00, 0x40, 0xa1, 0xa8};
                 uint16_t output;
                 unsigned frames = 0;
+                thumby_display_status display_status = THUMBY_DISPLAY_OK;
                 CHECK(i < 10000000 && status == RP2040_OK);
                 CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x20);
                 CHECK((chip.peripherals.gpio_sio_oe & UINT32_C(0x00130000)) == UINT32_C(0x00130000));
                 CHECK((chip.peripherals.gpio_sio_out & UINT32_C(0x00130000)) == UINT32_C(0x00100000));
                 /* Test-only response: assume zero, without modeling the receive pin. */
-                for (i = 0; i < 1000000 && status == RP2040_OK && frames < sizeof(expected); ++i) {
+                for (i = 0; i < 1000000 && status == RP2040_OK &&
+                            display_status == THUMBY_DISPLAY_OK; ++i) {
                     if (chip.peripherals.spi[0].tx_count != 0) {
                         CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK);
-                        CHECK(output == expected[frames]);
-                        CHECK((chip.peripherals.gpio_sio_out & UINT32_C(0x00130000)) == UINT32_C(0x00100000));
-                        CHECK(rp2040_spi_exchange(&chip, 0, 0) == RP2040_OK);
+                        if (frames < sizeof(expected)) CHECK(output == expected[frames]);
+                        display_status = thumby_display_poll(&display, &chip, 0);
+                        if (display_status != THUMBY_DISPLAY_OK) break;
                         ++frames;
+                    } else {
+                        CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
                     }
                     status = rp2040_step(&chip);
                     if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                     if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
                     if (status == RP2040_OK) status = rp2040_advance_time(&chip, 1);
                 }
-                CHECK(status == RP2040_OK && frames == sizeof(expected));
+                CHECK(status == RP2040_OK && frames >= sizeof(expected));
+                CHECK(display_status == THUMBY_DISPLAY_UNSUPPORTED && display.rejected_frame == 0xad);
+                CHECK(display.controller.multiplex == 39 && display.controller.segment_remap &&
+                      display.controller.com_remap && display.controller.charge_pump == 0x14);
             }
         }
     }
@@ -3685,7 +3752,8 @@ int main(int argc, char **argv)
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
            test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() ||
-           test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() || test_spi_exchange() ||
+           test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() ||
+           test_thumby_display() || test_spi_exchange() ||
            test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||

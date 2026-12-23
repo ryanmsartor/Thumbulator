@@ -165,6 +165,10 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   the [`deps/thumby-code-editor`](../deps/thumby-code-editor) submodule's
   `CoreThumbyFiles/lib` directory. The submodule includes the whole editor
   repository, not just the library.
+  The original board adapter follows the SPI pin assignments in
+  [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
+  and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
+  no implementation was copied.
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);
   some API files specify GPL-3.0-or-later, while the bundled
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)
