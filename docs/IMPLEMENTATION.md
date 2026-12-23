@@ -1,12 +1,14 @@
 # Implementation plan
 
-The target is the original monochrome Thumby, running its canonical
-TinyCircuits MicroPython firmware and API library in a libretro core. See
-[SOURCES.md](SOURCES.md) for references, licenses, and distribution caveats.
+The target is the original monochrome Thumby and its TinyCircuits MicroPython
+runtime and API library in a libretro core. Firmware-emulation modes aim to run
+the canonical firmware; a planned native backend would run game code in a
+host-built runtime instead. See [SOURCES.md](SOURCES.md) for references,
+licenses, and distribution caveats.
 
-## Accuracy modes
+## Execution backends
 
-Both proposed modes execute the same firmware and share the RP2040 CPU,
+The two firmware-emulation modes execute the same firmware and share the RP2040 CPU,
 memory, and hardware-visible interfaces. Firmware machine code still requires
 emulation or translation on hosts that cannot execute it directly.
 
@@ -16,11 +18,34 @@ emulation or translation on hosts that cannot execute it directly.
   implementing the behavior needed by firmware without promising cycle accuracy.
   Any firmware-specific shortcut must be explicitly identified and gated to a
   recognized build, with unsupported cases reported rather than silently faked.
+- **Native compatibility** is a planned separate backend that would run game
+  scripts in a host-built port of the canonical TinyCircuits MicroPython fork,
+  using high-level implementations or adapters for Thumby APIs. It would not
+  boot or execute the RP2040 firmware image. Host-port availability and fork
+  compatibility must be verified before choosing an implementation.
 
-Neither mode is complete or currently selectable. A future libretro core
-option will select the mode; define restart and save-state compatibility before
+No backend is complete or currently selectable. A future libretro core option
+may select the backend; define restart and save-state compatibility before
 exposing it. Actual performance and compatibility differences must be measured.
 Keep reusable RP2040 components separate from Thumby board wiring and devices.
+
+The native backend may share libretro video, input, audio, storage and
+configuration interfaces, game-level compatibility tests, and board-level
+display or input abstractions where their semantics match. Adapters may be
+needed; filesystem images and controller-level behavior are not automatically
+interchangeable. CPU, peripheral, interrupt and firmware-boot emulation work
+does not directly transfer to host execution.
+
+Native compatibility is not a substitute for firmware accuracy. In particular,
+native/Viper code, inline assembly, direct register access, timing, multicore
+behavior and grayscale support require separate investigation and may be
+unsupported. Verify runtime isolation, execution scheduling, host portability,
+save states and licensing before promising compatibility or distribution.
+The pinned fork's Unix port now builds as an optional development executable
+and runs a smoke test. It is not yet embedded in the core. Next, run a small
+representative script with Thumby API adapters and document unsupported features.
+The development build disables optional Unix-port features and treats upstream
+compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
 
 ## Fast MVP
 

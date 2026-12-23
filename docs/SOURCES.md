@@ -183,7 +183,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   configuration, local changes, toolchain, and dependencies still need
   verification. Its
   [upstream MicroPython project](https://github.com/micropython/micropython)
-  is also a useful reference.
+  is also a useful reference. The optional native development build uses the
+  fork's [`ports/unix`](../deps/micropython/ports/unix) directly; it does not
+  copy its implementation into Thumbulator.
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)

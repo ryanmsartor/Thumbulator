@@ -5,6 +5,28 @@ add_library(thumbulator_core STATIC src/core/rp2040.c src/core/rp2040_cpu.c src/
 target_include_directories(thumbulator_core PUBLIC src/core src/thumby src/devices)
 target_compile_features(thumbulator_core PUBLIC c_std_11)
 
+option(THUMBULATOR_NATIVE_DEV "Build the experimental host MicroPython development runtime" OFF)
+if(THUMBULATOR_NATIVE_DEV)
+    if(NOT UNIX OR CMAKE_CROSSCOMPILING)
+        message(FATAL_ERROR "The experimental MicroPython development runtime requires a native Unix build")
+    endif()
+    find_program(THUMBULATOR_MAKE NAMES gmake make)
+    if(NOT THUMBULATOR_MAKE)
+        message(FATAL_ERROR "GNU Make is required for the MicroPython development runtime")
+    endif()
+    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native")
+    set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
+    add_custom_target(micropython_native ALL
+        COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
+                VARIANT=standard "BUILD=${THUMBULATOR_MP_BUILD}" "PROG=${THUMBULATOR_MP_EXE}"
+                "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
+                MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
+                MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
+                MICROPY_USE_READLINE=0 "CWARN=-Wall -Wextra -Wno-unused-parameter"
+        BYPRODUCTS "${THUMBULATOR_MP_EXE}"
+        VERBATIM)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(rp2040_tests tests/rp2040_tests.c)
@@ -14,4 +36,10 @@ if(BUILD_TESTING)
              COMMAND rp2040_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
+    if(THUMBULATOR_NATIVE_DEV)
+        add_test(NAME native_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c
+                 "print('Thumbulator native MicroPython')")
+        set_tests_properties(native_runtime_smoke PROPERTIES
+                             PASS_REGULAR_EXPRESSION "Thumbulator native MicroPython")
+    endif()
 endif()

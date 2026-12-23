@@ -29,6 +29,18 @@ The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the complete
 and starts the firmware's second-stage bootloader but cannot yet boot firmware,
 run games, or function as a libretro core.
 
+For the experimental native-backend development runtime on a Unix host:
+
+```sh
+cmake -S . -B build/native -DTHUMBULATOR_NATIVE_DEV=ON
+cmake --build build/native
+ctest --test-dir build/native -R native_runtime_smoke --output-on-failure
+```
+
+This builds the pinned MicroPython fork's Unix port, not an embedded backend or
+a game-capable libretro core. The build requires GNU Make and Python 3; optional
+Unix-port dependencies are disabled.
+
 ## License
 
 Thumbulator's original work is licensed under the GNU General Public License,
