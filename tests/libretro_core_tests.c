@@ -21,7 +21,8 @@
 } while (0)
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
-static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, accept_format = true;
+static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
+static bool accept_format = true;
 static unsigned shutdowns, polls, errors, videos, audio_calls, single_samples;
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -40,6 +41,14 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
     if (command == RETRO_ENVIRONMENT_GET_LOG_INTERFACE) {
         ((struct retro_log_callback *)data)->log = log_message;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
+        const struct retro_controller_info *ports = data;
+        controller_info_valid = ports[0].num_types == 1 && ports[0].types != NULL &&
+            ports[0].types[0].id == RETRO_DEVICE_JOYPAD &&
+            strcmp(ports[0].types[0].desc, "Thumby") == 0 &&
+            ports[1].types == NULL && ports[1].num_types == 0;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
@@ -132,6 +141,7 @@ int main(int argc, char **argv)
         CHECK(errors >= 3);
     }
     CHECK(retro_load_game(&game));
+    CHECK(controller_info_valid);
     free(game_source);
     free(game_font);
     retro_get_system_av_info(&av);

@@ -26,6 +26,18 @@ static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 static char worker_path[CORE_PATH_SIZE];
 static bool runtime_failed, audio_backpressure, joypad_connected;
 
+static void publish_controller_info(void)
+{
+    static const struct retro_controller_description types[] = {
+        { "Thumby", RETRO_DEVICE_JOYPAD }
+    };
+    static struct retro_controller_info ports[] = {
+        { types, 1 },
+        { NULL, 0 }
+    };
+    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, ports);
+}
+
 static size_t RETRO_CALLCONV core_audio_output(const int16_t *samples, size_t frames)
 {
     size_t i;
@@ -226,6 +238,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         retro_unload_game();
         return false;
     }
+    publish_controller_info();
     return true;
 }
 
