@@ -789,6 +789,32 @@ static int test_store_register_offset(void)
     return 0;
 }
 
+static int test_load_register_offset(void)
+{
+    new_rom();
+    put16(0x100, 0x5899); /* LDR r1, [r3, r2] */
+    put16(0x102, 0x589b); /* LDR r3, [r3, r2] */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + 4, 0x12345678) == RP2040_OK);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.registers[2] = 4;
+    chip.cpu.negative = true;
+    chip.cpu.carry = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x12345678);
+    CHECK(chip.cpu.registers[3] == RP2040_SRAM_BASE && chip.cpu.registers[2] == 4);
+    CHECK(chip.cpu.negative && chip.cpu.carry && !chip.cpu.zero && !chip.cpu.overflow);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0x12345678);
+    chip.cpu.registers[15] = 0x100;
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.registers[2] = 1;
+    CHECK(rp2040_step(&chip) == RP2040_UNALIGNED_ACCESS);
+    CHECK(chip.cpu.registers[1] == 0x12345678 && chip.cpu.registers[15] == 0x100);
+    chip.cpu.registers[3] = UINT32_MAX - 3;
+    chip.cpu.registers[2] = RP2040_SRAM_BASE + 8;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x12345678);
+    return 0;
+}
+
 static int test_xip_control(void)
 {
     uint32_t value;
@@ -2025,8 +2051,8 @@ static int test_bootrom(const char *path, const char *firmware_path)
             if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
         CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7ee));
-        CHECK(chip.fault_instruction == 0x58d1 && chip.fault_address == UINT32_C(0x1002a7ee));
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b6));
+        CHECK(chip.fault_instruction == 0x40bb && chip.fault_address == UINT32_C(0x1002a7b6));
         CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
     }
 
@@ -2084,7 +2110,7 @@ int main(int argc, char **argv)
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||
-           test_store_register_offset() || test_xip_control() || test_ssi_registers() ||
+           test_store_register_offset() || test_load_register_offset() || test_xip_control() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_unsigned_extend_byte() || test_reverse_bytes() ||

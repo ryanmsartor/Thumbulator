@@ -217,6 +217,8 @@ exceptions. Thumb instruction encodings and behavior were also checked against
 the MIT-licensed [rp2040js implementation](../deps/thumby-code-editor/rp2040js/src/rp2040.ts)
 in the pinned Code Editor submodule. `MULS` retains the low 32 product bits,
 updates N and Z, and preserves C and V; CPU instruction timing is not modeled.
+Register-offset word loads use the same memory and alignment checks as other
+word loads.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses
