@@ -246,7 +246,12 @@ int main(int argc, char **argv)
     CHECK(snprintf(worker, sizeof(worker), "%s/thumbulator_native_worker", directory) < (int)sizeof(worker));
     CHECK(snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", directory) < (int)sizeof(font_path));
     CHECK(snprintf(root_font_path, sizeof(root_font_path), "%s/font5x7.bin", system_dir) < (int)sizeof(root_font_path));
-    CHECK(mkdir(directory, 0700) == 0 && symlink(argv[1], worker) == 0);
+    CHECK(mkdir(directory, 0700) == 0);
+#ifndef THUMBULATOR_EMBEDDED_WORKER
+    CHECK(symlink(argv[1], worker) == 0);
+#else
+    CHECK(access(worker, F_OK) == -1 && errno == ENOENT);
+#endif
     file = fopen(font_path, "wb");
     CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
     retro_set_environment(environment);
@@ -312,15 +317,15 @@ int main(int argc, char **argv)
         }
         file = fopen(font_path, "wb");
         CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
-        CHECK(unlink(worker) == 0);
 #ifdef THUMBULATOR_EMBEDDED_WORKER
         CHECK(retro_load_game(&game));
         retro_unload_game();
 #else
+        CHECK(unlink(worker) == 0);
         CHECK(!retro_load_game(&game));
         CHECK(strstr(last_message, "could not start native worker") != NULL);
-#endif
         CHECK(symlink(argv[1], worker) == 0);
+#endif
         CHECK(errors >= 3);
     }
 #ifdef THUMBULATOR_TEST_WRAP_MALLOC
@@ -528,6 +533,11 @@ int main(int argc, char **argv)
         retro_unload_game();
     }
     retro_deinit();
-    CHECK(unlink(worker) == 0 && unlink(font_path) == 0 && rmdir(directory) == 0 && rmdir(system_dir) == 0);
+#ifndef THUMBULATOR_EMBEDDED_WORKER
+    CHECK(unlink(worker) == 0);
+#else
+    CHECK(access(worker, F_OK) == -1 && errno == ENOENT);
+#endif
+    CHECK(unlink(font_path) == 0 && rmdir(directory) == 0 && rmdir(system_dir) == 0);
     return 0;
 }
