@@ -76,10 +76,14 @@ Register definitions and reset values were checked against the
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
 headers from the Pico SDK revision pinned by MicroPython. Unimplemented
 accesses and instructions return errors; they are not yet modeled as hardware
-exceptions. On a multiword transfer error, completed transfers are retained but
-PC and base/stack pointer writeback do not advance; hardware exception and
-restart behavior is not modeled. Flash, most peripherals, interrupts, the
-second processor, timing, and game execution remain unimplemented.
+exceptions. Thumb instruction encodings and behavior were also checked against
+the MIT-licensed [rp2040js implementation](../deps/thumby-code-editor/rp2040js/src/rp2040.ts)
+in the pinned Code Editor submodule. Halfword accesses currently support ROM
+reads and SRAM reads/writes only, not peripheral accesses. On a multiword
+transfer error, completed transfers are retained but PC and base/stack pointer
+writeback do not advance; hardware exception and restart behavior is not
+modeled. Flash, most peripherals, interrupts, the second processor, timing,
+and game execution remain unimplemented.
 
 ## Libretro
 
