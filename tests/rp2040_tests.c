@@ -3,6 +3,7 @@
 
 #include "rp2040_internal.h"
 #include "firmware.h"
+#include "machine.h"
 #include "ssd1306.h"
 #include "display.h"
 #include "framebuffer.h"
@@ -242,6 +243,31 @@ static void put_le32(uint8_t *bytes, uint32_t value)
     bytes[1] = (uint8_t)(value >> 8);
     bytes[2] = (uint8_t)(value >> 16);
     bytes[3] = (uint8_t)(value >> 24);
+}
+
+static int test_thumby_machine(void)
+{
+    static thumby_machine machine;
+    memset(rom, 0, sizeof(rom));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, 0x101);
+    put16(0x100, 0x2001); /* movs r0, #1 */
+    put16(0x102, 0x3001); /* adds r0, #1 */
+    put16(0x104, 0xde00); /* undefined */
+    CHECK(thumby_machine_init(NULL, rom, sizeof(rom), flash_image, sizeof(flash_image)) ==
+          THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom) - 1, flash_image, sizeof(flash_image)) ==
+          THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) ==
+          THUMBY_MACHINE_OK);
+    CHECK(machine.chip.flash.image == flash_image && machine.chip.cpu.registers[15] == 0x100);
+    CHECK(thumby_machine_step(NULL, 0) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 1);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 2);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_CPU_ERROR);
+    CHECK(machine.cpu_status == RP2040_UNSUPPORTED_INSTRUCTION && machine.chip.cpu.registers[15] == 0x104);
+    return 0;
 }
 
 static int test_firmware_uf2(void)
@@ -3884,7 +3910,7 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
-           test_thumby_display_snapshot() || test_firmware_uf2() ||
+           test_thumby_display_snapshot() || test_thumby_machine() || test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||
