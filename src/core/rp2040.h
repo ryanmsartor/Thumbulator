@@ -1,3 +1,6 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #ifndef THUMBULATOR_RP2040_H
 #define THUMBULATOR_RP2040_H
 
@@ -53,6 +56,9 @@ typedef struct {
     uint32_t enabled;
     uint32_t slave_enable;
     uint32_t baud_rate;
+    uint8_t rx_fifo[16];
+    unsigned rx_head;
+    unsigned rx_count;
 } rp2040_ssi_state;
 
 typedef struct {

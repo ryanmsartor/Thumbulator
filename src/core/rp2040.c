@@ -1,3 +1,6 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "rp2040_internal.h"
 
 #include <string.h>
@@ -11,27 +14,37 @@ rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address)
     return status;
 }
 
-static rp2040_status read_qspi_inputs(rp2040 *chip, uint32_t *value)
+rp2040_status rp2040_qspi_input(rp2040 *chip, unsigned pin, uint32_t address, bool *level)
 {
     static const unsigned pad_index[6] = {1, 6, 2, 3, 4, 5};
+    unsigned override = (chip->peripherals.io_qspi_ctrl[pin] >> 16) & 3u;
+    *level = false;
+    if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    }
+    if (override < 2 && (chip->peripherals.pads_qspi[pad_index[pin]] & 0x40u) != 0) {
+        if (!chip->qspi_inputs_configured) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        }
+        *level = (chip->qspi_input_levels & (1u << pin)) != 0;
+    }
+    if (override == 1) {
+        *level = !*level;
+    } else if (override >= 2) {
+        *level = override == 3;
+    }
+    return RP2040_OK;
+}
+
+static rp2040_status read_qspi_inputs(rp2040 *chip, uint32_t *value)
+{
     uint32_t result = 0;
     unsigned i;
-    if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
-        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_SIO_BASE + 8);
-    }
     for (i = 0; i < 6; ++i) {
-        unsigned override = (chip->peripherals.io_qspi_ctrl[i] >> 16) & 3u;
         bool level = false;
-        if (override < 2 && (chip->peripherals.pads_qspi[pad_index[i]] & 0x40u) != 0) {
-            if (!chip->qspi_inputs_configured) {
-                return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, RP2040_SIO_BASE + 8);
-            }
-            level = (chip->qspi_input_levels & (1u << i)) != 0;
-        }
-        if (override == 1) {
-            level = !level;
-        } else if (override >= 2) {
-            level = override == 3;
+        rp2040_status status = rp2040_qspi_input(chip, i, RP2040_SIO_BASE + 8, &level);
+        if (status != RP2040_OK) {
+            return status;
         }
         if (level) {
             result |= 1u << i;

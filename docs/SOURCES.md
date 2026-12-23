@@ -21,7 +21,7 @@ distinguish a required capability from a required copy of someone else's code.
 | Thumby specifications and API documentation | Optional reference | Accurate device and game-visible behavior is required for compatibility, but this particular documentation is not a dependency. |
 | Thumby hardware design | Optional reference | Useful to model wiring and hardware revisions; no design files need to be distributed. |
 | RP2040 datasheet | Optional reference, subject to terms | Hardware-level emulation requires accurate CPU and peripheral behavior, not necessarily this particular document. Its stated use restriction requires review for emulator work. |
-| Pico SDK | Optional reference | Useful for registers and test programs; neither the SDK nor its code is intrinsically required by the core. |
+| Pico SDK and boot ROM source | Optional references | Useful for registers, boot sequences, and test programs; neither is intrinsically required by the core. |
 | rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
 | Thumby Code Editor and API | **Required** | The original Thumby API library is required for accuracy and is provided by the Code Editor submodule. The rest of the editor is not itself required; check individual component terms before distribution or adaptation. |
 | MicroPython | **Required** | Use the TinyCircuits MicroPython fork rather than substituting a different Python implementation. The selected revision is associated with a Thumby firmware image, but its exact build configuration and dependencies still need verification. |
@@ -36,7 +36,7 @@ be redistributed.
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM and SRAM access, the SIO core ID and QSPI inputs, clock wake/sleep
 enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
-QSPI control registers, idle XIP SSI configuration, a timer counter, watchdog
+QSPI control registers, partial XIP SSI transfers, a timer counter, watchdog
 scratch registers, the TBMAN platform identity, and a small subset of Thumb
 instructions.
 The clock and NMI registers store values but do not yet control clock gating or
@@ -56,11 +56,17 @@ Levels persist across `rp2040_reset` but must be supplied again after
 and contention; these electrical behaviors, QSPI status and interrupts are not
 modeled.
 
-The XIP SSI model supports selected configuration registers, empty FIFO levels
-and idle status. It reports transmit-empty and transmit-not-full immediately,
-without modeling SSI timing, and rejects configuration writes while enabled.
-Data-register transfers, flash commands, interrupts, and memory-mapped flash
-are not implemented; data-register accesses return an error.
+The XIP SSI model supports selected configuration registers and instantaneous
+8-bit, standard-SPI transmit/receive transfers only while QSPI chip select is
+forced high and driven. Each transfer samples the caller-supplied SD1 level
+(including input-enable and input-override behavior) for the entire byte, and
+places the result in a 16-entry receive FIFO. No clock timing or output pin
+waveforms are modeled. The FIFO level and status bits are modeled, and
+disabling SSI clears the FIFO. Empty reads and writes that would overflow the
+FIFO return errors rather than modeling the corresponding hardware conditions.
+Other modes, selected-flash transfers, flash commands, interrupts, and
+memory-mapped flash remain unimplemented and return errors where applicable.
+Configuration writes while enabled also return errors.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
@@ -135,6 +141,11 @@ and game execution remain unimplemented.
   definitions and hardware examples. **License:** primarily
   [BSD-3-Clause](https://github.com/raspberrypi/pico-sdk/blob/master/LICENSE.TXT);
   check individual files and bundled dependencies.
+- [RP2040 boot ROM source](https://github.com/raspberrypi/pico-bootrom/tree/ef22cd8ede5bc007f81d7f2416b48db90f313434)
+  documents the boot-time
+  [flash initialization and SPI transfers](https://github.com/raspberrypi/pico-bootrom/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/bootrom/program_flash_generic.c).
+  **License:** [BSD-3-Clause](https://github.com/raspberrypi/pico-bootrom/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/LICENSE.TXT)
+  for that source file; the repository has separately licensed files.
 - [rp2040js](https://github.com/wokwi/rp2040js) is an existing RP2040 emulator
   useful for understanding implementation approaches and testing.
   **License:** [MIT](https://github.com/wokwi/rp2040js/blob/main/LICENSE).
