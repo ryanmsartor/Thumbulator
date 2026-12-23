@@ -36,7 +36,7 @@ be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register
-(VTOR), the SIO core ID and QSPI inputs, clock wake/sleep enable, partial
+(VTOR), the SIO core ID, divider and QSPI inputs, clock wake/sleep enable, partial
 reference/system clock controls and disabled resuscitation control, system NMI
 mask, chip-reset status, reset control, GPIO/QSPI pad and
 QSPI control registers, partial XOSC configuration, partial XIP cache controls
@@ -165,6 +165,17 @@ invalidates them. Although the SDK's
 [`watchdog_start_tick`](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_watchdog/watchdog.c)
 notes that this tick also supplies the timer reference, this model's
 `rp2040_advance_time` remains a separate caller-supplied input.
+The single modeled core's SIO divider supports signed and unsigned operands,
+result save/restore, READY and DIRTY. Each operand write restarts an
+eight-system-clock calculation; callers advance it with
+`rp2040_advance_divider`, independently of CPU execution. Result reads while
+busy return an error because intermediate values are not modeled. Divide by
+zero results are also not modeled and return an error when read; direct result
+writes can restore them. The firmware test advances the divider by two system
+clocks per instruction as a test schedule, not a CPU timing model. Divider
+behavior and latency were checked against the Pico SDK's
+[SIO register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h)
+and [divider interface](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_divider/include/hardware/divider.h).
 Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
 [XOSC](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/xosc.h),

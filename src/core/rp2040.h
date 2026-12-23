@@ -94,6 +94,18 @@ typedef struct {
 } rp2040_flash_state;
 
 typedef struct {
+    uint32_t dividend;
+    uint32_t divisor;
+    uint32_t quotient;
+    uint32_t remainder;
+    unsigned cycles_remaining;
+    bool signed_mode;
+    bool dirty;
+    bool quotient_valid;
+    bool remainder_valid;
+} rp2040_divider_state;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t clock_ctrl[2];
@@ -123,6 +135,7 @@ typedef struct {
     uint32_t watchdog_tick_status;
     bool watchdog_tick_status_configured;
     rp2040_ssi_state ssi;
+    rp2040_divider_state divider;
 } rp2040_peripherals;
 
 typedef struct {
@@ -153,6 +166,8 @@ rp2040_status rp2040_step(rp2040 *chip);
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
 /* Advance automatic SSI transfers by externally supplied SSI input clock cycles. */
 rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
+/* Advance the SIO divider by externally supplied system clock cycles. */
+rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles);
 /* Supply readiness bits for reset lines without modeled completion; cleared on chip reset.
  * Bits for internally modeled completion are ignored. */
 rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);

@@ -1607,6 +1607,72 @@ static int test_clock_mux_configuration(void)
     return 0;
 }
 
+static int test_sio_divider(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_advance_divider(NULL, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x60, 123456) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x64, 321) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x68, &value) == RP2040_OK && value == 123456);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x6c, &value) == RP2040_OK && value == 321);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_advance_divider(&chip, 7) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_advance_divider(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_OK && value == 192);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK && value == 384);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 1);
+
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x68, (uint32_t)-123456) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x6c, 321) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 7) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_advance_divider(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_OK && value == (uint32_t)-192);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK && value == (uint32_t)-384);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x6c, (uint32_t)-321) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_OK && value == (uint32_t)-192);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK && value == 384);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x64, 2) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK &&
+          value == (uint32_t)-123456 / 2);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x68, UINT32_C(0x80000000)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x6c, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK &&
+          value == UINT32_C(0x80000000));
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_OK && value == 0);
+
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x64, 0) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x74, 42) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_OK && value == 42);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x60, 10) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x70, 7) == RP2040_OK);
+    CHECK(rp2040_advance_divider(&chip, 100) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x70, &value) == RP2040_OK && value == 7);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x78, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x1078, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x78, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x74, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
 static int test_bootrom(const char *path, const char *firmware_path)
 {
     FILE *file = fopen(path, "rb");
@@ -1837,10 +1903,13 @@ static int test_bootrom(const char *path, const char *firmware_path)
         for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
             status = rp2040_step(&chip);
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
-        CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002d8d2));
-        CHECK(chip.fault_instruction == 0x6f93 && chip.fault_address == RP2040_SIO_BASE + 0x78);
+        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b7b2));
+        CHECK(chip.fault_instruction == 0x4341 && chip.fault_address == UINT32_C(0x1002b7b2));
+        CHECK(chip.peripherals.divider.dividend == 12 && chip.peripherals.divider.divisor == 1);
+        CHECK(chip.peripherals.divider.quotient == 12 && chip.peripherals.divider.remainder == 0);
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
@@ -1893,7 +1962,7 @@ int main(int argc, char **argv)
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
            test_watchdog_tick_configuration() || test_clock_resus_control() || test_xosc_configuration() ||
-           test_clock_mux_configuration() ||
+           test_clock_mux_configuration() || test_sio_divider() ||
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||

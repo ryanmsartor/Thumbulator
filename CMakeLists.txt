@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(thumbulator LANGUAGES C)
 
-add_library(thumbulator_core STATIC src/core/rp2040.c src/core/rp2040_cpu.c src/core/rp2040_ssi.c src/core/rp2040_flash.c)
+add_library(thumbulator_core STATIC src/core/rp2040.c src/core/rp2040_cpu.c src/core/rp2040_ssi.c src/core/rp2040_flash.c src/core/rp2040_divider.c)
 target_include_directories(thumbulator_core PUBLIC src/core)
 target_compile_features(thumbulator_core PUBLIC c_std_11)
 

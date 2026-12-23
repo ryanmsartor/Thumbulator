@@ -26,5 +26,8 @@ rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size, const
 void rp2040_ssi_reset(rp2040 *chip);
 rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value);
+void rp2040_divider_reset(rp2040 *chip);
+rp2040_status rp2040_divider_read32(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_divider_write32(rp2040 *chip, uint32_t address, uint32_t value);
 
 #endif

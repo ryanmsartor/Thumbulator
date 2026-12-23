@@ -247,6 +247,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if (address == RP2040_SIO_BASE + 8) {
         return read_qspi_inputs(chip, value);
     }
+    if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
+        return rp2040_divider_read32(chip, address, value);
+    }
     if (address == RP2040_TBMAN_BASE) {
         *value = 1; /* Physical RP2040 ASIC, not an FPGA. */
         return RP2040_OK;
@@ -344,6 +347,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_write32(chip, address, value);
+    }
+    if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
+        return rp2040_divider_write32(chip, address, value);
     }
     if (address == RP2040_XIP_CTRL_BASE + 4) {
         return RP2040_OK;
@@ -558,6 +564,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_pads_qspi(chip);
     reset_timer(chip);
     rp2040_ssi_reset(chip);
+    rp2040_divider_reset(chip);
     rp2040_flash_deselect(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
