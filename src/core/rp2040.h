@@ -175,6 +175,7 @@ typedef struct {
     uint32_t watchdog_tick_status;
     bool watchdog_tick_status_configured;
     uint32_t rtc_clkdiv_m1;
+    uint32_t rtc_setup[2];
     uint32_t rtc_ctrl;
     bool rtc_active;
     bool rtc_active_configured;

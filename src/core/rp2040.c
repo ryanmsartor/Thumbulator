@@ -102,6 +102,8 @@ static void reset_timer(rp2040 *chip)
 static void reset_rtc(rp2040 *chip)
 {
     chip->peripherals.rtc_clkdiv_m1 = 0;
+    chip->peripherals.rtc_setup[0] = 0;
+    chip->peripherals.rtc_setup[1] = 0;
     chip->peripherals.rtc_ctrl = 0;
     chip->peripherals.rtc_active = false;
     chip->peripherals.rtc_active_configured = false;
@@ -313,6 +315,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_RTC_BASE && offset == 0) {
         *mask = 0xffffu;
         return &chip->peripherals.rtc_clkdiv_m1;
+    } else if (block == RP2040_RTC_BASE && (offset == 4 || offset == 8)) {
+        *mask = offset == 4 ? UINT32_C(0x00ffff1f) : UINT32_C(0x071f3f3f);
+        return &chip->peripherals.rtc_setup[(offset - 4) / 4];
     } else if (block == RP2040_WATCHDOG_BASE) {
         if (offset >= 0x0c && offset <= 0x28) {
             return &chip->peripherals.watchdog_scratch[(offset - 0x0c) / 4];

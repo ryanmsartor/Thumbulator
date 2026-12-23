@@ -95,7 +95,8 @@ Access while USB is in reset is conservatively unsupported. USB hardware does
 not yet modify DPRAM.
 Other USB registers and atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
-The RTC divider and force-not-leap-year bit are stored. RTC enable and load
+The RTC divider, calendar setup fields, and force-not-leap-year bit are stored.
+RTC enable and load
 are unsupported; reads of control require caller-supplied active status via
 `rp2040_set_rtc_active`. A control write or reset invalidates that status;
 the caller must update it as conditions change. The clock and calendar are

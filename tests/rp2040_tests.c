@@ -1709,9 +1709,18 @@ static int test_rtc_divider(void)
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE, UINT32_C(0x12345678)) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x2000, 0x8000) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE, &value) == RP2040_OK && value == 0xd678);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 4, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 8, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 4, &value) == RP2040_OK &&
+          value == UINT32_C(0x00ffff1f));
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x3008, 0x01000001) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 8, &value) == RP2040_OK &&
+          value == UINT32_C(0x061f3f3e));
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_RTC) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_RTC) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 8, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_INPUT_UNAVAILABLE);
     return 0;
 }
@@ -3006,9 +3015,10 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0ee));
-            CHECK(chip.fault_instruction == 0x606c && chip.fault_address == RP2040_RTC_BASE + 0x04);
+            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0f4));
+            CHECK(chip.fault_instruction == 0x60eb && chip.cpu.registers[3] == 0x10 &&
+                  chip.fault_address == RP2040_RTC_BASE + 0x0c);
         }
     }
 
