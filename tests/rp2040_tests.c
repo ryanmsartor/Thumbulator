@@ -74,6 +74,7 @@ static int test_thumby_framebuffer(void)
     thumby_framebuffer buffer;
     static const uint8_t bitmap[] = { 0x01, 0x80, 0x01, 0x01 };
     static const uint8_t mask[] = { 0x03, 0x01, 0x00, 0x00 };
+    static const uint8_t font[] = { 0, 0, 0x03, 0x02 };
     uint32_t image[(THUMBY_WIDTH + 1) * THUMBY_HEIGHT];
     int pixel = -1;
     CHECK(!thumby_framebuffer_fill(NULL, 0));
@@ -122,6 +123,17 @@ static int test_thumby_framebuffer(void)
     CHECK(thumby_framebuffer_blit_mask(&buffer, bitmap, sizeof(bitmap), mask, sizeof(mask),
                                        0, 0, 2, 9, false, false));
     CHECK(buffer.pixels[0] == 0xfd && buffer.pixels[1] == 0xfe);
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(!thumby_framebuffer_text(&buffer, font, 3, 2, 2, 1, (const uint8_t *)"!", 1, 0, 0, 1));
+    CHECK(buffer.pixels[0] == 0);
+    CHECK(thumby_framebuffer_text(&buffer, font, sizeof(font), 2, 2, 1,
+                                  (const uint8_t *)"!!", 2, -1, 0, 1));
+    CHECK(buffer.pixels[0] == 2 && buffer.pixels[2] == 3 && buffer.pixels[3] == 2);
+    CHECK(thumby_framebuffer_text(&buffer, font, sizeof(font), 2, 2, 1,
+                                  (const uint8_t *)"!", 1, 2, 0, 0));
+    CHECK(buffer.pixels[2] == 0 && buffer.pixels[3] == 0 && buffer.pixels[0] == 2);
+    CHECK(thumby_framebuffer_text(&buffer, font, sizeof(font), 2, 2, INT_MAX,
+                                  (const uint8_t *)"!!", 2, INT_MAX, INT_MIN, 1));
     return 0;
 }
 

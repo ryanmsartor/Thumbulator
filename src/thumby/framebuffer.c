@@ -154,6 +154,39 @@ bool thumby_framebuffer_blit_mask(thumby_framebuffer *buffer, const uint8_t *bit
     return blit(buffer, bitmap, length, mask, mask_length, true, x, y, width, height, 0, mirror_x, mirror_y);
 }
 
+bool thumby_framebuffer_text(thumby_framebuffer *buffer, const uint8_t *font, size_t font_length,
+                             int width, int height, int spacing, const uint8_t *text, size_t text_length,
+                             int x, int y, int color)
+{
+    int64_t position = x, step = (int64_t)width + spacing;
+    size_t i;
+    if (buffer == NULL || font == NULL || width <= 0 || height <= 0 || height > 8 ||
+        font_length == 0 || font_length % (size_t)width != 0 ||
+        (text == NULL && text_length != 0)) return false;
+    for (i = 0; i < text_length && text[i] != 0; ++i) {
+        int64_t px, py;
+        size_t glyph;
+        if (text[i] >= 32 && (glyph = (size_t)text[i] - 32) < font_length / (size_t)width &&
+            position > -(int64_t)width && position < THUMBY_WIDTH &&
+            (int64_t)y + height > 0 && y < THUMBY_HEIGHT) {
+            int64_t left = position < 0 ? 0 : position;
+            int64_t right = position + width;
+            int64_t top = y < 0 ? 0 : y;
+            int64_t bottom = (int64_t)y + height;
+            if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
+            if (bottom > THUMBY_HEIGHT) bottom = THUMBY_HEIGHT;
+            for (py = top; py < bottom; ++py)
+                for (px = left; px < right; ++px)
+                    if ((font[glyph * (size_t)width + (size_t)(px - position)] >> (py - y)) & 1u)
+                        thumby_framebuffer_set(buffer, (int)px, (int)py, color == 0 ? 0 : 1);
+        }
+        if (step > 0 && position > INT64_MAX - step) position = INT64_MAX;
+        else if (step < 0 && position < INT64_MIN - step) position = INT64_MIN;
+        else position += step;
+    }
+    return true;
+}
+
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity)
 {

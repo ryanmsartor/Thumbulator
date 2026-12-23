@@ -28,6 +28,10 @@ bool thumby_framebuffer_blit(thumby_framebuffer *buffer, const uint8_t *bitmap, 
 bool thumby_framebuffer_blit_mask(thumby_framebuffer *buffer, const uint8_t *bitmap, size_t length,
                                   const uint8_t *mask, size_t mask_length,
                                   int x, int y, int width, int height, bool mirror_x, bool mirror_y);
+/* Font glyphs start at ASCII space and have one vertical byte per column. */
+bool thumby_framebuffer_text(thumby_framebuffer *buffer, const uint8_t *font, size_t font_length,
+                             int width, int height, int spacing, const uint8_t *text, size_t text_length,
+                             int x, int y, int color);
 /* Output is native-endian XRGB8888, with pitch and capacity in uint32_t pixels. */
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity);
