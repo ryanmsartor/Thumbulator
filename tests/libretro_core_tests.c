@@ -142,6 +142,11 @@ int main(int argc, char **argv)
         CHECK(!retro_load_game(&game));
         accept_format = true;
         CHECK(!retro_load_game(&invalid));
+        CHECK(unlink(font_path) == 0);
+        CHECK(!retro_load_game(&game));
+        CHECK(strstr(last_message, "system/thumbulator/font5x7.bin") != NULL);
+        file = fopen(font_path, "wb");
+        CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
         CHECK(unlink(worker) == 0);
         CHECK(!retro_load_game(&game));
         CHECK(strstr(last_message, "could not start native worker") != NULL);

@@ -219,9 +219,13 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     error = thumbulator_libretro_asset_path(system_dir, "thumbulator_native_worker", worker_path, sizeof(worker_path));
     if (error == 0)
         error = thumbulator_libretro_asset_path(system_dir, "font5x7.bin", font_path, sizeof(font_path));
-    if (error == 0) error = thumbulator_libretro_read_font(font_path, font);
     if (error != 0) {
-        report(RETRO_LOG_ERROR, "could not load native assets", error);
+        report(RETRO_LOG_ERROR, "could not construct native asset paths", error);
+        return false;
+    }
+    error = thumbulator_libretro_read_font(font_path, font);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not load system/thumbulator/font5x7.bin", error);
         return false;
     }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
