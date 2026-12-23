@@ -1,0 +1,85 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#define _POSIX_C_SOURCE 200809L
+#include "session.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static int wait_for(thumbulator_native_session *session, thumbulator_session_state expected,
+                    thumbulator_native_status *result)
+{
+    const struct timespec delay = { 0, 1000000 };
+    unsigned i;
+    for (i = 0; i < 3000; ++i) {
+        thumbulator_session_state state;
+        if (thumbulator_session_state_get(session, &state, result) != THUMBULATOR_SESSION_OK) return 1;
+        if (state == expected) return 0;
+        if (state == THUMBULATOR_SESSION_FINISHED) return 1;
+        nanosleep(&delay, NULL);
+    }
+    return 1;
+}
+
+int main(void)
+{
+    char source[] =
+        "import thumby\n"
+        "x = 0\n"
+        "while True:\n"
+        "    if thumby.buttonR.pressed(): x += 1\n"
+        "    thumby.display.fill(0)\n"
+        "    thumby.display.setPixel(x, 0, 1)\n"
+        "    thumby.display.update()\n";
+    thumbulator_native_session *session;
+    thumbulator_native_session *other;
+    thumbulator_native_status result;
+    thumby_framebuffer frame;
+    int color;
+
+    CHECK(thumbulator_session_create("game.py", source, strlen(source), &session) == THUMBULATOR_SESSION_OK);
+    source[0] = '!';
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_WRONG_STATE);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_WRONG_STATE);
+    CHECK(thumbulator_session_resume(session, 1u << 10) == THUMBULATOR_SESSION_INVALID_ARGUMENT);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(thumbulator_session_create("other.py", "x=1", 3, &other) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(other, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(other, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_BUSY);
+    CHECK(thumbulator_session_destroy(other) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_WRONG_STATE);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_OK);
+    CHECK(thumby_framebuffer_get(&frame, 0, 0, &color) && color == 1);
+    CHECK(thumbulator_session_resume(session, THUMBULATOR_BUTTON_RIGHT) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_OK);
+    CHECK(thumby_framebuffer_get(&frame, 1, 0, &color) && color == 1);
+    CHECK(thumby_framebuffer_get(&frame, 0, 0, &color) && color == 0);
+    CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_INTERRUPTED);
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_create("stopped.py", "x=1", 3, &session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_INTERRUPTED);
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+
+    CHECK(thumbulator_session_create("done.py", "x=1", 3, &session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    return 0;
+}

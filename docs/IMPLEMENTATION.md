@@ -46,7 +46,7 @@ can execute one named source buffer in a fresh runtime, reporting exceptions and
 rejecting embedded NUL bytes. It also
 builds the Unix executable as a separate smoke test. This prototype is not a
 libretro backend and accepts only trusted code: the Unix runtime is not a
-sandbox. Execution is synchronous, rejects concurrent or reentrant calls, and
+sandbox. The low-level runner is synchronous, rejects concurrent or reentrant calls, and
 can request a `KeyboardInterrupt` at bytecode jump checks via a host poll
 callback. This is cooperative: scripts may catch the exception, and native
 code, blocking calls, compilation and execution between checks cannot be
@@ -68,9 +68,14 @@ The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
 It uses MicroPython's setjmp-based non-local returns because the pinned
 AArch64 assembly build did not retain the raised exception with GCC 14.2.
-A headless test runs a short game-like loop through the native input and video
-callbacks. Next, connect those interfaces to libretro, design resumable execution
-and investigate running the canonical API library.
+A host-driven experimental session runs the interpreter on a worker thread,
+pauses at display updates, and exposes frame snapshots and button levels through
+nonblocking state polling. Calls on a session must be serialized by the host;
+the single interpreter still rejects concurrent runs. Stop is cooperative, so
+blocked native code or a script that catches interrupts may prevent completion;
+destroy is allowed only after the worker finishes. This is not yet a libretro
+core. Next, connect the session to libretro and investigate running the
+canonical API library.
 
 ## Fast MVP
 
