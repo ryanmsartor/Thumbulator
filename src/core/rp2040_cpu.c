@@ -9,14 +9,19 @@ static void set_nz(rp2040_cpu *cpu, uint32_t value)
     cpu->zero = value == 0;
 }
 
-static uint32_t add_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
+static uint32_t add_carry_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right, unsigned carry)
 {
-    uint64_t sum = (uint64_t)left + right;
+    uint64_t sum = (uint64_t)left + right + carry;
     uint32_t result = (uint32_t)sum;
     set_nz(cpu, result);
     cpu->carry = (sum >> 32) != 0;
     cpu->overflow = ((~(left ^ right) & (left ^ result)) >> 31) != 0;
     return result;
+}
+
+static uint32_t add_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
+{
+    return add_carry_flags(cpu, left, right, 0);
 }
 
 static uint32_t sub_borrow_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right, unsigned borrow)
@@ -373,6 +378,11 @@ rp2040_status rp2040_step(rp2040 *chip)
         }
         cpu->registers[dest] = value;
         set_nz(cpu, value);
+    } else if ((opcode & 0xffc0u) == 0x4140u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] = add_carry_flags(cpu, cpu->registers[dest],
+                                               cpu->registers[source], cpu->carry ? 1u : 0u);
     } else if ((opcode & 0xffc0u) == 0x4180u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

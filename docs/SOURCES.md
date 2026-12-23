@@ -221,7 +221,8 @@ Register-offset word loads use the same memory and alignment checks as other
 word loads. Register-controlled logical shifts use the low eight shift-count
 bits and preserve carry when that count is zero. `UXTH` zero-extends the
 low halfword without modifying flags. High-register `ADD` preserves flags,
-uses the pipelined PC, and aligns writes to SP or PC.
+uses the pipelined PC, and aligns writes to SP or PC. `ADCS` uses the incoming
+carry and updates N, Z, C and V.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses

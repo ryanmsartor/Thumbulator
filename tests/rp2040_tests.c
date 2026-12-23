@@ -196,6 +196,42 @@ static int test_subtract_with_carry(void)
     return 0;
 }
 
+static int test_add_with_carry(void)
+{
+    static const struct {
+        uint32_t left, right, result;
+        bool carry_in, negative, zero, carry, overflow;
+    } cases[] = {
+        {0, 0, 0, false, false, true, false, false},
+        {UINT32_MAX, 0, 0, true, false, true, true, false},
+        {UINT32_MAX, UINT32_MAX, UINT32_MAX, true, true, false, true, false},
+        {0x7fffffff, 0, 0x80000000, true, true, false, false, true},
+        {0x80000000, 0x80000000, 0, false, false, true, true, true},
+        {0x7fffffff, UINT32_MAX, 0x7fffffff, true, false, false, true, false}
+    };
+    size_t i;
+    new_rom();
+    put16(0x100, 0x4169); /* ADCS r1, r5 */
+    put16(0x102, 0x4149); /* ADCS r1, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        chip.cpu.registers[15] = 0x100;
+        chip.cpu.registers[1] = cases[i].left;
+        chip.cpu.registers[5] = cases[i].right;
+        chip.cpu.carry = cases[i].carry_in;
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+        CHECK(chip.cpu.registers[1] == cases[i].result && chip.cpu.registers[5] == cases[i].right);
+        CHECK(chip.cpu.negative == cases[i].negative && chip.cpu.zero == cases[i].zero);
+        CHECK(chip.cpu.carry == cases[i].carry && chip.cpu.overflow == cases[i].overflow);
+        CHECK(chip.cpu.registers[15] == 0x102);
+    }
+    chip.cpu.registers[1] = 0x80000000;
+    chip.cpu.carry = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 1);
+    CHECK(!chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    return 0;
+}
+
 static int test_multiply(void)
 {
     static const struct {
@@ -2186,6 +2222,16 @@ static int test_bootrom(const char *path, const char *firmware_path)
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b8));
         CHECK(chip.fault_instruction == 0x68a2 && chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
         CHECK((chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] & 1u) == 1);
+        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a768));
+        CHECK(chip.fault_instruction == 0x6863 && chip.fault_address == RP2040_CLOCKS_BASE + 0x58);
         CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
     }
 
@@ -2232,7 +2278,7 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_reset_and_memory() || test_vector_table_offset() || test_write_main_stack_pointer() ||
-           test_load_store_and_flags() || test_subtract_with_carry() || test_multiply() ||
+           test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
            test_register_lsl() || test_register_lsr() ||
            test_unsigned_extend_halfword() ||
            test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||
