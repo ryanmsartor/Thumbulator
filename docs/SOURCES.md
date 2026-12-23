@@ -234,6 +234,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   **License:** the [website repository](https://github.com/TinyCircuits/Thumby-Website)
   has a [GPL-3.0 license file](https://github.com/TinyCircuits/Thumby-Website/blob/main/LICENSE);
   check individual assets and notices.
+- The pinned Thumby API's [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
+  identifies the six button GPIO pins and pull-ups; [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py)
+  confirms their active-low behavior. The GPIO mapping is an original implementation.
 - [SSD1306 controller datasheet](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf)
   documents display commands and graphics RAM addressing, used in the original
   controller model; no implementation was copied. **License:** copyright 2008

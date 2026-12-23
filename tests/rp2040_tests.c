@@ -3,6 +3,7 @@
 
 #include "rp2040_internal.h"
 #include "firmware.h"
+#include "thumby_buttons.h"
 #include "machine.h"
 #include "ssd1306.h"
 #include "display.h"
@@ -295,6 +296,23 @@ static int test_thumby_machine(void)
     machine.chip.peripherals.spi[0].tx_count = 1;
     CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_DISPLAY_ERROR && completed == 1);
     CHECK(machine.chip.cpu.registers[15] == 0x102 && machine.display_status == THUMBY_DISPLAY_SPI_ERROR);
+    return 0;
+}
+
+static int test_thumby_button_gpio(void)
+{
+    uint32_t levels = UINT32_MAX;
+    const uint32_t all_pins = (1u << 3) | (1u << 4) | (1u << 5) |
+                              (1u << 6) | (1u << 24) | (1u << 27);
+    CHECK(!thumby_button_gpio_levels(0, 0, NULL));
+    CHECK(!thumby_button_gpio_levels(THUMBULATOR_BUTTON_ALL + 1, 0, &levels) && levels == UINT32_MAX);
+    CHECK(!thumby_button_gpio_levels(0, 1u << 30, &levels) && levels == UINT32_MAX);
+    CHECK(thumby_button_gpio_levels(0, 1u << 15, &levels) && levels == (all_pins | (1u << 15)));
+    CHECK(thumby_button_gpio_levels(THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_LEFT |
+                                    THUMBULATOR_BUTTON_DOWN, 1u << 15, &levels));
+    CHECK(levels == ((all_pins | (1u << 15)) & ~((1u << 27) | (1u << 3) | (1u << 6))));
+    CHECK(thumby_button_gpio_levels(THUMBULATOR_BUTTON_ALL, all_pins | (1u << 15), &levels));
+    CHECK(levels == 1u << 15);
     return 0;
 }
 
@@ -3964,7 +3982,8 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
-           test_thumby_display_snapshot() || test_thumby_machine() || test_firmware_uf2() ||
+           test_thumby_display_snapshot() || test_thumby_machine() || test_thumby_button_gpio() ||
+           test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||

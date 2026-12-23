@@ -398,6 +398,9 @@ the initially missing QSPI input, then supplies explicit test-only QSPI and
 flash-status values. With one SSI clock and two divider clocks per CPU step,
 it reaches the firmware's reset-completion input without skipping instructions.
 Those pin and timing values are test assumptions, not a complete board model.
+The shared button mapping converts frontend button states to the original
+Thumby's active-low GPIO pins while preserving separately supplied levels for
+other pins. It does not yet model the complete board's electrical inputs.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register

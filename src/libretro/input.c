@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "input.h"
-#include "runtime.h"
+#include "thumby_buttons.h"
 
 bool thumbulator_libretro_buttons(retro_input_state_t input_state, uint32_t *buttons)
 {

@@ -5,6 +5,7 @@
 #define THUMBULATOR_NATIVE_RUNTIME_H
 
 #include "framebuffer.h"
+#include "thumby_buttons.h"
 #include <stddef.h>
 
 typedef bool (*thumbulator_native_present_fn)(void *context, const thumby_framebuffer *buffer);
@@ -15,13 +16,6 @@ typedef bool (*thumbulator_native_poll_fn)(void *context);
 /* Start a nonblocking tone; the host must stop it after duration_ms. */
 typedef bool (*thumbulator_native_tone_fn)(void *context, uint32_t frequency_hz, uint32_t duration_ms);
 typedef bool (*thumbulator_native_stop_tone_fn)(void *context);
-
-enum {
-    THUMBULATOR_BUTTON_A = 1u << 0, THUMBULATOR_BUTTON_B = 1u << 1,
-    THUMBULATOR_BUTTON_UP = 1u << 2, THUMBULATOR_BUTTON_DOWN = 1u << 3,
-    THUMBULATOR_BUTTON_LEFT = 1u << 4, THUMBULATOR_BUTTON_RIGHT = 1u << 5,
-    THUMBULATOR_BUTTON_ALL = (1u << 6) - 1
-};
 
 typedef struct {
     const char *path;
