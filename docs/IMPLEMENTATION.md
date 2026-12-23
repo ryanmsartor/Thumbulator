@@ -111,7 +111,9 @@ blocked native code or a script that catches interrupts may prevent completion;
 destroy is allowed only after the worker finishes. This is not yet a libretro
 core. Safe frontend shutdown remains unresolved.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
-buttons to session button levels; frontend integration is still pending.
+buttons to session button levels. An experimental nonblocking bridge polls
+input, resumes the session and presents its most recent frame as XRGB8888.
+It is not a libretro core and does not resolve session shutdown.
 An optional `THUMBULATOR_1NVADER_SOURCE` CMake path enables a test of the
 local, user-supplied 1nvader game's initialization and sprite data; it does not
 run the game's main loop. Supplying `THUMBULATOR_FONT_FILE` as well enables a

@@ -41,7 +41,7 @@ if(THUMBULATOR_NATIVE_DEV)
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
     add_library(thumbulator_native STATIC src/native/runtime.c src/native/display.c src/native/buttons.c src/native/audio.c src/native/sprite.c src/native/font_assets.c
-                src/native/session.c src/native/mixer.c src/libretro/input.c)
+                src/native/session.c src/native/mixer.c src/libretro/input.c src/libretro/bridge.c)
     add_dependencies(thumbulator_native micropython_native)
     target_include_directories(thumbulator_native PUBLIC src/native src/thumby src/libretro PRIVATE
         deps/micropython deps/micropython/ports/unix
@@ -82,6 +82,10 @@ if(BUILD_TESTING)
         add_executable(libretro_input_tests tests/libretro_input_tests.c)
         target_link_libraries(libretro_input_tests PRIVATE thumbulator_native)
         add_test(NAME libretro_input COMMAND libretro_input_tests)
+        add_executable(libretro_bridge_tests tests/libretro_bridge_tests.c)
+        target_link_libraries(libretro_bridge_tests PRIVATE thumbulator_native)
+        add_test(NAME libretro_bridge COMMAND libretro_bridge_tests)
+        set_tests_properties(libretro_bridge PROPERTIES TIMEOUT 10)
         add_executable(native_game_tests tests/native_game_tests.c)
         target_link_libraries(native_game_tests PRIVATE thumbulator_native)
         set(THUMBULATOR_1NVADER_SOURCE "" CACHE FILEPATH "Optional local 1nvader game source for compatibility testing")
