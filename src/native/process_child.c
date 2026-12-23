@@ -76,6 +76,19 @@ int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done)
     return 0;
 }
 
+int thumbulator_process_child_wait(thumbulator_process_child *child)
+{
+    pid_t result;
+    if (child == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
+    if (child->reaped) return 0;
+    do {
+        result = waitpid(child->pid, &child->wait_status, 0);
+    } while (result < 0 && errno == EINTR);
+    if (result < 0) return errno;
+    child->reaped = true;
+    return 0;
+}
+
 int thumbulator_process_child_terminate(thumbulator_process_child *child)
 {
     bool done;

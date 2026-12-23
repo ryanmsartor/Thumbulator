@@ -137,6 +137,15 @@ int thumbulator_process_session_reap(thumbulator_process_session *session, bool 
     return error;
 }
 
+int thumbulator_process_session_wait(thumbulator_process_session *session, int *wait_status)
+{
+    int error;
+    if (session == NULL || wait_status == NULL) return EINVAL;
+    error = thumbulator_process_child_wait(&session->child);
+    if (error == 0) *wait_status = session->child.wait_status;
+    return error;
+}
+
 int thumbulator_process_session_close(thumbulator_process_session *session)
 {
     int error;

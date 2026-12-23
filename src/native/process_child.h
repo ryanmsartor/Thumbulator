@@ -20,6 +20,8 @@ typedef struct {
 int thumbulator_process_child_spawn(thumbulator_process_child *child, const char *path, char *const argv[]);
 /* Poll is nonblocking; done indicates the child has been reaped. */
 int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done);
+/* Blocking wait for use only where the host accepts an unbounded wait. */
+int thumbulator_process_child_wait(thumbulator_process_child *child);
 /* Requests SIGKILL for this owned child. Poll until reaped before closing. */
 int thumbulator_process_child_terminate(thumbulator_process_child *child);
 int thumbulator_process_child_close(thumbulator_process_child *child);
