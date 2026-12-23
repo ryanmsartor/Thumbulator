@@ -420,6 +420,9 @@ rp2040_status rp2040_reset(rp2040 *chip)
     if (chip == NULL) {
         return RP2040_INVALID_ARGUMENT;
     }
+    if (chip->peripherals.ssi.quad_active) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
     status = rp2040_read32(chip, 0, &sp);
     if (status != RP2040_OK) {
         return status;
@@ -491,7 +494,9 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->qspi_inputs_configured = false;
     chip->flash.image = NULL;
     chip->flash.status2_configured = false;
+    chip->flash.quad_continuous = false;
     chip->fault_address = 0;
     chip->fault_instruction = 0;
+    rp2040_ssi_reset(chip);
     return rp2040_reset(chip);
 }

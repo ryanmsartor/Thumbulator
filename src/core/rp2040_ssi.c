@@ -6,6 +6,8 @@
 #include <string.h>
 
 #define SSI_FIFO_DEPTH 16u
+#define SSI_QUAD_READ_CTRLR0 UINT32_C(0x005f0300)
+#define SSI_QUAD_READ_SPI_CTRLR0 UINT32_C(0x00002221)
 
 static rp2040_status transfer(rp2040 *chip, uint32_t address, uint32_t value, bool automatic)
 {
@@ -116,6 +118,55 @@ static rp2040_status queue_automatic(rp2040 *chip, uint32_t address, uint32_t va
     return RP2040_OK;
 }
 
+static rp2040_status queue_quad_read(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    rp2040_ssi_state *ssi = &chip->peripherals.ssi;
+    unsigned i;
+    if (ssi->enabled == 0 || ssi->slave_enable == 0 || ssi->tx_active ||
+        ssi->ctrlr1 != 0 || ssi->spi_ctrlr0 != SSI_QUAD_READ_SPI_CTRLR0 ||
+        ssi->baud_rate < 2 || (ssi->baud_rate & 1u) != 0 ||
+        (chip->peripherals.io_qspi_ctrl[1] & 0x331fu) != 0 ||
+        (chip->peripherals.pads_qspi[6] & 0x80u) != 0 || chip->flash.image == NULL ||
+        chip->flash.quad_continuous) {
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+    }
+    if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    }
+    if (ssi->tx_count == 0) {
+        if (value != 0xebu) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
+        ssi->tx_fifo[ssi->tx_head] = value;
+        ssi->tx_count = 1;
+        return RP2040_OK;
+    }
+    if (!chip->flash.status2_configured) {
+        return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+    }
+    if (ssi->tx_count != 1 || ssi->rx_count == SSI_FIFO_DEPTH ||
+        (chip->flash.status2 & 2u) == 0 || (value & 0x30u) != 0x20u ||
+        (value >> 8) > RP2040_FLASH_SIZE - 4u ||
+        (chip->peripherals.io_qspi_ctrl[0] & 0x331fu) != 0 ||
+        (chip->peripherals.pads_qspi[1] & 0x80u) != 0) {
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+    }
+    for (i = 0; i < 4; ++i) {
+        if ((chip->peripherals.io_qspi_ctrl[i + 2] & 0x3331fu) != 0 ||
+            (chip->peripherals.pads_qspi[i + 2] & 0xc0u) != 0x40u) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
+    }
+    rp2040_flash_deselect(chip);
+    ssi->tx_head = (ssi->tx_head + 1) % SSI_FIFO_DEPTH;
+    ssi->tx_count = 0;
+    ssi->tx_shift = value;
+    ssi->tx_clocks_remaining = ssi->baud_rate * 28u;
+    ssi->tx_active = true;
+    ssi->quad_active = true;
+    return RP2040_OK;
+}
+
 rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles)
 {
     rp2040_ssi_state *ssi;
@@ -129,13 +180,25 @@ rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles)
             ssi->tx_clocks_remaining -= (uint32_t)cycles;
             break;
         }
-        status = transfer(chip, RP2040_XIP_SSI_BASE + 0x60, ssi->tx_shift, true);
+        if (ssi->quad_active) {
+            uint32_t input;
+            status = rp2040_flash_quad_read(chip, ssi->tx_shift, &input);
+            if (status == RP2040_OK) {
+                ssi->rx_fifo[(ssi->rx_head + ssi->rx_count) % SSI_FIFO_DEPTH] = input;
+                ++ssi->rx_count;
+            } else {
+                status = rp2040_fault(chip, status, RP2040_XIP_SSI_BASE + 0x60);
+            }
+        } else {
+            status = transfer(chip, RP2040_XIP_SSI_BASE + 0x60, ssi->tx_shift, true);
+        }
         if (status != RP2040_OK) {
             return status;
         }
         cycles -= ssi->tx_clocks_remaining;
         if (ssi->tx_count == 0) {
             ssi->tx_active = false;
+            ssi->quad_active = false;
             ssi->tx_clocks_remaining = 0;
             rp2040_flash_deselect(chip);
         } else {
@@ -201,6 +264,8 @@ rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         ssi->enabled = value & 1u;
         if (ssi->enabled == 0) {
+            ssi->tx_head = 0;
+            ssi->tx_count = 0;
             ssi->rx_head = 0;
             ssi->rx_count = 0;
         }
@@ -216,6 +281,9 @@ rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value)
     case 0xf4: reg = &ssi->spi_ctrlr0; mask = 0xff07fb3f; break;
     case 0x60:
         if ((chip->peripherals.io_qspi_ctrl[1] & 0x31fu) == 0) {
+            if (ssi->ctrlr0 == SSI_QUAD_READ_CTRLR0) {
+                return queue_quad_read(chip, address, value);
+            }
             return queue_automatic(chip, address, value);
         }
         return transfer(chip, address, value, false);

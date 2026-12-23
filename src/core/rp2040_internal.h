@@ -21,6 +21,7 @@ rp2040_status rp2040_qspi_input(rp2040 *chip, unsigned pin, uint32_t address, bo
 void rp2040_flash_deselect(rp2040 *chip);
 void rp2040_flash_qspi_changed(rp2040 *chip);
 rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input, bool *driven);
+rp2040_status rp2040_flash_quad_read(rp2040 *chip, uint32_t address_mode, uint32_t *value);
 void rp2040_ssi_reset(rp2040 *chip);
 rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value);

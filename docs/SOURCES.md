@@ -65,14 +65,18 @@ and XIP flash memory accesses are not modeled; unimplemented registers and
 accesses return errors.
 
 The XIP SSI model supports 8-bit, mode-0 standard-SPI transmit/receive
-transfers. Forced chip-select transfers remain instantaneous. Automatic
+transfers and the second-stage bootloader's specific `ebh` quad-read
+configuration. Forced chip-select transfers remain instantaneous. Automatic
 chip-select transfers use a 16-entry TX FIFO and one active frame; the caller
 must advance them using `rp2040_advance_ssi`, in SSI input-clock cycles.
-Each frame takes eight times the baud divider, and chip select stays asserted
-while frames remain queued. This is a byte-level approximation: CPU execution
-does not advance SSI, and clock edges and receive sample-delay timing are not
-modeled. The firmware test supplies one SSI clock per instruction as a test
-schedule, not as a claim about actual CPU timing.
+Each standard-SPI frame takes eight times the baud divider, and chip select
+stays asserted while frames remain queued. The supported quad transaction
+waits for its command and address/mode words, then takes 28 times the divider
+and returns one 32-bit word, with the first flash byte in its most significant
+byte. These are transaction-level approximations: CPU execution does not
+advance SSI, and clock edges and receive sample-delay timing are not modeled.
+The firmware test supplies one SSI clock per instruction as a test schedule,
+not as a claim about actual CPU timing.
 
 The caller can attach a read-only 2 MiB flash image with
 `rp2040_attach_flash`; its buffer must remain valid while attached. The flash
@@ -84,8 +88,13 @@ IQ/JQ variant, the QE bit is set, but the fitted component and its actual
 status must be verified. The attachment and supplied status survive
 `rp2040_reset`; `rp2040_init` and replacing the image discard the supplied
 status. `ffh` starts an ignored transaction until chip select rises, as
-needed by the boot ROM's exit sequence when already in SPI mode. Recovery
-from QPI or continuous-read modes is not modeled. Other commands and reads
+needed by the boot ROM's exit sequence when already in SPI mode. The modeled
+quad read requires QE and enters continuous-read mode when complete. That
+mode survives chip-select deassertion and RP2040 reset; attaching an image
+starts a new flash instance in ordinary SPI mode. Further transactions and
+recovery from continuous-read or QPI modes are not modeled and return errors.
+Reset during an active quad transaction is unsupported because its
+intermediate flash state is not modeled. Other commands and reads
 beyond the image return errors. Deasserting chip select or resetting the
 RP2040 ends the current transaction.
 
@@ -94,9 +103,11 @@ selected, the model uses the supplied SD0 level if that output is disabled
 and requires SD3 high; it drives SD1 during read data, and otherwise samples
 the supplied SD1 level. Input-enable and input overrides apply to SSI receive.
 The caller must avoid external contention; output pin waveforms are not
-modeled. Received bytes enter a 16-entry FIFO; disabling an idle SSI clears
-it. Empty reads and FIFO overflows return errors rather than modeling the
-corresponding hardware conditions. A failed clock advance retains completed
+modeled. The quad transaction requires the QSPI pins to be connected normally,
+with data inputs enabled and outputs not disabled. Received frames enter a
+16-entry FIFO; disabling an idle SSI clears both FIFOs. Empty reads and FIFO
+overflows return errors rather than modeling the corresponding hardware
+conditions. A failed clock advance retains completed
 frames and the failing frame, but does not apply the remaining requested
 cycles. Changing QSPI controls, pads, or external input levels, disabling
 SSI, and changing slave selection during an active automatic transfer return

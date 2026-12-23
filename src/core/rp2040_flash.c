@@ -21,6 +21,7 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     }
     chip->flash.image = image;
     chip->flash.status2_configured = false;
+    chip->flash.quad_continuous = false;
     rp2040_flash_deselect(chip);
     return RP2040_OK;
 }
@@ -30,7 +31,8 @@ rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value)
     if (chip == NULL || chip->flash.image == NULL) {
         return RP2040_INVALID_ARGUMENT;
     }
-    if ((chip->peripherals.ssi.tx_active && chip->flash.status2_configured) ||
+    if (chip->flash.quad_continuous ||
+        (chip->peripherals.ssi.tx_active && chip->flash.status2_configured) ||
         chip->flash.phase != FLASH_COMMAND) {
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
@@ -61,7 +63,7 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input
 {
     rp2040_flash_state *flash = &chip->flash;
     *driven = false;
-    if (flash->image == NULL) {
+    if (flash->image == NULL || flash->quad_continuous) {
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
     switch (flash->phase) {
@@ -106,5 +108,27 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input
     default:
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_flash_quad_read(rp2040 *chip, uint32_t address_mode, uint32_t *value)
+{
+    rp2040_flash_state *flash = &chip->flash;
+    uint32_t address = address_mode >> 8;
+    if (flash->image == NULL || flash->quad_continuous) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    if (!flash->status2_configured) {
+        return RP2040_INPUT_UNAVAILABLE;
+    }
+    if ((flash->status2 & 2u) == 0 || (address_mode & 0x30u) != 0x20u ||
+        address > RP2040_FLASH_SIZE - 4u) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    *value = ((uint32_t)flash->image[address] << 24) |
+             ((uint32_t)flash->image[address + 1] << 16) |
+             ((uint32_t)flash->image[address + 2] << 8) |
+             flash->image[address + 3];
+    flash->quad_continuous = true;
     return RP2040_OK;
 }

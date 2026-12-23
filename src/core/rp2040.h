@@ -60,13 +60,14 @@ typedef struct {
     uint32_t baud_rate;
     uint32_t rx_sample_delay;
     uint32_t spi_ctrlr0;
-    uint8_t tx_fifo[16];
+    uint32_t tx_fifo[16];
     unsigned tx_head;
     unsigned tx_count;
-    uint8_t tx_shift;
+    uint32_t tx_shift;
     uint32_t tx_clocks_remaining;
     bool tx_active;
-    uint8_t rx_fifo[16];
+    bool quad_active;
+    uint32_t rx_fifo[16];
     unsigned rx_head;
     unsigned rx_count;
 } rp2040_ssi_state;
@@ -78,6 +79,7 @@ typedef struct {
     unsigned address_bytes;
     uint8_t status2;
     bool status2_configured;
+    bool quad_continuous;
 } rp2040_flash_state;
 
 typedef struct {
@@ -118,7 +120,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
 /* Supply the attached flash's status register 2, which is not stored in the image. */
 rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
-/* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved. */
+/* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved.
+ * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */
