@@ -7,6 +7,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -15,7 +16,27 @@ static int protocol_fd;
 
 typedef struct {
     uint32_t buttons;
+    unsigned poll_count;
 } worker_context;
+
+static bool parent_connected(void *context)
+{
+    worker_context *worker = context;
+    struct pollfd fd = { protocol_fd, 0, 0 };
+    int result;
+    if (++worker->poll_count < 256) return true;
+    worker->poll_count = 0;
+    result = poll(&fd, 1, 0);
+    if (result < 0 && errno != EINTR) {
+        perror("thumbulator worker: poll protocol socket");
+        _exit(1);
+    }
+    if (result > 0 && (fd.revents & (POLLHUP | POLLERR | POLLNVAL)) != 0) {
+        fputs("thumbulator worker: frontend disconnected\n", stderr);
+        _exit(1);
+    }
+    return true;
+}
 
 static bool read_exact(void *data, size_t length)
 {
@@ -135,7 +156,7 @@ int main(void)
         return 1;
     }
     config = (thumbulator_native_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
-                                         .context = &context, .default_font = start.font,
+                                         .context = &context, .poll = parent_connected, .default_font = start.font,
                                          .default_font_length = start.font_length, .play_tone = play_tone,
                                          .stop_tone = stop_tone };
     result = thumbulator_native_run_source(&config, start.name, start.source, start.source_length);

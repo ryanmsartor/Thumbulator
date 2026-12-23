@@ -127,6 +127,9 @@ frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.
 The worker separates its protocol socket from the script's standard input,
 which reads EOF; interactive console input is not supported.
+While executing Python bytecode, the worker periodically checks for a
+disconnected frontend and exits even if the script catches interrupts. This
+does not cover compilation, blocking native calls, or time between checks.
 An experimental process bridge connects it to libretro-style video, input, and
 audio callbacks. Its frontend-side library links independently of MicroPython;
 the interpreter remains in the worker executable. Named font mappings are not

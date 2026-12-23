@@ -10,6 +10,8 @@
 #include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -83,5 +85,35 @@ int main(int argc, char **argv)
         if (!done) nanosleep(&delay, NULL);
     }
     CHECK(done && thumbulator_process_child_close(&child) == 0);
+    {
+        static const char busy[] =
+            "import thumby\n"
+            "thumby.audio.play(440, 5)\n"
+            "while True:\n"
+            "    try:\n"
+            "        while True: pass\n"
+            "    except KeyboardInterrupt: pass\n";
+        thumbulator_process_start busy_start = { "busy.py", busy, sizeof(busy) - 1, NULL, 0 };
+        CHECK(thumbulator_process_start_size(&busy_start, &size) && size <= sizeof(payload));
+        CHECK(thumbulator_process_start_write(&busy_start, payload, size));
+        CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+        CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_START, (uint32_t)size));
+        CHECK(transfer(child.socket_fd, header, sizeof(header), true));
+        CHECK(transfer(child.socket_fd, payload, size, true));
+        CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_RESUME, 4));
+        CHECK(transfer(child.socket_fd, header, sizeof(header), true));
+        CHECK(transfer(child.socket_fd, button, sizeof(button), true));
+        CHECK(transfer(child.socket_fd, header, sizeof(header), false));
+        CHECK(thumbulator_process_header_read(header, &type, &length) && type == THUMBULATOR_PROCESS_TONE);
+        CHECK(transfer(child.socket_fd, payload, length, false));
+        CHECK(shutdown(child.socket_fd, SHUT_RDWR) == 0);
+        done = false;
+        for (i = 0; i < 3000 && !done; ++i) {
+            CHECK(thumbulator_process_child_poll(&child, &done) == 0);
+            if (!done) nanosleep(&delay, NULL);
+        }
+        CHECK(done && WIFEXITED(child.wait_status) && WEXITSTATUS(child.wait_status) != 0);
+        CHECK(thumbulator_process_child_close(&child) == 0);
+    }
     return 0;
 }
