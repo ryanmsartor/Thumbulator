@@ -172,6 +172,8 @@ int main(void)
           "except ValueError:\n"
           "    pass\n"
           "assert d.getPixel(20, 5) and d.getPixel(21, 6)\n"
+          "d.blitWithMask(bytearray([1]), 30, 0, 1, 2, 1, 0, 0, bytearray([3]))\n"
+          "assert d.getPixel(30, 0) and not d.getPixel(30, 1)\n"
           "assert d.getPixel(71, 39) == 1 and d.getPixel(-1, 0) == 0\n"
           "d.update()\n"
     ) == THUMBULATOR_NATIVE_OK);
