@@ -1,0 +1,16 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef THUMBULATOR_LIBRETRO_ASSETS_H
+#define THUMBULATOR_LIBRETRO_ASSETS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+enum { THUMBULATOR_DEFAULT_FONT_SIZE = 480 };
+
+/* Returns errno or zero. Paths reside under the frontend's system directory. */
+int thumbulator_libretro_asset_path(const char *system_dir, const char *name, char *path, size_t capacity);
+int thumbulator_libretro_read_font(const char *path, uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE]);
+
+#endif
