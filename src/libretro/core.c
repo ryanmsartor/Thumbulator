@@ -71,6 +71,12 @@ static void report(enum retro_log_level level, const char *message, int error)
     const char *detail = error != 0 ? strerror(error) : "";
     if (logger != NULL) logger(level, "Thumbulator: %s%s%s\n", message, error != 0 ? ": " : "", detail);
     else fprintf(stderr, "Thumbulator: %s%s%s\n", message, error != 0 ? ": " : "", detail);
+    if (level == RETRO_LOG_ERROR && environment != NULL) {
+        char text[512];
+        struct retro_message notice = { text, CORE_FPS * 5 };
+        snprintf(text, sizeof(text), "Thumbulator: %s%s%s", message, error != 0 ? ": " : "", detail);
+        environment(RETRO_ENVIRONMENT_SET_MESSAGE, &notice);
+    }
 }
 
 static void request_shutdown(const char *message, int error)

@@ -24,6 +24,7 @@ static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
 static bool accept_format = true;
 static unsigned shutdowns, polls, errors, videos, audio_calls, single_samples;
+static char last_message[512];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -49,6 +50,12 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             ports[0].types[0].id == RETRO_DEVICE_JOYPAD &&
             strcmp(ports[0].types[0].desc, "Thumby") == 0 &&
             ports[1].types == NULL && ports[1].num_types == 0;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_MESSAGE) {
+        const struct retro_message *message = data;
+        if (message->frames != 0 && message->msg != NULL)
+            snprintf(last_message, sizeof(last_message), "%s", message->msg);
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
@@ -137,6 +144,7 @@ int main(int argc, char **argv)
         CHECK(!retro_load_game(&invalid));
         CHECK(unlink(worker) == 0);
         CHECK(!retro_load_game(&game));
+        CHECK(strstr(last_message, "could not start native worker") != NULL);
         CHECK(symlink(argv[1], worker) == 0);
         CHECK(errors >= 3);
     }
