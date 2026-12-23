@@ -261,6 +261,7 @@ typedef struct {
     rp2040_flash_state flash;
     uint32_t qspi_input_levels;
     bool qspi_inputs_configured;
+    bool usb_disconnected;
     rp2040_reserved_read_fn reserved_read;
     rp2040_reserved_write_fn reserved_write;
     void *reserved_context;
@@ -289,6 +290,9 @@ rp2040_status rp2040_set_usb_sie_status(rp2040 *chip, uint32_t status);
 rp2040_status rp2040_set_usb_abort_done(rp2040 *chip, uint32_t done);
 /* Supply USB PHY direct input bits; relevant configuration changes invalidate them. */
 rp2040_status rp2040_set_usb_phy_inputs(rp2040 *chip, uint32_t inputs);
+/* Opt in to the limited, disconnected device-mode USB register model.
+ * Host mode, USB traffic and interrupts are not modeled. */
+rp2040_status rp2040_set_usb_disconnected(rp2040 *chip, bool disconnected);
 /* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved.
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);

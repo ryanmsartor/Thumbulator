@@ -456,9 +456,11 @@ Changing these settings, the mux or power overrides invalidates PHY inputs and
 SIE status. Atomic write aliases are supported for SIE control, subject to the
 same restrictions as ordinary writes. The reserved register slot at offset `0x88` remains unmapped.
 The firmware test separately explores the unverified assumption that a write
-to that slot is ignored, then skips the unsupported controller-enable and
-pull-up writes only to explore later execution. These are not evidence of a
-working USB device.
+to that slot is ignored. An explicit disconnected-device option permits
+controller-enable and D+ pull-up register writes in device mode; it stores
+the requests but does not model USB traffic or interrupt delivery. Without
+that option those writes remain unsupported. Host mode remains unsupported,
+and status inputs must still be supplied. This is not a working USB device.
 Writes to the read-only raw interrupt register are
 ignored; its reads are not yet modeled. Writes to the read-only masked
 interrupt status register are likewise ignored, and reads remain unsupported.

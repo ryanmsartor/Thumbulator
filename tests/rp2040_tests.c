@@ -2309,6 +2309,39 @@ static int test_usb_endpoint_registers(void)
     return 0;
 }
 
+static int test_usb_disconnected(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(NULL, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 0x10000) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_set_usb_disconnected(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 3) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 0x10000) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_set_usb_sie_status(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_set_usb_phy_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x50, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x7c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 0x10000) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x4c, &value) == RP2040_OK && value == 0x10000);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 2) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_set_usb_disconnected(&chip, false) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x304c, 0x10000) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(&chip, false) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 0) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(&chip, false) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(&chip, true) == RP2040_OK);
+    CHECK(rp2040_reset(&chip) == RP2040_OK && chip.usb_disconnected);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK && !chip.usb_disconnected);
+    return 0;
+}
+
 static int test_rtc_divider(void)
 {
     uint32_t value;
@@ -3878,38 +3911,10 @@ static int test_bootrom(const char *path, const char *firmware_path)
                   chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x88);
             CHECK(chip.cpu.registers[0] == RP2040_USBCTRL_REGS_BASE + 0x80);
             CHECK(chip.cpu.registers[4] == 0 && chip.cpu.registers[5] == 0);
+            CHECK(rp2040_set_usb_disconnected(&chip, true) == RP2040_OK);
             /* Test-only hypothesis: the reserved-slot write has no effect. */
             CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x8c, chip.cpu.registers[5]) == RP2040_OK);
             chip.cpu.registers[0] += 16;
-            chip.cpu.registers[15] += 2;
-            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
-            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
-            status = RP2040_OK;
-            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
-                status = rp2040_step(&chip);
-                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
-                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
-            }
-            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x100302a0));
-            CHECK(chip.fault_instruction == 0x6423 &&
-                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x40);
-            CHECK(chip.cpu.registers[3] == 1 && chip.peripherals.usb_main_ctrl == 0);
-            /* Test-only hypothesis: skip USB enable to explore later instructions. */
-            chip.cpu.registers[15] += 2;
-            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
-            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
-            status = RP2040_OK;
-            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
-                status = rp2040_step(&chip);
-                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
-                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
-            }
-            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1003025a));
-            CHECK(chip.fault_instruction == 0x64da && chip.cpu.registers[2] == 0x10000 &&
-                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x204c);
-            /* Test-only hypothesis: skip the pull-up request as well. */
             chip.cpu.registers[15] += 2;
             CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
             CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
@@ -4200,7 +4205,7 @@ int main(int argc, char **argv)
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
-           test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() ||
+           test_xip_control() || test_usb_endpoint_registers() || test_usb_disconnected() || test_rtc_divider() ||
            test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() ||
            test_thumby_display() || test_spi_exchange() ||
            test_ssi_registers() ||
