@@ -59,6 +59,13 @@ typedef struct {
     uint32_t slave_enable;
     uint32_t baud_rate;
     uint32_t rx_sample_delay;
+    uint32_t spi_ctrlr0;
+    uint8_t tx_fifo[16];
+    unsigned tx_head;
+    unsigned tx_count;
+    uint8_t tx_shift;
+    uint32_t tx_clocks_remaining;
+    bool tx_active;
     uint8_t rx_fifo[16];
     unsigned rx_head;
     unsigned rx_count;
@@ -69,6 +76,8 @@ typedef struct {
     uint32_t address;
     unsigned phase;
     unsigned address_bytes;
+    uint8_t status2;
+    bool status2_configured;
 } rp2040_flash_state;
 
 typedef struct {
@@ -107,11 +116,15 @@ typedef struct {
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
 /* Attach a caller-owned 2 MiB read-only image, which must remain valid while attached. */
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
+/* Supply the attached flash's status register 2, which is not stored in the image. */
+rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
 /* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
+/* Advance automatic SSI transfers by externally supplied SSI input clock cycles. */
+rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
 rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);

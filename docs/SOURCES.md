@@ -37,14 +37,15 @@ be redistributed.
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM and SRAM access, the SIO core ID and QSPI inputs, clock wake/sleep
 enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
-QSPI control registers, partial XIP cache controls and SSI transfers, a timer counter, watchdog
-scratch registers, the TBMAN platform identity, and a small subset of Thumb
-instructions.
+QSPI control registers, partial XIP cache controls and SSI transfers, a timer
+counter, watchdog scratch registers, the TBMAN platform identity, and a small
+subset of Thumb instructions.
 The clock and NMI registers store values but do not yet control clock gating or
 interrupts; reset causes are not yet modeled. Atomic write aliases are
-supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads, QSPI controls,
-timer pause and watchdog scratch registers, but not for chip-reset status or
-timer counter writes; reads through those aliases are not implemented. Only
+supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
+QSPI controls, timer pause and watchdog scratch registers, but not for
+chip-reset status or timer counter writes; reads through those aliases are not
+implemented. Only
 the GPIO pad bank, QSPI pads and controls, and timer can be taken out of reset;
 attempts to change other reset bits return an error. Reset completion for these
 partially modeled blocks is treated as immediate; it does not imply full
@@ -63,29 +64,45 @@ status reports an empty streaming FIFO. Cache data, cache-as-SRAM, streaming,
 and XIP flash memory accesses are not modeled; unimplemented registers and
 accesses return errors.
 
-The XIP SSI model supports selected configuration registers and instantaneous
-8-bit, mode-0 standard-SPI transmit/receive transfers when chip select is
-forced high or low and driven. The caller can attach a read-only 2 MiB flash
-image with `rp2040_attach_flash`; its buffer must remain valid while attached.
-The attachment survives `rp2040_reset` but not `rp2040_init`. The flash model
-starts in ordinary SPI mode and supports the `03h` sequential read command;
-`ffh` starts an ignored transaction until chip select rises, as needed by the
-boot ROM's exit sequence when already in SPI mode. Recovery from QPI or
-continuous-read modes is not modeled. Other commands and reads beyond the
-image return errors. Deasserting chip select or resetting the RP2040 ends the
-current transaction.
+The XIP SSI model supports 8-bit, mode-0 standard-SPI transmit/receive
+transfers. Forced chip-select transfers remain instantaneous. Automatic
+chip-select transfers use a 16-entry TX FIFO and one active frame; the caller
+must advance them using `rp2040_advance_ssi`, in SSI input-clock cycles.
+Each frame takes eight times the baud divider, and chip select stays asserted
+while frames remain queued. This is a byte-level approximation: CPU execution
+does not advance SSI, and clock edges and receive sample-delay timing are not
+modeled. The firmware test supplies one SSI clock per instruction as a test
+schedule, not as a claim about actual CPU timing.
+
+The caller can attach a read-only 2 MiB flash image with
+`rp2040_attach_flash`; its buffer must remain valid while attached. The flash
+starts in ordinary SPI mode and supports sequential read (`03h`) and status
+register 2 read (`35h`). Supply the latter's value with
+`rp2040_set_flash_status2`: it is not present in the flash image, and a read
+without a supplied value returns an error. For a factory-default W25Q16JV
+IQ/JQ variant, the QE bit is set, but the fitted component and its actual
+status must be verified. The attachment and supplied status survive
+`rp2040_reset`; `rp2040_init` and replacing the image discard the supplied
+status. `ffh` starts an ignored transaction until chip select rises, as
+needed by the boot ROM's exit sequence when already in SPI mode. Recovery
+from QPI or continuous-read modes is not modeled. Other commands and reads
+beyond the image return errors. Deasserting chip select or resetting the
+RP2040 ends the current transaction.
 
 The caller still supplies physical QSPI input levels. When the flash is
 selected, the model uses the supplied SD0 level if that output is disabled
 and requires SD3 high; it drives SD1 during read data, and otherwise samples
 the supplied SD1 level. Input-enable and input overrides apply to SSI receive.
-The caller must avoid external contention. No clock timing or output pin
-waveforms or receive sample-delay timing are modeled. Received bytes enter a 16-entry FIFO; disabling SSI
-clears it. Empty reads and writes that would overflow the FIFO return errors
-rather than modeling the corresponding hardware conditions. Automatic
-chip-select transfers, other modes,
-flash writes and erases, SSI interrupts, and memory-mapped flash remain
-unimplemented. Configuration writes while enabled also return errors.
+The caller must avoid external contention; output pin waveforms are not
+modeled. Received bytes enter a 16-entry FIFO; disabling an idle SSI clears
+it. Empty reads and FIFO overflows return errors rather than modeling the
+corresponding hardware conditions. A failed clock advance retains completed
+frames and the failing frame, but does not apply the remaining requested
+cycles. Changing QSPI controls, pads, or external input levels, disabling
+SSI, and changing slave selection during an active automatic transfer return
+errors. Other SPI modes, flash writes and erases, SSI interrupts, and
+memory-mapped flash remain unimplemented. Configuration writes while enabled
+also return errors.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
@@ -117,7 +134,7 @@ support ROM reads and SRAM reads/writes only, not peripheral accesses. On a mult
 transfer error, completed transfers are retained but PC and base/stack pointer
 writeback do not advance; hardware exception and restart behavior is not
 modeled. Flash writes, XIP memory, most peripherals, interrupts, the second
-processor, timing, and game execution remain unimplemented.
+processor, CPU timing, and game execution remain unimplemented.
 
 ## Libretro
 

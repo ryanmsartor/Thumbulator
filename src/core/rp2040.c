@@ -288,6 +288,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if (((current ^ next) & ~MODELED_RESETS) != 0) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
+        if (chip->peripherals.ssi.tx_active &&
+            ((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
         if ((next & RP2040_RESET_PADS_BANK0) != 0) {
             reset_pads_bank0(chip);
         }
@@ -301,7 +305,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             reset_timer(chip);
         }
         chip->peripherals.reset_control = next;
-        rp2040_flash_qspi_changed(chip);
+        if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+            rp2040_flash_qspi_changed(chip);
+        }
         return RP2040_OK;
     }
     if (address == RP2040_TIMER_BASE || address == RP2040_TIMER_BASE + 4) {
@@ -319,6 +325,11 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (reg != NULL) {
         if ((chip->peripherals.reset_control & peripheral_reset_bit(address)) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (chip->peripherals.ssi.tx_active &&
+            ((address & ~UINT32_C(0x3fff)) == RP2040_IO_QSPI_BASE ||
+             (address & ~UINT32_C(0x3fff)) == RP2040_PADS_QSPI_BASE)) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
         *reg = atomic_write_value(*reg, value, address) & mask;
         if (reg == &chip->peripherals.xip_ctrl && (*reg & 8u) != 0) {
@@ -458,6 +469,10 @@ rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels)
     if (chip == NULL || (levels & ~UINT32_C(0x3f)) != 0) {
         return RP2040_INVALID_ARGUMENT;
     }
+    if (chip->peripherals.ssi.tx_active &&
+        (!chip->qspi_inputs_configured || chip->qspi_input_levels != levels)) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
     chip->qspi_input_levels = levels;
     chip->qspi_inputs_configured = true;
     return RP2040_OK;
@@ -475,6 +490,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->qspi_input_levels = 0;
     chip->qspi_inputs_configured = false;
     chip->flash.image = NULL;
+    chip->flash.status2_configured = false;
     chip->fault_address = 0;
     chip->fault_instruction = 0;
     return rp2040_reset(chip);

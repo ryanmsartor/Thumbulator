@@ -7,6 +7,7 @@ enum {
     FLASH_COMMAND,
     FLASH_ADDRESS,
     FLASH_READ,
+    FLASH_STATUS2,
     FLASH_IGNORE
 };
 
@@ -15,8 +16,26 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     if (chip == NULL || image == NULL || size != RP2040_FLASH_SIZE) {
         return RP2040_INVALID_ARGUMENT;
     }
+    if (chip->peripherals.ssi.tx_active) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
     chip->flash.image = image;
+    chip->flash.status2_configured = false;
     rp2040_flash_deselect(chip);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value)
+{
+    if (chip == NULL || chip->flash.image == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if ((chip->peripherals.ssi.tx_active && chip->flash.status2_configured) ||
+        chip->flash.phase != FLASH_COMMAND) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    chip->flash.status2 = value;
+    chip->flash.status2_configured = true;
     return RP2040_OK;
 }
 
@@ -49,6 +68,11 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input
     case FLASH_COMMAND:
         if (output == 0x03) {
             flash->phase = FLASH_ADDRESS;
+        } else if (output == 0x35) {
+            if (!flash->status2_configured) {
+                return RP2040_INPUT_UNAVAILABLE;
+            }
+            flash->phase = FLASH_STATUS2;
         } else if (output == 0xff) {
             flash->phase = FLASH_IGNORE;
         } else {
@@ -71,6 +95,10 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input
             return RP2040_UNSUPPORTED_PERIPHERAL;
         }
         *input = flash->image[flash->address++];
+        *driven = true;
+        break;
+    case FLASH_STATUS2:
+        *input = flash->status2;
         *driven = true;
         break;
     case FLASH_IGNORE:
