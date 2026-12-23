@@ -96,7 +96,8 @@ int main(int argc, char **argv)
     const struct timespec delay = { 0, 1000000 };
     CHECK(argc == 2 || (argc == 3 &&
           (strcmp(argv[2], "image") == 0 || strcmp(argv[2], "image-stdin") == 0 ||
-           strcmp(argv[2], "image-stdout") == 0 || strcmp(argv[2], "image-stderr") == 0)));
+           strcmp(argv[2], "image-stdout") == 0 || strcmp(argv[2], "image-stderr") == 0 ||
+           strcmp(argv[2], "image-stdio") == 0)));
     worker = argv[1];
 #ifdef __linux__
     if (argc == 3) {
@@ -106,9 +107,12 @@ int main(int argc, char **argv)
         CHECK(source_fd >= 0 && fstat(source_fd, &st) == 0 && st.st_size > 0);
         bytes = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, source_fd, 0);
         CHECK(bytes != MAP_FAILED && close(source_fd) == 0);
-        if (strcmp(argv[2], "image-stdin") == 0) CHECK(close(STDIN_FILENO) == 0);
-        if (strcmp(argv[2], "image-stdout") == 0) CHECK(close(STDOUT_FILENO) == 0);
-        if (strcmp(argv[2], "image-stderr") == 0) CHECK(close(STDERR_FILENO) == 0);
+        if (strcmp(argv[2], "image-stdin") == 0 || strcmp(argv[2], "image-stdio") == 0)
+            CHECK(close(STDIN_FILENO) == 0);
+        if (strcmp(argv[2], "image-stdout") == 0 || strcmp(argv[2], "image-stdio") == 0)
+            CHECK(close(STDOUT_FILENO) == 0);
+        if (strcmp(argv[2], "image-stderr") == 0 || strcmp(argv[2], "image-stdio") == 0)
+            CHECK(close(STDERR_FILENO) == 0);
         CHECK(thumbulator_worker_image_open(bytes, (size_t)st.st_size, &image_fd) == 0);
         CHECK(munmap(bytes, (size_t)st.st_size) == 0);
         CHECK(image_fd >= 3);
@@ -123,11 +127,11 @@ int main(int argc, char **argv)
 #endif
     CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
 #ifdef __linux__
-    if (argc == 3 && strcmp(argv[2], "image-stdin") == 0)
+    if (argc == 3 && (strcmp(argv[2], "image-stdin") == 0 || strcmp(argv[2], "image-stdio") == 0))
         CHECK(fcntl(STDIN_FILENO, F_GETFD) == -1 && errno == EBADF);
-    if (argc == 3 && strcmp(argv[2], "image-stdout") == 0)
+    if (argc == 3 && (strcmp(argv[2], "image-stdout") == 0 || strcmp(argv[2], "image-stdio") == 0))
         CHECK(fcntl(STDOUT_FILENO, F_GETFD) == -1 && errno == EBADF);
-    if (argc == 3 && strcmp(argv[2], "image-stderr") == 0)
+    if (argc == 3 && (strcmp(argv[2], "image-stderr") == 0 || strcmp(argv[2], "image-stdio") == 0))
         CHECK(fcntl(STDERR_FILENO, F_GETFD) == -1 && errno == EBADF);
 #endif
     {

@@ -190,7 +190,7 @@ if(BUILD_TESTING)
             add_test(NAME native_process_session_image
                      COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image)
             set_tests_properties(native_process_session_image PROPERTIES TIMEOUT 10)
-            foreach(stream IN ITEMS stdin stdout stderr)
+            foreach(stream IN ITEMS stdin stdout stderr stdio)
                 add_test(NAME native_process_session_image_${stream}
                          COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image-${stream})
                 set_tests_properties(native_process_session_image_${stream} PROPERTIES TIMEOUT 10)
