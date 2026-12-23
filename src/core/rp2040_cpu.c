@@ -342,6 +342,14 @@ rp2040_status rp2040_step(rp2040 *chip)
         cpu->registers[reg] = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
     } else if ((opcode & 0xf800u) == 0xa800u) {
         cpu->registers[reg] = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
+    } else if ((opcode & 0xffc0u) == 0xb200u) {
+        unsigned source = (opcode >> 3) & 7u;
+        value = cpu->registers[source] & 0xffffu;
+        cpu->registers[opcode & 7u] = value | ((value & 0x8000u) ? UINT32_C(0xffff0000) : 0);
+    } else if ((opcode & 0xffc0u) == 0xb240u) {
+        unsigned source = (opcode >> 3) & 7u;
+        value = cpu->registers[source] & 0xffu;
+        cpu->registers[opcode & 7u] = value | ((value & 0x80u) ? UINT32_C(0xffffff00) : 0);
     } else if ((opcode & 0xffc0u) == 0xb280u) {
         unsigned source = (opcode >> 3) & 7u;
         cpu->registers[opcode & 7u] = cpu->registers[source] & 0xffffu;

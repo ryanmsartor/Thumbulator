@@ -303,8 +303,8 @@ updates N and Z, and preserves C and V; CPU instruction timing is not modeled.
 Register-offset word loads use the same memory and alignment checks as other
 word loads. Register-offset byte and halfword transfers, including signed
 loads, use the existing memory and alignment rules. Register-controlled logical shifts use the low eight shift-count
-bits and preserve carry when that count is zero. `UXTH` zero-extends the
-low halfword without modifying flags. High-register `ADD` preserves flags,
+bits and preserve carry when that count is zero. `UXTH` and `UXTB` zero-extend,
+and `SXTH` and `SXTB` sign-extend, without modifying flags. High-register `ADD` preserves flags,
 uses the pipelined PC, and aligns writes to SP or PC. `ADCS` uses the incoming
 carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
 handle immediate and register-controlled shift counts. `DMB SY` advances as
@@ -315,8 +315,8 @@ interrupt delivery, privilege levels, and exceptions are not modeled.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses
-support ROM and configured XIP reads and SRAM reads/writes, not peripheral
-accesses. On a multiword transfer error, completed transfers are retained but PC and base/stack pointer
+support ROM and configured XIP reads and SRAM and USB DPRAM reads/writes,
+not peripheral register accesses. On a multiword transfer error, completed transfers are retained but PC and base/stack pointer
 writeback do not advance; hardware exception and restart behavior is not
 modeled. Flash writes, full XIP and cache behavior, most peripherals, interrupts, the second
 processor, CPU timing, and game execution remain unimplemented.

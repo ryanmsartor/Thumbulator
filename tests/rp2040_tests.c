@@ -512,6 +512,31 @@ static int test_unsigned_extend_halfword(void)
     return 0;
 }
 
+static int test_signed_extend(void)
+{
+    new_rom();
+    put16(0x100, 0xb253); /* SXTB r3, r2 */
+    put16(0x102, 0xb209); /* SXTH r1, r1 */
+    put16(0x104, 0xb253);
+    put16(0x106, 0xb209);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.negative = true;
+    chip.cpu.zero = true;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    chip.cpu.registers[2] = UINT32_C(0x12345680);
+    chip.cpu.registers[1] = UINT32_C(0x12348000);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == UINT32_C(0xffffff80));
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == UINT32_C(0xffff8000));
+    chip.cpu.registers[2] = UINT32_C(0xffff007f);
+    chip.cpu.registers[1] = UINT32_C(0xffff7fff);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0x7f);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x7fff);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(chip.cpu.registers[15] == 0x108);
+    return 0;
+}
+
 static int test_branches_and_faults(void)
 {
     static const struct {
@@ -2957,9 +2982,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0ba));
-            CHECK(chip.fault_instruction == 0xb25b && chip.fault_address == UINT32_C(0x1002c0ba));
+            CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0c8));
+            CHECK(chip.fault_instruction == 0x60e8 && chip.fault_address == RP2040_RTC_BASE + 0x0c);
         }
     }
 
@@ -3010,7 +3035,7 @@ int main(int argc, char **argv)
            test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
            test_register_lsl() || test_register_lsr() || test_register_asr() ||
-           test_unsigned_extend_halfword() ||
+           test_unsigned_extend_halfword() || test_signed_extend() ||
            test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||
