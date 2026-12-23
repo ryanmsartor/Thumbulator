@@ -154,7 +154,8 @@ Unix hosts, place `thumbulator_native_worker` under
 fallback font. To use a different font, place a 480-byte `font5x7.bin` directly
 in the frontend's system directory. The previously supported
 `<system directory>/thumbulator/font5x7.bin` is also accepted if the root
-override is absent. A present but invalid or unreadable override causes content
+override is absent. On Linux, if the frontend provides no system directory,
+the core uses the built-in font. A present but invalid or unreadable override causes content
 loading to fail. The fallback looks different from the original Thumby font;
 see [SOURCES.md](SOURCES.md) for provenance and redistribution caveats.
 The worker startup payload is versioned; mismatched versions are rejected.

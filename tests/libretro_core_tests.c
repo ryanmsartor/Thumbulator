@@ -44,6 +44,7 @@ static bool accept_format = true, single_positive, single_negative, single_stere
 static bool variable_changed, modern_options_valid, legacy_options_valid;
 static bool hold_audio, held_tone, audio_drained, silence_after_drain;
 static unsigned shutdowns, polls, errors, warnings, videos, audio_calls, single_samples, options_version;
+static unsigned system_dir_mode;
 static const char *palette_value = "Default";
 static uint32_t first_pixel, second_pixel;
 static char last_message[512];
@@ -92,8 +93,8 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return true;
     }
     if (command == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
-        *(const char **)data = system_dir;
-        return true;
+        *(const char **)data = system_dir_mode == 2 ? NULL : system_dir_mode == 3 ? "" : system_dir;
+        return system_dir_mode != 1;
     }
     if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
         return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
@@ -289,6 +290,11 @@ int main(int argc, char **argv)
             static const uint8_t fallback_arrow[5] = { 0x08, 0x1c, 0x08, 0x08, 0x00 };
             static const uint8_t override_a[5] = { 1, 0, 0, 0, 0 };
             static const uint8_t override_arrow[5] = { 2, 0, 0, 0, 0 };
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+            for (system_dir_mode = 1; system_dir_mode <= 3; ++system_dir_mode)
+                CHECK(check_loaded_font(fallback_a, fallback_arrow, true) == 0);
+            system_dir_mode = 0;
+#endif
             CHECK(check_loaded_font(empty, empty, false) == 0);
             CHECK(unlink(font_path) == 0);
             CHECK(check_loaded_font(fallback_a, fallback_arrow, true) == 0);

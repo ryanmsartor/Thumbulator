@@ -272,6 +272,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     thumbulator_process_start start;
     size_t name_length, start_size;
     int error, written;
+    bool has_system_dir;
     if (environment == NULL || game == NULL || game->data == NULL || game->size == 0 ||
         session != NULL || source_copy != NULL) {
         report(RETRO_LOG_ERROR, "invalid content or core state", 0);
@@ -281,26 +282,31 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(RETRO_LOG_ERROR, "frontend does not support XRGB8888", 0);
         return false;
     }
-    if (!environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) || system_dir == NULL) {
+    has_system_dir = environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) &&
+                     system_dir != NULL && system_dir[0] != '\0';
+#ifndef THUMBULATOR_EMBEDDED_WORKER
+    if (!has_system_dir) {
         report(RETRO_LOG_ERROR, "frontend did not provide a system directory", 0);
         return false;
     }
-#ifndef THUMBULATOR_EMBEDDED_WORKER
     error = thumbulator_libretro_asset_path(system_dir, "thumbulator_native_worker", worker_path, sizeof(worker_path));
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not construct native asset paths", error);
         return false;
     }
 #endif
-    written = snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", system_dir);
-    if (written < 0 || (size_t)written >= sizeof(font_path)) {
-        report(RETRO_LOG_ERROR, "could not construct font path", ENAMETOOLONG);
-        return false;
-    }
-    error = thumbulator_libretro_read_font(font_path, font);
-    if (error == ENOENT) {
-        error = thumbulator_libretro_asset_path(system_dir, "font5x7.bin", font_path, sizeof(font_path));
-        if (error == 0) error = thumbulator_libretro_read_font(font_path, font);
+    error = ENOENT;
+    if (has_system_dir) {
+        written = snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", system_dir);
+        if (written < 0 || (size_t)written >= sizeof(font_path)) {
+            report(RETRO_LOG_ERROR, "could not construct font path", ENAMETOOLONG);
+            return false;
+        }
+        error = thumbulator_libretro_read_font(font_path, font);
+        if (error == ENOENT) {
+            error = thumbulator_libretro_asset_path(system_dir, "font5x7.bin", font_path, sizeof(font_path));
+            if (error == 0) error = thumbulator_libretro_read_font(font_path, font);
+        }
     }
     if (error == ENOENT) {
         thumbulator_libretro_builtin_font(font);
