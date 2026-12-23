@@ -44,6 +44,12 @@ decorators for the host runtime; the remaining source is used as supplied.
 The source and its license notice must accompany distributions as required by
 its license.
 
+The optional native compatibility test uses the local, user-supplied
+`1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
+`5e1c52ff246d55da4c63d656c778447bbe7ba2f8`); it runs the initialization
+prefix without copying the game into this repository. Check the game's terms
+before redistribution.
+
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
 describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);
 the decoder is an original implementation, not copied from the reference.
