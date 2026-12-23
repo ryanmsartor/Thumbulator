@@ -58,8 +58,8 @@ same games checkout without redistributing it.
 The optional TinyCalc test similarly reads `TinyCalc/TinyCalc.py` and the Code
 Editor's `font8x8.bin` locally; that font asset's separate terms also remain to
 be established before redistribution.
-The optional Langton test reads local `Langton/Langton.py` from the same games
-checkout without redistributing it.
+An exploratory run used local `Langton/Langton.py` from the same games checkout
+without redistributing it.
 
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
 describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);
@@ -200,6 +200,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   Marcum, and Ben Rose.
   The native input adapter follows the public pressed-state API in
   [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py).
+  The native tone callback follows the nonblocking `play` interface in
+  [`thumbyAudio.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyAudio.py).
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);
   some API files specify GPL-3.0-or-later, while the bundled
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)
@@ -222,8 +224,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
   The native variant also enables the fork's existing optional
   [`random` helpers](../deps/micropython/extmod/modurandom.c); no random
-  implementation is copied. It also enables the fork's existing
-  [`framebuf` module](../deps/micropython/extmod/modframebuf.c).
+  implementation is copied. The fork's
+  [`framebuf` module](../deps/micropython/extmod/modframebuf.c) was evaluated
+  but is disabled because it does not validate backing buffer sizes.
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)

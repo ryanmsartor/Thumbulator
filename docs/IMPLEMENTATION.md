@@ -84,9 +84,12 @@ and `update` methods and the corresponding aggregate edge helpers maintain
 per-run press and latch state.
 The same display and button objects are exposed through the partial
 `thumbyGraphics` and `thumbyButton` modules used by some games.
+The low-level runner can send nonblocking `audio.play` tone requests to a host
+callback. The host must stop each tone after its duration; missing or failed
+audio output raises an exception. Other audio methods and session audio are not
+implemented.
 
-The development build enables the fork's optional random helpers and `framebuf`
-module used by games,
+The development build enables the fork's optional random helpers used by games,
 disables unrelated Unix-port features, and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
 It uses MicroPython's setjmp-based non-local returns because the pinned
@@ -112,8 +115,9 @@ input-triggered response and direct presentation.
 With `THUMBULATOR_TINYCALC_SOURCE`, `THUMBULATOR_FONT_FILE` and
 `THUMBULATOR_FONT8_FILE`, an optional test runs TinyCalc through initial input,
 including its in-memory 3x3 font and font switching.
-`THUMBULATOR_LANGTON_SOURCE` enables a test of the unmodified game's initial
-frames and its construction of a `framebuf` over the display buffer.
+The pinned fork's `framebuf` is disabled: it does not validate backing buffer
+sizes. An exploratory Langton run passed its initial frames but crashed when
+its simulation constructed a framebuffer over an empty bytearray.
 
 ## Fast MVP
 

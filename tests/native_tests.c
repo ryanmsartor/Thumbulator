@@ -106,6 +106,46 @@ static bool fps_buttons(void *context, uint32_t *mask)
     return true;
 }
 
+static bool record_tone(void *context, uint32_t frequency, uint32_t duration)
+{
+    unsigned *calls = context;
+    if (frequency != 1000 || duration != 50) return false;
+    ++*calls;
+    return true;
+}
+
+static int test_audio(void)
+{
+    thumby_framebuffer buffer;
+    unsigned calls = 0;
+    thumbulator_native_config config = { .framebuffer = &buffer, .context = &calls };
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "try:\n"
+          "    thumby.audio.play(1000, 50)\n"
+          "    assert False\n"
+          "except NotImplementedError:\n"
+          "    pass\n") == THUMBULATOR_NATIVE_OK);
+    config.play_tone = record_tone;
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "from thumbyAudio import audio\n"
+          "assert audio is thumby.audio\n"
+          "audio.play(1000, 50)\n"
+          "try:\n"
+          "    audio.play(0, 50)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n"
+          "try:\n"
+          "    audio.play(1000, 51)\n"
+          "    assert False\n"
+          "except RuntimeError:\n"
+          "    pass\n") == THUMBULATOR_NATIVE_OK);
+    CHECK(calls == 1);
+    return 0;
+}
+
 static int test_fps(void)
 {
     thumby_framebuffer buffer;
@@ -284,15 +324,11 @@ int main(void)
     CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config,
-          "import framebuf, thumby\n"
-          "fb = framebuf.FrameBuffer(thumby.display.display.buffer, 72, 40, framebuf.MONO_VLSB)\n"
-          "fb.fill(0)\n"
-          "fb.pixel(3, 8, 1)\n"
-          "assert thumby.display.getPixel(3, 8)\n"
-          "sprite = framebuf.FrameBuffer(bytearray([1, 2]), 2, 2, framebuf.MONO_VLSB)\n"
-          "fb.blit(sprite, 5, 9)\n"
-          "assert thumby.display.getPixel(5, 9) and thumby.display.getPixel(6, 10)\n") ==
-          THUMBULATOR_NATIVE_OK);
+          "try:\n"
+          "    import framebuf\n"
+          "    assert False\n"
+          "except ImportError:\n"
+          "    pass\n") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config,
           "import random\n"
           "assert random.choice([42]) == 42\n"
@@ -425,5 +461,5 @@ int main(void)
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    return test_game_loop() || test_sprite() || test_text() || test_fps() || test_interrupt();
+    return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() || test_interrupt();
 }
