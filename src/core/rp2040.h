@@ -187,6 +187,8 @@ typedef struct {
     uint32_t rtc_ctrl;
     bool rtc_active;
     bool rtc_active_configured;
+    uint32_t rtc_calendar[2];
+    bool rtc_calendar_configured;
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;
@@ -261,6 +263,7 @@ rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 /* Supply RUNNING and COUNT (0..511); configuration changes and chip reset invalidate them. */
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
 rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active);
+rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time);
 rp2040_status rp2040_send_event(rp2040 *chip);
 /* Supply a one-hot SELECTED value or zero; control changes and chip reset invalidate it. */
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);

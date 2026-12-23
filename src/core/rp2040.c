@@ -107,6 +107,7 @@ static void reset_rtc(rp2040 *chip)
     chip->peripherals.rtc_ctrl = 0;
     chip->peripherals.rtc_active = false;
     chip->peripherals.rtc_active_configured = false;
+    chip->peripherals.rtc_calendar_configured = false;
 }
 
 static void reset_usb(rp2040 *chip)
@@ -363,6 +364,16 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
             return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
         }
         *value = chip->peripherals.rtc_ctrl | (chip->peripherals.rtc_active ? 2u : 0u);
+        return RP2040_OK;
+    }
+    if (address == RP2040_RTC_BASE + 0x18 || address == RP2040_RTC_BASE + 0x1c) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (!chip->peripherals.rtc_calendar_configured) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        }
+        *value = chip->peripherals.rtc_calendar[(address - RP2040_RTC_BASE - 0x18) / 4];
         return RP2040_OK;
     }
     if (address >= RP2040_NVIC_IPR_BASE && address < RP2040_NVIC_IPR_BASE + 0x20) {
@@ -661,6 +672,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         chip->peripherals.rtc_ctrl = value & 0x100u;
         chip->peripherals.rtc_active_configured = false;
+        chip->peripherals.rtc_calendar_configured = false;
         return RP2040_OK;
     }
     if (address == RP2040_USBCTRL_REGS_BASE + 0x104c ||
@@ -1207,6 +1219,21 @@ rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active)
     }
     chip->peripherals.rtc_active = active;
     chip->peripherals.rtc_active_configured = true;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time)
+{
+    if (chip == NULL || (date & ~UINT32_C(0x00ffff1f)) != 0 ||
+        (time & ~UINT32_C(0x071f3f3f)) != 0) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_RTC_BASE + 0x1c);
+    }
+    chip->peripherals.rtc_calendar[0] = date;
+    chip->peripherals.rtc_calendar[1] = time;
+    chip->peripherals.rtc_calendar_configured = true;
     return RP2040_OK;
 }
 

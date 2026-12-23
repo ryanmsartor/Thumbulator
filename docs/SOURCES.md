@@ -102,7 +102,11 @@ are unsupported; reads of control require caller-supplied active status via
 the caller must update it as conditions change. The clock and calendar are
 not modeled, and other RTC registers remain unsupported. The conditional
 firmware trace assumes the RTC has stopped after the disable request, then
-skips the load and enable writes and assumes it is active.
+skips the load and enable writes, assumes it is active, and supplies the
+setup fields as a synthetic calendar. Calendar register reads require values
+from `rp2040_set_rtc_calendar`; the caller must update them as the hardware
+would, including any read-snapshot behavior. RTC control writes and reset
+invalidate the supplied calendar.
 Both PIO blocks accept writes to their 32 instruction-memory locations.
 Their reset contents are treated as unknown; PIO execution, state machines,
 and other PIO registers are not modeled.
