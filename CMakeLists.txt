@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.16)
+project(thumbulator LANGUAGES C)
+
+add_library(thumbulator_core STATIC src/core/rp2040.c)
+target_include_directories(thumbulator_core PUBLIC src/core)
+target_compile_features(thumbulator_core PUBLIC c_std_11)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(rp2040_tests tests/rp2040_tests.c)
+    target_link_libraries(rp2040_tests PRIVATE thumbulator_core)
+    add_test(NAME rp2040_unit COMMAND rp2040_tests)
+    add_test(NAME rp2040_bootrom
+             COMMAND rp2040_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin")
+endif()

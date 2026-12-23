@@ -14,6 +14,18 @@ These are the TinyCircuits MicroPython fork and the Thumby Code Editor
 repository containing the Thumby MicroPython library. See
 [docs/SOURCES.md](docs/SOURCES.md) for version and licensing details.
 
+## Building and testing
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+The boot ROM test uses `deps/thumby-code-editor/bootrom.bin`. The RP2040
+implementation currently executes only the start of the boot ROM. It cannot
+yet boot firmware, run games, or function as a libretro core.
+
 ## License
 
 Thumbulator's original work is licensed under the GNU General Public License,

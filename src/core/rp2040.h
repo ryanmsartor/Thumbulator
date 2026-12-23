@@ -1,0 +1,48 @@
+#ifndef THUMBULATOR_RP2040_H
+#define THUMBULATOR_RP2040_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define RP2040_BOOTROM_SIZE (16u * 1024u)
+#define RP2040_SRAM_SIZE (264u * 1024u)
+#define RP2040_SRAM_BASE UINT32_C(0x20000000)
+#define RP2040_SIO_BASE UINT32_C(0xd0000000)
+
+typedef enum {
+    RP2040_OK,
+    RP2040_INVALID_ARGUMENT,
+    RP2040_INVALID_RESET_VECTOR,
+    RP2040_UNALIGNED_ACCESS,
+    RP2040_UNMAPPED_READ,
+    RP2040_UNMAPPED_WRITE,
+    RP2040_UNSUPPORTED_INSTRUCTION
+} rp2040_status;
+
+typedef struct {
+    uint32_t registers[16];
+    bool negative;
+    bool zero;
+    bool carry;
+    bool overflow;
+} rp2040_cpu;
+
+typedef struct {
+    rp2040_cpu cpu;
+    uint8_t bootrom[RP2040_BOOTROM_SIZE];
+    uint8_t sram[RP2040_SRAM_SIZE];
+    /* Most recent fault address and most recently fetched instruction. */
+    uint32_t fault_address;
+    uint16_t fault_instruction;
+} rp2040;
+
+/* PC is the next instruction address, not the pipelined PC value.
+ * A failed step leaves PC at the instruction that could not execute. */
+rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
+rp2040_status rp2040_reset(rp2040 *chip);
+rp2040_status rp2040_step(rp2040 *chip);
+rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value);
+
+#endif

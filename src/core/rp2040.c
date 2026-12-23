@@ -1,0 +1,278 @@
+#include "rp2040.h"
+
+#include <string.h>
+
+enum {
+    REG_SP = 13,
+    REG_LR = 14,
+    REG_PC = 15
+};
+
+static rp2040_status fault(rp2040 *chip, rp2040_status status, uint32_t address)
+{
+    chip->fault_address = address;
+    return status;
+}
+
+static uint32_t read_le32(const uint8_t *bytes)
+{
+    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
+           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+}
+
+static const uint8_t *memory_at(const rp2040 *chip, uint32_t address, size_t size)
+{
+    if (address < RP2040_BOOTROM_SIZE && size <= RP2040_BOOTROM_SIZE - address) {
+        return &chip->bootrom[address];
+    }
+    if (address >= RP2040_SRAM_BASE) {
+        uint32_t offset = address - RP2040_SRAM_BASE;
+        if (offset < RP2040_SRAM_SIZE && size <= RP2040_SRAM_SIZE - offset) {
+            return &chip->sram[offset];
+        }
+    }
+    return NULL;
+}
+
+rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
+{
+    const uint8_t *bytes;
+
+    if (chip == NULL || value == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if ((address & 3u) != 0) {
+        return fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address == RP2040_SIO_BASE) {
+        *value = 0; /* SIO CPUID for the one implemented processor. */
+        return RP2040_OK;
+    }
+    bytes = memory_at(chip, address, 4);
+    if (bytes == NULL) {
+        return fault(chip, RP2040_UNMAPPED_READ, address);
+    }
+    *value = read_le32(bytes);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    uint32_t offset;
+
+    if (chip == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if ((address & 3u) != 0) {
+        return fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address < RP2040_SRAM_BASE) {
+        return fault(chip, RP2040_UNMAPPED_WRITE, address);
+    }
+    offset = address - RP2040_SRAM_BASE;
+    if (offset >= RP2040_SRAM_SIZE || RP2040_SRAM_SIZE - offset < 4) {
+        return fault(chip, RP2040_UNMAPPED_WRITE, address);
+    }
+    chip->sram[offset] = (uint8_t)value;
+    chip->sram[offset + 1] = (uint8_t)(value >> 8);
+    chip->sram[offset + 2] = (uint8_t)(value >> 16);
+    chip->sram[offset + 3] = (uint8_t)(value >> 24);
+    return RP2040_OK;
+}
+
+static rp2040_status read16(rp2040 *chip, uint32_t address, uint16_t *value)
+{
+    const uint8_t *bytes;
+
+    if ((address & 1u) != 0) {
+        return fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    bytes = memory_at(chip, address, 2);
+    if (bytes == NULL) {
+        return fault(chip, RP2040_UNMAPPED_READ, address);
+    }
+    *value = (uint16_t)((uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8));
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_reset(rp2040 *chip)
+{
+    uint32_t sp;
+    uint32_t vector;
+    rp2040_status status;
+
+    if (chip == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    status = rp2040_read32(chip, 0, &sp);
+    if (status != RP2040_OK) {
+        return status;
+    }
+    status = rp2040_read32(chip, 4, &vector);
+    if (status != RP2040_OK) {
+        return status;
+    }
+    if ((vector & 1u) == 0) {
+        return fault(chip, RP2040_INVALID_RESET_VECTOR, 4);
+    }
+    memset(&chip->cpu, 0, sizeof(chip->cpu));
+    chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
+    chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
+{
+    if (chip == NULL || bootrom == NULL || size != RP2040_BOOTROM_SIZE) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    memmove(chip->bootrom, bootrom, RP2040_BOOTROM_SIZE);
+    memset(&chip->cpu, 0, sizeof(chip->cpu));
+    memset(chip->sram, 0, sizeof(chip->sram));
+    chip->fault_address = 0;
+    chip->fault_instruction = 0;
+    return rp2040_reset(chip);
+}
+
+static void set_nz(rp2040_cpu *cpu, uint32_t value)
+{
+    cpu->negative = (value & UINT32_C(0x80000000)) != 0;
+    cpu->zero = value == 0;
+}
+
+static uint32_t add_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
+{
+    uint64_t sum = (uint64_t)left + right;
+    uint32_t result = (uint32_t)sum;
+    set_nz(cpu, result);
+    cpu->carry = (sum >> 32) != 0;
+    cpu->overflow = ((~(left ^ right) & (left ^ result)) >> 31) != 0;
+    return result;
+}
+
+static uint32_t sub_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
+{
+    uint32_t result = left - right;
+    set_nz(cpu, result);
+    cpu->carry = left >= right;
+    cpu->overflow = (((left ^ right) & (left ^ result)) >> 31) != 0;
+    return result;
+}
+
+static bool condition_passed(const rp2040_cpu *cpu, unsigned condition)
+{
+    switch (condition) {
+    case 0: return cpu->zero;
+    case 1: return !cpu->zero;
+    case 2: return cpu->carry;
+    case 3: return !cpu->carry;
+    case 4: return cpu->negative;
+    case 5: return !cpu->negative;
+    case 6: return cpu->overflow;
+    case 7: return !cpu->overflow;
+    case 8: return cpu->carry && !cpu->zero;
+    case 9: return !cpu->carry || cpu->zero;
+    case 10: return cpu->negative == cpu->overflow;
+    case 11: return cpu->negative != cpu->overflow;
+    case 12: return !cpu->zero && cpu->negative == cpu->overflow;
+    case 13: return cpu->zero || cpu->negative != cpu->overflow;
+    default: return false;
+    }
+}
+
+rp2040_status rp2040_step(rp2040 *chip)
+{
+    rp2040_cpu *cpu;
+    rp2040_status status;
+    uint32_t pc;
+    uint32_t next_pc;
+    uint32_t value;
+    uint16_t opcode;
+    unsigned reg;
+
+    if (chip == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    cpu = &chip->cpu;
+    pc = cpu->registers[REG_PC];
+    status = read16(chip, pc, &opcode);
+    if (status != RP2040_OK) {
+        return status;
+    }
+    chip->fault_instruction = opcode;
+    next_pc = pc + 2;
+    reg = (opcode >> 8) & 7u;
+
+    if ((opcode & 0xf800u) == 0x4800u) {
+        uint32_t address = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
+        status = rp2040_read32(chip, address, &value);
+        if (status != RP2040_OK) return status;
+        cpu->registers[reg] = value;
+    } else if ((opcode & 0xf800u) == 0x6800u) {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
+        status = rp2040_read32(chip, address, &value);
+        if (status != RP2040_OK) return status;
+        cpu->registers[opcode & 7u] = value;
+    } else if ((opcode & 0xf800u) == 0x6000u) {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
+        status = rp2040_write32(chip, address, cpu->registers[opcode & 7u]);
+        if (status != RP2040_OK) return status;
+    } else if ((opcode & 0xf800u) == 0x2000u) {
+        cpu->registers[reg] = opcode & 0xffu;
+        set_nz(cpu, cpu->registers[reg]);
+    } else if ((opcode & 0xf800u) == 0x2800u) {
+        (void)sub_flags(cpu, cpu->registers[reg], opcode & 0xffu);
+    } else if ((opcode & 0xf800u) == 0x3000u) {
+        cpu->registers[reg] = add_flags(cpu, cpu->registers[reg], opcode & 0xffu);
+    } else if ((opcode & 0xf800u) == 0x3800u) {
+        cpu->registers[reg] = sub_flags(cpu, cpu->registers[reg], opcode & 0xffu);
+    } else if ((opcode & 0xff00u) == 0x4600u) {
+        unsigned dest = (opcode & 7u) | ((opcode >> 4) & 8u);
+        unsigned source = (opcode >> 3) & 15u;
+        value = source == REG_PC ? pc + 4 : cpu->registers[source];
+        if (dest == REG_PC) {
+            next_pc = value & ~UINT32_C(1);
+        } else {
+            cpu->registers[dest] = dest == REG_SP ? value & ~UINT32_C(3) : value;
+        }
+    } else if ((opcode & 0xffc0u) == 0x43c0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] = ~cpu->registers[source];
+        set_nz(cpu, cpu->registers[dest]);
+    } else if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14) {
+        int32_t offset = (int32_t)((opcode & 0x7fu) << 1) -
+                         (int32_t)((opcode & 0x80u) << 1);
+        if (condition_passed(cpu, (opcode >> 8) & 15u)) {
+            next_pc = pc + 4 + (uint32_t)offset;
+        }
+    } else if ((opcode & 0xf800u) == 0xe000u) {
+        int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
+                         (int32_t)((opcode & 0x400u) << 1);
+        next_pc = pc + 4 + (uint32_t)offset;
+    } else if ((opcode & 0xf800u) == 0xf000u) {
+        uint16_t second;
+        uint32_t sign, j1, j2, encoded;
+        int32_t offset;
+        status = read16(chip, pc + 2, &second);
+        if (status != RP2040_OK) return status;
+        if ((second & 0xd000u) != 0xd000u) {
+            return fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
+        }
+        sign = (opcode >> 10) & 1u;
+        j1 = (second >> 13) & 1u;
+        j2 = (second >> 11) & 1u;
+        encoded = (sign << 24) | ((~(j1 ^ sign) & 1u) << 23) |
+                  ((~(j2 ^ sign) & 1u) << 22) | ((opcode & 0x3ffu) << 12) |
+                  ((second & 0x7ffu) << 1);
+        offset = (int32_t)(encoded & 0xffffffu) - (int32_t)(encoded & 0x1000000u);
+        cpu->registers[REG_LR] = (pc + 4) | 1u;
+        next_pc = pc + 4 + (uint32_t)offset;
+    } else if (opcode != 0xbf00u) {
+        return fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
+    }
+    cpu->registers[REG_PC] = next_pc;
+    return RP2040_OK;
+}

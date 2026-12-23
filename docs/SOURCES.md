@@ -8,10 +8,10 @@ before copying, adapting, or distributing code, firmware, or assets.
 ## What is required?
 
 The target is an accuracy-first libretro core for the original Thumby, using
-the MicroPython runtime and library used by Thumby. The exact runtime build,
-execution strategy, and firmware distribution policy have not been chosen yet.
-The categories below distinguish a required capability from a required copy of
-someone else's code.
+the MicroPython runtime and library used by Thumby. The exact runtime build
+and firmware distribution policy have not been chosen yet. Hardware
+emulation has been selected as the execution strategy. The categories below
+distinguish a required capability from a required copy of someone else's code.
 
 | Source | Status for this target | Reason |
 | --- | --- | --- |
@@ -29,11 +29,15 @@ someone else's code.
 | Thumby C/C++ library | Optional reference | Helpful for native software compatibility; not needed in the core unless incorporated. |
 | Thumby games | Optional test content | Representative programs are needed to verify compatibility, but no particular game or repository is mandatory. Do not redistribute games without the applicable permission. |
 
-For example, a hardware-emulation route may run user-supplied firmware and
-filesystem images; a higher-level route may implement game-facing APIs using
-MicroPython on the host. Both need compatible behavior, but they have different
-dependencies, fidelity, and licensing implications. A user-supplied image
-does not itself establish that its contents may be redistributed.
+The hardware-emulation approach will need compatible firmware and filesystem
+images. A user-supplied image does not itself establish that its contents may
+be redistributed.
+
+The initial implementation in [`src/core`](../src/core) supports one processor,
+boot ROM and SRAM access, the SIO core ID register, and a small subset of Thumb
+instructions. Unimplemented accesses and instructions return errors; they are
+not yet modeled as hardware exceptions. Flash, peripherals, interrupts, the
+second processor, timing, and game execution remain unimplemented.
 
 ## Libretro
 
