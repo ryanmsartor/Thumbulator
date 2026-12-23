@@ -55,6 +55,9 @@ The optional 1nvader gameplay test also reads the Code Editor's
 established before redistribution.
 The optional Magic8Ball test reads local `Magic8Ball/Magic8Ball.py` from the
 same games checkout without redistributing it.
+The optional TinyCalc test similarly reads `TinyCalc/TinyCalc.py` and the Code
+Editor's `font8x8.bin` locally; that font asset's separate terms also remain to
+be established before redistribution.
 
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
 describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);

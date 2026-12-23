@@ -105,6 +105,9 @@ test against the local Coinflip asset using the opt-in host filesystem.
 `THUMBULATOR_MAGIC8BALL_SOURCE` enables a test of the unmodified game's splash
 frames using standalone module imports; with a font supplied it also tests an
 input-triggered response and direct presentation.
+With `THUMBULATOR_TINYCALC_SOURCE`, `THUMBULATOR_FONT_FILE` and
+`THUMBULATOR_FONT8_FILE`, an optional test runs TinyCalc through initial input,
+including its in-memory 3x3 font and font switching.
 
 ## Fast MVP
 
