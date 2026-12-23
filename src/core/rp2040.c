@@ -139,7 +139,10 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     uint32_t offset = address & UINT32_C(0xfff);
     *mask = UINT32_MAX;
 
-    if (block == RP2040_CLOCKS_BASE) {
+    if (block == RP2040_XIP_CTRL_BASE && offset == 0) {
+        *mask = 0x0bu;
+        return &chip->peripherals.xip_ctrl;
+    } else if (block == RP2040_CLOCKS_BASE) {
         switch (offset) {
         case 0xa0: return &chip->peripherals.wake_enable[0];
         case 0xa4:
@@ -189,6 +192,14 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_read32(chip, address, value);
+    }
+    if (address == RP2040_XIP_CTRL_BASE + 4) {
+        *value = 0;
+        return RP2040_OK;
+    }
+    if (address == RP2040_XIP_CTRL_BASE + 8) {
+        *value = 3;
+        return RP2040_OK;
     }
     if (address == RP2040_SIO_BASE) {
         *value = 0; /* SIO CPUID for the one implemented processor. */
@@ -263,6 +274,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_write32(chip, address, value);
     }
+    if (address == RP2040_XIP_CTRL_BASE + 4) {
+        return RP2040_OK;
+    }
     if (address == RP2040_VREG_BASE + 8) {
         chip->peripherals.chip_reset_status &= ~(value & UINT32_C(0x01000000));
         return RP2040_OK;
@@ -307,6 +321,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
         *reg = atomic_write_value(*reg, value, address) & mask;
+        if (reg == &chip->peripherals.xip_ctrl && (*reg & 8u) != 0) {
+            *reg &= ~UINT32_C(1);
+        }
         if (reg == &chip->peripherals.io_qspi_ctrl[1] || reg == &chip->peripherals.pads_qspi[6]) {
             rp2040_flash_qspi_changed(chip);
         }
@@ -411,6 +428,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.nmi_mask[0] = 0;
     chip->peripherals.nmi_mask[1] = 0;
     chip->peripherals.chip_reset_status = 0;
+    chip->peripherals.xip_ctrl = 3;
     chip->peripherals.reset_control = UINT32_C(0x01ffffff);
     reset_pads_bank0(chip);
     reset_io_qspi(chip);

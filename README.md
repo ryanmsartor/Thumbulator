@@ -24,7 +24,7 @@ ctest --test-dir build --output-on-failure
 
 The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the first
 block of `deps/thumby-code-editor/ThumbyFirmware.uf2`. The RP2040 model reads
-the firmware's second-stage bootloader into SRAM but cannot yet boot firmware,
+and starts the firmware's second-stage bootloader but cannot yet boot firmware,
 run games, or function as a libretro core.
 
 ## License

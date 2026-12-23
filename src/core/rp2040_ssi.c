@@ -99,6 +99,7 @@ rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     case 0x08: *value = ssi->enabled; return RP2040_OK;
     case 0x10: *value = ssi->slave_enable; return RP2040_OK;
     case 0x14: *value = ssi->baud_rate; return RP2040_OK;
+    case 0xf0: *value = ssi->rx_sample_delay; return RP2040_OK;
     case 0x20: *value = 0; return RP2040_OK;
     case 0x24: *value = ssi->rx_count; return RP2040_OK;
     case 0x48: *value = 0; return RP2040_OK;
@@ -135,6 +136,7 @@ rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value)
         return RP2040_OK;
     case 0x10: ssi->slave_enable = value & 1u; return RP2040_OK;
     case 0x14: reg = &ssi->baud_rate; mask = 0xffff; break;
+    case 0xf0: reg = &ssi->rx_sample_delay; mask = 0xff; break;
     case 0x60: return transfer(chip, address, value);
     default: return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
     }

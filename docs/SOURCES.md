@@ -37,12 +37,12 @@ be redistributed.
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM and SRAM access, the SIO core ID and QSPI inputs, clock wake/sleep
 enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
-QSPI control registers, partial XIP SSI transfers, a timer counter, watchdog
+QSPI control registers, partial XIP cache controls and SSI transfers, a timer counter, watchdog
 scratch registers, the TBMAN platform identity, and a small subset of Thumb
 instructions.
 The clock and NMI registers store values but do not yet control clock gating or
 interrupts; reset causes are not yet modeled. Atomic write aliases are
-supported for the clock, NMI, reset control, GPIO/QSPI pads, QSPI controls,
+supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads, QSPI controls,
 timer pause and watchdog scratch registers, but not for chip-reset status or
 timer counter writes; reads through those aliases are not implemented. Only
 the GPIO pad bank, QSPI pads and controls, and timer can be taken out of reset;
@@ -56,6 +56,12 @@ Levels persist across `rp2040_reset` but must be supplied again after
 `rp2040_init`. The caller must resolve output feedback, pulls, external wiring,
 and contention; these electrical behaviors, QSPI status and interrupts are not
 modeled.
+
+The XIP cache controller stores its control bits, including the rule that
+powering down the cache disables it. Cache flush completes immediately and
+status reports an empty streaming FIFO. Cache data, cache-as-SRAM, streaming,
+and XIP flash memory accesses are not modeled; unimplemented registers and
+accesses return errors.
 
 The XIP SSI model supports selected configuration registers and instantaneous
 8-bit, mode-0 standard-SPI transmit/receive transfers when chip select is
@@ -74,9 +80,10 @@ selected, the model uses the supplied SD0 level if that output is disabled
 and requires SD3 high; it drives SD1 during read data, and otherwise samples
 the supplied SD1 level. Input-enable and input overrides apply to SSI receive.
 The caller must avoid external contention. No clock timing or output pin
-waveforms are modeled. Received bytes enter a 16-entry FIFO; disabling SSI
+waveforms or receive sample-delay timing are modeled. Received bytes enter a 16-entry FIFO; disabling SSI
 clears it. Empty reads and writes that would overflow the FIFO return errors
-rather than modeling the corresponding hardware conditions. Other modes,
+rather than modeling the corresponding hardware conditions. Automatic
+chip-select transfers, other modes,
 flash writes and erases, SSI interrupts, and memory-mapped flash remain
 unimplemented. Configuration writes while enabled also return errors.
 
@@ -96,6 +103,7 @@ Register definitions and reset values were checked against the
 [QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),
 [SIO](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h),
+[XIP cache control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/xip.h),
 [SSI](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/ssi.h),
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),

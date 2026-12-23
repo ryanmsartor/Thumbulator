@@ -10,6 +10,7 @@
 
 #define RP2040_BOOTROM_SIZE (16u * 1024u)
 #define RP2040_FLASH_SIZE (2u * 1024u * 1024u)
+#define RP2040_XIP_CTRL_BASE UINT32_C(0x14000000)
 #define RP2040_XIP_SSI_BASE UINT32_C(0x18000000)
 #define RP2040_SRAM_SIZE (264u * 1024u)
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
@@ -57,6 +58,7 @@ typedef struct {
     uint32_t enabled;
     uint32_t slave_enable;
     uint32_t baud_rate;
+    uint32_t rx_sample_delay;
     uint8_t rx_fifo[16];
     unsigned rx_head;
     unsigned rx_count;
@@ -74,6 +76,7 @@ typedef struct {
     uint32_t sleep_enable[2];
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
+    uint32_t xip_ctrl;
     uint32_t reset_control;
     uint32_t pads_bank0[33];
     uint32_t io_qspi_ctrl[6];
