@@ -89,7 +89,8 @@ callback. The host must stop each tone after its duration; missing or failed
 audio output raises an exception. Sessions queue up to 256 ordered tone requests
 for the host to drain; overflow raises an exception instead of dropping sound.
 Requests currently have no timestamps, so their playback timing is approximate.
-Other audio methods are not implemented.
+An independent square-wave renderer produces timed stereo PCM for a host, but
+is not yet connected to a frontend. Other audio methods are not implemented.
 
 The development build enables the fork's optional random helpers used by games,
 disables unrelated Unix-port features, and treats upstream
