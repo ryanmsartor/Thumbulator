@@ -47,6 +47,12 @@ advance a trace. Review timing approximations and mode differences explicitly.
 
 ## Current model and limitations
 
+An independent SSD1306 model supports selected configuration commands and
+horizontal, vertical and page-addressed display RAM writes. RAM bytes are
+unknown until written. Rendering, scrolling, analog behavior, and unrecognized
+commands are not modeled; unsupported commands return an error. It is not yet
+connected to the Thumby board or libretro.
+
 The Thumby firmware decoder accepts complete 2 MiB RP2040 UF2 flash images
 with 256-byte payloads, including out-of-order blocks. It rejects duplicates,
 missing blocks, other families, and unsupported UF2 flags without modifying the

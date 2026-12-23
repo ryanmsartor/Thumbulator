@@ -119,6 +119,10 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   **License:** the [website repository](https://github.com/TinyCircuits/Thumby-Website)
   has a [GPL-3.0 license file](https://github.com/TinyCircuits/Thumby-Website/blob/main/LICENSE);
   check individual assets and notices.
+- [SSD1306 controller datasheet](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf)
+  documents display commands and graphics RAM addressing, used in the original
+  controller model; no implementation was copied. **License:** copyright 2008
+  Solomon Systech Limited; no redistribution license was identified.
 - [Thumby hardware design](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby)
   contains schematics and board revisions for wiring and components.
   The [current schematic](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby/blob/3e866e2bc1069ab494d4ac092ce753eb7e12ddcf/design_files/ASM4008.sch)

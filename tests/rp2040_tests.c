@@ -3,6 +3,7 @@
 
 #include "rp2040_internal.h"
 #include "firmware.h"
+#include "ssd1306.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +20,55 @@ static rp2040 chip;
 static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t flash_image[RP2040_FLASH_SIZE];
 static uint8_t firmware_uf2[RP2040_FLASH_SIZE * 2];
+
+static int test_ssd1306_addressing(void)
+{
+    ssd1306 display;
+    CHECK(ssd1306_reset(NULL) == SSD1306_INVALID_ARGUMENT);
+    CHECK(ssd1306_write(NULL, false, 0) == SSD1306_INVALID_ARGUMENT);
+    CHECK(ssd1306_reset(&display) == SSD1306_OK);
+    CHECK(!display.ram_valid[0][0]);
+    CHECK(ssd1306_write(&display, false, 0x20) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0) == SSD1306_UNSUPPORTED);
+    CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x21) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 28) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 27) == SSD1306_UNSUPPORTED);
+    CHECK(ssd1306_write(&display, false, 29) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x22) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 1) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0x12) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0x34) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0x56) == SSD1306_OK);
+    CHECK(display.ram_valid[0][28] && display.ram[0][28] == 0x12);
+    CHECK(display.ram_valid[0][29] && display.ram[0][29] == 0x34);
+    CHECK(display.ram_valid[1][28] && display.ram[1][28] == 0x56);
+    CHECK(ssd1306_write(&display, false, 0x20) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 1) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x21) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 28) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 29) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x22) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 1) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0xaa) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0xbb) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0xcc) == SSD1306_OK);
+    CHECK(display.ram[0][28] == 0xaa && display.ram[1][28] == 0xbb &&
+          display.ram[0][29] == 0xcc);
+    CHECK(ssd1306_write(&display, false, 0x20) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 2) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0xb2) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x11) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x0d) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0xdd) == SSD1306_OK);
+    CHECK(display.column == 28 && display.page == 2 &&
+          display.ram_valid[2][29] && display.ram[2][29] == 0xdd);
+    CHECK(ssd1306_write(&display, false, 0xad) == SSD1306_UNSUPPORTED);
+    CHECK(ssd1306_reset(&display) == SSD1306_OK && !display.ram_valid[0][28]);
+    return 0;
+}
 
 static void put16(uint32_t address, uint16_t value)
 {
@@ -3613,7 +3663,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2]\n", argv[0]);
         return 1;
     }
-    return test_firmware_uf2() || test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
+    return test_ssd1306_addressing() || test_firmware_uf2() ||
+           test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||
            test_write_main_stack_pointer() ||
