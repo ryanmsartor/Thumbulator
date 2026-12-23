@@ -134,6 +134,13 @@ int main(int argc, char **argv)
     }
     CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 && (!game_mode || sound));
     pressed = true;
+    retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
+    for (i = 0; i < 30; ++i) {
+        retro_run();
+        nanosleep(&delay, NULL);
+    }
+    CHECK(!second && shutdowns == 0);
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     for (i = 0; i < 3000 && !second; ++i) {
         retro_run();
         if (!second) nanosleep(&delay, NULL);

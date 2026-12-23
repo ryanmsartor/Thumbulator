@@ -143,7 +143,8 @@ matching `thumbulator_native_worker` executable and a separately acquired
 redistribution terms remain unresolved; see [SOURCES.md](SOURCES.md).
 The core loads trusted `.py` content, uses XRGB8888, 60 Hz video and 48 kHz
 audio, and supports reset by restarting the script. Save states and cheats are
-unsupported. Audio timing is approximate and backpressure may skip output.
+unsupported. Port zero supports a joypad or disconnected input. Audio timing is
+approximate and backpressure may skip output.
 The core's unload/reset waits for the killed child and **can block indefinitely**;
 it requires exclusive child reaping and compatible `SIGCHLD` handling. It is
 not yet suitable for general frontend distribution or untrusted code.

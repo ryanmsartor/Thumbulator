@@ -23,7 +23,27 @@ static char *source_copy, *name_copy;
 static size_t source_length;
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 static char worker_path[CORE_PATH_SIZE];
-static bool runtime_failed, audio_backpressure;
+static bool runtime_failed, audio_backpressure, joypad_connected;
+
+static void publish_input_descriptors(void)
+{
+    static struct retro_input_descriptor descriptors[] = {
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "A" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "B" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Up" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Down" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Left" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Right" },
+        { 0, 0, 0, 0, NULL }
+    };
+    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, descriptors);
+}
+
+static int16_t RETRO_CALLCONV core_input_state(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+    if (!joypad_connected) return 0;
+    return input_state(port, device, index, id);
+}
 
 static void report(enum retro_log_level level, const char *message, int error)
 {
@@ -94,6 +114,8 @@ RETRO_API void retro_init(void)
     logger = NULL;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
+    joypad_connected = true;
+    publish_input_descriptors();
 }
 
 RETRO_API void retro_unload_game(void)
@@ -137,8 +159,11 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
 
 RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
 {
-    (void)port;
-    (void)device;
+    if (port != 0) return;
+    joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+    if (!joypad_connected && device != RETRO_DEVICE_NONE)
+        report(RETRO_LOG_WARN, "unsupported controller; input disabled", 0);
+    publish_input_descriptors();
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
@@ -207,7 +232,7 @@ RETRO_API void retro_run(void)
         request_shutdown("frontend callbacks unavailable", 0);
         return;
     }
-    error = thumbulator_libretro_process_bridge_step(&bridge, input_poll, input_state, video_refresh);
+    error = thumbulator_libretro_process_bridge_step(&bridge, input_poll, core_input_state, video_refresh);
     if (error != 0) {
         request_shutdown("native worker communication failed", error);
         return;
