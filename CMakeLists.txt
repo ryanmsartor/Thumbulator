@@ -41,7 +41,7 @@ if(THUMBULATOR_NATIVE_DEV)
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
     add_library(thumbulator_native STATIC src/native/runtime.c src/native/display.c src/native/buttons.c src/native/audio.c src/native/sprite.c src/native/font_assets.c
-                src/native/session.c src/native/mixer.c src/native/process_protocol.c src/native/process_child.c src/native/process_transport.c src/native/process_session.c src/libretro/input.c src/libretro/bridge.c src/libretro/audio_bridge.c)
+                src/native/session.c src/native/mixer.c src/native/process_protocol.c src/native/process_child.c src/native/process_transport.c src/native/process_session.c src/libretro/input.c src/libretro/bridge.c src/libretro/audio_bridge.c src/libretro/process_bridge.c)
     add_dependencies(thumbulator_native micropython_native)
     target_include_directories(thumbulator_native PUBLIC src/native src/thumby src/libretro PRIVATE
         deps/micropython deps/micropython/ports/unix
@@ -107,6 +107,10 @@ if(BUILD_TESTING)
         target_link_libraries(libretro_bridge_tests PRIVATE thumbulator_native)
         add_test(NAME libretro_bridge COMMAND libretro_bridge_tests)
         set_tests_properties(libretro_bridge PROPERTIES TIMEOUT 10)
+        add_executable(libretro_process_bridge_tests tests/libretro_process_bridge_tests.c)
+        target_link_libraries(libretro_process_bridge_tests PRIVATE thumbulator_native)
+        add_test(NAME libretro_process_bridge COMMAND libretro_process_bridge_tests $<TARGET_FILE:thumbulator_native_worker>)
+        set_tests_properties(libretro_process_bridge PROPERTIES TIMEOUT 10)
         add_executable(libretro_audio_tests tests/libretro_audio_tests.c)
         target_link_libraries(libretro_audio_tests PRIVATE thumbulator_native)
         add_test(NAME libretro_audio COMMAND libretro_audio_tests)

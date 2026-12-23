@@ -26,6 +26,11 @@ typedef struct {
 } thumbulator_libretro_audio;
 
 bool thumbulator_libretro_audio_init(thumbulator_libretro_audio *audio, uint32_t sample_rate);
+/* Copies a block into the adapter; PENDING means no samples were consumed. */
+thumbulator_libretro_audio_status thumbulator_libretro_audio_push_samples(thumbulator_libretro_audio *audio,
+                                                                         const int16_t *samples,
+                                                                         size_t frames,
+                                                                         retro_audio_sample_batch_t output);
 /* Flush submits pending frames once. BACKPRESSURE means some remain.
  * A callback returning more than offered is reported as INVALID_RESPONSE. */
 thumbulator_libretro_audio_status thumbulator_libretro_audio_flush(thumbulator_libretro_audio *audio,

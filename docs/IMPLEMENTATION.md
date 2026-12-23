@@ -120,8 +120,9 @@ reaping is rejected. Reaping is not guaranteed to complete within a deadline.
 An experimental worker executes a source buffer in the child and exchanges
 frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.
-It is not yet connected to the frontend bridge; named font mappings are not yet
-supported by this process protocol. Tests forcibly stop scripts that catch
+An experimental process bridge connects it to libretro-style video, input, and
+audio callbacks. Named font mappings are not yet supported by this process
+protocol. Tests forcibly stop scripts that catch
 interrupts or sleep in native code; the host must still poll until the child
 is reaped and respect the child-management restrictions above.
 A separate input adapter maps libretro's port-zero joypad directions and A/B

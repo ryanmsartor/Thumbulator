@@ -11,6 +11,21 @@ bool thumbulator_libretro_audio_init(thumbulator_libretro_audio *audio, uint32_t
     return thumbulator_native_mixer_init(&audio->mixer, sample_rate);
 }
 
+thumbulator_libretro_audio_status thumbulator_libretro_audio_push_samples(thumbulator_libretro_audio *audio,
+                                                                         const int16_t *samples,
+                                                                         size_t frames,
+                                                                         retro_audio_sample_batch_t output)
+{
+    if (audio == NULL || audio->mixer.tone.sample_rate == 0 || output == NULL ||
+        (frames != 0 && samples == NULL) || frames > THUMBULATOR_LIBRETRO_AUDIO_CAPACITY)
+        return THUMBULATOR_LIBRETRO_AUDIO_INVALID_ARGUMENT;
+    if (audio->count != 0) return THUMBULATOR_LIBRETRO_AUDIO_PENDING;
+    if (frames != 0) memmove(audio->samples, samples, frames * 2 * sizeof(*samples));
+    audio->offset = 0;
+    audio->count = frames;
+    return thumbulator_libretro_audio_flush(audio, output);
+}
+
 thumbulator_libretro_audio_status thumbulator_libretro_audio_flush(thumbulator_libretro_audio *audio,
                                                                   retro_audio_sample_batch_t output)
 {
