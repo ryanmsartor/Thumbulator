@@ -210,6 +210,7 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
 {
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
+    mp_obj_t graphics = mp_obj_new_module(qstr_from_str("thumbyGraphics"));
     active_config = config;
     frame_period_ms = 0;
     has_last_update = false;
@@ -229,6 +230,7 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(thumby, "display", display);
+    thumbulator_native_add_attribute(graphics, "display", display);
 }
 
 void thumbulator_native_display_detach(void)

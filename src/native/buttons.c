@@ -117,7 +117,12 @@ static void add_button(mp_obj_t thumby, const char *name, const char *module_nam
 
 void thumbulator_native_buttons_register(const thumbulator_native_config *config)
 {
+    static const char *const names[] = { "buttonA", "buttonB", "buttonU", "buttonD", "buttonL", "buttonR",
+                                         "inputPressed", "actionPressed", "dpadPressed",
+                                         "inputJustPressed", "actionJustPressed", "dpadJustPressed" };
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
+    mp_obj_t buttons = mp_obj_new_module(qstr_from_str("thumbyButton"));
+    size_t i;
     active_config = config;
     previous_buttons = 0;
     latched_buttons = 0;
@@ -133,6 +138,8 @@ void thumbulator_native_buttons_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(thumby, "inputJustPressed", MP_OBJ_FROM_PTR(&input_just_pressed_obj));
     thumbulator_native_add_attribute(thumby, "actionJustPressed", MP_OBJ_FROM_PTR(&action_just_pressed_obj));
     thumbulator_native_add_attribute(thumby, "dpadJustPressed", MP_OBJ_FROM_PTR(&dpad_just_pressed_obj));
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
+        thumbulator_native_add_attribute(buttons, names[i], mp_load_attr(thumby, qstr_from_str(names[i])));
 }
 
 void thumbulator_native_buttons_detach(void)

@@ -73,6 +73,8 @@ the `inputPressed`, `dpadPressed` and `actionPressed` helpers. Missing,
 failed or invalid input is reported as an exception. Individual `justPressed`
 and `update` methods and the corresponding aggregate edge helpers maintain
 per-run press and latch state.
+The same display and button objects are exposed through the partial
+`thumbyGraphics` and `thumbyButton` modules used by some games.
 
 The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.

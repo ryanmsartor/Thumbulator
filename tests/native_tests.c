@@ -300,6 +300,10 @@ int main(void)
     state.buttons = THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_LEFT;
     CHECK(thumbulator_native_run(&config,
           "import thumby\n"
+          "from thumbyGraphics import display\n"
+          "import thumbyButton as buttons\n"
+          "assert display is thumby.display and buttons.buttonA is thumby.buttonA\n"
+          "assert buttons.actionPressed is thumby.actionPressed\n"
           "assert thumby.buttonA.pressed() and not thumby.buttonB.pressed()\n"
           "assert thumby.buttonL.pressed() and not thumby.buttonR.pressed()\n"
           "assert thumby.inputPressed() and thumby.actionPressed() and thumby.dpadPressed()\n"
