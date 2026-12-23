@@ -52,6 +52,19 @@ int main(void)
     CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config, "raise ValueError('expected')") == THUMBULATOR_NATIVE_EXCEPTION);
+    {
+        static const char source[] = "x=1\nassert False";
+        static const char nul_source[] = { 'x', '=', '1', '\0', 'x', '=', '2' };
+        CHECK(thumbulator_native_run_source(&config, "game.py", source, 4) == THUMBULATOR_NATIVE_OK);
+        CHECK(thumbulator_native_run_source(&config, "game.py", source, sizeof(source) - 1) ==
+              THUMBULATOR_NATIVE_EXCEPTION);
+        CHECK(thumbulator_native_run_source(&config, "game.py", nul_source, sizeof(nul_source)) ==
+              THUMBULATOR_NATIVE_INVALID_ARGUMENT);
+        CHECK(thumbulator_native_run_source(&config, "", source, sizeof(source)) ==
+              THUMBULATOR_NATIVE_INVALID_ARGUMENT);
+        CHECK(thumbulator_native_run_source(&config, "bad.py", "if", 2) ==
+              THUMBULATOR_NATIVE_EXCEPTION);
+    }
     state.nested_config = &config;
     CHECK(thumbulator_native_run(&config,
           "import thumby\n"

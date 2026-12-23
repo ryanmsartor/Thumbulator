@@ -5,6 +5,7 @@
 #define THUMBULATOR_NATIVE_RUNTIME_H
 
 #include "framebuffer.h"
+#include <stddef.h>
 
 typedef bool (*thumbulator_native_present_fn)(void *context, const thumby_framebuffer *buffer);
 /* On success, write a combination of THUMBULATOR_BUTTON_* bits to buttons. */
@@ -36,5 +37,10 @@ typedef enum {
  * Concurrent and reentrant calls return THUMBULATOR_NATIVE_BUSY.
  * The presentation callback, if provided, borrows the framebuffer during the call. */
 thumbulator_native_status thumbulator_native_run(const thumbulator_native_config *config, const char *source);
+/* Like thumbulator_native_run, but accepts a named, non-NUL-terminated source span.
+ * Embedded NUL bytes are rejected instead of silently truncating the program. */
+thumbulator_native_status thumbulator_native_run_source(const thumbulator_native_config *config,
+                                                        const char *name, const char *source,
+                                                        size_t length);
 
 #endif

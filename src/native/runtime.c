@@ -32,13 +32,16 @@ void nlr_jump_fail(void *value)
     abort();
 }
 
-thumbulator_native_status thumbulator_native_run(const thumbulator_native_config *config, const char *source)
+thumbulator_native_status thumbulator_native_run_source(const thumbulator_native_config *config,
+                                                        const char *name, const char *source,
+                                                        size_t length)
 {
     enum { HEAP_SIZE = 2 * 1024 * 1024 };
     thumbulator_native_status status = THUMBULATOR_NATIVE_OK;
     void *heap;
     nlr_buf_t nlr;
-    if (config == NULL || config->framebuffer == NULL || source == NULL)
+    if (config == NULL || config->framebuffer == NULL || name == NULL || name[0] == '\0' ||
+        source == NULL || memchr(source, '\0', length) != NULL)
         return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
         return THUMBULATOR_NATIVE_BUSY;
@@ -54,10 +57,10 @@ thumbulator_native_status thumbulator_native_run(const thumbulator_native_config
     if (nlr_push(&nlr) == 0) {
         thumbulator_native_display_register(config);
         thumbulator_native_buttons_register(config);
-        qstr name = qstr_from_str("<thumbulator>");
-        mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, source, strlen(source), false);
+        qstr source_name = qstr_from_str(name);
+        mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
-        mp_obj_t code = mp_compile(&tree, name, false);
+        mp_obj_t code = mp_compile(&tree, source_name, false);
         mp_call_function_0(code);
         nlr_pop();
     } else {
@@ -70,4 +73,10 @@ thumbulator_native_status thumbulator_native_run(const thumbulator_native_config
     free(heap);
     atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
     return status;
+}
+
+thumbulator_native_status thumbulator_native_run(const thumbulator_native_config *config, const char *source)
+{
+    if (source == NULL) return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
+    return thumbulator_native_run_source(config, "<thumbulator>", source, strlen(source));
 }

@@ -42,7 +42,8 @@ behavior and grayscale support require separate investigation and may be
 unsupported. Verify runtime isolation, execution scheduling, host portability,
 save states and licensing before promising compatibility or distribution.
 The optional native development build embeds the pinned fork's Unix port and
-can execute one source string in a fresh runtime, reporting exceptions. It also
+can execute one named source buffer in a fresh runtime, reporting exceptions and
+rejecting embedded NUL bytes. It also
 builds the Unix executable as a separate smoke test. This prototype is not a
 libretro backend and accepts only trusted code: the Unix runtime is not a
 sandbox. Execution is synchronous, rejects concurrent or reentrant calls, and
