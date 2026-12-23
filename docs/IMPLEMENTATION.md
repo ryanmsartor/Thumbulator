@@ -144,8 +144,11 @@ An independent libretro audio adapter retains partially consumed PCM batches
 until the frontend accepts them, reporting backpressure and invalid responses.
 With `THUMBULATOR_NATIVE_DEV=ON` and
 `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON`, the build also produces
-`thumbulator_native_libretro` as a development-only shared core. Place the
-matching `thumbulator_native_worker` executable under
+`thumbulator_native_libretro` as a development-only shared core. On Linux the
+core embeds the matching worker executable and runs it from a sealed anonymous
+file through `/proc/self/fd`; execution requires kernel and frontend policies
+that permit executable `memfd` files and access to procfs. On other supported
+Unix hosts, place `thumbulator_native_worker` under
 `<system directory>/thumbulator/`. The core embeds a public-domain 5x7
 fallback font. To use a different font, place a 480-byte `font5x7.bin` directly
 in the frontend's system directory. The previously supported
@@ -172,10 +175,10 @@ For a local, experimental RetroArch trial:
 
 1. Configure and build with `THUMBULATOR_NATIVE_DEV=ON` and
    `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON`.
-2. Put the resulting worker in the RetroArch system directory's `thumbulator`
-   subdirectory. The worker must be executable and match the core build.
-   Optionally, put a 480-byte `font5x7.bin` in the system directory to override
-   the embedded font.
+2. On non-Linux Unix hosts, put the resulting worker in the RetroArch system
+   directory's `thumbulator` subdirectory; it must be executable and match the
+   core build. On Linux, no separate worker file is needed. Optionally, put a
+   480-byte `font5x7.bin` in the system directory to override the embedded font.
 3. Optionally copy the generated `thumbulator_native_libretro.info` to
    RetroArch's core info directory. Its name matches the experimental core;
    the source metadata is `thumbulator_libretro.info`.

@@ -313,8 +313,13 @@ int main(int argc, char **argv)
         file = fopen(font_path, "wb");
         CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
         CHECK(unlink(worker) == 0);
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+        CHECK(retro_load_game(&game));
+        retro_unload_game();
+#else
         CHECK(!retro_load_game(&game));
         CHECK(strstr(last_message, "could not start native worker") != NULL);
+#endif
         CHECK(symlink(argv[1], worker) == 0);
         CHECK(errors >= 3);
     }
@@ -425,6 +430,9 @@ int main(int argc, char **argv)
     }
     if (!game_mode) {
         unsigned old_polls, old_videos, old_audio;
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+        struct sigaction action = { 0 }, previous;
+#endif
         palette_value = "Light Mode";
         CHECK(retro_load_game(&game));
         for (i = 0; i < 3000; ++i) {
@@ -433,8 +441,16 @@ int main(int argc, char **argv)
             nanosleep(&delay, NULL);
         }
         CHECK(i < 3000);
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+        action.sa_handler = SIG_IGN;
+        CHECK(sigemptyset(&action.sa_mask) == 0 && sigaction(SIGCHLD, &action, &previous) == 0);
+#else
         CHECK(unlink(worker) == 0);
+#endif
         retro_reset();
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+        CHECK(sigaction(SIGCHLD, &previous, NULL) == 0);
+#endif
         CHECK(shutdowns == 1);
         CHECK(strstr(last_message, "could not start native worker") != NULL);
         old_polls = polls;
@@ -447,7 +463,9 @@ int main(int argc, char **argv)
               single_samples == 800);
         retro_set_audio_sample_batch(audio);
         retro_unload_game();
+#ifndef THUMBULATOR_EMBEDDED_WORKER
         CHECK(symlink(argv[1], worker) == 0);
+#endif
         shutdowns = 0;
         palette_value = "Default";
     }

@@ -4,8 +4,13 @@
 #include "assets.h"
 #include "options.h"
 #include "process_bridge.h"
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+#include "worker_image.h"
+#include <unistd.h>
+#endif
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +29,11 @@ static thumbulator_libretro_process_bridge bridge;
 static char *source_copy, *name_copy;
 static size_t source_length;
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
+#ifndef THUMBULATOR_EMBEDDED_WORKER
 static char worker_path[CORE_PATH_SIZE];
+#else
+extern const uint8_t thumbulator_worker_image_start[], thumbulator_worker_image_end[];
+#endif
 static bool runtime_failed, audio_backpressure, joypad_connected;
 static thumbulator_palette palette;
 
@@ -140,7 +149,30 @@ static bool close_session(void)
 static bool start_session(void)
 {
     thumbulator_process_start start = { name_copy, source_copy, source_length, font, sizeof(font) };
-    int error = thumbulator_process_session_create(worker_path, &start, &session);
+    int error;
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+    uintptr_t begin = (uintptr_t)thumbulator_worker_image_start;
+    uintptr_t end = (uintptr_t)thumbulator_worker_image_end;
+    char image_path[64];
+    int fd, written;
+    if (end <= begin) {
+        report(RETRO_LOG_ERROR, "invalid embedded worker image", 0);
+        return false;
+    }
+    error = thumbulator_worker_image_open(thumbulator_worker_image_start, (size_t)(end - begin), &fd);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not prepare embedded worker", error);
+        return false;
+    }
+    written = snprintf(image_path, sizeof(image_path), "/proc/self/fd/%d", fd);
+    if (written < 0 || (size_t)written >= sizeof(image_path))
+        error = ENAMETOOLONG;
+    else
+        error = thumbulator_process_session_create(image_path, &start, &session);
+    if (close(fd) != 0) report(RETRO_LOG_WARN, "could not close embedded worker descriptor", errno);
+#else
+    error = thumbulator_process_session_create(worker_path, &start, &session);
+#endif
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not start native worker", error);
         return false;
@@ -253,11 +285,13 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(RETRO_LOG_ERROR, "frontend did not provide a system directory", 0);
         return false;
     }
+#ifndef THUMBULATOR_EMBEDDED_WORKER
     error = thumbulator_libretro_asset_path(system_dir, "thumbulator_native_worker", worker_path, sizeof(worker_path));
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not construct native asset paths", error);
         return false;
     }
+#endif
     written = snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", system_dir);
     if (written < 0 || (size_t)written >= sizeof(font_path)) {
         report(RETRO_LOG_ERROR, "could not construct font path", ENAMETOOLONG);
