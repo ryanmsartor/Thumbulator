@@ -410,8 +410,10 @@ explicit RTC completion inputs, execution reaches a later clock-switch input.
 With additional explicit clock/PLL assumptions and synthetic GPIO levels, it
 then reaches a timer wait without instruction skips. In that test GPIO 15 is
 high for its first hardware-ID read and subsequently low; this artificial
-change is not a verified board wiring model. These hypotheses are not evidence
-of physical hardware behavior.
+change is not a verified board wiring model. After advancing to the timer alarm
+and assuming one microsecond per CPU step, the display receives initialization
+commands and stops on unsupported command `0xad`. These hypotheses are not
+evidence of physical hardware behavior.
 The board accepts button states on the original Thumby's active-low GPIO pins
 while preserving separately supplied levels for other pins. It reapplies these
 levels before each CPU step because GPIO configuration changes invalidate the

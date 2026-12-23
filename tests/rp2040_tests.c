@@ -3523,6 +3523,24 @@ static int test_machine_bootrom(void)
     CHECK(status == THUMBY_MACHINE_WAITING && machine.cpu_status == RP2040_WAITING_EVENT);
     CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002b282) &&
           machine.chip.peripherals.timer_armed == 8);
+    {
+        const thumby_machine_timing tick = { 1, 2, 1 };
+        thumby_machine_timing alarm = { 0, 0,
+            (uint32_t)(machine.chip.peripherals.timer_alarm[3] -
+                       (uint32_t)machine.chip.peripherals.timer_time) };
+        CHECK(alarm.timer_microseconds != 0);
+        CHECK(thumby_machine_advance(&machine, &alarm) == THUMBY_MACHINE_OK);
+        status = thumby_machine_run(&machine, 10000000, 0, &tick, &completed);
+        if (status != THUMBY_MACHINE_DISPLAY_ERROR)
+            fprintf(stderr, "machine display: status %d cpu %d display %d pc %08x address %08x steps %zu\n",
+                    status, machine.cpu_status, machine.display_status, machine.chip.cpu.registers[15],
+                    machine.chip.fault_address, completed);
+        CHECK(status == THUMBY_MACHINE_DISPLAY_ERROR &&
+              machine.display_status == THUMBY_DISPLAY_UNSUPPORTED &&
+              machine.display.rejected_frame == 0xad);
+        CHECK(machine.display.controller.multiplex == 39 && machine.display.controller.segment_remap &&
+              machine.display.controller.com_remap && machine.display.controller.charge_pump == 0x14);
+    }
     return 0;
 }
 
