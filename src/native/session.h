@@ -9,6 +9,7 @@
 typedef struct thumbulator_native_session thumbulator_native_session;
 
 typedef struct {
+    bool stop;
     uint32_t frequency_hz;
     uint32_t duration_ms;
 } thumbulator_session_tone;

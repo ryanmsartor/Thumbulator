@@ -14,6 +14,7 @@ typedef bool (*thumbulator_native_buttons_fn)(void *context, uint32_t *buttons);
 typedef bool (*thumbulator_native_poll_fn)(void *context);
 /* Start a nonblocking tone; the host must stop it after duration_ms. */
 typedef bool (*thumbulator_native_tone_fn)(void *context, uint32_t frequency_hz, uint32_t duration_ms);
+typedef bool (*thumbulator_native_stop_tone_fn)(void *context);
 
 enum {
     THUMBULATOR_BUTTON_A = 1u << 0, THUMBULATOR_BUTTON_B = 1u << 1,
@@ -43,6 +44,7 @@ typedef struct {
     const thumbulator_native_font *fonts;
     size_t font_count;
     thumbulator_native_tone_fn play_tone;
+    thumbulator_native_stop_tone_fn stop_tone;
 } thumbulator_native_config;
 
 typedef enum {

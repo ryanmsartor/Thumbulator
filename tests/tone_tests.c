@@ -25,6 +25,9 @@ int main(void)
     CHECK(thumby_tone_render(&tone, samples, 4, 12));
     CHECK(samples[0] == -8192 && samples[2] == -8192 && samples[4] == 8192);
     CHECK(samples[6] == 0 && samples[7] == 0);
+    CHECK(thumby_tone_play(&tone, 250, 5));
+    CHECK(thumby_tone_stop(&tone));
+    CHECK(thumby_tone_render(&tone, samples, 1, 12) && samples[0] == 0);
     CHECK(thumby_tone_play(&tone, 125, 0));
     CHECK(thumby_tone_render(&tone, samples, 1, 12) && samples[0] == 0);
     CHECK(thumby_tone_init(&tone, 44100));

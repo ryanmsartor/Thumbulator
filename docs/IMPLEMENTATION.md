@@ -84,8 +84,8 @@ and `update` methods and the corresponding aggregate edge helpers maintain
 per-run press and latch state.
 The same display and button objects are exposed through the partial
 `thumbyGraphics` and `thumbyButton` modules used by some games.
-The low-level runner can send nonblocking `audio.play` tone requests to a host
-callback. The host must stop each tone after its duration; missing or failed
+The low-level runner can send nonblocking `audio.play` and `audio.stop` requests
+to host callbacks. The host must stop each tone after its duration; missing or failed
 audio output raises an exception. Sessions queue up to 256 ordered tone requests
 for the host to drain; overflow raises an exception instead of dropping sound.
 Requests currently have no timestamps, so their playback timing is approximate.

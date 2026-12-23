@@ -21,6 +21,13 @@ bool thumby_tone_play(thumby_tone *tone, uint32_t frequency, uint32_t duration_m
     return true;
 }
 
+bool thumby_tone_stop(thumby_tone *tone)
+{
+    if (tone == NULL || tone->sample_rate == 0) return false;
+    tone->remaining = 0;
+    return true;
+}
+
 bool thumby_tone_render(thumby_tone *tone, int16_t *output, size_t frames, size_t capacity)
 {
     size_t i;

@@ -62,9 +62,8 @@ static bool session_buttons(void *context, uint32_t *buttons)
     return true;
 }
 
-static bool session_play_tone(void *context, uint32_t frequency_hz, uint32_t duration_ms)
+static bool session_queue_tone(thumbulator_native_session *session, thumbulator_session_tone tone)
 {
-    thumbulator_native_session *session = context;
     bool success = true;
     if (pthread_mutex_lock(&session->mutex) != 0) {
         session_error(session);
@@ -74,7 +73,7 @@ static bool session_play_tone(void *context, uint32_t frequency_hz, uint32_t dur
         success = false;
     } else {
         size_t index = (session->tone_head + session->tone_count) % SESSION_TONE_CAPACITY;
-        session->tones[index] = (thumbulator_session_tone){ frequency_hz, duration_ms };
+        session->tones[index] = tone;
         ++session->tone_count;
     }
     if (pthread_mutex_unlock(&session->mutex) != 0) {
@@ -82,6 +81,16 @@ static bool session_play_tone(void *context, uint32_t frequency_hz, uint32_t dur
         return false;
     }
     return success;
+}
+
+static bool session_play_tone(void *context, uint32_t frequency_hz, uint32_t duration_ms)
+{
+    return session_queue_tone(context, (thumbulator_session_tone){ false, frequency_hz, duration_ms });
+}
+
+static bool session_stop_tone(void *context)
+{
+    return session_queue_tone(context, (thumbulator_session_tone){ true, 0, 0 });
 }
 
 static bool session_present(void *context, const thumby_framebuffer *buffer)
@@ -113,7 +122,7 @@ static void *session_worker(void *context)
                                          .buttons = session_buttons, .context = session, .poll = session_poll,
                                          .default_font = session->font, .default_font_length = session->font_length,
                                          .fonts = session->fonts, .font_count = session->font_count,
-                                         .play_tone = session_play_tone };
+                                         .play_tone = session_play_tone, .stop_tone = session_stop_tone };
     bool success = true;
     thumbulator_native_status result = THUMBULATOR_NATIVE_INTERRUPTED;
     if (pthread_mutex_lock(&session->mutex) != 0) {

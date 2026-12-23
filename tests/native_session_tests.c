@@ -71,7 +71,8 @@ int main(void)
         static const char audio_source[] =
             "import thumby\n"
             "thumby.audio.play(440, 25)\n"
-            "thumby.audio.play(880, 10)\n";
+            "thumby.audio.play(880, 10)\n"
+            "thumby.audio.stop()\n";
         thumbulator_session_tone tone;
         bool available;
         CHECK(thumbulator_session_create("audio.py", audio_source, sizeof(audio_source) - 1, &session) ==
@@ -80,9 +81,11 @@ int main(void)
         CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
         CHECK(result == THUMBULATOR_NATIVE_OK);
         CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
-        CHECK(tone.frequency_hz == 440 && tone.duration_ms == 25);
+        CHECK(!tone.stop && tone.frequency_hz == 440 && tone.duration_ms == 25);
         CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
-        CHECK(tone.frequency_hz == 880 && tone.duration_ms == 10);
+        CHECK(!tone.stop && tone.frequency_hz == 880 && tone.duration_ms == 10);
+        CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
+        CHECK(tone.stop);
         CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && !available);
         CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
         {
