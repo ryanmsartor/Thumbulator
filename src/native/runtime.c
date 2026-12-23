@@ -6,6 +6,8 @@
 #include "display.h"
 #include "sprite.h"
 #include "usermods/vm_hook/vm_hook.h"
+#include "extmod/vfs.h"
+#include "extmod/vfs_posix.h"
 
 #include <stdio.h>
 #include <stdatomic.h>
@@ -58,6 +60,14 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
     mp_init();
     thumbulator_vm_set_poll(config->poll, config->context);
     if (nlr_push(&nlr) == 0) {
+        if (config->allow_host_filesystem) {
+            mp_obj_t mount_args[] = {
+                mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 0, 0, NULL),
+                MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
+            };
+            mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
+            MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
+        }
         thumbulator_native_display_register(config);
         thumbulator_native_buttons_register(config);
         thumbulator_native_sprite_register();

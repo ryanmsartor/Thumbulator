@@ -51,6 +51,10 @@ can request a `KeyboardInterrupt` at bytecode jump checks via a host poll
 callback. This is cooperative: scripts may catch the exception, and native
 code, blocking calls, compilation and execution between checks cannot be
 forcibly stopped. It is not a security or timeout guarantee.
+The low-level runner can explicitly mount the host filesystem for trusted
+scripts through `allow_host_filesystem`. This grants unrestricted access under
+the user's permissions, including writes; it is disabled by default and is not
+available through the session interface.
 An interim `thumby.display` adapter implements
 only `width`, `height`, `fill`, `setPixel`, `getPixel`, `drawLine`,
 `drawRectangle`, `drawFilledRectangle`, `blit`, `blitWithMask`, `drawSprite`, and
@@ -82,7 +86,8 @@ destroy is allowed only after the worker finishes. This is not yet a libretro
 core. Safe frontend shutdown remains unresolved.
 An optional `THUMBULATOR_1NVADER_SOURCE` CMake path enables a test of the
 local, user-supplied 1nvader game's initialization and sprite data; it does not
-run the game's main loop.
+run the game's main loop. `THUMBULATOR_COIN_FILE` enables a file-backed sprite
+test against the local Coinflip asset using the opt-in host filesystem.
 
 ## Fast MVP
 

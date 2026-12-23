@@ -26,6 +26,8 @@ typedef struct {
     thumbulator_native_buttons_fn buttons;
     void *context;
     thumbulator_native_poll_fn poll;
+    /* Grants the script unrestricted host filesystem access; never enable for untrusted code. */
+    bool allow_host_filesystem;
 } thumbulator_native_config;
 
 typedef enum {

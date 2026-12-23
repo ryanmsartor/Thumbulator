@@ -163,6 +163,13 @@ int main(void)
     CHECK(thumbulator_native_run(NULL, "") == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_native_run(&config,
+          "import errno\n"
+          "try:\n"
+          "    open('/definitely-not-a-thumbulator-file', 'rb')\n"
+          "    assert False\n"
+          "except OSError as e:\n"
+          "    assert e.errno == errno.ENODEV\n") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config, "raise ValueError('expected')") == THUMBULATOR_NATIVE_EXCEPTION);
     {
         static const char source[] = "x=1\nassert False";
