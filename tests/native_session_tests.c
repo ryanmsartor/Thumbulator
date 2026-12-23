@@ -44,6 +44,15 @@ int main(void)
         "thumby.display.drawText('!', 0, 0, 1)\n"
         "thumby.display.update()\n";
     uint8_t font[] = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 };
+    uint8_t mapped_font[] = { 0, 0, 1, 2 };
+    char mapped_path[] = "/lib/custom.bin";
+    thumbulator_native_font fonts[] = { { mapped_path, mapped_font, sizeof(mapped_font) } };
+    static const char mapped_source[] =
+        "import thumby\n"
+        "thumby.display.setFont('/lib/custom.bin', 2, 2, 1)\n"
+        "thumby.display.fill(0)\n"
+        "thumby.display.drawText('!', 0, 0, 1)\n"
+        "thumby.display.update()\n";
     char source[] =
         "import thumby\n"
         "x = 0\n"
@@ -127,5 +136,22 @@ int main(void)
     CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
     CHECK(result == THUMBULATOR_NATIVE_INTERRUPTED);
     CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_create_with_fonts("mapped.py", mapped_source, sizeof(mapped_source) - 1,
+                                               NULL, 0, fonts, 1, &session) == THUMBULATOR_SESSION_OK);
+    mapped_font[2] = 0;
+    mapped_path[0] = 'x';
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_OK);
+    CHECK(thumby_framebuffer_get(&frame, 0, 0, &color) && color == 1);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    {
+        thumbulator_native_font duplicates[] = { fonts[0], fonts[0] };
+        CHECK(thumbulator_session_create_with_fonts("bad.py", "", 0, NULL, 0, duplicates, 2, &session) ==
+              THUMBULATOR_SESSION_INVALID_ARGUMENT);
+    }
     return 0;
 }

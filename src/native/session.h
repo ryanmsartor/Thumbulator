@@ -31,6 +31,12 @@ thumbulator_session_status thumbulator_session_create(const char *name, const ch
 thumbulator_session_status thumbulator_session_create_with_font(const char *name, const char *source, size_t length,
                                                                 const uint8_t *font, size_t font_length,
                                                                 thumbulator_native_session **session);
+/* Like create_with_font, also copying path-to-font mappings and their contents. */
+thumbulator_session_status thumbulator_session_create_with_fonts(const char *name, const char *source, size_t length,
+                                                                 const uint8_t *font, size_t font_length,
+                                                                 const thumbulator_native_font *fonts,
+                                                                 size_t font_count,
+                                                                 thumbulator_native_session **session);
 /* result is meaningful only in the FINISHED state. */
 thumbulator_session_status thumbulator_session_state_get(thumbulator_native_session *session,
                                                          thumbulator_session_state *state,

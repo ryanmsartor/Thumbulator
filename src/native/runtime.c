@@ -5,6 +5,7 @@
 #include "buttons.h"
 #include "display.h"
 #include "sprite.h"
+#include "font_assets.h"
 #include "usermods/vm_hook/vm_hook.h"
 #include "extmod/vfs.h"
 #include "extmod/vfs_posix.h"
@@ -20,20 +21,6 @@
 #include "py/stackctrl.h"
 
 static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
-
-static bool fonts_valid(const thumbulator_native_config *config)
-{
-    size_t i, j;
-    if (config->font_count != 0 && config->fonts == NULL) return false;
-    for (i = 0; i < config->font_count; ++i) {
-        const thumbulator_native_font *font = &config->fonts[i];
-        if (font->path == NULL || font->path[0] == '\0' || font->data == NULL || font->length == 0)
-            return false;
-        for (j = 0; j < i; ++j)
-            if (strcmp(font->path, config->fonts[j].path) == 0) return false;
-    }
-    return true;
-}
 
 static void error_print(void *context, const char *text, size_t length)
 {
@@ -57,12 +44,13 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
     enum { HEAP_SIZE = 2 * 1024 * 1024 };
     thumbulator_native_status status = THUMBULATOR_NATIVE_OK;
     void *heap;
+    size_t fonts_size;
     nlr_buf_t nlr;
     if (config == NULL || config->framebuffer == NULL || name == NULL || name[0] == '\0' ||
         source == NULL || memchr(source, '\0', length) != NULL ||
         (config->default_font == NULL ? config->default_font_length != 0 :
          config->default_font_length == 0 || config->default_font_length % 5 != 0) ||
-        !fonts_valid(config))
+        !thumbulator_native_fonts_size(config->fonts, config->font_count, &fonts_size))
         return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
         return THUMBULATOR_NATIVE_BUSY;
