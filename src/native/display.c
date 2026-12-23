@@ -112,6 +112,25 @@ static mp_obj_t display_blit_mask(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_blit_mask_obj, 9, 9, display_blit_mask);
 
+static mp_obj_t display_draw_sprite(size_t count, const mp_obj_t *args)
+{
+    static const char *const names[] = { "bitmap", "x", "y", "width", "height",
+                                        "key", "mirrorX", "mirrorY" };
+    mp_obj_t blit_args[9];
+    size_t i;
+    for (i = 0; i < 8; ++i)
+        blit_args[i] = mp_load_attr(args[0], qstr_from_str(names[i]));
+    blit_args[1] = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_int), blit_args[1]);
+    blit_args[2] = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_int), blit_args[2]);
+    if (count == 2) {
+        blit_args[8] = mp_load_attr(args[1], qstr_from_str("bitmap"));
+        return display_blit_mask(9, blit_args);
+    }
+    return display_blit(8, blit_args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_sprite_obj, 1, 1, display_draw_sprite);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_sprite_mask_obj, 2, 2, display_draw_sprite);
+
 static mp_obj_t display_update(void)
 {
     if (active_config->present == NULL)
@@ -137,6 +156,8 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "drawRectangle", MP_OBJ_FROM_PTR(&display_rect_obj));
     thumbulator_native_add_attribute(display, "blit", MP_OBJ_FROM_PTR(&display_blit_obj));
     thumbulator_native_add_attribute(display, "blitWithMask", MP_OBJ_FROM_PTR(&display_blit_mask_obj));
+    thumbulator_native_add_attribute(display, "drawSprite", MP_OBJ_FROM_PTR(&display_draw_sprite_obj));
+    thumbulator_native_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(thumby, "display", display);
 }

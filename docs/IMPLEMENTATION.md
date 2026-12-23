@@ -53,7 +53,8 @@ code, blocking calls, compilation and execution between checks cannot be
 forcibly stopped. It is not a security or timeout guarantee.
 An interim `thumby.display` adapter implements
 only `width`, `height`, `fill`, `setPixel`, `getPixel`, `drawLine`,
-`drawRectangle`, `drawFilledRectangle`, `blit` and `blitWithMask` against a caller-owned
+`drawRectangle`, `drawFilledRectangle`, `blit`, `blitWithMask`, `drawSprite`, and
+`drawSpriteWithMask` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
 callback. It does not yet load the canonical Thumby API library, implement
 frame-rate control, or connect to a frontend. Missing API features and
