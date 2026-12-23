@@ -67,6 +67,7 @@ if(THUMBULATOR_NATIVE_DEV)
         add_library(thumbulator_native_libretro SHARED src/libretro/core.c src/libretro/options.c)
         target_link_libraries(thumbulator_native_libretro PRIVATE thumbulator_frontend)
         set_target_properties(thumbulator_native_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+        configure_file(thumbulator_libretro.info thumbulator_native_libretro.info COPYONLY)
     endif()
 endif()
 

@@ -1,0 +1,33 @@
+# Software Information
+display_name = "Thumby (Thumbulator Native, Experimental)"
+corename = "Thumbulator Native (Experimental)"
+supported_extensions = "py"
+license = "GPLv3+"
+display_version = "0.1"
+categories = "Emulator"
+
+# Hardware Information
+manufacturer = "TinyCircuits"
+systemname = "Thumby"
+
+# Libretro Features
+supports_no_game = "false"
+savestate = "false"
+cheats = "false"
+input_descriptors = "true"
+libretro_saves = "false"
+core_options = "true"
+core_options_version = "2.0"
+needs_fullpath = "false"
+is_experimental = "true"
+
+# Required runtime files, relative to the frontend system directory
+firmware_count = 2
+firmware0_desc = "thumbulator_native_worker (matching executable)"
+firmware0_path = "thumbulator/thumbulator_native_worker"
+firmware0_opt = "false"
+firmware1_desc = "font5x7.bin (480-byte Thumby font)"
+firmware1_path = "thumbulator/font5x7.bin"
+firmware1_opt = "false"
+
+description = "Experimental native MicroPython backend for trusted Thumby Python games. Not a security sandbox."

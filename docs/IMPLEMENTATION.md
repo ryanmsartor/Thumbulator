@@ -170,7 +170,10 @@ For a local, experimental RetroArch trial:
 2. Put the resulting worker and a separately acquired 480-byte `font5x7.bin`
    in the RetroArch system directory's `thumbulator` subdirectory. The worker
    must be executable and match the core build.
-3. Load `thumbulator_native_libretro.so` as the core and a trusted `.py` game
+3. Optionally copy the generated `thumbulator_native_libretro.info` to
+   RetroArch's core info directory. Its name matches the experimental core;
+   the source metadata is `thumbulator_libretro.info`.
+4. Load `thumbulator_native_libretro.so` as the core and a trusted `.py` game
    as content. Use a disposable RetroArch instance and be prepared to terminate
    it externally if unload or reset blocks.
 
