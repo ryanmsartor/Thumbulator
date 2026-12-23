@@ -35,15 +35,21 @@ be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM and SRAM access, the SIO core ID, clock wake/sleep enable, system NMI
-mask, and chip-reset status registers, and a small subset of Thumb instructions.
+mask, chip-reset status, reset control and GPIO pad registers, and a small
+subset of Thumb instructions.
 The clock and NMI registers store values but do not yet control clock gating or
 interrupts; reset causes are not yet modeled. Atomic write aliases are
-supported for the clock and NMI registers, but not for chip-reset status;
-reads through those aliases are not implemented. Register definitions and
-reset values were checked against the
+supported for the clock, NMI, reset control and GPIO pad registers, but not
+for chip-reset status; reads through those aliases are not implemented. Only
+the GPIO pad bank can be taken out of reset; attempts to change other reset
+bits return an error. Pad reset completion is treated as immediate, pad access
+while reset is asserted returns an error, and pad electrical behavior is not
+yet modeled. Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
 [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h),
-and [chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h)
+[chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h),
+[reset controller](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/resets.h),
+and [GPIO pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h)
 headers from the Pico SDK revision pinned by MicroPython. Unimplemented
 accesses and instructions return errors; they are not yet modeled as hardware
 exceptions. Flash, most peripherals, interrupts, the second processor, timing,

@@ -10,8 +10,11 @@
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
 #define RP2040_CLOCKS_BASE UINT32_C(0x40008000)
+#define RP2040_RESETS_BASE UINT32_C(0x4000c000)
+#define RP2040_PADS_BANK0_BASE UINT32_C(0x4001c000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
+#define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
 
 typedef enum {
     RP2040_OK,
@@ -21,7 +24,9 @@ typedef enum {
     RP2040_UNALIGNED_ACCESS,
     RP2040_UNMAPPED_READ,
     RP2040_UNMAPPED_WRITE,
-    RP2040_UNSUPPORTED_INSTRUCTION
+    RP2040_UNSUPPORTED_INSTRUCTION,
+    RP2040_UNSUPPORTED_PERIPHERAL,
+    RP2040_PERIPHERAL_IN_RESET
 } rp2040_status;
 
 typedef struct {
@@ -37,6 +42,8 @@ typedef struct {
     uint32_t sleep_enable[2];
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
+    uint32_t reset_control;
+    uint32_t pads_bank0[33];
 } rp2040_peripherals;
 
 typedef struct {

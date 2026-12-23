@@ -20,6 +20,27 @@ static uint32_t read_le32(const uint8_t *bytes)
            ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
 }
 
+static void reset_pads_bank0(rp2040 *chip)
+{
+    unsigned i;
+    chip->peripherals.pads_bank0[0] = 0;
+    for (i = 1; i <= 30; ++i) {
+        chip->peripherals.pads_bank0[i] = 0x56;
+    }
+    chip->peripherals.pads_bank0[31] = 0xda;
+    chip->peripherals.pads_bank0[32] = 0x5a;
+}
+
+static uint32_t atomic_write_value(uint32_t current, uint32_t value, uint32_t address)
+{
+    switch ((address >> 12) & 3u) {
+    case 0: return value;
+    case 1: return current ^ value;
+    case 2: return current | value;
+    default: return current & ~value;
+    }
+}
+
 static const uint8_t *memory_at(const rp2040 *chip, uint32_t address, size_t size)
 {
     if (address < RP2040_BOOTROM_SIZE && size <= RP2040_BOOTROM_SIZE - address) {
@@ -58,6 +79,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
         case 0x04: return &chip->peripherals.nmi_mask[1];
         default: break;
         }
+    } else if (block == RP2040_PADS_BANK0_BASE && offset <= 0x80) {
+        *mask = offset == 0 ? 1u : 0xffu;
+        return &chip->peripherals.pads_bank0[offset / 4];
     }
     return NULL;
 }
@@ -82,9 +106,21 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = chip->peripherals.chip_reset_status & UINT32_C(0x01110100);
         return RP2040_OK;
     }
+    if (address == RP2040_RESETS_BASE) {
+        *value = chip->peripherals.reset_control;
+        return RP2040_OK;
+    }
+    if (address == RP2040_RESETS_BASE + 8) {
+        *value = ~chip->peripherals.reset_control & RP2040_RESET_PADS_BANK0;
+        return RP2040_OK;
+    }
     if ((address & UINT32_C(0x3000)) == 0) {
         reg = peripheral_register(chip, address, &mask);
         if (reg != NULL) {
+            if ((address & ~UINT32_C(0x3fff)) == RP2040_PADS_BANK0_BASE &&
+                (chip->peripherals.reset_control & RP2040_RESET_PADS_BANK0) != 0) {
+                return fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+            }
             *value = *reg;
             return RP2040_OK;
         }
@@ -113,14 +149,26 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         chip->peripherals.chip_reset_status &= ~(value & UINT32_C(0x01000000));
         return RP2040_OK;
     }
+    if ((address & ~UINT32_C(0x3fff)) == RP2040_RESETS_BASE &&
+        (address & UINT32_C(0xfff)) == 0) {
+        uint32_t current = chip->peripherals.reset_control;
+        uint32_t next = atomic_write_value(current, value, address) & UINT32_C(0x01ffffff);
+        if (((current ^ next) & ~RP2040_RESET_PADS_BANK0) != 0) {
+            return fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
+        if ((next & RP2040_RESET_PADS_BANK0) != 0) {
+            reset_pads_bank0(chip);
+        }
+        chip->peripherals.reset_control = next;
+        return RP2040_OK;
+    }
     reg = peripheral_register(chip, address, &mask);
     if (reg != NULL) {
-        switch ((address >> 12) & 3u) {
-        case 0: *reg = value & mask; break;
-        case 1: *reg = (*reg ^ value) & mask; break;
-        case 2: *reg = (*reg | value) & mask; break;
-        case 3: *reg = (*reg & ~value) & mask; break;
+        if ((address & ~UINT32_C(0x3fff)) == RP2040_PADS_BANK0_BASE &&
+            (chip->peripherals.reset_control & RP2040_RESET_PADS_BANK0) != 0) {
+            return fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
+        *reg = atomic_write_value(*reg, value, address) & mask;
         return RP2040_OK;
     }
     if (address < RP2040_SRAM_BASE) {
@@ -180,6 +228,8 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.nmi_mask[0] = 0;
     chip->peripherals.nmi_mask[1] = 0;
     chip->peripherals.chip_reset_status = 0;
+    chip->peripherals.reset_control = UINT32_C(0x01ffffff);
+    reset_pads_bank0(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
     return RP2040_OK;
@@ -334,6 +384,11 @@ rp2040_status rp2040_step(rp2040 *chip)
             return fault(chip, RP2040_INVALID_BRANCH_TARGET, value);
         }
         next_pc = value & ~UINT32_C(1);
+    } else if ((opcode & 0xffc0u) == 0x4380u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] &= ~cpu->registers[source];
+        set_nz(cpu, cpu->registers[dest]);
     } else if ((opcode & 0xffc0u) == 0x43c0u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

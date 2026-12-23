@@ -281,6 +281,71 @@ static int test_branch_exchange(void)
     return 0;
 }
 
+static int test_reset_controller_and_pads(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE, &value) == RP2040_OK && value == 0x01ffffff);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 4, 0) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 8, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, 0x101) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE, &value) == RP2040_OK && value == 0x01ffffff);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PADS_BANK0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE, &value) == RP2040_OK && value == 0x01fffeff);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0x100);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0x56);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 0x78, &value) == RP2040_OK && value == 0x56);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 0x7c, &value) == RP2040_OK && value == 0xda);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 0x80, &value) == RP2040_OK && value == 0x5a);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 0x84, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 4, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0xff);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 0x3004, 0x40) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0xbf);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 0x2004, 0x40) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 0x1004, 0xff) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_PADS_BANK0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x1000, RP2040_RESET_PADS_BANK0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0x56);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 4, 0x12) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE, 0x01fffffe) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0x12);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 0x1004, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE, UINT32_C(0xfffffeff)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_OK && value == 0x56);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE, &value) == RP2040_OK && value == 0x01ffffff);
+    return 0;
+}
+
+static int test_bit_clear(void)
+{
+    new_rom();
+    put16(0x100, 0x4388); /* BICS r0, r1 */
+    put16(0x102, 0x4380); /* BICS r0, r0 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[0] = 0xff00ff00;
+    chip.cpu.registers[1] = 0x0f0f0f0f;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[0] == 0xf000f000);
+    CHECK(chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[0] == 0);
+    CHECK(!chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    return 0;
+}
+
 static int test_bootrom(const char *path)
 {
     FILE *file = fopen(path, "rb");
@@ -314,8 +379,17 @@ static int test_bootrom(const char *path)
     CHECK(chip.cpu.registers[0] == 0x100);
     CHECK(chip.cpu.registers[1] == 0x4000c000);
     CHECK(chip.cpu.registers[2] == 0x4000f000);
-    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_WRITE);
-    CHECK(chip.fault_address == 0x4000f000 && chip.cpu.registers[15] == 0x19e);
+    for (i = 0; i < 13; ++i) {
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+    }
+    CHECK(chip.cpu.registers[15] == 0x11a);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0x100);
+    for (i = 0; i < 4; ++i) {
+        CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 0x6c + i * 4, &value) == RP2040_OK);
+        CHECK(value == 0x16);
+    }
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.fault_address == 0x11a && chip.fault_instruction == 0xcf0f);
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     chip.peripherals.chip_reset_status = 0x01000000;
@@ -341,5 +415,6 @@ int main(int argc, char **argv)
     return test_reset_and_memory() || test_load_store_and_flags() ||
            test_branches_and_faults() || test_high_register_moves() ||
            test_immediate_shifts() || test_peripheral_registers() ||
-           test_branch_exchange();
+           test_branch_exchange() || test_reset_controller_and_pads() ||
+           test_bit_clear();
 }
