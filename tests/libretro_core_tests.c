@@ -169,6 +169,21 @@ int main(int argc, char **argv)
         retro_unload_game();
     }
     if (!game_mode) {
+        unsigned old_polls, old_videos, old_audio;
+        CHECK(retro_load_game(&game));
+        CHECK(unlink(worker) == 0);
+        retro_reset();
+        CHECK(shutdowns == 1);
+        old_polls = polls;
+        old_videos = videos;
+        old_audio = audio_calls;
+        retro_run();
+        CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio + 1);
+        retro_unload_game();
+        CHECK(symlink(argv[1], worker) == 0);
+        shutdowns = 0;
+    }
+    if (!game_mode) {
         static const char failure[] = "raise RuntimeError('expected test failure')\n";
         struct retro_game_info bad_game = { "failure.py", failure, sizeof(failure) - 1, NULL };
         unsigned previous_errors = errors;

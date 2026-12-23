@@ -229,7 +229,6 @@ RETRO_API void retro_run(void)
 {
     thumbulator_libretro_audio_status audio_status;
     int error;
-    if (session == NULL) return;
     if (runtime_failed) {
         static const int16_t silence[CORE_AUDIO_FRAMES * 2] = { 0 };
         if (input_poll != NULL) input_poll();
@@ -238,6 +237,7 @@ RETRO_API void retro_run(void)
         if (audio_batch != NULL) (void)audio_batch(silence, CORE_AUDIO_FRAMES);
         return;
     }
+    if (session == NULL) return;
     if (video_refresh == NULL || audio_batch == NULL || input_poll == NULL || input_state == NULL) {
         request_shutdown("frontend callbacks unavailable", 0);
         return;
