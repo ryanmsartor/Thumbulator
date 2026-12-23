@@ -38,14 +38,16 @@ The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register
 (VTOR), the SIO core ID and QSPI inputs, clock wake/sleep enable and disabled
 resuscitation control, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
-QSPI control registers, partial XIP cache controls and SSI transfers, a timer
+QSPI control registers, partial XOSC configuration, partial XIP cache controls
+and SSI transfers, a timer
 counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
 The clock, NMI, and VTOR registers store values but do not yet control clock
 gating, interrupts, or exception handling; reset causes are not yet modeled.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
-QSPI controls, timer pause and watchdog scratch and tick configuration registers, but not for
+QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
+tick configuration registers, but not for
 chip-reset status or timer counter writes; reads through those aliases are not
 implemented. Reset control records all 25 peripheral reset bits, but asserting
 the system-configuration reset after its release is unsupported because its
@@ -61,6 +63,15 @@ peripheral reset effects and register interfaces remain unimplemented.
 Clock resuscitation remains disabled: the timeout field is stored, status
 reports no resuscitation, and writes enabling, forcing, or clearing
 resuscitation return an error. Clock failures and recovery are not modeled.
+XOSC control stores only the configurations `0x000aa0`, `0xfabaa0`, and
+`0xd1eaa0`, covering the SDK's initialization and disable sequences; other
+control values return an error rather than modeling invalid writes. Startup
+configuration is stored, but oscillator startup and clock generation are not
+simulated. XOSC status reads require the caller to supply STABLE, BADWRITE,
+and ENABLED using `rp2040_set_xosc_status`; configuration changes and chip
+reset invalidate those values. Dormant mode, the XOSC counter and status
+writes are not implemented. The firmware test supplies an unstable and then
+a stable status as an explicit test assumption, not a startup timing model.
 Access to the modeled GPIO pad, QSPI, and timer registers while reset is
 asserted returns an error. SIO QSPI input reads use the six physical levels
 provided by `rp2040_set_qspi_inputs`, applying pad input-enable and QSPI input
@@ -148,6 +159,7 @@ notes that this tick also supplies the timer reference, this model's
 `rp2040_advance_time` remains a separate caller-supplied input.
 Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
+[XOSC](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/xosc.h),
 [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h),
 [chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h),
 [reset controller](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/resets.h),
@@ -162,7 +174,9 @@ Register definitions and reset values were checked against the
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
-headers from the Pico SDK revision pinned by MicroPython. The supported XIP
+headers from the Pico SDK revision pinned by MicroPython. The XOSC startup
+sequence follows its [XOSC implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_xosc/xosc.c).
+The supported XIP
 configuration and boot exit sequence follow its
 [Winbond second-stage bootloader](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/boot_stage2/boot2_w25q080.S)
 and [exit helper](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/boot_stage2/asminclude/boot2_helpers/exit_from_boot2.S).

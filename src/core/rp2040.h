@@ -22,6 +22,7 @@
 #define RP2040_IO_QSPI_BASE UINT32_C(0x40018000)
 #define RP2040_PADS_BANK0_BASE UINT32_C(0x4001c000)
 #define RP2040_PADS_QSPI_BASE UINT32_C(0x40020000)
+#define RP2040_XOSC_BASE UINT32_C(0x40024000)
 #define RP2040_TIMER_BASE UINT32_C(0x40054000)
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
@@ -91,6 +92,10 @@ typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t clock_sys_resus_ctrl;
+    uint32_t xosc_ctrl;
+    uint32_t xosc_startup;
+    uint32_t xosc_status;
+    bool xosc_status_configured;
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
     uint32_t xip_ctrl;
@@ -144,6 +149,8 @@ rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
 rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 /* Supply RUNNING and COUNT (0..511); configuration changes and chip reset invalidate them. */
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
+/* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */
+rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
 rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);
