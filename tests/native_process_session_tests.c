@@ -3,7 +3,10 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "process_session.h"
+#include <signal.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/wait.h>
 #include <time.h>
 
 #define CHECK(condition) do { \
@@ -28,6 +31,39 @@ static bool wait_state(thumbulator_process_session *session, thumbulator_process
         nanosleep(&delay, NULL);
     }
     return false;
+}
+
+static int forced_stop(const char *worker, const char *source)
+{
+    thumbulator_process_start start = { "stuck.py", source, strlen(source), NULL, 0 };
+    thumbulator_process_session *session;
+    thumbulator_process_event event;
+    const struct timespec delay = { 0, 1000000 };
+    bool got, done = false;
+    int status;
+    unsigned i;
+    CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
+    CHECK(wait_state(session, THUMBULATOR_PROCESS_READY, &event, &got));
+    CHECK(thumbulator_process_session_resume(session, 0) == 0);
+    for (i = 0; i < 3000; ++i) {
+        CHECK(thumbulator_process_session_pump(session, &event, &got) == 0);
+        if (got) break;
+        nanosleep(&delay, NULL);
+    }
+    CHECK(got && event.type == THUMBULATOR_PROCESS_TONE);
+    {
+        const struct timespec settle = { 0, 50000000 };
+        nanosleep(&settle, NULL);
+        CHECK(thumbulator_process_session_reap(session, &done, &status) == 0 && !done);
+    }
+    CHECK(thumbulator_process_session_stop(session) == 0);
+    for (i = 0; i < 3000 && !done; ++i) {
+        CHECK(thumbulator_process_session_reap(session, &done, &status) == 0);
+        if (!done) nanosleep(&delay, NULL);
+    }
+    CHECK(done && WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
+    CHECK(thumbulator_process_session_close(session) == 0);
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -66,5 +102,15 @@ int main(int argc, char **argv)
         if (!done) nanosleep(&delay, NULL);
     }
     CHECK(done && thumbulator_process_session_close(session) == 0);
+    CHECK(forced_stop(argv[1],
+                      "import thumby\nthumby.audio.play(440, 5)\n"
+                      "while True:\n"
+                      "    try:\n"
+                      "        while True: pass\n"
+                      "    except KeyboardInterrupt:\n"
+                      "        pass\n") == 0);
+    CHECK(forced_stop(argv[1],
+                      "import thumby, time\nthumby.audio.play(440, 5)\n"
+                      "time.sleep(60)\n") == 0);
     return 0;
 }

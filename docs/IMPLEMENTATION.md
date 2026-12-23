@@ -121,7 +121,9 @@ An experimental worker executes a source buffer in the child and exchanges
 frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.
 It is not yet connected to the frontend bridge; named font mappings are not yet
-supported by this process protocol.
+supported by this process protocol. Tests forcibly stop scripts that catch
+interrupts or sleep in native code; the host must still poll until the child
+is reaped and respect the child-management restrictions above.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
 buttons to session button levels. An experimental nonblocking bridge polls
 input, resumes the session and presents its most recent frame as XRGB8888.
