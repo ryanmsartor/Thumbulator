@@ -65,6 +65,17 @@ if(THUMBULATOR_NATIVE_DEV)
     target_link_libraries(thumbulator_native_worker PRIVATE thumbulator_native)
     if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
         add_library(thumbulator_native_libretro SHARED src/libretro/core.c src/libretro/options.c)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            enable_language(ASM)
+            set(THUMBULATOR_WORKER_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_worker_image.S")
+            add_custom_command(OUTPUT "${THUMBULATOR_WORKER_IMAGE}"
+                COMMAND "${CMAKE_COMMAND}" "-DINPUT=$<TARGET_FILE:thumbulator_native_worker>"
+                        "-DOUTPUT=${THUMBULATOR_WORKER_IMAGE}"
+                        -P "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
+                DEPENDS thumbulator_native_worker "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
+                VERBATIM)
+            target_sources(thumbulator_native_libretro PRIVATE "${THUMBULATOR_WORKER_IMAGE}")
+        endif()
         target_link_libraries(thumbulator_native_libretro PRIVATE thumbulator_frontend)
         set_target_properties(thumbulator_native_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
         configure_file(thumbulator_libretro.info thumbulator_native_libretro.info COPYONLY)
