@@ -22,7 +22,7 @@
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
-static bool accept_format = true;
+static bool accept_format = true, single_positive, single_negative, single_stereo = true;
 static unsigned shutdowns, polls, errors, videos, audio_calls, single_samples;
 static char last_message[512];
 
@@ -81,8 +81,9 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 }
 static void RETRO_CALLCONV single_audio(int16_t left, int16_t right)
 {
-    (void)left;
-    (void)right;
+    if (left != right) single_stereo = false;
+    if (left == 8192) single_positive = true;
+    if (left == -8192) single_negative = true;
     ++single_samples;
 }
 static void RETRO_CALLCONV poll_input(void) { ++polls; }
@@ -197,12 +198,20 @@ int main(int argc, char **argv)
     CHECK(second && shutdowns == 0);
     pressed = false;
     first = second = sound = false;
+    if (game_mode) {
+        retro_set_audio_sample(single_audio);
+        retro_set_audio_sample_batch(NULL);
+    }
     retro_reset();
     for (i = 0; i < 3000 && !first; ++i) {
         retro_run();
         if (!first) nanosleep(&delay, NULL);
     }
     CHECK(first && !second && shutdowns == 0);
+    if (game_mode) {
+        CHECK(single_positive && single_negative && single_stereo);
+        retro_set_audio_sample_batch(audio);
+    }
     if (!game_mode) {
         struct sigaction action = { 0 }, previous;
         unsigned previous_errors = errors;

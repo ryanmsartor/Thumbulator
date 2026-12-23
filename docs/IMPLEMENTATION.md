@@ -147,6 +147,10 @@ The core loads trusted `.py` content, uses XRGB8888, 60 Hz video and 48 kHz
 audio, and supports reset by restarting the script. Save states and cheats are
 unsupported. Port zero supports a joypad or disconnected input. Audio timing is
 approximate and backpressure may skip output.
+The worker has no game filesystem mounted, so games requiring external data,
+game-local Python modules, or persistent saves will not work as written.
+The startup protocol limits the combined source, filename and font payload to
+1 MiB. This filesystem limitation is not a security sandbox.
 The core's unload/reset waits for the killed child and **can block indefinitely**;
 it requires exclusive child reaping and compatible `SIGCHLD` handling. It is
 not yet suitable for general frontend distribution or untrusted code.
