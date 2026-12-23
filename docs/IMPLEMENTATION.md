@@ -118,8 +118,10 @@ socket, targeted `SIGKILL`, and nonblocking reaping. It requires the host not
 to reap its child or change `SIGCHLD` handling concurrently; automatic child
 reaping is rejected. Reaping is not guaranteed to complete within a deadline.
 An experimental worker executes a source buffer in the child and exchanges
-frames, button levels, and tone requests over the protocol. It is not yet
-connected to the frontend bridge.
+frames, button levels, and tone requests over the protocol. A nonblocking
+process-session API owns startup, event delivery, termination and reaping.
+It is not yet connected to the frontend bridge; named font mappings are not yet
+supported by this process protocol.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
 buttons to session button levels. An experimental nonblocking bridge polls
 input, resumes the session and presents its most recent frame as XRGB8888.
