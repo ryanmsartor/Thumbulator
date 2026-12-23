@@ -2341,6 +2341,45 @@ static int test_bootrom(const char *path, const char *firmware_path)
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a768));
         CHECK(chip.fault_instruction == 0x6863 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
         CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
+        /* Explore one unverified read-zero/write-ignored hypothesis in this test only. */
+        chip.cpu.registers[3] = 0;
+        chip.cpu.registers[15] += 2;
+        CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a76e));
+        CHECK(chip.fault_instruction == 0x6060 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+        chip.cpu.registers[15] += 2;
+        CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7cc));
+        CHECK(chip.fault_instruction == 0x6066 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+        chip.cpu.registers[15] += 2;
+        CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+        CHECK(rp2040_set_reset_done_inputs(&chip, RP2040_RESET_BITS) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b758));
+        CHECK(chip.fault_instruction == 0xf3bf && chip.fault_address == UINT32_C(0x1002b758));
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);

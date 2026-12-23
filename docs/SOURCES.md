@@ -77,6 +77,10 @@ Peripheral, USB, ADC and RTC clock controls and their documented divisors
 are likewise stored without simulating their effects. Their SELECTED registers
 read as hardwired one. The undocumented `CLK_PERI` divisor slot remains
 unmapped rather than assuming reserved-register behavior.
+For exploratory firmware coverage only, the test manually resumes after one
+read as zero and two ignored writes at that slot. This is an unverified
+hypothesis, not core behavior or evidence of hardware behavior. The test then
+assumes all released peripherals report reset completion.
 Each reference or system SELECTED read requires a caller-supplied one-hot
 value or zero through `rp2040_set_clock_selected`, even after reset; changing that clock's control
 or resetting the chip invalidates the supplied value. The caller must update
