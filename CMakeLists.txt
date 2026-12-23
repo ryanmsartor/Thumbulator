@@ -144,6 +144,12 @@ if(BUILD_TESTING)
             add_test(NAME libretro_info
                      COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info"
                              "-DPLATFORM=${CMAKE_SYSTEM_NAME}" -P "${PROJECT_SOURCE_DIR}/tests/libretro_info_tests.cmake")
+            if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+                add_executable(native_embedded_image_tests tests/native_embedded_image_tests.c)
+                add_dependencies(native_embedded_image_tests thumbulator_native_libretro thumbulator_native_worker)
+                add_test(NAME native_embedded_image COMMAND native_embedded_image_tests
+                         $<TARGET_FILE:thumbulator_native_libretro> $<TARGET_FILE:thumbulator_native_worker>)
+            endif()
         endif()
         add_test(NAME native_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c
                  "print('Thumbulator native MicroPython')")
