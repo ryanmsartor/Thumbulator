@@ -85,6 +85,7 @@ int main(void)
 {
     static const uint8_t bytes[] = { 1, 2, 3, 4 };
     uint8_t result[sizeof(bytes)];
+    struct stat status;
     int fd = 9, saved_stdin;
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), NULL) == EINVAL);
     CHECK(thumbulator_worker_image_open(NULL, sizeof(bytes), &fd) == EINVAL && fd == -1);
@@ -121,6 +122,14 @@ int main(void)
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == 0);
     CHECK(pread(fd, result, sizeof(result), 0) == sizeof(result));
     CHECK(memcmp(result, bytes, sizeof(bytes)) == 0);
+    CHECK(fstat(fd, &status) == 0 && (status.st_mode & 0777) == 0500);
+    CHECK((fcntl(fd, F_GETFD) & FD_CLOEXEC) != 0);
+    CHECK((fcntl(fd, F_GET_SEALS) & (F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL)) ==
+          (F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_SEAL));
+    CHECK(pwrite(fd, bytes, 1, 0) == -1 && errno == EPERM);
+    CHECK(ftruncate(fd, sizeof(bytes) - 1) == -1 && errno == EPERM);
+    CHECK(ftruncate(fd, sizeof(bytes) + 1) == -1 && errno == EPERM);
+    CHECK(fcntl(fd, F_ADD_SEALS, F_SEAL_WRITE) == -1 && errno == EPERM);
     CHECK(close(fd) == 0);
     return 0;
 }
