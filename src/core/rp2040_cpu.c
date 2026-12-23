@@ -169,20 +169,42 @@ rp2040_status rp2040_step(rp2040 *chip)
         status = rp2040_read32(chip, address, &value);
         if (status != RP2040_OK) return status;
         cpu->registers[opcode & 7u] = value;
+    } else if ((opcode & 0xfe00u) == 0x5200u) {
+        unsigned base = (opcode >> 3) & 7u;
+        unsigned offset = (opcode >> 6) & 7u;
+        uint32_t address = cpu->registers[base] + cpu->registers[offset];
+        status = rp2040_write16(chip, address, (uint16_t)cpu->registers[opcode & 7u]);
+        if (status != RP2040_OK) return status;
+    } else if ((opcode & 0xfe00u) == 0x5a00u || (opcode & 0xfe00u) == 0x5e00u) {
+        unsigned base = (opcode >> 3) & 7u;
+        unsigned offset = (opcode >> 6) & 7u;
+        uint32_t address = cpu->registers[base] + cpu->registers[offset];
+        uint16_t halfword;
+        status = rp2040_read16(chip, address, &halfword);
+        if (status != RP2040_OK) return status;
+        value = halfword;
+        if ((opcode & 0xfe00u) == 0x5e00u && (halfword & 0x8000u) != 0) {
+            value |= UINT32_C(0xffff0000);
+        }
+        cpu->registers[opcode & 7u] = value;
     } else if ((opcode & 0xfe00u) == 0x5400u) {
         unsigned base = (opcode >> 3) & 7u;
         unsigned offset = (opcode >> 6) & 7u;
         uint32_t address = cpu->registers[base] + cpu->registers[offset];
         status = rp2040_write8(chip, address, (uint8_t)cpu->registers[opcode & 7u]);
         if (status != RP2040_OK) return status;
-    } else if ((opcode & 0xfe00u) == 0x5c00u) {
+    } else if ((opcode & 0xfe00u) == 0x5c00u || (opcode & 0xfe00u) == 0x5600u) {
         unsigned base = (opcode >> 3) & 7u;
         unsigned offset = (opcode >> 6) & 7u;
         uint32_t address = cpu->registers[base] + cpu->registers[offset];
         uint8_t byte;
         status = rp2040_read8(chip, address, &byte);
         if (status != RP2040_OK) return status;
-        cpu->registers[opcode & 7u] = byte;
+        value = byte;
+        if ((opcode & 0xfe00u) == 0x5600u && (byte & 0x80u) != 0) {
+            value |= UINT32_C(0xffffff00);
+        }
+        cpu->registers[opcode & 7u] = value;
     } else if ((opcode & 0xf800u) == 0x7800u) {
         unsigned base = (opcode >> 3) & 7u;
         uint32_t address = cpu->registers[base] + ((opcode >> 6) & 31u);

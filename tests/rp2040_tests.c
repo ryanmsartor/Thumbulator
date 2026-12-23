@@ -1136,6 +1136,47 @@ static int test_load_register_offset(void)
     return 0;
 }
 
+static int test_register_offset_halfword_and_signed_loads(void)
+{
+    new_rom();
+    put16(0x100, 0x5299); /* STRH r1, [r3, r2] */
+    put16(0x102, 0x5a99); /* LDRH r1, [r3, r2] */
+    put16(0x104, 0x5699); /* LDRSB r1, [r3, r2] */
+    put16(0x106, 0x5e99); /* LDRSH r1, [r3, r2] */
+    put16(0x108, 0x5a9b); /* LDRH r3, [r3, r2] */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[1] = UINT32_C(0x12348080);
+    chip.cpu.registers[2] = 2;
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.negative = chip.cpu.zero = chip.cpu.carry = chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.sram[2] == 0x80 && chip.sram[3] == 0x80);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x8080);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == UINT32_C(0xffffff80));
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == UINT32_C(0xffff8080));
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0x8080);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.registers[2] = 1;
+    chip.sram[1] = 0x7f;
+    chip.cpu.registers[15] = 0x104;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x7f);
+    CHECK(rp2040_step(&chip) == RP2040_UNALIGNED_ACCESS);
+    CHECK(chip.fault_address == RP2040_SRAM_BASE + 1 && chip.cpu.registers[15] == 0x106);
+    CHECK(chip.cpu.registers[1] == 0x7f);
+    chip.cpu.registers[2] = 2;
+    chip.sram[2] = 0xff;
+    chip.sram[3] = 0x7f;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x7fff);
+    chip.cpu.registers[15] = 0x100;
+    chip.cpu.registers[2] = 1;
+    CHECK(rp2040_step(&chip) == RP2040_UNALIGNED_ACCESS && chip.cpu.registers[15] == 0x100);
+    chip.cpu.registers[15] = 0x106;
+    chip.cpu.registers[2] = RP2040_SRAM_SIZE;
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_READ && chip.cpu.registers[1] == 0x7fff);
+    CHECK(chip.fault_address == RP2040_SRAM_BASE + RP2040_SRAM_SIZE && chip.cpu.registers[15] == 0x106);
+    return 0;
+}
+
 static int test_xip_control(void)
 {
     uint32_t value;
@@ -2683,7 +2724,8 @@ int main(int argc, char **argv)
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||
-           test_store_register_offset() || test_load_register_offset() || test_xip_control() || test_ssi_registers() ||
+           test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
+           test_xip_control() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||
