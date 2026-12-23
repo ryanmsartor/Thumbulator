@@ -68,6 +68,8 @@ canonical Thumby API library or connect to a frontend. `setFPS` paces updates
 against the host monotonic clock and samples buttons during waits; host scheduling
 is not cycle-accurate. Frame waits check the cooperative stop request. Missing API features and
 unavailable or failed presentation raise errors.
+The low-level `display.display.show()` presents without frame pacing, and the
+default font dimensions are exposed as text attributes.
 The host can supply current button levels for the six `pressed` methods and
 the `inputPressed`, `dpadPressed` and `actionPressed` helpers. Missing,
 failed or invalid input is reported as an exception. Individual `justPressed`
@@ -76,7 +78,8 @@ per-run press and latch state.
 The same display and button objects are exposed through the partial
 `thumbyGraphics` and `thumbyButton` modules used by some games.
 
-The development build disables optional Unix-port features and treats upstream
+The development build enables the fork's optional random helpers used by games,
+disables unrelated Unix-port features, and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
 It uses MicroPython's setjmp-based non-local returns because the pinned
 AArch64 assembly build did not retain the raised exception with GCC 14.2.
@@ -94,8 +97,9 @@ run the game's main loop. Supplying `THUMBULATOR_FONT_FILE` as well enables a
 separate test of the unmodified game's menu text, start and fire inputs, and
 first gameplay frames. `THUMBULATOR_COIN_FILE` enables a file-backed sprite
 test against the local Coinflip asset using the opt-in host filesystem.
-`THUMBULATOR_MAGIC8BALL_SOURCE` enables a test of the unmodified game's first
-two splash frames using standalone module imports.
+`THUMBULATOR_MAGIC8BALL_SOURCE` enables a test of the unmodified game's splash
+frames using standalone module imports; with a font supplied it also tests an
+input-triggered response and direct presentation.
 
 ## Fast MVP
 

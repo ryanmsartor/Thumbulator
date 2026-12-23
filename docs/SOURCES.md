@@ -215,6 +215,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
   and Unix port initialization. The execution poll uses MicroPython's
   [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
+  The native variant also enables the fork's existing optional
+  [`random` helpers](../deps/micropython/extmod/modurandom.c); no random
+  implementation is copied.
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)

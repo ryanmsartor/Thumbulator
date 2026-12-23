@@ -24,12 +24,13 @@ if(THUMBULATOR_NATIVE_DEV)
     string(REPLACE "\n" "\\n\"\n\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h"
          "static const char thumbulator_sprite_source[] =\n\"${THUMBULATOR_SPRITE_CODE}\";\n")
-    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-hook")
+    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-compat")
     set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
     set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
     add_custom_target(micropython_native ALL
         COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
-                VARIANT=standard "BUILD=${THUMBULATOR_MP_BUILD}" "PROG=${THUMBULATOR_MP_EXE}"
+                VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/native/variant"
+                "BUILD=${THUMBULATOR_MP_BUILD}" "PROG=${THUMBULATOR_MP_EXE}"
                 "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                 MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
@@ -44,7 +45,7 @@ if(THUMBULATOR_NATIVE_DEV)
     add_dependencies(thumbulator_native micropython_native)
     target_include_directories(thumbulator_native PUBLIC src/native src/thumby PRIVATE
         deps/micropython deps/micropython/ports/unix
-        deps/micropython/ports/unix/variants/standard "${THUMBULATOR_MP_BUILD}" "${CMAKE_CURRENT_BINARY_DIR}")
+        src/native/variant "${THUMBULATOR_MP_BUILD}" "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(thumbulator_native PRIVATE UNIX MICROPY_NLR_SETJMP=1)
     target_compile_features(thumbulator_native PUBLIC c_std_11)
     target_link_libraries(thumbulator_native PUBLIC thumbulator_core "${THUMBULATOR_MP_LIB}" Threads::Threads m)
@@ -89,7 +90,12 @@ if(BUILD_TESTING)
         target_link_libraries(native_magic8ball_tests PRIVATE thumbulator_native)
         set(THUMBULATOR_MAGIC8BALL_SOURCE "" CACHE FILEPATH "Optional local Magic8Ball source for compatibility testing")
         if(THUMBULATOR_MAGIC8BALL_SOURCE)
-            add_test(NAME native_magic8ball_game COMMAND native_magic8ball_tests "${THUMBULATOR_MAGIC8BALL_SOURCE}")
+            if(THUMBULATOR_FONT_FILE)
+                add_test(NAME native_magic8ball_game COMMAND native_magic8ball_tests
+                         "${THUMBULATOR_MAGIC8BALL_SOURCE}" "${THUMBULATOR_FONT_FILE}")
+            else()
+                add_test(NAME native_magic8ball_game COMMAND native_magic8ball_tests "${THUMBULATOR_MAGIC8BALL_SOURCE}")
+            endif()
             set_tests_properties(native_magic8ball_game PROPERTIES TIMEOUT 10)
         endif()
         add_executable(native_coin_tests tests/native_coin_tests.c)

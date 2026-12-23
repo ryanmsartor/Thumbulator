@@ -236,6 +236,15 @@ int main(void)
     CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config,
+          "import random\n"
+          "assert random.choice([42]) == 42\n"
+          "assert random.randint(3, 3) == 3\n"
+          "try:\n"
+          "    random.choice([])\n"
+          "    assert False\n"
+          "except IndexError:\n"
+          "    pass\n") == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_native_run(&config,
           "import errno\n"
           "try:\n"
           "    open('/definitely-not-a-thumbulator-file', 'rb')\n"

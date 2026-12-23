@@ -183,14 +183,23 @@ static mp_obj_t display_set_fps(mp_obj_t value)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(display_set_fps_obj, display_set_fps);
 
-static mp_obj_t display_update(void)
+static mp_obj_t display_show(void)
 {
-    uint64_t now;
-    const struct timespec sleep_time = { 0, 1000000 };
     if (active_config->present == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("display presentation unavailable"));
     if (!active_config->present(active_config->context, active_config->framebuffer))
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("display presentation failed"));
+    thumbulator_vm_poll();
+    mp_handle_pending(true);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(display_show_obj, display_show);
+
+static mp_obj_t display_update(void)
+{
+    uint64_t now;
+    const struct timespec sleep_time = { 0, 1000000 };
+    display_show();
     now = monotonic_ms();
     while (has_last_update && frame_period_ms > 0 && now - last_update_ms < frame_period_ms) {
         thumbulator_vm_poll();
@@ -211,11 +220,15 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     mp_obj_t graphics = mp_obj_new_module(qstr_from_str("thumbyGraphics"));
+    mp_obj_t panel = mp_obj_new_module(qstr_from_str("_thumbulator_panel"));
     active_config = config;
     frame_period_ms = 0;
     has_last_update = false;
     thumbulator_native_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
     thumbulator_native_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
+    thumbulator_native_add_attribute(display, "textWidth", MP_OBJ_NEW_SMALL_INT(5));
+    thumbulator_native_add_attribute(display, "textHeight", MP_OBJ_NEW_SMALL_INT(7));
+    thumbulator_native_add_attribute(display, "textSpaceWidth", MP_OBJ_NEW_SMALL_INT(1));
     thumbulator_native_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
     thumbulator_native_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
     thumbulator_native_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
@@ -229,6 +242,8 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
     thumbulator_native_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
+    thumbulator_native_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
+    thumbulator_native_add_attribute(display, "display", panel);
     thumbulator_native_add_attribute(thumby, "display", display);
     thumbulator_native_add_attribute(graphics, "display", display);
 }
