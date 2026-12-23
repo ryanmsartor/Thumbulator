@@ -46,7 +46,7 @@ if(THUMBULATOR_NATIVE_DEV)
                 MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/native/usermods"
                 "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -include ${PROJECT_SOURCE_DIR}/src/native/usermods/vm_hook/vm_hook.h"
                 "CWARN=-Wall -Wextra -Wno-unused-parameter"
-                "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all lib
+                "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all "${THUMBULATOR_MP_LIB}"
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
     add_library(thumbulator_frontend STATIC src/native/process_protocol.c src/native/process_child.c
