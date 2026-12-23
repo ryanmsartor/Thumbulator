@@ -183,6 +183,7 @@ typedef struct {
     uint32_t usb_ep_stall_arm;
     uint32_t usb_nak_poll;
     uint32_t usb_muxing;
+    uint32_t usb_power;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
