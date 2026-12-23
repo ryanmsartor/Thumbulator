@@ -72,7 +72,8 @@ int main(void)
             "import thumby\n"
             "thumby.audio.play(440, 25)\n"
             "thumby.audio.play(880, 10)\n"
-            "thumby.audio.stop()\n";
+            "thumby.audio.stop()\n"
+            "thumby.audio.playBlocking(220, 5)\n";
         thumbulator_session_tone tone;
         bool available;
         CHECK(thumbulator_session_create("audio.py", audio_source, sizeof(audio_source) - 1, &session) ==
@@ -86,8 +87,30 @@ int main(void)
         CHECK(!tone.stop && tone.frequency_hz == 880 && tone.duration_ms == 10);
         CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
         CHECK(tone.stop);
+        CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
+        CHECK(!tone.stop && tone.frequency_hz == 220 && tone.duration_ms == 5);
+        CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
+        CHECK(tone.stop);
         CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && !available);
         CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+        {
+            static const char blocking_source[] = "import thumby\nthumby.audio.playBlocking(440, 10000)\n";
+            const struct timespec delay = { 0, 1000000 };
+            unsigned i;
+            CHECK(thumbulator_session_create("blocking.py", blocking_source, sizeof(blocking_source) - 1,
+                                             &session) == THUMBULATOR_SESSION_OK);
+            CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+            available = false;
+            for (i = 0; i < 3000 && !available; ++i) {
+                CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK);
+                if (!available) nanosleep(&delay, NULL);
+            }
+            CHECK(available && !tone.stop);
+            CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
+            CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+            CHECK(result == THUMBULATOR_NATIVE_INTERRUPTED);
+            CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+        }
         {
             static const char overflow_source[] =
                 "import thumby\n"

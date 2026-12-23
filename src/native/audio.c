@@ -1,8 +1,13 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
+#include "usermods/vm_hook/vm_hook.h"
 #include "audio.h"
 #include "module.h"
+
+#include <errno.h>
+#include <time.h>
 
 static const thumbulator_native_config *active_config;
 
@@ -33,6 +38,30 @@ static mp_obj_t audio_stop(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(audio_stop_obj, 0, 1, audio_stop);
 
+static mp_obj_t audio_play_blocking(mp_obj_t frequency, mp_obj_t duration)
+{
+    struct timespec start, now;
+    const struct timespec delay = { 0, 1000000 };
+    uint64_t elapsed;
+    mp_int_t milliseconds = mp_obj_get_int(duration);
+    if (active_config->stop_tone == NULL)
+        mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("audio output unavailable"));
+    if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) mp_raise_OSError(errno);
+    audio_play(frequency, duration);
+    do {
+        thumbulator_vm_poll();
+        mp_handle_pending(true);
+        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) mp_raise_OSError(errno);
+        elapsed = (uint64_t)(now.tv_sec - start.tv_sec) * 1000;
+        if (now.tv_nsec >= start.tv_nsec) elapsed += (uint64_t)(now.tv_nsec - start.tv_nsec) / 1000000;
+        else elapsed -= (uint64_t)(start.tv_nsec - now.tv_nsec + 999999) / 1000000;
+        if (elapsed < (uint64_t)milliseconds &&
+            nanosleep(&delay, NULL) != 0 && errno != EINTR) mp_raise_OSError(errno);
+    } while (elapsed < (uint64_t)milliseconds);
+    return audio_stop(0, NULL);
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(audio_play_blocking_obj, audio_play_blocking);
+
 void thumbulator_native_audio_register(const thumbulator_native_config *config)
 {
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
@@ -41,6 +70,7 @@ void thumbulator_native_audio_register(const thumbulator_native_config *config)
     active_config = config;
     thumbulator_native_add_attribute(audio, "play", MP_OBJ_FROM_PTR(&audio_play_obj));
     thumbulator_native_add_attribute(audio, "stop", MP_OBJ_FROM_PTR(&audio_stop_obj));
+    thumbulator_native_add_attribute(audio, "playBlocking", MP_OBJ_FROM_PTR(&audio_play_blocking_obj));
     thumbulator_native_add_attribute(thumby, "audio", audio);
     thumbulator_native_add_attribute(module, "audio", audio);
 }

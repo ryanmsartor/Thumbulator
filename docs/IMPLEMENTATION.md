@@ -90,7 +90,10 @@ audio output raises an exception. Sessions queue up to 256 ordered tone requests
 for the host to drain; overflow raises an exception instead of dropping sound.
 Requests currently have no timestamps, so their playback timing is approximate.
 An independent square-wave renderer produces timed stereo PCM for a host, but
-is not yet connected to a frontend. Other audio methods are not implemented.
+is not yet connected to a frontend. `playBlocking` waits on the worker thread
+and checks cooperative interruption; the host must drain tone events while it
+waits and silence any active tone when the session stops, since interruption
+may bypass the final stop event. Other audio methods are not implemented.
 
 The development build enables the fork's optional random helpers used by games,
 disables unrelated Unix-port features, and treats upstream
