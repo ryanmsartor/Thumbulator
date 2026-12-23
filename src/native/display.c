@@ -6,9 +6,11 @@
 #include "display.h"
 #include "buttons.h"
 #include "module.h"
+#include "py/mperrno.h"
 
 #include <errno.h>
 #include <math.h>
+#include <string.h>
 #include <time.h>
 
 static const thumbulator_native_config *active_config;
@@ -176,6 +178,51 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_text_obj, 4, 4, display_draw_text);
 
+static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
+{
+    static const char default_path[] = "/lib/font5x7.bin";
+    mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
+    size_t path_length, i, font_length = 0;
+    const byte *path = mp_obj_str_get_data(args[0], &path_length);
+    const uint8_t *font = NULL;
+    int width = thumbulator_native_int(args[1]);
+    int height = thumbulator_native_int(args[2]);
+    int spacing = thumbulator_native_int(args[3]);
+    mp_obj_t io, stream, font_bytes;
+    (void)count;
+    for (i = 0; i < active_config->font_count; ++i) {
+        const thumbulator_native_font *candidate = &active_config->fonts[i];
+        if (strlen(candidate->path) == path_length && memcmp(candidate->path, path, path_length) == 0) {
+            font = candidate->data;
+            font_length = candidate->length;
+            break;
+        }
+    }
+    if (font == NULL && active_config->default_font != NULL &&
+        path_length == sizeof(default_path) - 1 && memcmp(path, default_path, path_length) == 0) {
+        font = active_config->default_font;
+        font_length = active_config->default_font_length;
+    }
+    if (font == NULL) mp_raise_OSError(MP_ENOENT);
+    if (width <= 0 || height <= 0 || height > 8 || font_length < (size_t)width ||
+        font_length % (size_t)width != 0)
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
+    io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
+    font_bytes = mp_obj_new_bytes(font, font_length);
+    stream = mp_call_function_1(mp_load_attr(io, qstr_from_str("BytesIO")), font_bytes);
+    thumbulator_native_add_attribute(display, "textBitmapSource", args[0]);
+    thumbulator_native_add_attribute(display, "textBitmapFile", stream);
+    thumbulator_native_add_attribute(display, "textWidth", mp_obj_new_int(width));
+    thumbulator_native_add_attribute(display, "textHeight", mp_obj_new_int(height));
+    thumbulator_native_add_attribute(display, "textSpaceWidth", mp_obj_new_int(spacing));
+    thumbulator_native_add_attribute(display, "textCharCount", mp_obj_new_int_from_uint(font_length / (size_t)width));
+    thumbulator_native_add_attribute(display, "textBitmap",
+                                     mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_bytearray),
+                                                        mp_obj_new_int(width)));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_set_font_obj, 4, 4, display_set_font);
+
 static uint64_t monotonic_ms(void)
 {
     struct timespec value;
@@ -260,6 +307,7 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "drawSprite", MP_OBJ_FROM_PTR(&display_draw_sprite_obj));
     thumbulator_native_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
     thumbulator_native_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
+    thumbulator_native_add_attribute(display, "setFont", MP_OBJ_FROM_PTR(&display_set_font_obj));
     thumbulator_native_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));

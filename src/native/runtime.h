@@ -21,6 +21,12 @@ enum {
 };
 
 typedef struct {
+    const char *path;
+    const uint8_t *data;
+    size_t length;
+} thumbulator_native_font;
+
+typedef struct {
     thumby_framebuffer *framebuffer;
     thumbulator_native_present_fn present;
     thumbulator_native_buttons_fn buttons;
@@ -31,6 +37,9 @@ typedef struct {
     /* Optional ASCII-space-based 5x7 font, five bytes per glyph; borrowed for the run. */
     const uint8_t *default_font;
     size_t default_font_length;
+    /* Optional path-to-font mappings, borrowed for the run; no filesystem access is implied. */
+    const thumbulator_native_font *fonts;
+    size_t font_count;
 } thumbulator_native_config;
 
 typedef enum {

@@ -201,6 +201,8 @@ static int test_sprite(void)
 static int test_text(void)
 {
     static const uint8_t font[] = { 0, 0, 0, 0, 0, 3, 2, 0, 0, 0 };
+    static const uint8_t custom[] = { 0, 0, 1, 2 };
+    static const thumbulator_native_font fonts[] = { { "/lib/custom.bin", custom, sizeof(custom) } };
     thumby_framebuffer buffer;
     thumbulator_native_config config = { .framebuffer = &buffer };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
@@ -238,6 +240,25 @@ static int test_text(void)
           "    assert False\n"
           "except ValueError:\n"
           "    pass\n") == THUMBULATOR_NATIVE_OK);
+    config.fonts = fonts;
+    config.font_count = 1;
+    CHECK(thumbulator_native_run(&config,
+          "import thumby, gc\n"
+          "d = thumby.display\n"
+          "d.setFont('/lib/custom.bin', 2, 2, 1)\n"
+          "gc.collect()\n"
+          "assert d.textWidth == 2 and d.textHeight == 2 and d.textCharCount == 2\n"
+          "d.fill(0)\n"
+          "d.drawText('!', 0, 0, 1)\n"
+          "assert d.getPixel(0, 0) and d.getPixel(1, 1)\n"
+          "try:\n"
+          "    d.setFont('/missing', 5, 7, 1)\n"
+          "    assert False\n"
+          "except OSError:\n"
+          "    pass\n"
+          "assert d.textWidth == 2\n"
+          "d.setFont('/lib/font5x7.bin', 5, 7, 1)\n"
+          "assert d.textWidth == 5\n") == THUMBULATOR_NATIVE_OK);
     return 0;
 }
 
