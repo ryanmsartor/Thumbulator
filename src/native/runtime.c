@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "runtime.h"
+#include "display.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,13 +28,13 @@ void nlr_jump_fail(void *value)
     abort();
 }
 
-thumbulator_native_status thumbulator_native_run(const char *source)
+thumbulator_native_status thumbulator_native_run(thumby_framebuffer *buffer, const char *source)
 {
     enum { HEAP_SIZE = 2 * 1024 * 1024 };
     thumbulator_native_status status = THUMBULATOR_NATIVE_OK;
     void *heap;
     nlr_buf_t nlr;
-    if (source == NULL) return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
+    if (buffer == NULL || source == NULL) return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
     heap = malloc(HEAP_SIZE);
     if (heap == NULL) return THUMBULATOR_NATIVE_OUT_OF_MEMORY;
     mp_stack_ctrl_init();
@@ -41,6 +42,7 @@ thumbulator_native_status thumbulator_native_run(const char *source)
     gc_init(heap, (char *)heap + HEAP_SIZE);
     mp_init();
     if (nlr_push(&nlr) == 0) {
+        thumbulator_native_display_register(buffer);
         qstr name = qstr_from_str("<thumbulator>");
         mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, source, strlen(source), false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
@@ -51,6 +53,7 @@ thumbulator_native_status thumbulator_native_run(const char *source)
         mp_obj_print_exception(&mp_stderr_print, MP_OBJ_FROM_PTR(nlr.ret_val));
         status = THUMBULATOR_NATIVE_EXCEPTION;
     }
+    thumbulator_native_display_detach();
     mp_deinit();
     free(heap);
     return status;

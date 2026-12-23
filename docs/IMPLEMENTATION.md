@@ -46,14 +46,17 @@ can execute one source string in a fresh runtime, reporting exceptions. It also
 builds the Unix executable as a separate smoke test. This prototype is not a
 libretro backend and accepts only trusted code: the Unix runtime is not a
 sandbox. Execution is synchronous, does not support concurrent instances or
-interruption of infinite loops, and has no Thumby API adapters yet.
+interruption of infinite loops. An interim `thumby.display` adapter implements
+only `width`, `height`, `fill`, `setPixel` and `getPixel` against a caller-owned
+framebuffer; it does not yet load the canonical Thumby API library or present
+frames to a frontend. Missing API features raise errors.
 
 The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
 It uses MicroPython's setjmp-based non-local returns because the pinned
 AArch64 assembly build did not retain the raised exception with GCC 14.2.
-Next, run a small representative script with Thumby API adapters and document
-unsupported features.
+Next, connect display updates and input to host interfaces, and investigate
+running the canonical API library.
 
 ## Fast MVP
 
@@ -82,7 +85,7 @@ advance a trace. Review timing approximations and mode differences explicitly.
 
 A reusable 72x40 Thumby framebuffer stores pixels in the API's vertical-page
 format and provides fill and clipped pixel access. It is not yet connected to
-either execution backend or frontend.
+the firmware-emulation backend or a frontend; native execution uses it.
 
 An independent SSD1306 model supports selected configuration commands and
 horizontal, vertical and page-addressed display RAM writes. RAM bytes are

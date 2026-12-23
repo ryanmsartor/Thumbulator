@@ -28,14 +28,14 @@ if(THUMBULATOR_NATIVE_DEV)
                 "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all lib
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
-    add_library(thumbulator_native STATIC src/native/runtime.c)
+    add_library(thumbulator_native STATIC src/native/runtime.c src/native/display.c)
     add_dependencies(thumbulator_native micropython_native)
-    target_include_directories(thumbulator_native PUBLIC src/native PRIVATE
+    target_include_directories(thumbulator_native PUBLIC src/native src/thumby PRIVATE
         deps/micropython deps/micropython/ports/unix
         deps/micropython/ports/unix/variants/standard "${THUMBULATOR_MP_BUILD}")
     target_compile_definitions(thumbulator_native PRIVATE UNIX MICROPY_NLR_SETJMP=1)
     target_compile_features(thumbulator_native PUBLIC c_std_11)
-    target_link_libraries(thumbulator_native PUBLIC "${THUMBULATOR_MP_LIB}" m)
+    target_link_libraries(thumbulator_native PUBLIC thumbulator_core "${THUMBULATOR_MP_LIB}" m)
 endif()
 
 include(CTest)

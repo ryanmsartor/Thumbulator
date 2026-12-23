@@ -1,0 +1,64 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "display.h"
+
+#include "py/runtime.h"
+
+static thumby_framebuffer *active_buffer;
+
+static mp_obj_t display_fill(mp_obj_t color)
+{
+    thumby_framebuffer_fill(active_buffer, mp_obj_get_int(color) != 0);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(display_fill_obj, display_fill);
+
+static mp_obj_t display_set_pixel(mp_obj_t x, mp_obj_t y, mp_obj_t color)
+{
+    mp_int_t x_value = mp_obj_get_int(x);
+    mp_int_t y_value = mp_obj_get_int(y);
+    mp_int_t color_value = mp_obj_get_int(color);
+    if (x_value >= 0 && x_value < THUMBY_WIDTH && y_value >= 0 && y_value < THUMBY_HEIGHT &&
+        (color_value == 0 || color_value == 1)) {
+        thumby_framebuffer_set(active_buffer, (int)x_value, (int)y_value, (int)color_value);
+    }
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_3(display_set_pixel_obj, display_set_pixel);
+
+static mp_obj_t display_get_pixel(mp_obj_t x, mp_obj_t y)
+{
+    mp_int_t x_value = mp_obj_get_int(x);
+    mp_int_t y_value = mp_obj_get_int(y);
+    int color = 0;
+    if (x_value >= 0 && x_value < THUMBY_WIDTH && y_value >= 0 && y_value < THUMBY_HEIGHT) {
+        thumby_framebuffer_get(active_buffer, (int)x_value, (int)y_value, &color);
+    }
+    return MP_OBJ_NEW_SMALL_INT(color);
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(display_get_pixel_obj, display_get_pixel);
+
+static void add_attribute(mp_obj_t module, const char *name, mp_obj_t value)
+{
+    mp_obj_dict_store(MP_OBJ_FROM_PTR(mp_obj_module_get_globals(module)),
+                      MP_OBJ_NEW_QSTR(qstr_from_str(name)), value);
+}
+
+void thumbulator_native_display_register(thumby_framebuffer *buffer)
+{
+    mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
+    mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
+    active_buffer = buffer;
+    add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
+    add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
+    add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
+    add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
+    add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
+    add_attribute(thumby, "display", display);
+}
+
+void thumbulator_native_display_detach(void)
+{
+    active_buffer = NULL;
+}
