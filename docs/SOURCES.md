@@ -5,11 +5,40 @@ License descriptions below apply to the linked material, not automatically to
 other files in the same project. Check individual notices and dependencies
 before copying, adapting, or distributing code, firmware, or assets.
 
+## What is required?
+
+The target is a libretro core for the original Thumby. No execution strategy,
+firmware distribution policy, or project license has been chosen yet. The
+categories below distinguish a required capability from a required copy of
+someone else's code.
+
+| Source | Status for this target | Reason |
+| --- | --- | --- |
+| Canonical libretro.h | **In use** | Libretro API/ABI compatibility is mandatory; this particular header is not the only possible way to implement it, but the project has already imported it. Retain its MIT notice when distributing it or substantial portions. |
+| Developing libretro cores | Optional reference | Helpful for implementing the mandatory interface; no documentation code needs to be included. |
+| Skeletor | Optional reference | An example, not a required core; copying requires resolving its license. |
+| Thumby specifications and API documentation | Optional reference | Accurate device and game-visible behavior is required for compatibility, but this particular documentation is not a dependency. |
+| Thumby hardware design | Optional reference | Useful to model wiring and hardware revisions; no design files need to be distributed. |
+| RP2040 datasheet | Optional reference, subject to terms | Hardware-level emulation requires accurate CPU and peripheral behavior, not necessarily this particular document. Its stated use restriction requires review for emulator work. |
+| Pico SDK | Optional reference | Useful for registers and test programs; neither the SDK nor its code is intrinsically required by the core. |
+| rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
+| Thumby Code Editor and API | Conditional | Existing Thumby MicroPython games need equivalent runtime and Thumby API behavior. The original API/firmware is one route, not the only route; distributing or adapting it requires checking each component's terms. |
+| MicroPython | Conditional | A compatible Python runtime is needed to run MicroPython games. MicroPython itself, or a particular port or firmware image, is not required if an alternative is sufficiently compatible. Native-only support would not require it. |
+| littlefs | Conditional | Filesystem compatibility is needed if supporting images that use littlefs; linking this implementation is not mandatory. A game-level approach could use a different storage implementation. |
+| Thumby C/C++ library | Optional reference | Helpful for native software compatibility; not needed in the core unless incorporated. |
+| Thumby games | Optional test content | Representative programs are needed to verify compatibility, but no particular game or repository is mandatory. Do not redistribute games without the applicable permission. |
+
+For example, a hardware-emulation route may run user-supplied firmware and
+filesystem images; a higher-level route may implement game-facing APIs using a
+host runtime. Both need compatible behavior, but they have different
+dependencies, fidelity, and licensing implications. A user-supplied image
+does not itself establish that its contents may be redistributed.
+
 ## Libretro
 
 - [Canonical libretro.h](https://github.com/libretro/libretro-common/blob/0dba3604873f41c37cd166dfb700a335743cc343/include/libretro.h)
   defines the frontend/core API. The unmodified copy in
-  [`deps/libretro.h`](../deps/libretro.h) is from libretro-common commit
+  [`src/libretro/libretro.h`](../src/libretro/libretro.h) is from libretro-common commit
   `0dba3604873f41c37cd166dfb700a335743cc343`; SHA-256:
   `c514c89581056191046860cba32d5a2ec61d694c7d054f08041cf0720a3c55f9`.
   **License:** MIT, with copyright and permission notice in the header itself.
@@ -84,3 +113,47 @@ before copying, adapting, or distributing code, firmware, or assets.
 
 Only the libretro header is imported here; the other links are references, not
 bundled dependencies or permission to redistribute their contents.
+
+## Candidate licenses for Thumbulator
+
+The project [license file](../LICENSE.md) is currently empty: no license for
+Thumbulator's original code has been selected. The following are candidates,
+not a legal opinion or a determination that every future dependency is
+compatible. They all permit distribution alongside the existing MIT-licensed
+header when its notice is preserved.
+
+| License for original code | Tradeoff |
+| --- | --- |
+| [MIT](https://opensource.org/license/mit) | Permissive and simple; downstream users may distribute proprietary modifications. Preserve copyright and permission notices. |
+| [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) | Permissive, with notice requirements and a no-endorsement clause; proprietary modifications are permitted. |
+| [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | Permissive, with an explicit contributor patent license and additional notice and change-marking requirements. |
+| [GPL-3.0-only or GPL-3.0-or-later](https://spdx.org/licenses/GPL-3.0-or-later.html) | Strong copyleft for covered distributed works, including corresponding-source obligations. The “or later” option also permits use under later GPL versions. |
+
+How a candidate works with third-party material depends on what is actually
+copied, linked, modified, or distributed:
+
+- The imported MIT header, MIT-licensed rp2040js code, and BSD-3-Clause SDK or
+  littlefs code can generally be incorporated into an MIT-, BSD-3-Clause-,
+  Apache-2.0-, or GPL-3.0-licensed project, preserving the applicable notices
+  and other conditions. A project's own license does not erase the licenses on
+  those files.
+- Copying or adapting GPL-3.0-or-later Thumby API code into the emulator would
+  require a GPL-compatible distribution of the resulting covered work; an
+  exclusively MIT-, BSD-3-Clause-, or Apache-2.0-licensed combined work would
+  not suffice. [Apache's compatibility explanation](https://www.apache.org/licenses/GPL-compatibility.html)
+  discusses the direction of Apache-2.0/GPLv3 compatibility.
+- Shipping GPL-covered firmware or API files separately alongside the core is
+  a different fact pattern from incorporating their code into it. Preserve
+  their applicable notices and comply with their source and distribution
+  obligations; whether the core is a separate work or part of a combined work
+  depends on the actual integration and distribution. User-supplied firmware
+  also does not by itself settle that question.
+- CC BY-SA design files or library code, the RP2040 datasheet's restrictions,
+  unlicensed examples or games, and bundled firmware/assets require separate
+  review. Do not assume a software license selection overrides their terms or
+  permits copying them.
+
+Before selecting a license, decide whether to reuse or distribute the original
+Thumby API/firmware, identify the exact files and versions, and assess their
+licenses and dependencies. Seek qualified legal advice where needed, especially
+for combined works or the datasheet's stated restrictions.
