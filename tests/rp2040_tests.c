@@ -3487,6 +3487,42 @@ static int test_machine_bootrom(void)
     CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
     CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002a78a) &&
           machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+          machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+          machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+    CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+          machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+    CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+          machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+          machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+          machine.chip.fault_address == RP2040_SIO_BASE + 4 && machine.chip.cpu.registers[2] == 15);
+    /* Test-only board levels: GPIO 15 high for the hardware-ID read. */
+    CHECK(thumby_machine_set_buttons(&machine, 0, 1u << 15) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run(&machine, 1, 0, &timing, &completed) == THUMBY_MACHINE_OK && completed == 1);
+    CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    if (status != THUMBY_MACHINE_WAITING)
+        fprintf(stderr, "machine timer wait: status %d cpu %d display %d pc %08x address %08x steps %zu\n",
+                status, machine.cpu_status, machine.display_status, machine.chip.cpu.registers[15],
+                machine.chip.fault_address, completed);
+    CHECK(status == THUMBY_MACHINE_WAITING && machine.cpu_status == RP2040_WAITING_EVENT);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002b282) &&
+          machine.chip.peripherals.timer_armed == 8);
     return 0;
 }
 
