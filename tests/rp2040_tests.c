@@ -290,6 +290,16 @@ static rp2040_status experimental_clock_write(void *context, uint32_t address, u
     return RP2040_OK;
 }
 
+static rp2040_status experimental_slots_write(void *context, uint32_t address, uint32_t value)
+{
+    reserved_probe *probe = context;
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x88 && value == 0) {
+        ++probe->address;
+        return RP2040_OK;
+    }
+    return experimental_clock_write(context, address, value);
+}
+
 static int test_reserved_handlers(void)
 {
     reserved_probe probe = { 0, 0x1234, 0, 0, RP2040_OK };
@@ -3455,6 +3465,28 @@ static int test_machine_bootrom(void)
     CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE);
     CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x26b8) &&
           machine.chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x88);
+    /* Research-only hypothesis: this zero write to the USB slot has no effect. */
+    CHECK(rp2040_set_reserved_handlers(&machine.chip, experimental_clock_read,
+                                       experimental_slots_write, &probe) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(&machine.chip, true) == RP2040_OK);
+    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002c01a) &&
+          machine.chip.fault_address == RP2040_RTC_BASE + 0x0c);
+    CHECK(probe.address == 1 && (machine.chip.peripherals.usb_main_ctrl & 1u) != 0 &&
+          (machine.chip.peripherals.usb_sie_ctrl & UINT32_C(0x10000)) != 0);
+    CHECK(rp2040_set_rtc_active(&machine.chip, false) == RP2040_OK);
+    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
+    CHECK(machine.chip.fault_address == RP2040_RTC_BASE + 0x0c &&
+          (machine.chip.peripherals.rtc_ctrl & 0x11u) == 0x11u);
+    CHECK(rp2040_complete_rtc_load(&machine.chip, machine.chip.peripherals.rtc_setup[0],
+                                   machine.chip.peripherals.rtc_setup[1]) == RP2040_OK);
+    CHECK(rp2040_set_rtc_active(&machine.chip, true) == RP2040_OK);
+    status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002a78a) &&
+          machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
     return 0;
 }
 
