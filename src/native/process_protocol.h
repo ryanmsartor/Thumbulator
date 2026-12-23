@@ -29,4 +29,17 @@ uint32_t thumbulator_process_get_u32(const uint8_t *input);
 bool thumbulator_process_header_write(uint8_t *header, thumbulator_process_message type, uint32_t length);
 bool thumbulator_process_header_read(const uint8_t *header, thumbulator_process_message *type, uint32_t *length);
 
+typedef struct {
+    const char *name;
+    const char *source;
+    size_t source_length;
+    const uint8_t *font;
+    size_t font_length;
+} thumbulator_process_start;
+
+/* Start views borrow the payload; name is NUL-terminated, source is not. */
+bool thumbulator_process_start_size(const thumbulator_process_start *start, size_t *size);
+bool thumbulator_process_start_write(const thumbulator_process_start *start, uint8_t *payload, size_t size);
+bool thumbulator_process_start_read(const uint8_t *payload, size_t size, thumbulator_process_start *start);
+
 #endif
