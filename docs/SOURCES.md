@@ -43,8 +43,9 @@ QSPI control registers, partial XOSC and PLL configuration, partial XIP cache co
 and SSI transfers, a timer
 counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
-The clock, NMI, and VTOR registers store values but do not yet control clock
-gating, interrupts, or exception handling; reset causes are not yet modeled.
+The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
+not yet control clock gating, interrupts, or exception handling; reset causes
+are not yet modeled.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
@@ -212,7 +213,8 @@ Register definitions and reset values were checked against the
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
-headers from the Pico SDK revision pinned by MicroPython. The clock
+headers from the Pico SDK revision pinned by MicroPython, including its
+[Cortex-M0+ register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/m0plus.h). The clock
 initialization sequence follows the SDK's
 [clock implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_clocks/clocks.c).
 PLL initialization follows its [PLL implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_pll/pll.c).
