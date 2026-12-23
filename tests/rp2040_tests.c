@@ -232,12 +232,14 @@ static int test_interrupt_entry_and_return(void)
     uint32_t value;
     new_rom();
     put16(0x100, 0xbf00);
+    put16(0x102, 0xf3ef); put16(0x104, 0x8205); /* MRS r2, IPSR */
     put32(4 * 16, 0x201);
     put32(4 * 18, 0x221);
     put16(0x200, 0x2009); /* MOVS r0, #9 */
     put16(0x202, 0x4770); /* BX lr */
-    put16(0x220, 0xb500); /* PUSH {lr} */
-    put16(0x222, 0xbd00); /* POP {pc} */
+    put16(0x220, 0xf3ef); put16(0x222, 0x8205); /* MRS r2, IPSR */
+    put16(0x224, 0xb500); /* PUSH {lr} */
+    put16(0x226, 0xbd00); /* POP {pc} */
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     original_sp = chip.cpu.registers[13];
     chip.cpu.registers[0] = 0x1234;
@@ -253,7 +255,8 @@ static int test_interrupt_entry_and_return(void)
     CHECK(rp2040_read32(&chip, chip.cpu.registers[13] + 24, &value) == RP2040_OK && value == 0x100);
     CHECK(rp2040_read32(&chip, chip.cpu.registers[13] + 28, &value) == RP2040_OK &&
           value == UINT32_C(0xa1000200));
-    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x222);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[2] == 18);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x226);
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 0);
     CHECK(chip.cpu.registers[13] == original_sp && chip.cpu.registers[15] == 0x100);
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 16);
@@ -263,6 +266,7 @@ static int test_interrupt_entry_and_return(void)
     CHECK(chip.cpu.registers[13] == original_sp && chip.cpu.registers[15] == 0x100);
     CHECK(chip.cpu.negative && chip.cpu.carry && !chip.cpu.zero && !chip.cpu.overflow);
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x102);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[2] == 0);
     return 0;
 }
 
@@ -3525,18 +3529,16 @@ static int test_bootrom(const char *path, const char *firmware_path)
                                                         (uint32_t)chip.peripherals.timer_time)) == RP2040_OK);
             CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 19);
             status = RP2040_OK;
+            /* Test-only schedule: one microsecond per instruction, not a timing model. */
             for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
                 status = rp2040_step(&chip);
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+                if (status == RP2040_OK) status = rp2040_advance_time(&chip, 1);
             }
-            {
-                uint16_t second;
-                CHECK(rp2040_read16(&chip, chip.cpu.registers[15] + 2, &second) == RP2040_OK);
-                CHECK(second == 0x8205);
-            }
-            CHECK(i < 10000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b2fe) && chip.fault_instruction == 0xf3ef);
+            CHECK(i < 10000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+            CHECK(chip.cpu.active_exception == 0 && chip.cpu.registers[15] == UINT32_C(0x1002c1d0));
+            CHECK(chip.fault_instruction == 0x6013 && chip.fault_address == RP2040_SPI0_BASE + 0x1000);
         }
     }
 

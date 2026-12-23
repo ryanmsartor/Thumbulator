@@ -299,6 +299,9 @@ invalidates them. Although the SDK's
 [`watchdog_start_tick`](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_watchdog/watchdog.c)
 notes that this tick also supplies the timer reference, this model's
 `rp2040_advance_time` remains a separate caller-supplied input.
+After the exploratory firmware trace reaches its first timer wait, the test
+advances one microsecond per instruction solely to explore later execution;
+this is not an RP2040 timing model.
 The single modeled core's SIO divider supports signed and unsigned operands,
 result save/restore, READY and DIRTY. Each operand write restarts an
 eight-system-clock calculation; callers advance it with
@@ -334,7 +337,7 @@ that returns `RP2040_WAITING_EVENT` on subsequent steps until
 sources, including signaling a second core, are not modeled. The
 event latch's reset value is not assumed: `WFE` returns an input error until
 an explicit event establishes it.
-`MRS`, `MSR`, `CPSID i` and `CPSIE i` can read or change PRIMASK, but
+`MRS` can read IPSR and PRIMASK. `MSR`, `CPSID i` and `CPSIE i` can change PRIMASK, but
 privilege levels and most system exceptions are not modeled.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with

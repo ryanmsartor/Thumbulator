@@ -534,10 +534,11 @@ rp2040_status rp2040_step(rp2040 *chip)
         status = rp2040_read16(chip, pc + 2, &second);
         if (status != RP2040_OK) return status;
         dest = (second >> 8) & 15u;
-        if ((second & 0xf0ffu) != 0x8010u || dest == REG_SP || dest == REG_PC) {
+        if (((second & 0xf0ffu) != 0x8010u && (second & 0xf0ffu) != 0x8005u) ||
+            dest == REG_SP || dest == REG_PC) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        cpu->registers[dest] = cpu->primask ? 1u : 0u;
+        cpu->registers[dest] = (second & 0xffu) == 5u ? cpu->active_exception : (cpu->primask ? 1u : 0u);
         next_pc = pc + 4;
     } else if (opcode == 0xf3bfu) {
         uint16_t second;
