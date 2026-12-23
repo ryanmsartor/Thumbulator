@@ -283,6 +283,16 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if (address == RP2040_SIO_BASE + 8) {
         return read_qspi_inputs(chip, value);
     }
+    if (address == RP2040_SIO_BASE + 0x5c) {
+        *value = chip->peripherals.spinlocks;
+        return RP2040_OK;
+    }
+    if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
+        uint32_t bit = UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4);
+        *value = (chip->peripherals.spinlocks & bit) == 0 ? bit : 0;
+        chip->peripherals.spinlocks |= bit;
+        return RP2040_OK;
+    }
     if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
         return rp2040_divider_read32(chip, address, value);
     }
@@ -403,6 +413,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
         return rp2040_divider_write32(chip, address, value);
+    }
+    if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
+        chip->peripherals.spinlocks &= ~(UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4));
+        return RP2040_OK;
     }
     if (address == RP2040_XIP_CTRL_BASE + 4) {
         return RP2040_OK;
@@ -638,6 +652,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);
     rp2040_divider_reset(chip);
+    chip->peripherals.spinlocks = 0;
     rp2040_flash_deselect(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);

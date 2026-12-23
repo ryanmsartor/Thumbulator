@@ -36,7 +36,7 @@ be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register
-(VTOR), the SIO core ID, divider and QSPI inputs, clock wake/sleep enable, partial
+(VTOR), the SIO core ID, divider, spinlocks and QSPI inputs, clock wake/sleep enable, partial
 reference/system clock controls and disabled resuscitation control, system NMI
 mask, chip-reset status, reset control, GPIO/QSPI pad and
 QSPI control registers, partial XOSC and PLL configuration, partial XIP cache controls
@@ -61,6 +61,9 @@ The caller controls those readiness values, including delays due to clocks;
 they are cleared by `rp2040_reset`. The firmware test supplies ready bits for
 its initial reset release as a test assumption, not a clock model. Most
 peripheral reset effects and register interfaces remain unimplemented.
+The 32 SIO spinlocks support claim-on-read, release-on-write and state reads.
+Chip reset releases them. Only one processor is modeled, so contention and
+simultaneous multicore arbitration are not simulated.
 The system and USB PLLs store control, power and divider registers and reset
 their modeled state when their reset lines are asserted. Reset completion for
 those lines is still supplied by the caller. Lock starts clear on reset;

@@ -157,6 +157,7 @@ typedef struct {
     bool watchdog_tick_status_configured;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
+    uint32_t spinlocks;
 } rp2040_peripherals;
 
 typedef struct {
