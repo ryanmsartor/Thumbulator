@@ -1870,6 +1870,12 @@ static int test_spi_prescaler(void)
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI0 | RP2040_RESET_SPI1) ==
           RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x10, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE, &value) == RP2040_OK && value == 0xffff);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 4, 0x0d) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x2004, 2) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 4, &value) == RP2040_OK && value == 0x0d);
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x10, &value) == RP2040_OK && value == 0xfe);
     CHECK(rp2040_write32(&chip, RP2040_SPI1_BASE + 0x10, 7) == RP2040_OK);
@@ -1879,6 +1885,10 @@ static int test_spi_prescaler(void)
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SPI1_BASE + 0x10, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x10, &value) == RP2040_OK && value == 0xfe);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 4, &value) == RP2040_OK && value == 0);
     return 0;
 }
 
@@ -3348,9 +3358,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 10000000 && status == RP2040_UNMAPPED_READ);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c1b6));
-            CHECK(chip.fault_instruction == 0x683a && chip.fault_address == RP2040_SPI0_BASE);
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c220));
+            CHECK(chip.fault_instruction == 0x6011 && chip.fault_address == RP2040_SPI0_BASE + 0x2024);
         }
     }
 

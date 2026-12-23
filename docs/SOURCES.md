@@ -120,8 +120,9 @@ XOR aliases retain their values, without yet driving pins. GPIO bank reset
 completion remains caller-supplied.
 The conditional trace supplies synthetic GPIO levels while exploring the
 firmware's hardware-ID detection; these are not a board model.
-Both SPI controllers retain their clock prescaler, but SPI transfers, other
-registers and reset completion are not modeled.
+Both SPI controllers retain their clock prescaler and control configuration
+while disabled. Enabling either controller returns an error; SPI transfers,
+other registers and reset completion are not modeled.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

@@ -201,6 +201,8 @@ typedef struct {
     uint32_t rtc_calendar[2];
     bool rtc_calendar_configured;
     uint32_t spi_prescaler[2];
+    uint32_t spi_ctrl0[2];
+    uint32_t spi_ctrl1[2];
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;

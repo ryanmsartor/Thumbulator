@@ -1017,6 +1017,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             next != 0x000aa0u && next != 0xfabaa0u && next != 0xd1eaa0u) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
+        if ((reg == &chip->peripherals.spi_ctrl1[0] || reg == &chip->peripherals.spi_ctrl1[1]) &&
+            (next & 2u) != 0) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
         *reg = next;
         if (reg == &chip->peripherals.watchdog_tick_control && *reg != previous) {
             chip->peripherals.watchdog_tick_status_configured = false;
