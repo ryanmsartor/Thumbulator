@@ -347,6 +347,9 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
+    thumbulator_native_add_attribute(panel, "buffer",
+                                     mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
+                                                                 config->framebuffer->pixels));
     thumbulator_native_add_attribute(display, "display", panel);
     thumbulator_native_add_attribute(thumby, "display", display);
     thumbulator_native_add_attribute(graphics, "display", display);

@@ -74,8 +74,9 @@ canonical Thumby API library or connect to a frontend. `setFPS` paces updates
 against the host monotonic clock and samples buttons during waits; host scheduling
 is not cycle-accurate. Frame waits check the cooperative stop request. Missing API features and
 unavailable or failed presentation raise errors.
-The low-level `display.display.show()` presents without frame pacing, and the
-default font dimensions are exposed as text attributes.
+The low-level `display.display.show()` presents without frame pacing, and
+`display.display.buffer` refers to the live framebuffer. The default font
+dimensions are exposed as text attributes.
 The host can supply current button levels for the six `pressed` methods and
 the `inputPressed`, `dpadPressed` and `actionPressed` helpers. Missing,
 failed or invalid input is reported as an exception. Individual `justPressed`
