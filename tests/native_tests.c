@@ -154,6 +154,34 @@ static int test_sprite(void)
     return 0;
 }
 
+static int test_text(void)
+{
+    static const uint8_t font[] = { 0, 0, 0, 0, 0, 3, 2, 0, 0, 0 };
+    thumby_framebuffer buffer;
+    thumbulator_native_config config = { .framebuffer = &buffer };
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "try:\n"
+          "    thumby.display.drawText('!', 0, 0, 1)\n"
+          "    assert False\n"
+          "except NotImplementedError:\n"
+          "    pass\n") == THUMBULATOR_NATIVE_OK);
+    config.default_font = font;
+    config.default_font_length = sizeof(font) - 1;
+    CHECK(thumbulator_native_run(&config, "") == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
+    config.default_font_length = sizeof(font);
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "d = thumby.display\n"
+          "d.drawText('!', -1, 0, 1)\n"
+          "assert d.getPixel(0, 1) and not d.getPixel(0, 0)\n"
+          "d.drawText('!', 0, 0, 1)\n"
+          "d.drawText('!', 0, 0, 0)\n"
+          "assert not d.getPixel(0, 0) and not d.getPixel(0, 1)\n") == THUMBULATOR_NATIVE_OK);
+    return 0;
+}
+
 int main(void)
 {
     thumby_framebuffer buffer;
@@ -282,5 +310,5 @@ int main(void)
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    return test_game_loop() || test_sprite() || test_interrupt();
+    return test_game_loop() || test_sprite() || test_text() || test_interrupt();
 }

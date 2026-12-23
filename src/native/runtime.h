@@ -28,6 +28,9 @@ typedef struct {
     thumbulator_native_poll_fn poll;
     /* Grants the script unrestricted host filesystem access; never enable for untrusted code. */
     bool allow_host_filesystem;
+    /* Optional ASCII-space-based 5x7 font, five bytes per glyph; borrowed for the run. */
+    const uint8_t *default_font;
+    size_t default_font_length;
 } thumbulator_native_config;
 
 typedef enum {

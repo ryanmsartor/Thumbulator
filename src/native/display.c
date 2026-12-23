@@ -131,6 +131,23 @@ static mp_obj_t display_draw_sprite(size_t count, const mp_obj_t *args)
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_sprite_obj, 1, 1, display_draw_sprite);
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_sprite_mask_obj, 2, 2, display_draw_sprite);
 
+static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
+{
+    size_t length;
+    const byte *text = mp_obj_str_get_data(args[0], &length);
+    int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
+    mp_int_t color = mp_obj_get_int(args[3]);
+    (void)count;
+    if (active_config->default_font == NULL)
+        mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("default font unavailable"));
+    if (!thumby_framebuffer_text(active_config->framebuffer, active_config->default_font,
+                                 active_config->default_font_length, 5, 7, 1, text, length,
+                                 x, y, color == 0 ? 0 : 1))
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid font"));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_text_obj, 4, 4, display_draw_text);
+
 static mp_obj_t display_update(void)
 {
     if (active_config->present == NULL)
@@ -158,6 +175,7 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "blitWithMask", MP_OBJ_FROM_PTR(&display_blit_mask_obj));
     thumbulator_native_add_attribute(display, "drawSprite", MP_OBJ_FROM_PTR(&display_draw_sprite_obj));
     thumbulator_native_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
+    thumbulator_native_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(thumby, "display", display);
 }

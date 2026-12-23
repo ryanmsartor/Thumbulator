@@ -45,7 +45,9 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
     void *heap;
     nlr_buf_t nlr;
     if (config == NULL || config->framebuffer == NULL || name == NULL || name[0] == '\0' ||
-        source == NULL || memchr(source, '\0', length) != NULL)
+        source == NULL || memchr(source, '\0', length) != NULL ||
+        (config->default_font == NULL ? config->default_font_length != 0 :
+         config->default_font_length == 0 || config->default_font_length % 5 != 0))
         return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
         return THUMBULATOR_NATIVE_BUSY;

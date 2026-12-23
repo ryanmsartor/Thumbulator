@@ -60,7 +60,8 @@ only `width`, `height`, `fill`, `setPixel`, `getPixel`, `drawLine`,
 `drawRectangle`, `drawFilledRectangle`, `blit`, `blitWithMask`, `drawSprite`, and
 `drawSpriteWithMask` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
-callback. It loads the canonical `thumbySprite` module after removing its
+callback. `drawText` uses an optional caller-provided 5x7 font and reports an
+error if none is supplied. It loads the canonical `thumbySprite` module after removing its
 `micropython.native` decorators, which the host port cannot compile, and exposes
 its `Sprite` class through `thumby`. It does not yet load the rest of the
 canonical Thumby API library, implement
