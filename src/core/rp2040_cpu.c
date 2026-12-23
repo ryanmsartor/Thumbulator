@@ -1,3 +1,6 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "rp2040_internal.h"
 
 static void set_nz(rp2040_cpu *cpu, uint32_t value)
@@ -118,6 +121,18 @@ rp2040_status rp2040_step(rp2040 *chip)
         uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
         status = rp2040_write32(chip, address, cpu->registers[opcode & 7u]);
         if (status != RP2040_OK) return status;
+    } else if ((opcode & 0xf800u) == 0x7800u) {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + ((opcode >> 6) & 31u);
+        uint8_t byte;
+        status = rp2040_read8(chip, address, &byte);
+        if (status != RP2040_OK) return status;
+        cpu->registers[opcode & 7u] = byte;
+    } else if ((opcode & 0xf800u) == 0x7000u) {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + ((opcode >> 6) & 31u);
+        status = rp2040_write8(chip, address, (uint8_t)cpu->registers[opcode & 7u]);
+        if (status != RP2040_OK) return status;
     } else if ((opcode & 0xf800u) == 0x9000u) {
         uint32_t address = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
         status = rp2040_write32(chip, address, cpu->registers[reg]);
@@ -228,6 +243,16 @@ rp2040_status rp2040_step(rp2040 *chip)
         cpu->registers[reg] = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
     } else if ((opcode & 0xf800u) == 0xa800u) {
         cpu->registers[reg] = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
+    } else if ((opcode & 0xffc0u) == 0xb2c0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        cpu->registers[opcode & 7u] = cpu->registers[source] & 0xffu;
+    } else if ((opcode & 0xffc0u) == 0xba00u) {
+        unsigned source = (opcode >> 3) & 7u;
+        value = cpu->registers[source];
+        cpu->registers[opcode & 7u] = ((value & UINT32_C(0x000000ff)) << 24) |
+                                     ((value & UINT32_C(0x0000ff00)) << 8) |
+                                     ((value & UINT32_C(0x00ff0000)) >> 8) |
+                                     ((value & UINT32_C(0xff000000)) >> 24);
     } else if ((opcode & 0xff00u) == 0x4600u) {
         unsigned dest = (opcode & 7u) | ((opcode >> 4) & 8u);
         unsigned source = (opcode >> 3) & 15u;

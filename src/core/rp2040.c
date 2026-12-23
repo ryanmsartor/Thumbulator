@@ -287,6 +287,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             reset_timer(chip);
         }
         chip->peripherals.reset_control = next;
+        rp2040_flash_qspi_changed(chip);
         return RP2040_OK;
     }
     if (address == RP2040_TIMER_BASE || address == RP2040_TIMER_BASE + 4) {
@@ -306,6 +307,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
         *reg = atomic_write_value(*reg, value, address) & mask;
+        if (reg == &chip->peripherals.io_qspi_ctrl[1] || reg == &chip->peripherals.pads_qspi[6]) {
+            rp2040_flash_qspi_changed(chip);
+        }
         return RP2040_OK;
     }
     if (address < RP2040_SRAM_BASE) {
@@ -319,6 +323,30 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     chip->sram[offset + 1] = (uint8_t)(value >> 8);
     chip->sram[offset + 2] = (uint8_t)(value >> 16);
     chip->sram[offset + 3] = (uint8_t)(value >> 24);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
+{
+    const uint8_t *bytes = memory_at(chip, address, 1);
+    if (bytes == NULL) {
+        return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
+    }
+    *value = *bytes;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value)
+{
+    uint32_t offset;
+    if (address < RP2040_SRAM_BASE) {
+        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
+    }
+    offset = address - RP2040_SRAM_BASE;
+    if (offset >= RP2040_SRAM_SIZE) {
+        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
+    }
+    chip->sram[offset] = value;
     return RP2040_OK;
 }
 
@@ -389,6 +417,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_pads_qspi(chip);
     reset_timer(chip);
     rp2040_ssi_reset(chip);
+    rp2040_flash_deselect(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
     return RP2040_OK;
@@ -427,6 +456,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     memset(chip->peripherals.watchdog_scratch, 0, sizeof(chip->peripherals.watchdog_scratch));
     chip->qspi_input_levels = 0;
     chip->qspi_inputs_configured = false;
+    chip->flash.image = NULL;
     chip->fault_address = 0;
     chip->fault_instruction = 0;
     return rp2040_reset(chip);

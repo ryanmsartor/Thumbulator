@@ -13,9 +13,14 @@ enum {
 };
 
 rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address);
+rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value);
+rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value);
 rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value);
 rp2040_status rp2040_write16(rp2040 *chip, uint32_t address, uint16_t value);
 rp2040_status rp2040_qspi_input(rp2040 *chip, unsigned pin, uint32_t address, bool *level);
+void rp2040_flash_deselect(rp2040 *chip);
+void rp2040_flash_qspi_changed(rp2040 *chip);
+rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input, bool *driven);
 void rp2040_ssi_reset(rp2040 *chip);
 rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value);

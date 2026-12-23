@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #define RP2040_BOOTROM_SIZE (16u * 1024u)
+#define RP2040_FLASH_SIZE (2u * 1024u * 1024u)
 #define RP2040_XIP_SSI_BASE UINT32_C(0x18000000)
 #define RP2040_SRAM_SIZE (264u * 1024u)
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
@@ -62,6 +63,13 @@ typedef struct {
 } rp2040_ssi_state;
 
 typedef struct {
+    const uint8_t *image;
+    uint32_t address;
+    unsigned phase;
+    unsigned address_bytes;
+} rp2040_flash_state;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t nmi_mask[2];
@@ -83,6 +91,7 @@ typedef struct {
     rp2040_peripherals peripherals;
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
     uint8_t sram[RP2040_SRAM_SIZE];
+    rp2040_flash_state flash;
     uint32_t qspi_input_levels;
     bool qspi_inputs_configured;
     /* Most recent fault address and most recently fetched instruction. */
@@ -93,7 +102,9 @@ typedef struct {
 /* PC is the next instruction address, not the pipelined PC value.
  * A failed step leaves PC at the instruction that could not execute. */
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
-/* Reset CPU and modeled peripherals; SRAM, watchdog scratch and external inputs are preserved. */
+/* Attach a caller-owned 2 MiB read-only image, which must remain valid while attached. */
+rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
+/* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */

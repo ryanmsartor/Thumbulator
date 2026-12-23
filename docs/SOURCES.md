@@ -20,6 +20,7 @@ distinguish a required capability from a required copy of someone else's code.
 | Skeletor | Optional reference | An example, not a required core; copying requires resolving its license. |
 | Thumby specifications and API documentation | Optional reference | Accurate device and game-visible behavior is required for compatibility, but this particular documentation is not a dependency. |
 | Thumby hardware design | Optional reference | Useful to model wiring and hardware revisions; no design files need to be distributed. |
+| W25Q16JV flash datasheet | Optional reference | Describes the serial flash command used by the initial boot path; verify the exact fitted device. |
 | RP2040 datasheet | Optional reference, subject to terms | Hardware-level emulation requires accurate CPU and peripheral behavior, not necessarily this particular document. Its stated use restriction requires review for emulator work. |
 | Pico SDK and boot ROM source | Optional references | Useful for registers, boot sequences, and test programs; neither is intrinsically required by the core. |
 | rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
@@ -57,16 +58,27 @@ and contention; these electrical behaviors, QSPI status and interrupts are not
 modeled.
 
 The XIP SSI model supports selected configuration registers and instantaneous
-8-bit, standard-SPI transmit/receive transfers only while QSPI chip select is
-forced high and driven. Each transfer samples the caller-supplied SD1 level
-(including input-enable and input-override behavior) for the entire byte, and
-places the result in a 16-entry receive FIFO. No clock timing or output pin
-waveforms are modeled. The FIFO level and status bits are modeled, and
-disabling SSI clears the FIFO. Empty reads and writes that would overflow the
-FIFO return errors rather than modeling the corresponding hardware conditions.
-Other modes, selected-flash transfers, flash commands, interrupts, and
-memory-mapped flash remain unimplemented and return errors where applicable.
-Configuration writes while enabled also return errors.
+8-bit, mode-0 standard-SPI transmit/receive transfers when chip select is
+forced high or low and driven. The caller can attach a read-only 2 MiB flash
+image with `rp2040_attach_flash`; its buffer must remain valid while attached.
+The attachment survives `rp2040_reset` but not `rp2040_init`. The flash model
+starts in ordinary SPI mode and supports the `03h` sequential read command;
+`ffh` starts an ignored transaction until chip select rises, as needed by the
+boot ROM's exit sequence when already in SPI mode. Recovery from QPI or
+continuous-read modes is not modeled. Other commands and reads beyond the
+image return errors. Deasserting chip select or resetting the RP2040 ends the
+current transaction.
+
+The caller still supplies physical QSPI input levels. When the flash is
+selected, the model uses the supplied SD0 level if that output is disabled
+and requires SD3 high; it drives SD1 during read data, and otherwise samples
+the supplied SD1 level. Input-enable and input overrides apply to SSI receive.
+The caller must avoid external contention. No clock timing or output pin
+waveforms are modeled. Received bytes enter a 16-entry FIFO; disabling SSI
+clears it. Empty reads and writes that would overflow the FIFO return errors
+rather than modeling the corresponding hardware conditions. Other modes,
+flash writes and erases, SSI interrupts, and memory-mapped flash remain
+unimplemented. Configuration writes while enabled also return errors.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
@@ -92,12 +104,12 @@ headers from the Pico SDK revision pinned by MicroPython. Unimplemented
 accesses and instructions return errors; they are not yet modeled as hardware
 exceptions. Thumb instruction encodings and behavior were also checked against
 the MIT-licensed [rp2040js implementation](../deps/thumby-code-editor/rp2040js/src/rp2040.ts)
-in the pinned Code Editor submodule. Halfword accesses currently support ROM
-reads and SRAM reads/writes only, not peripheral accesses. On a multiword
+in the pinned Code Editor submodule. Byte and halfword accesses currently
+support ROM reads and SRAM reads/writes only, not peripheral accesses. On a multiword
 transfer error, completed transfers are retained but PC and base/stack pointer
 writeback do not advance; hardware exception and restart behavior is not
-modeled. Flash, most peripherals, interrupts, the second processor, timing,
-and game execution remain unimplemented.
+modeled. Flash writes, XIP memory, most peripherals, interrupts, the second
+processor, timing, and game execution remain unimplemented.
 
 ## Libretro
 
@@ -127,6 +139,10 @@ and game execution remain unimplemented.
   check individual assets and notices.
 - [Thumby hardware design](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby)
   contains schematics and board revisions for wiring and components.
+  The [current schematic](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby/blob/3e866e2bc1069ab494d4ac092ce753eb7e12ddcf/design_files/ASM4008.sch)
+  associates the 16-Mbit SPI flash device set and part number AS-ITM-00628
+  with W25Q16JVUXIQ, but its instantiated part value says AT24C512C. The exact
+  fitted component therefore still needs independent verification.
   **License:** the [README](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby#license)
   says design files are CC BY-SA 3.0 and requires its notice on redistribution
   or derived designs; the repository also contains a GPL-3.0 license file.
@@ -146,6 +162,10 @@ and game execution remain unimplemented.
   [flash initialization and SPI transfers](https://github.com/raspberrypi/pico-bootrom/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/bootrom/program_flash_generic.c).
   **License:** [BSD-3-Clause](https://github.com/raspberrypi/pico-bootrom/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/LICENSE.TXT)
   for that source file; the repository has separately licensed files.
+- [Winbond W25Q16JV-DTR datasheet](https://www.winbond.com/resource-files/W25Q16JV_DTR%20RevI%2005252026%20Plus.pdf)
+  describes the 2 MiB device, its SPI read command, and signal behavior.
+  **License:** copyrighted manufacturer documentation; no redistribution
+  license was identified. Check applicability to the exact fitted variant.
 - [rp2040js](https://github.com/wokwi/rp2040js) is an existing RP2040 emulator
   useful for understanding implementation approaches and testing.
   **License:** [MIT](https://github.com/wokwi/rp2040js/blob/main/LICENSE).

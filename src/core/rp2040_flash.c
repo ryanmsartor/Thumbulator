@@ -1,0 +1,82 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "rp2040_internal.h"
+
+enum {
+    FLASH_COMMAND,
+    FLASH_ADDRESS,
+    FLASH_READ,
+    FLASH_IGNORE
+};
+
+rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size)
+{
+    if (chip == NULL || image == NULL || size != RP2040_FLASH_SIZE) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    chip->flash.image = image;
+    rp2040_flash_deselect(chip);
+    return RP2040_OK;
+}
+
+void rp2040_flash_deselect(rp2040 *chip)
+{
+    chip->flash.phase = FLASH_COMMAND;
+    chip->flash.address = 0;
+    chip->flash.address_bytes = 0;
+}
+
+void rp2040_flash_qspi_changed(rp2040 *chip)
+{
+    uint32_t ss = chip->peripherals.io_qspi_ctrl[1];
+    unsigned oe = (ss >> 12) & 3u;
+    if ((ss & 0x31fu) != 0x200u || (oe != 0 && oe != 3) ||
+        (chip->peripherals.pads_qspi[6] & 0x80u) != 0 ||
+        (chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+        rp2040_flash_deselect(chip);
+    }
+}
+
+rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, uint8_t *input, bool *driven)
+{
+    rp2040_flash_state *flash = &chip->flash;
+    *driven = false;
+    if (flash->image == NULL) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    switch (flash->phase) {
+    case FLASH_COMMAND:
+        if (output == 0x03) {
+            flash->phase = FLASH_ADDRESS;
+        } else if (output == 0xff) {
+            flash->phase = FLASH_IGNORE;
+        } else {
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        }
+        break;
+    case FLASH_ADDRESS: {
+        uint32_t next = (flash->address << 8) | output;
+        if (flash->address_bytes == 2 && next >= RP2040_FLASH_SIZE) {
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        }
+        flash->address = next;
+        if (++flash->address_bytes == 3) {
+            flash->phase = FLASH_READ;
+        }
+        break;
+    }
+    case FLASH_READ:
+        if (flash->address >= RP2040_FLASH_SIZE) {
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        }
+        *input = flash->image[flash->address++];
+        *driven = true;
+        break;
+    case FLASH_IGNORE:
+        break;
+    default:
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    return RP2040_OK;
+}
