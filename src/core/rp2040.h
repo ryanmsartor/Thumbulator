@@ -185,6 +185,7 @@ typedef struct {
     uint32_t usb_muxing;
     uint32_t usb_power;
     uint32_t usb_phy_direct;
+    uint32_t usb_phy_override;
     uint32_t usb_phy_inputs;
     bool usb_phy_inputs_configured;
     rp2040_ssi_state ssi;
