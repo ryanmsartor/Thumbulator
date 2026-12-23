@@ -32,6 +32,12 @@ static int wait_for(thumbulator_native_session *session, thumbulator_session_sta
 
 int main(void)
 {
+    static const char slow_source[] =
+        "import thumby\n"
+        "thumby.display.setFPS(0.1)\n"
+        "thumby.display.update()\n"
+        "thumby.display.update()\n"
+        "raise AssertionError('stop did not interrupt frame wait')\n";
     static const char text_source[] =
         "import thumby\n"
         "thumby.display.fill(0)\n"
@@ -100,6 +106,26 @@ int main(void)
     CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
     CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
     CHECK(result == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_create("slow.py", slow_source, sizeof(slow_source) - 1, &session) ==
+          THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    {
+        const struct timespec delay = { 0, 20000000 };
+        thumbulator_session_state state;
+        nanosleep(&delay, NULL);
+        CHECK(thumbulator_session_state_get(session, &state, &result) == THUMBULATOR_SESSION_OK);
+        CHECK(state == THUMBULATOR_SESSION_RUNNING);
+    }
+    CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_INTERRUPTED);
     CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
     return 0;
 }

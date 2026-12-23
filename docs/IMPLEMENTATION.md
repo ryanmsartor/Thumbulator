@@ -66,7 +66,7 @@ error if none is supplied. It loads the canonical `thumbySprite` module after re
 its `Sprite` class through `thumby`. It does not yet load the rest of the
 canonical Thumby API library or connect to a frontend. `setFPS` paces updates
 against the host monotonic clock and samples buttons during waits; host scheduling
-is not cycle-accurate. Missing API features and
+is not cycle-accurate. Frame waits check the cooperative stop request. Missing API features and
 unavailable or failed presentation raise errors.
 The host can supply current button levels for the six `pressed` methods and
 the `inputPressed`, `dpadPressed` and `actionPressed` helpers. Missing,
