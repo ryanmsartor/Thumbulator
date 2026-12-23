@@ -6,6 +6,7 @@
 
 #include "rp2040.h"
 #include "ssd1306.h"
+#include "framebuffer.h"
 
 typedef enum {
     THUMBY_DISPLAY_OK,
@@ -27,5 +28,8 @@ thumby_display_status thumby_display_init(thumby_display *display);
  * one queued SPI0 frame with caller-supplied, externally determined input. */
 thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
                                          uint16_t spi_input);
+/* Capture the canonical 72x40 panel mapping. Unsupported configurations and
+ * unknown visible RAM leave the destination unchanged. */
+thumby_display_status thumby_display_snapshot(const thumby_display *display, thumby_framebuffer *frame);
 
 #endif

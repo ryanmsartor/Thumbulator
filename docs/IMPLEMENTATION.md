@@ -375,7 +375,10 @@ each poll completes at most one queued frame. This is a frame-level
 approximation, not a timing or electrical model. It accepts only 8-bit mode-0
 SPI and the modeled normal GPIO configuration; unknown or unsupported pin
 configurations return an error when a frame is queued. An unsupported display
-command also returns an error without consuming the frame. The I2C display
+command also returns an error without consuming the frame. A snapshot can
+extract the Thumby driver's 72x40 RAM window in its normal orientation, with
+display-off, inverse and entire-display-on behavior. It rejects unknown visible
+RAM and unsupported display mappings instead of guessing. The I2C display
 variant is not modeled.
 
 The Thumby firmware decoder accepts complete 2 MiB RP2040 UF2 flash images

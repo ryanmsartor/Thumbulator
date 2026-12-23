@@ -186,6 +186,44 @@ static int test_ssd1306_addressing(void)
     return 0;
 }
 
+static int test_thumby_display_snapshot(void)
+{
+    thumby_display display;
+    thumby_framebuffer frame;
+    unsigned page, column;
+    CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
+    memset(&frame, 0xaa, sizeof(frame));
+    CHECK(thumby_display_snapshot(NULL, &frame) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_snapshot(&display, NULL) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0);
+    CHECK(ssd1306_write(&display.controller, false, 0xa1) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xc8) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 39) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xaf) == SSD1306_OK);
+    memset(&frame, 0xaa, sizeof(frame));
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
+    CHECK(frame.pixels[0] == 0xaa && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0xaa);
+    for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
+        for (column = 0; column < THUMBY_WIDTH; ++column) {
+            display.controller.ram[page][column + 28] = (uint8_t)(page + column);
+            display.controller.ram_valid[page][column + 28] = true;
+        }
+    }
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 75);
+    CHECK(ssd1306_write(&display.controller, false, 0xa7) == SSD1306_OK);
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0xff && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == (uint8_t)~75);
+    CHECK(ssd1306_write(&display.controller, false, 0xa5) == SSD1306_OK);
+    display.controller.ram_valid[0][28] = false;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK && frame.pixels[0] == 0xff);
+    CHECK(ssd1306_write(&display.controller, false, 0xa0) == SSD1306_OK);
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_UNSUPPORTED && frame.pixels[0] == 0xff);
+    return 0;
+}
+
 static void put16(uint32_t address, uint16_t value)
 {
     rom[address] = (uint8_t)value;
@@ -3845,7 +3883,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2]\n", argv[0]);
         return 1;
     }
-    return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() || test_firmware_uf2() ||
+    return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
+           test_thumby_display_snapshot() || test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||

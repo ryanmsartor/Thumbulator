@@ -64,3 +64,33 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     display->spi_status = rp2040_spi_exchange(chip, 0, spi_input);
     return display->spi_status == RP2040_OK ? THUMBY_DISPLAY_OK : THUMBY_DISPLAY_SPI_ERROR;
 }
+
+thumby_display_status thumby_display_snapshot(const thumby_display *display, thumby_framebuffer *frame)
+{
+    thumby_framebuffer result;
+    const ssd1306 *controller;
+    unsigned page, column;
+    if (display == NULL || frame == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    controller = &display->controller;
+    if (!controller->display_on) {
+        thumby_framebuffer_fill(&result, 0);
+    } else {
+        if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||
+            controller->display_offset != 0 || controller->com_pins != 0x12 ||
+            !controller->segment_remap || !controller->com_remap)
+            return THUMBY_DISPLAY_UNSUPPORTED;
+        for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
+            for (column = 0; column < THUMBY_WIDTH; ++column) {
+                uint8_t value = UINT8_MAX;
+                if (!controller->entire_display_on) {
+                    if (!controller->ram_valid[page][column + 28]) return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
+                    value = controller->ram[page][column + 28];
+                    if (controller->inverse) value = (uint8_t)~value;
+                }
+                result.pixels[page * THUMBY_WIDTH + column] = value;
+            }
+        }
+    }
+    *frame = result;
+    return THUMBY_DISPLAY_OK;
+}
