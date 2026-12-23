@@ -359,6 +359,14 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
+        chip->reserved_read != NULL) {
+        if (address == RP2040_USBCTRL_REGS_BASE + 0x88 &&
+            (chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0)
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        status = chip->reserved_read(chip->reserved_context, address, value);
+        return status == RP2040_OK ? status : rp2040_fault(chip, status, address);
+    }
     if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI0_BASE + 0x0c ||
         address == RP2040_SPI1_BASE + 8 || address == RP2040_SPI1_BASE + 0x0c) {
         return rp2040_spi_fifo_read(chip, address, value);
@@ -679,6 +687,15 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
+        chip->reserved_write != NULL) {
+        rp2040_status status;
+        if (address == RP2040_USBCTRL_REGS_BASE + 0x88 &&
+            (chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0)
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        status = chip->reserved_write(chip->reserved_context, address, value);
+        return status == RP2040_OK ? status : rp2040_fault(chip, status, address);
     }
     if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI1_BASE + 8) {
         return rp2040_spi_fifo_write(chip, address, value);
@@ -1431,6 +1448,9 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     memset(chip->peripherals.watchdog_scratch, 0, sizeof(chip->peripherals.watchdog_scratch));
     chip->qspi_input_levels = 0;
     chip->qspi_inputs_configured = false;
+    chip->reserved_read = NULL;
+    chip->reserved_write = NULL;
+    chip->reserved_context = NULL;
     chip->flash.image = NULL;
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
@@ -1439,4 +1459,14 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->fault_instruction = 0;
     rp2040_ssi_reset(chip);
     return rp2040_reset(chip);
+}
+
+rp2040_status rp2040_set_reserved_handlers(rp2040 *chip, rp2040_reserved_read_fn read_handler,
+                                          rp2040_reserved_write_fn write_handler, void *context)
+{
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    chip->reserved_read = read_handler;
+    chip->reserved_write = write_handler;
+    chip->reserved_context = context;
+    return RP2040_OK;
 }

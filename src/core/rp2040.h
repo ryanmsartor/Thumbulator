@@ -76,6 +76,9 @@ typedef enum {
     RP2040_WAITING_EVENT
 } rp2040_status;
 
+typedef rp2040_status (*rp2040_reserved_read_fn)(void *context, uint32_t address, uint32_t *value);
+typedef rp2040_status (*rp2040_reserved_write_fn)(void *context, uint32_t address, uint32_t value);
+
 typedef enum {
     RP2040_CLOCK_REF,
     RP2040_CLOCK_SYS
@@ -258,6 +261,9 @@ typedef struct {
     rp2040_flash_state flash;
     uint32_t qspi_input_levels;
     bool qspi_inputs_configured;
+    rp2040_reserved_read_fn reserved_read;
+    rp2040_reserved_write_fn reserved_write;
+    void *reserved_context;
     /* Most recent fault address and most recently fetched instruction. */
     uint32_t fault_address;
     uint16_t fault_instruction;
@@ -266,6 +272,11 @@ typedef struct {
 /* PC is the next instruction address, not the pipelined PC value.
  * A failed step leaves PC at the instruction that could not execute. */
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
+/* Optional experimental handlers for the undocumented clock +0x4c and USB
+ * +0x88 slots only. NULL handlers leave accesses unmapped. Context must remain
+ * valid until handlers are replaced or the chip is reinitialized. */
+rp2040_status rp2040_set_reserved_handlers(rp2040 *chip, rp2040_reserved_read_fn read_handler,
+                                          rp2040_reserved_write_fn write_handler, void *context);
 /* Attach a caller-owned 2 MiB read-only image, which must remain valid while attached. */
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
 /* Supply the attached flash's status register 2, which is not stored in the image. */

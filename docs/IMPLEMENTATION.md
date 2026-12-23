@@ -541,6 +541,10 @@ Peripheral, USB, ADC and RTC clock controls and their documented divisors
 are likewise stored without simulating their effects. Their SELECTED registers
 read as hardwired one. The undocumented `CLK_PERI` divisor slot remains
 unmapped rather than assuming reserved-register behavior.
+For research, callers may explicitly install handlers for this slot and USB
+offset `0x88`; no handlers are installed by default. These callbacks are not a
+hardware model, do not handle other addresses or atomic aliases, and survive
+chip reset but not initialization. The caller owns their context and behavior.
 For exploratory firmware coverage only, the test manually resumes after one
 read as zero and two ignored writes at that slot. This is an unverified
 hypothesis, not core behavior or evidence of hardware behavior. The test then

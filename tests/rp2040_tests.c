@@ -246,6 +246,63 @@ static void put_le32(uint8_t *bytes, uint32_t value)
     bytes[3] = (uint8_t)(value >> 24);
 }
 
+typedef struct {
+    uint32_t address;
+    uint32_t value;
+    unsigned reads;
+    unsigned writes;
+    rp2040_status result;
+} reserved_probe;
+
+static rp2040_status reserved_probe_read(void *context, uint32_t address, uint32_t *value)
+{
+    reserved_probe *probe = context;
+    probe->address = address;
+    ++probe->reads;
+    *value = probe->value;
+    return probe->result;
+}
+
+static rp2040_status reserved_probe_write(void *context, uint32_t address, uint32_t value)
+{
+    reserved_probe *probe = context;
+    probe->address = address;
+    probe->value = value;
+    ++probe->writes;
+    return probe->result;
+}
+
+static int test_reserved_handlers(void)
+{
+    reserved_probe probe = { 0, 0x1234, 0, 0, RP2040_OK };
+    uint32_t value;
+    memset(rom, 0, sizeof(rom));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, 0x101);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x4c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_set_reserved_handlers(NULL, reserved_probe_read, reserved_probe_write, &probe) ==
+          RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_reserved_handlers(&chip, reserved_probe_read, reserved_probe_write, &probe) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x4c, &value) == RP2040_OK &&
+          value == 0x1234 && probe.reads == 1);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x4c, 0x56) == RP2040_OK &&
+          probe.writes == 1 && probe.value == 0x56);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x88, 0) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(probe.writes == 1);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x88, 0x78) == RP2040_OK &&
+          probe.address == RP2040_USBCTRL_REGS_BASE + 0x88 && probe.value == 0x78);
+    probe.result = RP2040_INPUT_UNAVAILABLE;
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x4c, &value) == RP2040_INPUT_UNAVAILABLE &&
+          chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x4c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x4c, &value) == RP2040_UNMAPPED_READ);
+    return 0;
+}
+
 static int test_thumby_machine(void)
 {
     static thumby_machine machine;
@@ -4086,7 +4143,7 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
-           test_thumby_display_snapshot() || test_thumby_machine() || test_machine_display_path() ||
+           test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
            test_thumby_button_gpio() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
