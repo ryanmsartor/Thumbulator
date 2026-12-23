@@ -2540,6 +2540,26 @@ static int test_spi_prescaler(void)
     return 0;
 }
 
+static int test_dma_addresses(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE, 0x1234) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE, 0x1234) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 11 * 0x40 + 4, 0x5678) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE, &value) == RP2040_OK && value == 0x1234);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 11 * 0x40 + 4, &value) == RP2040_OK && value == 0x5678);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 12 * 0x40, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_DMA) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 11 * 0x40 + 4, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
 static int test_thumby_display(void)
 {
     thumby_display display;
@@ -3574,8 +3594,8 @@ static int test_machine_bootrom(void)
                     machine.chip.fault_address, completed);
         CHECK(machine.display.controller.ssd1315_iref == 0x30);
         CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
-              machine.chip.cpu.registers[15] == UINT32_C(0x10027794) &&
-              machine.chip.fault_address == UINT32_C(0x50000000));
+              machine.chip.cpu.registers[15] == UINT32_C(0x1002779c) &&
+              machine.chip.fault_address == RP2040_DMA_BASE + 8);
     }
     return 0;
 }
@@ -4305,7 +4325,7 @@ int main(int argc, char **argv)
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
            test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
-           test_thumby_button_gpio() ||
+           test_thumby_button_gpio() || test_dma_addresses() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||

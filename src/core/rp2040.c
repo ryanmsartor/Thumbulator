@@ -153,6 +153,7 @@ static void reset_pll(rp2040_pll_state *pll)
 static uint32_t peripheral_reset_bit(uint32_t address)
 {
     switch (address & ~UINT32_C(0x3fff)) {
+    case RP2040_DMA_BASE: return RP2040_RESET_DMA;
     case RP2040_IO_BANK0_BASE: return RP2040_RESET_IO_BANK0;
     case RP2040_IO_QSPI_BASE: return RP2040_RESET_IO_QSPI;
     case RP2040_PADS_BANK0_BASE: return RP2040_RESET_PADS_BANK0;
@@ -239,6 +240,8 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
 
     if (block == RP2040_SPI0_BASE || block == RP2040_SPI1_BASE) {
         return rp2040_spi_register(chip, address, mask);
+    } else if (block == RP2040_DMA_BASE && (address & UINT32_C(0x3000)) == 0) {
+        return rp2040_dma_address_register(chip, address);
     } else if (block == RP2040_XIP_CTRL_BASE && offset == 0) {
         *mask = 0x0bu;
         return &chip->peripherals.xip_ctrl;
@@ -1019,6 +1022,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((next & RP2040_RESET_SPI1) != 0) {
             rp2040_spi_reset(chip, 1);
         }
+        if ((next & RP2040_RESET_DMA) != 0) {
+            rp2040_dma_reset(chip);
+        }
         chip->peripherals.reset_control = next;
         if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
             rp2040_flash_qspi_changed(chip);
@@ -1268,6 +1274,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     rp2040_pio_reset(chip, 1);
     rp2040_spi_reset(chip, 0);
     rp2040_spi_reset(chip, 1);
+    rp2040_dma_reset(chip);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_SYS]);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);

@@ -38,12 +38,14 @@
 #define RP2040_RTC_BASE UINT32_C(0x4005c000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_TBMAN_BASE UINT32_C(0x4006c000)
+#define RP2040_DMA_BASE UINT32_C(0x50000000)
 #define RP2040_USBCTRL_DPRAM_BASE UINT32_C(0x50100000)
 #define RP2040_USBCTRL_DPRAM_SIZE 4096u
 #define RP2040_USBCTRL_REGS_BASE UINT32_C(0x50110000)
 #define RP2040_PIO0_BASE UINT32_C(0x50200000)
 #define RP2040_PIO1_BASE UINT32_C(0x50300000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
+#define RP2040_RESET_DMA UINT32_C(0x00000004)
 #define RP2040_RESET_IO_BANK0 UINT32_C(0x00000020)
 #define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
@@ -171,6 +173,11 @@ typedef struct {
 } rp2040_spi_state;
 
 typedef struct {
+    uint32_t read_addr;
+    uint32_t write_addr;
+} rp2040_dma_channel;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t clock_ctrl[2];
@@ -223,6 +230,7 @@ typedef struct {
     uint32_t spi_ctrl0[2];
     uint32_t spi_ctrl1[2];
     rp2040_spi_state spi[2];
+    rp2040_dma_channel dma[12];
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;
