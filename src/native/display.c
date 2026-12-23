@@ -1,10 +1,20 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
+#include "usermods/vm_hook/vm_hook.h"
 #include "display.h"
+#include "buttons.h"
 #include "module.h"
 
+#include <errno.h>
+#include <math.h>
+#include <time.h>
+
 static const thumbulator_native_config *active_config;
+static uint64_t frame_period_ms;
+static uint64_t last_update_ms;
+static bool has_last_update;
 
 static mp_obj_t display_fill(mp_obj_t color)
 {
@@ -148,12 +158,50 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_text_obj, 4, 4, display_draw_text);
 
+static uint64_t monotonic_ms(void)
+{
+    struct timespec value;
+    if (clock_gettime(CLOCK_MONOTONIC, &value) != 0) mp_raise_OSError(errno);
+    return (uint64_t)value.tv_sec * 1000u + (uint64_t)value.tv_nsec / 1000000u;
+}
+
+static mp_obj_t display_set_fps(mp_obj_t value)
+{
+    mp_float_t fps = mp_obj_get_float(value);
+    double period;
+    if (!isfinite(fps))
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid frame rate"));
+    if (fps <= 0) {
+        frame_period_ms = 0;
+        return mp_const_none;
+    }
+    period = nearbyint(1000.0 / fps);
+    if (!isfinite(period) || period > INT_MAX)
+        mp_raise_ValueError(MP_ERROR_TEXT("frame interval too long"));
+    frame_period_ms = (uint64_t)period;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(display_set_fps_obj, display_set_fps);
+
 static mp_obj_t display_update(void)
 {
+    uint64_t now;
+    const struct timespec sleep_time = { 0, 1000000 };
     if (active_config->present == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("display presentation unavailable"));
     if (!active_config->present(active_config->context, active_config->framebuffer))
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("display presentation failed"));
+    now = monotonic_ms();
+    while (has_last_update && frame_period_ms > 0 && now - last_update_ms < frame_period_ms) {
+        thumbulator_vm_poll();
+        mp_handle_pending(true);
+        if (frame_period_ms - (now - last_update_ms) > 1)
+            thumbulator_native_buttons_update_all();
+        if (nanosleep(&sleep_time, NULL) != 0 && errno != EINTR) mp_raise_OSError(errno);
+        now = monotonic_ms();
+    }
+    last_update_ms = now;
+    has_last_update = true;
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(display_update_obj, display_update);
@@ -163,6 +211,8 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     active_config = config;
+    frame_period_ms = 0;
+    has_last_update = false;
     thumbulator_native_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
     thumbulator_native_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
     thumbulator_native_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
@@ -176,6 +226,7 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "drawSprite", MP_OBJ_FROM_PTR(&display_draw_sprite_obj));
     thumbulator_native_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
     thumbulator_native_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
+    thumbulator_native_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(thumby, "display", display);
 }

@@ -64,15 +64,15 @@ callback. `drawText` uses an optional caller-provided 5x7 font and reports an
 error if none is supplied. It loads the canonical `thumbySprite` module after removing its
 `micropython.native` decorators, which the host port cannot compile, and exposes
 its `Sprite` class through `thumby`. It does not yet load the rest of the
-canonical Thumby API library, implement
-frame-rate control, or connect to a frontend. Missing API features and
+canonical Thumby API library or connect to a frontend. `setFPS` paces updates
+against the host monotonic clock and samples buttons during waits; host scheduling
+is not cycle-accurate. Missing API features and
 unavailable or failed presentation raise errors.
 The host can supply current button levels for the six `pressed` methods and
 the `inputPressed`, `dpadPressed` and `actionPressed` helpers. Missing,
 failed or invalid input is reported as an exception. Individual `justPressed`
 and `update` methods and the corresponding aggregate edge helpers maintain
-per-run press and latch state. Automatic button updates during FPS waits are
-not yet implemented.
+per-run press and latch state.
 
 The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.

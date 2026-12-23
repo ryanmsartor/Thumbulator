@@ -65,6 +65,16 @@ BUTTON_FUNCTION(action_pressed, THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_B);
 BUTTON_FUNCTION(dpad_pressed, THUMBULATOR_BUTTON_UP | THUMBULATOR_BUTTON_DOWN |
                               THUMBULATOR_BUTTON_LEFT | THUMBULATOR_BUTTON_RIGHT);
 
+void thumbulator_native_buttons_update_all(void)
+{
+    update_button(THUMBULATOR_BUTTON_A);
+    update_button(THUMBULATOR_BUTTON_B);
+    update_button(THUMBULATOR_BUTTON_UP);
+    update_button(THUMBULATOR_BUTTON_DOWN);
+    update_button(THUMBULATOR_BUTTON_LEFT);
+    update_button(THUMBULATOR_BUTTON_RIGHT);
+}
+
 static mp_obj_t input_just_pressed(void)
 {
     return mp_obj_new_bool(just_pressed(THUMBULATOR_BUTTON_A) ||

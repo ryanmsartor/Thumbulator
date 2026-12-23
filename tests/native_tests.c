@@ -1,8 +1,10 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
 #include "runtime.h"
 #include <stdio.h>
+#include <time.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -87,6 +89,48 @@ static bool interrupt_once(void *context)
         return false;
     }
     return true;
+}
+
+static bool fps_present(void *context, const thumby_framebuffer *buffer)
+{
+    unsigned *reads = context;
+    (void)reads;
+    (void)buffer;
+    return true;
+}
+
+static bool fps_buttons(void *context, uint32_t *mask)
+{
+    unsigned *reads = context;
+    *mask = (*reads)++ == 0 ? THUMBULATOR_BUTTON_A : 0;
+    return true;
+}
+
+static int test_fps(void)
+{
+    thumby_framebuffer buffer;
+    unsigned reads = 0;
+    struct timespec start, end;
+    thumbulator_native_config config = { .framebuffer = &buffer, .present = fps_present,
+                                         .buttons = fps_buttons, .context = &reads };
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "d = thumby.display\n"
+          "d.setFPS(20)\n"
+          "d.update()\n"
+          "d.update()\n"
+          "assert thumby.buttonA.justPressed()\n"
+          "try:\n"
+          "    d.setFPS(0.000000001)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n"
+          "d.setFPS(0)\n") == THUMBULATOR_NATIVE_OK);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
+    CHECK((end.tv_sec - start.tv_sec) * 1000000000LL + end.tv_nsec - start.tv_nsec >= 45000000LL);
+    CHECK(reads > 6);
+    return 0;
 }
 
 static int test_interrupt(void)
@@ -310,5 +354,5 @@ int main(void)
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    return test_game_loop() || test_sprite() || test_text() || test_interrupt();
+    return test_game_loop() || test_sprite() || test_text() || test_fps() || test_interrupt();
 }
