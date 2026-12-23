@@ -66,9 +66,10 @@ external conditions change. Host interrupt-endpoint enables are stored, but
 do not initiate transfers. Buffer completion status remains zero because the
 controller cannot be enabled; writes clear its already-clear flags. Writes to
 the read-only buffer selector are ignored, but its reads remain unsupported
-because its value is valid only for completed buffers. Other USB registers and endpoint
-address atomic aliases remain unsupported. USB reset completion is still
-caller-supplied.
+because its value is valid only for completed buffers. Endpoint abort requests
+are stored while the controller is disabled; abort completion is not modeled.
+Other USB registers and endpoint address atomic aliases remain unsupported.
+USB reset completion is still caller-supplied.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

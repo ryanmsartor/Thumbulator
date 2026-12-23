@@ -177,6 +177,7 @@ typedef struct {
     uint32_t usb_sie_status;
     bool usb_sie_status_configured;
     uint32_t usb_int_ep_ctrl;
+    uint32_t usb_ep_abort;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
