@@ -1,8 +1,15 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include "process_session.h"
+#ifdef __linux__
+#include "worker_image.h"
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -81,14 +88,39 @@ int main(int argc, char **argv)
     bool got, done = false;
     int wait_status;
     unsigned i;
+    const char *worker;
+#ifdef __linux__
+    char image_path[64];
+    int image_fd = -1;
+#endif
     const struct timespec delay = { 0, 1000000 };
+    CHECK(argc == 2 || (argc == 3 && strcmp(argv[2], "image") == 0));
+    worker = argv[1];
+#ifdef __linux__
+    if (argc == 3) {
+        struct stat st;
+        void *bytes;
+        int source_fd = open(worker, O_RDONLY);
+        CHECK(source_fd >= 0 && fstat(source_fd, &st) == 0 && st.st_size > 0);
+        bytes = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, source_fd, 0);
+        CHECK(bytes != MAP_FAILED && close(source_fd) == 0);
+        CHECK(thumbulator_worker_image_open(bytes, (size_t)st.st_size, &image_fd) == 0);
+        CHECK(munmap(bytes, (size_t)st.st_size) == 0);
+        CHECK((fcntl(image_fd, F_GETFD) & FD_CLOEXEC) != 0);
+        CHECK((fcntl(image_fd, F_GET_SEALS) & (F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK)) ==
+              (F_SEAL_WRITE | F_SEAL_GROW | F_SEAL_SHRINK));
+        CHECK(snprintf(image_path, sizeof(image_path), "/proc/self/fd/%d", image_fd) < (int)sizeof(image_path));
+        worker = image_path;
+    }
+#else
     CHECK(argc == 2);
-    CHECK(thumbulator_process_session_create(argv[1], &start, &session) == 0);
+#endif
+    CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
     {
         thumbulator_process_session *invalid = session;
         CHECK(thumbulator_process_session_create(NULL, &start, &invalid) == EINVAL && invalid == NULL);
         invalid = session;
-        CHECK(thumbulator_process_session_create(argv[1], NULL, &invalid) == EINVAL && invalid == NULL);
+        CHECK(thumbulator_process_session_create(worker, NULL, &invalid) == EINVAL && invalid == NULL);
     }
     CHECK(wait_state(session, THUMBULATOR_PROCESS_READY, &event, &got) && !got);
     CHECK(thumbulator_process_session_resume(session, 0) == 0);
@@ -109,15 +141,18 @@ int main(int argc, char **argv)
         if (!done) nanosleep(&delay, NULL);
     }
     CHECK(done && thumbulator_process_session_close(session) == 0);
-    CHECK(forced_stop(argv[1],
+    CHECK(forced_stop(worker,
                       "import thumby\nthumby.audio.play(440, 5)\n"
                       "while True:\n"
                       "    try:\n"
                       "        while True: pass\n"
                       "    except KeyboardInterrupt:\n"
                       "        pass\n") == 0);
-    CHECK(forced_stop(argv[1],
+    CHECK(forced_stop(worker,
                       "import thumby, time\nthumby.audio.play(440, 5)\n"
                       "time.sleep(60)\n") == 0);
+#ifdef __linux__
+    if (image_fd >= 0) CHECK(close(image_fd) == 0);
+#endif
     return 0;
 }
