@@ -296,6 +296,27 @@ static int test_thumby_machine(void)
     machine.chip.peripherals.spi[0].tx_count = 1;
     CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_DISPLAY_ERROR && completed == 1);
     CHECK(machine.chip.cpu.registers[15] == 0x102 && machine.display_status == THUMBY_DISPLAY_SPI_ERROR);
+    put16(0x100, 0x6848); /* ldr r0, [r1, #4] */
+    put16(0x102, 0x6848);
+    put16(0x104, 0x6848);
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0) == RP2040_OK);
+    machine.chip.cpu.registers[1] = RP2040_SIO_BASE;
+    CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_A, 1u << 15) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_ALL + 1, 0) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK);
+    CHECK((machine.chip.cpu.registers[0] & ((1u << 27) | (1u << 24) | (1u << 15))) ==
+          ((1u << 24) | (1u << 15)));
+    CHECK(rp2040_write32(&machine.chip, RP2040_SIO_BASE + 0x14, 1u << 20) == RP2040_OK);
+    CHECK(!machine.chip.peripherals.gpio_inputs_configured);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK);
+    CHECK((machine.chip.cpu.registers[0] & ((1u << 27) | (1u << 24) | (1u << 15))) ==
+          ((1u << 24) | (1u << 15)));
+    CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_B, 1u << 15) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK);
+    CHECK((machine.chip.cpu.registers[0] & ((1u << 27) | (1u << 24) | (1u << 15))) ==
+          ((1u << 27) | (1u << 15)));
     return 0;
 }
 

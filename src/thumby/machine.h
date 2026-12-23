@@ -5,6 +5,7 @@
 #define THUMBULATOR_THUMBY_MACHINE_H
 
 #include "display.h"
+#include "thumby_buttons.h"
 
 typedef enum {
     THUMBY_MACHINE_OK,
@@ -27,6 +28,8 @@ typedef struct {
     rp2040_status cpu_status;
     thumby_display_status display_status;
     rp2040_status clock_status;
+    uint32_t gpio_levels;
+    bool gpio_configured;
     bool initialized;
 } thumby_machine;
 
@@ -35,9 +38,13 @@ typedef struct {
 thumby_machine_status thumby_machine_init(thumby_machine *machine,
                                          const uint8_t *bootrom, size_t bootrom_size,
                                          const uint8_t *flash, size_t flash_size);
+/* Set active-low buttons and caller-supplied physical levels for other GPIOs.
+ * The supplied levels persist across steps until changed. */
+thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32_t buttons,
+                                                uint32_t other_gpio_levels);
 /* Execute one CPU step, then service one display transfer. A display error
  * occurs after the CPU step. The caller supplies the SPI input;
- * clocks and external pin levels are not advanced. */
+ * clocks are not advanced; configured GPIO levels are reapplied. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);
 /* Advance the SSI, divider and timer in that order. On failure, earlier
  * components may already have advanced. */

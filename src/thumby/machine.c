@@ -13,6 +13,7 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     machine->display_status = THUMBY_DISPLAY_OK;
     machine->clock_status = RP2040_OK;
+    machine->gpio_configured = false;
     machine->cpu_status = rp2040_init(&machine->chip, bootrom, bootrom_size);
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     machine->cpu_status = rp2040_attach_flash(&machine->chip, flash, flash_size);
@@ -23,9 +24,27 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     return THUMBY_MACHINE_OK;
 }
 
+thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32_t buttons,
+                                                uint32_t other_gpio_levels)
+{
+    uint32_t levels;
+    if (machine == NULL || !machine->initialized ||
+        !thumby_button_gpio_levels(buttons, other_gpio_levels, &levels))
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    machine->cpu_status = rp2040_set_gpio_inputs(&machine->chip, levels);
+    if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
+    machine->gpio_levels = levels;
+    machine->gpio_configured = true;
+    return THUMBY_MACHINE_OK;
+}
+
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
 {
     if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (machine->gpio_configured) {
+        machine->cpu_status = rp2040_set_gpio_inputs(&machine->chip, machine->gpio_levels);
+        if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
+    }
     machine->cpu_status = rp2040_step(&machine->chip);
     if (machine->cpu_status == RP2040_WAITING_EVENT) return THUMBY_MACHINE_WAITING;
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
