@@ -84,13 +84,14 @@ if(THUMBULATOR_NATIVE_DEV)
         target_link_libraries(thumbulator_native_libretro PRIVATE thumbulator_frontend)
         set_target_properties(thumbulator_native_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
         configure_file(thumbulator_libretro.info thumbulator_native_libretro.info COPYONLY)
-        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
             file(READ "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info" THUMBULATOR_CORE_INFO)
-            string(REPLACE "thumbulator_native_worker (matching executable)"
-                           "thumbulator_native_worker (non-Linux only)" THUMBULATOR_CORE_INFO "${THUMBULATOR_CORE_INFO}")
-            string(REPLACE "firmware0_opt = \"false\"" "firmware0_opt = \"true\""
-                           THUMBULATOR_CORE_INFO "${THUMBULATOR_CORE_INFO}")
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info" "${THUMBULATOR_CORE_INFO}")
+            string(REPLACE "firmware_count = 1" "firmware_count = 2\nfirmware1_desc = \"thumbulator_native_worker (matching executable)\"\nfirmware1_path = \"thumbulator/thumbulator_native_worker\"\nfirmware1_opt = \"false\""
+                           THUMBULATOR_PLATFORM_INFO "${THUMBULATOR_CORE_INFO}")
+            if(THUMBULATOR_PLATFORM_INFO STREQUAL THUMBULATOR_CORE_INFO)
+                message(FATAL_ERROR "Could not add the non-Linux worker to core metadata")
+            endif()
+            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info" "${THUMBULATOR_PLATFORM_INFO}")
         endif()
     endif()
 endif()
@@ -133,6 +134,9 @@ if(BUILD_TESTING)
             target_include_directories(libretro_abi_tests PRIVATE src/libretro)
             target_link_libraries(libretro_abi_tests PRIVATE ${CMAKE_DL_LIBS})
             add_test(NAME libretro_abi COMMAND libretro_abi_tests $<TARGET_FILE:thumbulator_native_libretro>)
+            add_test(NAME libretro_info
+                     COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info"
+                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" -P "${PROJECT_SOURCE_DIR}/tests/libretro_info_tests.cmake")
         endif()
         add_test(NAME native_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c
                  "print('Thumbulator native MicroPython')")
