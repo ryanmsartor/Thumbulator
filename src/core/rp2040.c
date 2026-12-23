@@ -352,6 +352,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI0_BASE + 0x0c ||
+        address == RP2040_SPI1_BASE + 8 || address == RP2040_SPI1_BASE + 0x0c) {
+        return rp2040_spi_fifo_read(chip, address, value);
+    }
     if (address == RP2040_VTOR) {
         *value = chip->cpu.vector_table_offset;
         return RP2040_OK;
@@ -670,6 +674,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI1_BASE + 8) {
+        return rp2040_spi_fifo_write(chip, address, value);
     }
     if (address >= RP2040_USBCTRL_DPRAM_BASE &&
         address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
@@ -1017,8 +1024,18 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             next != 0x000aa0u && next != 0xfabaa0u && next != 0xd1eaa0u) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
-        if ((reg == &chip->peripherals.spi_ctrl1[0] || reg == &chip->peripherals.spi_ctrl1[1]) &&
-            (next & 2u) != 0) {
+        if (reg == &chip->peripherals.spi_ctrl1[0] || reg == &chip->peripherals.spi_ctrl1[1]) {
+            unsigned spi = reg == &chip->peripherals.spi_ctrl1[1];
+            if ((next & 2u) != 0 && !rp2040_spi_can_enable(chip, spi, next)) {
+                return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+            }
+        }
+        if ((reg == &chip->peripherals.spi_ctrl0[0] || reg == &chip->peripherals.spi_prescaler[0]) &&
+            (chip->peripherals.spi_ctrl1[0] & 2u) != 0 && next != previous) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
+        if ((reg == &chip->peripherals.spi_ctrl0[1] || reg == &chip->peripherals.spi_prescaler[1]) &&
+            (chip->peripherals.spi_ctrl1[1] & 2u) != 0 && next != previous) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
         *reg = next;

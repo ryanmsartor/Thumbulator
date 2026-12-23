@@ -137,9 +137,13 @@ XOR aliases retain their values, without yet driving pins. GPIO bank reset
 completion remains caller-supplied.
 The conditional trace supplies synthetic GPIO levels while exploring the
 firmware's hardware-ID detection; these are not a board model.
-Both SPI controllers retain their clock prescaler and control configuration
-while disabled. Enabling either controller returns an error; SPI transfers,
-other registers and reset completion are not modeled.
+Both SPI controllers support a limited Motorola master mode, eight-entry
+transmit and receive FIFOs, and a board-driven frame exchange. The caller
+supplies received data and decides when a frame completes; clock timing and
+pin wiring are not modeled. A full receive FIFO currently stops exchange
+with an error instead of modeling overrun. DMA enable bits are stored, but DMA
+requests and transfers are not modeled. Other modes, SPI interrupts and
+reset completion remain unsupported.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

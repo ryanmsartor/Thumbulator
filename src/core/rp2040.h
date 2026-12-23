@@ -156,6 +156,16 @@ typedef struct {
 } rp2040_pll_state;
 
 typedef struct {
+    uint16_t tx_fifo[8];
+    uint16_t rx_fifo[8];
+    unsigned tx_head;
+    unsigned tx_count;
+    unsigned rx_head;
+    unsigned rx_count;
+    uint32_t dma_control;
+} rp2040_spi_state;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t clock_ctrl[2];
@@ -203,6 +213,7 @@ typedef struct {
     uint32_t spi_prescaler[2];
     uint32_t spi_ctrl0[2];
     uint32_t spi_ctrl1[2];
+    rp2040_spi_state spi[2];
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;
@@ -279,6 +290,10 @@ rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsign
 rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active);
 rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time);
 rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
+/* Inspect and complete queued master SPI frames. The caller supplies the input
+ * and determines transfer completion; the SPI timing is not modeled. */
+rp2040_status rp2040_spi_peek(rp2040 *chip, unsigned spi, uint16_t *output);
+rp2040_status rp2040_spi_exchange(rp2040 *chip, unsigned spi, uint16_t input);
 rp2040_status rp2040_send_event(rp2040 *chip);
 /* Supply a one-hot SELECTED value or zero; control changes and chip reset invalidate it. */
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);

@@ -1941,6 +1941,48 @@ static int test_spi_prescaler(void)
     return 0;
 }
 
+static int test_spi_exchange(void)
+{
+    uint32_t value;
+    uint16_t output;
+    unsigned i;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_spi_peek(NULL, 0, &output) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_spi_peek(&chip, 2, &output) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x2024, 3) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x24, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 4, 2) == RP2040_OK);
+    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 15) == RP2040_UNSUPPORTED_PERIPHERAL);
+    for (i = 0; i < 8; ++i) {
+        CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x100 + i) == RP2040_OK);
+    }
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 16);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    for (i = 0; i < 8; ++i) {
+        CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == i);
+        CHECK(rp2040_spi_exchange(&chip, 0, (uint16_t)(0x1f0 + i)) == RP2040_OK);
+    }
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 15);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaa) == RP2040_OK);
+    CHECK(rp2040_spi_exchange(&chip, 0, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    for (i = 0; i < 8; ++i) {
+        CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 8, &value) == RP2040_OK && value == 0xf0 + i);
+    }
+    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0xaa);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x24, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
 static int test_ssi_automatic_transfers(void)
 {
     uint32_t value;
@@ -3401,8 +3443,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
             CHECK(i < 10000000 && status == RP2040_UNMAPPED_WRITE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c220));
-            CHECK(chip.fault_instruction == 0x6011 && chip.fault_address == RP2040_SPI0_BASE + 0x2024);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b4e6));
+            CHECK(chip.fault_instruction == 0x637d && chip.fault_address == RP2040_TIMER_BASE + 0x34);
+            CHECK(chip.peripherals.spi[0].dma_control == 3 && (chip.peripherals.spi_ctrl1[0] & 2u) != 0);
         }
     }
 
@@ -3468,7 +3511,8 @@ int main(int argc, char **argv)
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
            test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() ||
-           test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() || test_ssi_registers() ||
+           test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() || test_spi_exchange() ||
+           test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||

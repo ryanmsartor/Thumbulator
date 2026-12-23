@@ -36,5 +36,8 @@ void rp2040_gpio_sio_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_gpio_sio_read_inputs(rp2040 *chip, uint32_t *value);
 void rp2040_spi_reset(rp2040 *chip, unsigned spi);
 uint32_t *rp2040_spi_register(rp2040 *chip, uint32_t address, uint32_t *mask);
+rp2040_status rp2040_spi_fifo_read(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_spi_fifo_write(rp2040 *chip, uint32_t address, uint32_t value);
+bool rp2040_spi_can_enable(const rp2040 *chip, unsigned spi, uint32_t ctrl1);
 
 #endif
