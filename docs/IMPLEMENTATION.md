@@ -142,7 +142,9 @@ supplies received data and decides when a frame completes; clock timing and
 pin wiring are not modeled. A full receive FIFO currently stops exchange
 with an error instead of modeling overrun. DMA enable bits are stored, but DMA
 requests and transfers are not modeled. Other modes, SPI interrupts and
-reset completion remain unsupported.
+reset completion remain unsupported. Supported clock and frame configuration
+can be changed while enabled if no transmit frame is queued; changes during a
+queued transfer return an error.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
@@ -280,7 +282,7 @@ frames and the failing frame, but does not apply the remaining requested
 cycles. Changing QSPI controls, pads, or external input levels, disabling
 SSI, and changing slave selection during an active automatic transfer return
 errors. Other SPI modes, flash writes and erases, and SSI interrupts remain
-unimplemented. Configuration writes while enabled also return errors.
+unimplemented.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance

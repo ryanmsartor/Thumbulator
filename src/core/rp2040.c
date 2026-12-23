@@ -1033,13 +1033,16 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
                 return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
             }
         }
-        if ((reg == &chip->peripherals.spi_ctrl0[0] || reg == &chip->peripherals.spi_prescaler[0]) &&
-            (chip->peripherals.spi_ctrl1[0] & 2u) != 0 && next != previous) {
-            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-        }
-        if ((reg == &chip->peripherals.spi_ctrl0[1] || reg == &chip->peripherals.spi_prescaler[1]) &&
-            (chip->peripherals.spi_ctrl1[1] & 2u) != 0 && next != previous) {
-            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        if (reg == &chip->peripherals.spi_ctrl0[0] || reg == &chip->peripherals.spi_ctrl0[1] ||
+            reg == &chip->peripherals.spi_prescaler[0] || reg == &chip->peripherals.spi_prescaler[1]) {
+            unsigned spi = reg == &chip->peripherals.spi_ctrl0[1] ||
+                           reg == &chip->peripherals.spi_prescaler[1];
+            bool control = reg == &chip->peripherals.spi_ctrl0[spi];
+            if ((chip->peripherals.spi_ctrl1[spi] & 2u) != 0 && next != previous &&
+                (chip->peripherals.spi[spi].tx_count != 0 ||
+                 (control ? (next & 0x30u) != 0 || (next & 15u) < 3u : next < 2u))) {
+                return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+            }
         }
         *reg = next;
         if (reg == &chip->peripherals.timer_interrupt_enable ||

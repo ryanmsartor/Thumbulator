@@ -2036,11 +2036,14 @@ static int test_spi_exchange(void)
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x24, &value) == RP2040_OK && value == 3);
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 4, 2) == RP2040_OK);
     CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_INPUT_UNAVAILABLE);
-    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 15) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x1000, 0x80) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 4) == RP2040_OK);
     for (i = 0; i < 8; ++i) {
         CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x100 + i) == RP2040_OK);
     }
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 16);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 15) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 6) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
     for (i = 0; i < 8; ++i) {
         CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == i);
@@ -3530,15 +3533,20 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 19);
             status = RP2040_OK;
             /* Test-only schedule: one microsecond per instruction, not a timing model. */
-            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+            for (i = 0; i < 10000000 && status == RP2040_OK &&
+                        chip.peripherals.spi[0].tx_count == 0; ++i) {
                 status = rp2040_step(&chip);
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
                 if (status == RP2040_OK) status = rp2040_advance_time(&chip, 1);
             }
-            CHECK(i < 10000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
-            CHECK(chip.cpu.active_exception == 0 && chip.cpu.registers[15] == UINT32_C(0x1002c1d0));
-            CHECK(chip.fault_instruction == 0x6013 && chip.fault_address == RP2040_SPI0_BASE + 0x1000);
+            {
+                uint16_t output;
+                CHECK(i < 10000000 && status == RP2040_OK);
+                CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x20);
+                CHECK((chip.peripherals.gpio_sio_oe & UINT32_C(0x00130000)) == UINT32_C(0x00130000));
+                CHECK((chip.peripherals.gpio_sio_out & UINT32_C(0x00130000)) == UINT32_C(0x00100000));
+            }
         }
     }
 
