@@ -96,6 +96,12 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned left = (opcode >> 3) & 7u;
         unsigned right = (opcode >> 6) & 7u;
         cpu->registers[opcode & 7u] = add_flags(cpu, cpu->registers[left], cpu->registers[right]);
+    } else if ((opcode & 0xfe00u) == 0x1c00u) {
+        unsigned source = (opcode >> 3) & 7u;
+        cpu->registers[opcode & 7u] = add_flags(cpu, cpu->registers[source], (opcode >> 6) & 7u);
+    } else if ((opcode & 0xfe00u) == 0x1e00u) {
+        unsigned source = (opcode >> 3) & 7u;
+        cpu->registers[opcode & 7u] = sub_flags(cpu, cpu->registers[source], (opcode >> 6) & 7u);
     } else if ((opcode & 0xf800u) == 0x4800u) {
         uint32_t address = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
         status = rp2040_read32(chip, address, &value);
@@ -112,6 +118,15 @@ rp2040_status rp2040_step(rp2040 *chip)
         uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
         status = rp2040_write32(chip, address, cpu->registers[opcode & 7u]);
         if (status != RP2040_OK) return status;
+    } else if ((opcode & 0xf800u) == 0x9000u) {
+        uint32_t address = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
+        status = rp2040_write32(chip, address, cpu->registers[reg]);
+        if (status != RP2040_OK) return status;
+    } else if ((opcode & 0xf800u) == 0x9800u) {
+        uint32_t address = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
+        status = rp2040_read32(chip, address, &value);
+        if (status != RP2040_OK) return status;
+        cpu->registers[reg] = value;
     } else if ((opcode & 0xf800u) == 0x8000u) {
         unsigned base = (opcode >> 3) & 7u;
         uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 1);
@@ -232,6 +247,11 @@ rp2040_status rp2040_step(rp2040 *chip)
             return rp2040_fault(chip, RP2040_INVALID_BRANCH_TARGET, value);
         }
         next_pc = value & ~UINT32_C(1);
+    } else if ((opcode & 0xffc0u) == 0x4300u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] |= cpu->registers[source];
+        set_nz(cpu, cpu->registers[dest]);
     } else if ((opcode & 0xffc0u) == 0x4380u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

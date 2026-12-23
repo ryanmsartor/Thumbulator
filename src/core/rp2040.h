@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #define RP2040_BOOTROM_SIZE (16u * 1024u)
+#define RP2040_XIP_SSI_BASE UINT32_C(0x18000000)
 #define RP2040_SRAM_SIZE (264u * 1024u)
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
@@ -47,6 +48,14 @@ typedef struct {
 } rp2040_cpu;
 
 typedef struct {
+    uint32_t ctrlr0;
+    uint32_t ctrlr1;
+    uint32_t enabled;
+    uint32_t slave_enable;
+    uint32_t baud_rate;
+} rp2040_ssi_state;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t nmi_mask[2];
@@ -60,6 +69,7 @@ typedef struct {
     uint32_t timer_write_low;
     uint32_t timer_pause;
     uint32_t watchdog_scratch[8];
+    rp2040_ssi_state ssi;
 } rp2040_peripherals;
 
 typedef struct {

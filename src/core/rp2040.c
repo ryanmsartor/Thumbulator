@@ -174,6 +174,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
+        return rp2040_ssi_read32(chip, address, value);
+    }
     if (address == RP2040_SIO_BASE) {
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
@@ -243,6 +246,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
+        return rp2040_ssi_write32(chip, address, value);
     }
     if (address == RP2040_VREG_BASE + 8) {
         chip->peripherals.chip_reset_status &= ~(value & UINT32_C(0x01000000));
@@ -369,6 +375,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_io_qspi(chip);
     reset_pads_qspi(chip);
     reset_timer(chip);
+    rp2040_ssi_reset(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
     return RP2040_OK;

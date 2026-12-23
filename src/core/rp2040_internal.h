@@ -12,5 +12,8 @@ enum {
 rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address);
 rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value);
 rp2040_status rp2040_write16(rp2040 *chip, uint32_t address, uint16_t value);
+void rp2040_ssi_reset(rp2040 *chip);
+rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value);
 
 #endif

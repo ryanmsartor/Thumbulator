@@ -36,8 +36,9 @@ be redistributed.
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM and SRAM access, the SIO core ID and QSPI inputs, clock wake/sleep
 enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
-QSPI control registers, a timer counter, watchdog scratch registers, the TBMAN
-platform identity, and a small subset of Thumb instructions.
+QSPI control registers, idle XIP SSI configuration, a timer counter, watchdog
+scratch registers, the TBMAN platform identity, and a small subset of Thumb
+instructions.
 The clock and NMI registers store values but do not yet control clock gating or
 interrupts; reset causes are not yet modeled. Atomic write aliases are
 supported for the clock, NMI, reset control, GPIO/QSPI pads, QSPI controls,
@@ -55,6 +56,12 @@ Levels persist across `rp2040_reset` but must be supplied again after
 and contention; these electrical behaviors, QSPI status and interrupts are not
 modeled.
 
+The XIP SSI model supports selected configuration registers, empty FIFO levels
+and idle status. It reports transmit-empty and transmit-not-full immediately,
+without modeling SSI timing, and rejects configuration writes while enabled.
+Data-register transfers, flash commands, interrupts, and memory-mapped flash
+are not implemented; data-register accesses return an error.
+
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
 it automatically. Counter reads, staged writes, and pause are modeled, but
@@ -71,6 +78,7 @@ Register definitions and reset values were checked against the
 [QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),
 [SIO](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h),
+[SSI](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/ssi.h),
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
