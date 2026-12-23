@@ -310,6 +310,11 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned dest = opcode & 7u;
         cpu->registers[dest] |= cpu->registers[source];
         set_nz(cpu, cpu->registers[dest]);
+    } else if ((opcode & 0xffc0u) == 0x4340u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] = (uint32_t)((uint64_t)cpu->registers[dest] * cpu->registers[source]);
+        set_nz(cpu, cpu->registers[dest]);
     } else if ((opcode & 0xffc0u) == 0x4380u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

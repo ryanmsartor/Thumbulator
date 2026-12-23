@@ -196,6 +196,43 @@ static int test_subtract_with_carry(void)
     return 0;
 }
 
+static int test_multiply(void)
+{
+    static const struct {
+        uint32_t left, right, result;
+        bool carry, overflow;
+    } cases[] = {
+        {5, 1000000, 5000000, false, false},
+        {0, UINT32_MAX, 0, true, true},
+        {UINT32_MAX, 1000000, (uint32_t)-1000000, true, false},
+        {UINT32_C(0x80000000), 2, 0, false, true},
+        {UINT32_C(0x9e3779b9), UINT32_C(0x144cbc89), 1, true, true}
+    };
+    size_t i;
+    new_rom();
+    put16(0x100, 0x4357); /* MULS r7, r2 */
+    put16(0x102, 0x4349); /* MULS r1, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        chip.cpu.registers[15] = 0x100;
+        chip.cpu.registers[7] = cases[i].left;
+        chip.cpu.registers[2] = cases[i].right;
+        chip.cpu.carry = cases[i].carry;
+        chip.cpu.overflow = cases[i].overflow;
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+        CHECK(chip.cpu.registers[7] == cases[i].result && chip.cpu.registers[2] == cases[i].right);
+        CHECK(chip.cpu.negative == ((cases[i].result >> 31) != 0));
+        CHECK(chip.cpu.zero == (cases[i].result == 0));
+        CHECK(chip.cpu.carry == cases[i].carry && chip.cpu.overflow == cases[i].overflow);
+        CHECK(chip.cpu.registers[15] == 0x102);
+    }
+    chip.cpu.registers[1] = UINT32_MAX;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 1);
+    CHECK(!chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(chip.cpu.registers[15] == 0x104);
+    return 0;
+}
+
 static int test_branches_and_faults(void)
 {
     static const struct {
@@ -1900,16 +1937,30 @@ static int test_bootrom(const char *path, const char *firmware_path)
         CHECK(i > 1 && i < 100);
         CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 1) == RP2040_OK);
         status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK &&
+                    chip.cpu.registers[15] != UINT32_C(0x1002b7b2); ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_OK);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b7b2));
+        CHECK(chip.peripherals.divider.dividend == 12 && chip.peripherals.divider.divisor == 1);
+        CHECK(chip.peripherals.divider.quotient == 12 && chip.peripherals.divider.remainder == 0);
+        value = (uint32_t)((uint64_t)chip.cpu.registers[1] * chip.cpu.registers[0]);
+        CHECK(rp2040_step(&chip) == RP2040_OK && chip.fault_instruction == 0x4341);
+        CHECK(chip.cpu.registers[1] == value && chip.cpu.registers[15] == UINT32_C(0x1002b7b4));
+        CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+        status = RP2040_OK;
         for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
             status = rp2040_step(&chip);
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
             if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
-        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b7b2));
-        CHECK(chip.fault_instruction == 0x4341 && chip.fault_address == UINT32_C(0x1002b7b2));
-        CHECK(chip.peripherals.divider.dividend == 12 && chip.peripherals.divider.divisor == 1);
-        CHECK(chip.peripherals.divider.quotient == 12 && chip.peripherals.divider.remainder == 0);
+        CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b7c2));
+        CHECK(chip.fault_instruction == 0x6822 && chip.fault_address == UINT32_C(0x40028000));
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
@@ -1955,7 +2006,7 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_reset_and_memory() || test_vector_table_offset() || test_write_main_stack_pointer() ||
-           test_load_store_and_flags() || test_subtract_with_carry() ||
+           test_load_store_and_flags() || test_subtract_with_carry() || test_multiply() ||
            test_branches_and_faults() || test_high_register_moves() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||
