@@ -161,6 +161,7 @@ typedef struct {
     uint32_t timer_latched_high;
     uint32_t timer_write_low;
     uint32_t timer_pause;
+    uint32_t timer_interrupt_enable;
     uint32_t watchdog_scratch[8];
     uint32_t watchdog_tick_control;
     uint32_t watchdog_tick_status;

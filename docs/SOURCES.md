@@ -70,7 +70,8 @@ The 32 SIO spinlocks support claim-on-read, release-on-write and state reads.
 Chip reset releases them. Only one processor is modeled, so contention and
 simultaneous multicore arbitration are not simulated.
 Timer ARMED reads as zero and disarm writes succeed because arming an alarm is
-not yet supported; accesses to the alarm registers return errors.
+not yet supported; accesses to the alarm registers return errors. Timer
+interrupt enables are stored, but do not generate interrupts.
 The system and USB PLLs store control, power and divider registers and reset
 their modeled state when their reset lines are asserted. Reset completion for
 those lines is still supplied by the caller. Lock starts clear on reset;

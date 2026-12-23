@@ -96,6 +96,7 @@ static void reset_timer(rp2040 *chip)
     chip->peripherals.timer_latched_high = 0;
     chip->peripherals.timer_write_low = 0;
     chip->peripherals.timer_pause = 0;
+    chip->peripherals.timer_interrupt_enable = 0;
 }
 
 static void reset_pll(rp2040_pll_state *pll)
@@ -236,6 +237,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_TIMER_BASE && offset == 0x30) {
         *mask = 1u;
         return &chip->peripherals.timer_pause;
+    } else if (block == RP2040_TIMER_BASE && offset == 0x38) {
+        *mask = 0xfu;
+        return &chip->peripherals.timer_interrupt_enable;
     } else if (block == RP2040_WATCHDOG_BASE) {
         if (offset >= 0x0c && offset <= 0x28) {
             return &chip->peripherals.watchdog_scratch[(offset - 0x0c) / 4];

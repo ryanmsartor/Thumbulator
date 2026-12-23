@@ -842,6 +842,8 @@ static int test_qspi_registers_and_timer(void)
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x28, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x20, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x20, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x38, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x38, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 4, 0) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_advance_time(&chip, 100) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, resets) == RP2040_OK);
@@ -886,6 +888,10 @@ static int test_qspi_registers_and_timer(void)
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x20, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x20, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x20, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x38, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3038, 2) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x38, &value) == RP2040_OK && value == 13);
+    CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x2038, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_PADS_QSPI) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_IO_QSPI_BASE + 4, &value) == RP2040_OK && value == 0x3331f);
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x28, &value) == RP2040_OK && value == 42);
@@ -897,6 +903,7 @@ static int test_qspi_registers_and_timer(void)
     CHECK(rp2040_read32(&chip, RP2040_PADS_QSPI_BASE + 8, &value) == RP2040_OK && value == 0x52);
     CHECK(rp2040_read32(&chip, RP2040_PADS_QSPI_BASE, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x28, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x38, &value) == RP2040_OK && value == 0);
     return 0;
 }
 
@@ -2594,14 +2601,27 @@ static int test_bootrom(const char *path, const char *firmware_path)
         CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
         CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
         status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK &&
+                    chip.cpu.registers[15] != UINT32_C(0x1002b448); ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_OK);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b448));
+        CHECK(rp2040_step(&chip) == RP2040_OK && chip.fault_instruction == 0x6013);
+        CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+        status = RP2040_OK;
         for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
             status = rp2040_step(&chip);
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
             if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
-        CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b448));
-        CHECK(chip.fault_instruction == 0x6013 && chip.fault_address == RP2040_TIMER_BASE + 0x2038);
+        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x17a2));
+        CHECK(chip.fault_instruction == 0x6627 && chip.fault_address == RP2040_XIP_SSI_BASE + 0x60);
+        CHECK(chip.flash.quad_continuous);
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
