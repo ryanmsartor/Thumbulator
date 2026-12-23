@@ -1553,6 +1553,8 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x5c, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x8c, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x8c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x98, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x98, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x60, 0x80000003) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x60, &value) == RP2040_OK &&
           value == UINT32_C(0x80000003));
@@ -1603,6 +1605,7 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_USBCTRL) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x90, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x94, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x98, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x3c, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, &value) == RP2040_OK && value == 0);
@@ -2879,9 +2882,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
             CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x26ca));
-            CHECK(chip.fault_instruction == 0xc002 &&
-                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x98);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x26b8));
+            CHECK(chip.fault_instruction == 0xc03a &&
+                  chip.fault_address == UINT32_C(0x50100000));
         }
     }
 

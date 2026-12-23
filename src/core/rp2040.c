@@ -683,7 +683,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         return RP2040_OK;
     }
-    if (address == RP2040_USBCTRL_REGS_BASE + 0x5c || address == RP2040_USBCTRL_REGS_BASE + 0x8c) {
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x5c || address == RP2040_USBCTRL_REGS_BASE + 0x8c ||
+        address == RP2040_USBCTRL_REGS_BASE + 0x98) {
         if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
