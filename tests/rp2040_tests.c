@@ -1561,6 +1561,11 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x64, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x68, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x68, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x6c, &value) == RP2040_OK &&
+          value == UINT32_C(0x00100010));
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x6c, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x6c, &value) == RP2040_OK &&
+          value == UINT32_C(0x03ff03ff));
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_USBCTRL) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x3c, &value) == RP2040_OK && value == 0);
@@ -1571,6 +1576,8 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x54, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x60, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x68, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x6c, &value) == RP2040_OK &&
+          value == UINT32_C(0x00100010));
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE, 4) == RP2040_OK);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
@@ -2813,7 +2820,7 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
             CHECK(chip.cpu.registers[15] == UINT32_C(0x26b8));
             CHECK(chip.fault_instruction == 0xc03a &&
-                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x6c);
+                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x70);
         }
     }
 
