@@ -61,7 +61,8 @@ configuration; other SIE control functions return an error. No frame
 generation is modeled. SIE status reads require a caller-supplied status
 through `rp2040_set_usb_sie_status`; write-clear fields can be cleared, and
 USB reset invalidates the supplied status. The caller must update it as
-external conditions change. Other USB registers and endpoint
+external conditions change. Host interrupt-endpoint enables are stored, but
+do not initiate transfers. Other USB registers and endpoint
 address atomic aliases remain unsupported. USB reset completion is still
 caller-supplied.
 Atomic write aliases are
