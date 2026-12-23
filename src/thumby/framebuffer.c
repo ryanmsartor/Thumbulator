@@ -57,6 +57,57 @@ bool thumby_framebuffer_fill_rect(thumby_framebuffer *buffer, int x, int y, int 
     return true;
 }
 
+static void draw_line(thumby_framebuffer *buffer, int64_t x1, int64_t y1, int64_t x2, int64_t y2, int color)
+{
+    uint64_t dx = (uint64_t)(x1 < x2 ? x2 - x1 : x1 - x2);
+    uint64_t dy = (uint64_t)(y1 < y2 ? y2 - y1 : y1 - y2);
+    bool steep = dy > dx;
+    int64_t direction, minor_direction, first, last, limit, i;
+    if (steep) {
+        int64_t swap = x1; x1 = y1; y1 = swap;
+        swap = x2; x2 = y2; y2 = swap;
+        { uint64_t distance = dx; dx = dy; dy = distance; }
+    }
+    direction = x1 < x2 ? 1 : -1;
+    minor_direction = y1 < y2 ? 1 : -1;
+    limit = steep ? THUMBY_HEIGHT : THUMBY_WIDTH;
+    /* Limit the major-axis steps without restarting the line's error phase. */
+    first = direction > 0 ? -x1 : x1 - (limit - 1);
+    last = direction > 0 ? limit - 1 - x1 : x1;
+    if (first < 0) first = 0;
+    if (last > (int64_t)dx) last = (int64_t)dx;
+    for (i = first; i <= last; ++i) {
+        int64_t major = x1 + direction * i;
+        int64_t minor = y1 + minor_direction *
+                        (int64_t)(dx == 0 ? 0 : ((uint64_t)i * dy + dx / 2) / dx);
+        if (minor >= 0 && minor < (steep ? THUMBY_WIDTH : THUMBY_HEIGHT)) {
+            if (steep) thumby_framebuffer_set(buffer, (int)minor, (int)major, color);
+            else thumby_framebuffer_set(buffer, (int)major, (int)minor, color);
+        }
+    }
+}
+
+bool thumby_framebuffer_line(thumby_framebuffer *buffer, int x1, int y1, int x2, int y2, int color)
+{
+    if (buffer == NULL) return false;
+    if (color == 0 || color == 1) draw_line(buffer, x1, y1, x2, y2, color);
+    return true;
+}
+
+bool thumby_framebuffer_rect(thumby_framebuffer *buffer, int x, int y, int width, int height, int color)
+{
+    int64_t right = (int64_t)x + width - 1;
+    int64_t bottom = (int64_t)y + height - 1;
+    if (buffer == NULL) return false;
+    if (color == 0 || color == 1) {
+        draw_line(buffer, x, y, right, y, color);
+        draw_line(buffer, right, y, right, bottom, color);
+        draw_line(buffer, x, y, x, bottom, color);
+        draw_line(buffer, x, bottom, right, bottom, color);
+    }
+    return true;
+}
+
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity)
 {

@@ -52,6 +52,30 @@ static mp_obj_t display_fill_rect(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_fill_rect_obj, 5, 5, display_fill_rect);
 
+static mp_obj_t display_line(size_t count, const mp_obj_t *args)
+{
+    int x1 = thumbulator_native_int(args[0]), y1 = thumbulator_native_int(args[1]);
+    int x2 = thumbulator_native_int(args[2]), y2 = thumbulator_native_int(args[3]);
+    mp_int_t color = mp_obj_get_int(args[4]);
+    (void)count;
+    if (color == 0 || color == 1)
+        thumby_framebuffer_line(active_config->framebuffer, x1, y1, x2, y2, (int)color);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_line_obj, 5, 5, display_line);
+
+static mp_obj_t display_rect(size_t count, const mp_obj_t *args)
+{
+    int x = thumbulator_native_int(args[0]), y = thumbulator_native_int(args[1]);
+    int width = thumbulator_native_int(args[2]), height = thumbulator_native_int(args[3]);
+    mp_int_t color = mp_obj_get_int(args[4]);
+    (void)count;
+    if (color == 0 || color == 1)
+        thumby_framebuffer_rect(active_config->framebuffer, x, y, width, height, (int)color);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_rect_obj, 5, 5, display_rect);
+
 static mp_obj_t display_update(void)
 {
     if (active_config->present == NULL)
@@ -73,6 +97,8 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
     thumbulator_native_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
     thumbulator_native_add_attribute(display, "drawFilledRectangle", MP_OBJ_FROM_PTR(&display_fill_rect_obj));
+    thumbulator_native_add_attribute(display, "drawLine", MP_OBJ_FROM_PTR(&display_line_obj));
+    thumbulator_native_add_attribute(display, "drawRectangle", MP_OBJ_FROM_PTR(&display_rect_obj));
     thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     thumbulator_native_add_attribute(thumby, "display", display);
 }

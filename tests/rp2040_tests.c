@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CHECK(condition)                                                        \
@@ -23,6 +24,50 @@ static rp2040 chip;
 static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t flash_image[RP2040_FLASH_SIZE];
 static uint8_t firmware_uf2[RP2040_FLASH_SIZE * 2];
+
+/* Oracle adapts the GPL-3.0-or-later Thumby graphics routine by Mason Watmough,
+ * Jason Marcum and Ben Rose. */
+static int test_thumby_lines(void)
+{
+    thumby_framebuffer actual, expected;
+    int x1, y1, x2, y2;
+    for (x1 = -4; x1 <= 76; x1 += 20) {
+        for (y1 = -4; y1 <= 44; y1 += 12) {
+            for (x2 = -4; x2 <= 76; x2 += 20) {
+                for (y2 = -4; y2 <= 44; y2 += 12) {
+                    int dx = abs(x2 - x1), dy = abs(y2 - y1);
+                    int sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
+                    int x = x1, y = y1, error, i;
+                    bool steep = dy > dx;
+                    CHECK(thumby_framebuffer_fill(&actual, 0));
+                    CHECK(thumby_framebuffer_fill(&expected, 0));
+                    CHECK(thumby_framebuffer_line(&actual, x1, y1, x2, y2, 1));
+                    if (steep) {
+                        int swap = x; x = y; y = swap;
+                        swap = dx; dx = dy; dy = swap;
+                        swap = sx; sx = sy; sy = swap;
+                    }
+                    error = 2 * dy - dx;
+                    for (i = 0; i < dx; ++i) {
+                        CHECK(thumby_framebuffer_set(&expected, steep ? y : x, steep ? x : y, 1));
+                        while (error >= 0) { y += sy; error -= 2 * dx; }
+                        x += sx;
+                        error += 2 * dy;
+                    }
+                    CHECK(thumby_framebuffer_set(&expected, x2, y2, 1));
+                    CHECK(memcmp(&actual, &expected, sizeof(actual)) == 0);
+                }
+            }
+        }
+    }
+    CHECK(thumby_framebuffer_fill(&actual, 0));
+    CHECK(thumby_framebuffer_line(&actual, INT_MIN, 0, INT_MAX, 0, 1));
+    for (x1 = 0; x1 < THUMBY_WIDTH; ++x1) CHECK(actual.pixels[x1] == 1);
+    CHECK(thumby_framebuffer_fill(&actual, 0));
+    CHECK(thumby_framebuffer_rect(&actual, 0, 0, 3, 3, 1));
+    CHECK(actual.pixels[0] == 7 && actual.pixels[1] == 5 && actual.pixels[2] == 7);
+    return 0;
+}
 
 static int test_thumby_framebuffer(void)
 {
@@ -3770,7 +3815,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2]\n", argv[0]);
         return 1;
     }
-    return test_thumby_framebuffer() || test_ssd1306_addressing() || test_firmware_uf2() ||
+    return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() || test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||

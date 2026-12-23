@@ -169,8 +169,10 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
   and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
   the independent framebuffer also follows its pixel layout and fill/set/get
-  and filled-rectangle
-  semantics. No implementation was copied.
+  and line and rectangle semantics. The independent line implementation uses
+  bounded clipping while preserving the reference's rasterization; its test
+  oracle adapts the GPL-3.0-or-later graphics routine by Mason Watmough, Jason
+  Marcum, and Ben Rose.
   The native input adapter follows the public pressed-state API in
   [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py).
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);

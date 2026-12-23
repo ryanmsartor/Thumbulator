@@ -161,6 +161,9 @@ int main(void)
           "d.setPixel(72, 0, 1)\n"
           "d.drawFilledRectangle(-1, 0, 3, 2, 1)\n"
           "assert d.getPixel(0, 0) and d.getPixel(1, 1) and not d.getPixel(2, 1)\n"
+          "d.drawLine(4, 0, 6, 2, 1)\n"
+          "d.drawRectangle(10, 0, 3, 3, 1)\n"
+          "assert d.getPixel(5, 1) and d.getPixel(10, 1) and not d.getPixel(11, 1)\n"
           "assert d.getPixel(71, 39) == 1 and d.getPixel(-1, 0) == 0\n"
           "d.update()\n"
     ) == THUMBULATOR_NATIVE_OK);
