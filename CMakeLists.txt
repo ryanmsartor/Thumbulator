@@ -167,6 +167,11 @@ if(BUILD_TESTING)
             add_test(NAME native_process_session_image
                      COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image)
             set_tests_properties(native_process_session_image PROPERTIES TIMEOUT 10)
+            foreach(stream IN ITEMS stdin stdout stderr)
+                add_test(NAME native_process_session_image_${stream}
+                         COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image-${stream})
+                set_tests_properties(native_process_session_image_${stream} PROPERTIES TIMEOUT 10)
+            endforeach()
             if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
                 add_executable(native_worker_image_tests tests/native_worker_image_tests.c src/native/worker_image.c)
                 target_include_directories(native_worker_image_tests PRIVATE src/native)
