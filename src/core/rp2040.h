@@ -184,6 +184,9 @@ typedef struct {
     uint32_t usb_nak_poll;
     uint32_t usb_muxing;
     uint32_t usb_power;
+    uint32_t usb_phy_direct;
+    uint32_t usb_phy_inputs;
+    bool usb_phy_inputs_configured;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
@@ -215,6 +218,8 @@ rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8]);
 rp2040_status rp2040_set_usb_sie_status(rp2040 *chip, uint32_t status);
 /* Supply USB endpoint abort-completion bits; reset or abort changes invalidate them. */
 rp2040_status rp2040_set_usb_abort_done(rp2040 *chip, uint32_t done);
+/* Supply USB PHY direct input bits; relevant configuration changes invalidate them. */
+rp2040_status rp2040_set_usb_phy_inputs(rp2040 *chip, uint32_t inputs);
 /* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved.
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);

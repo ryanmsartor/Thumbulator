@@ -74,7 +74,9 @@ caller must update it as completion progresses. Supplied completion bits are
 write-clear. Endpoint-zero stall-arm bits and host NAK poll delays are stored,
 but packet processing and poll timing are not modeled. USB mux and power
 override settings are stored without modeling physical connections or power
-signals; changing them invalidates the supplied SIE status.
+signals. PHY direct control settings are stored; reads require caller-supplied
+physical status via `rp2040_set_usb_phy_inputs`. Changing these settings,
+the mux or power overrides invalidates PHY inputs and SIE status.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are
