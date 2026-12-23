@@ -119,7 +119,9 @@ socket, targeted `SIGKILL`, and nonblocking reaping. It requires the host not
 to reap its child or change `SIGCHLD` handling concurrently; automatic child
 reaping is rejected. Reaping is not guaranteed to complete within a deadline.
 An explicit blocking wait is also available for hosts that accept that risk;
-it must not be mistaken for bounded shutdown.
+it must not be mistaken for bounded shutdown. If a child was already reaped
+elsewhere, the core reports the missing exit status and releases its local
+resources, but competing child reapers remain unsupported.
 An experimental worker executes a source buffer in the child and exchanges
 frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.

@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -154,7 +155,17 @@ int main(int argc, char **argv)
         if (!first) nanosleep(&delay, NULL);
     }
     CHECK(first && !second && shutdowns == 0);
-    retro_unload_game();
+    if (!game_mode) {
+        struct sigaction action = { 0 }, previous;
+        unsigned previous_errors = errors;
+        action.sa_handler = SIG_IGN;
+        CHECK(sigemptyset(&action.sa_mask) == 0 && sigaction(SIGCHLD, &action, &previous) == 0);
+        retro_unload_game();
+        CHECK(sigaction(SIGCHLD, &previous, NULL) == 0);
+        CHECK(errors > previous_errors);
+    } else {
+        retro_unload_game();
+    }
     if (!game_mode) {
         static const char failure[] = "raise RuntimeError('expected test failure')\n";
         struct retro_game_info bad_game = { "failure.py", failure, sizeof(failure) - 1, NULL };

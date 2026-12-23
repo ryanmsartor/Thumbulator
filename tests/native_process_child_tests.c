@@ -49,5 +49,15 @@ int main(int argc, char **argv)
     CHECK(thumbulator_process_child_poll(&child, &done) == 0 && done);
     CHECK(WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
     CHECK(thumbulator_process_child_close(&child) == 0);
+    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(thumbulator_process_child_terminate(&child) == 0);
+    {
+        int status;
+        CHECK(waitpid(child.pid, &status, 0) == child.pid);
+        done = false;
+        CHECK(thumbulator_process_child_poll(&child, &done) == ECHILD && done);
+        CHECK(thumbulator_process_child_wait(&child) == ECHILD);
+        CHECK(thumbulator_process_child_close(&child) == 0);
+    }
     return 0;
 }

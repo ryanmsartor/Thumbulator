@@ -57,7 +57,7 @@ int thumbulator_process_child_spawn(thumbulator_process_child *child, const char
         close(sockets[0]);
         return error;
     }
-    *child = (thumbulator_process_child){ pid, sockets[0], false, 0 };
+    *child = (thumbulator_process_child){ .pid = pid, .socket_fd = sockets[0] };
     return 0;
 }
 
@@ -67,10 +67,17 @@ int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done)
     if (child == NULL || done == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
     if (child->reaped) {
         *done = true;
-        return 0;
+        return child->reaped_elsewhere ? ECHILD : 0;
     }
     result = waitpid(child->pid, &child->wait_status, WNOHANG);
-    if (result < 0) return errno;
+    if (result < 0) {
+        int error = errno;
+        if (error == ECHILD) {
+            child->reaped = child->reaped_elsewhere = true;
+            *done = true;
+        }
+        return error;
+    }
     child->reaped = result == child->pid;
     *done = child->reaped;
     return 0;
@@ -80,11 +87,15 @@ int thumbulator_process_child_wait(thumbulator_process_child *child)
 {
     pid_t result;
     if (child == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
-    if (child->reaped) return 0;
+    if (child->reaped) return child->reaped_elsewhere ? ECHILD : 0;
     do {
         result = waitpid(child->pid, &child->wait_status, 0);
     } while (result < 0 && errno == EINTR);
-    if (result < 0) return errno;
+    if (result < 0) {
+        int error = errno;
+        if (error == ECHILD) child->reaped = child->reaped_elsewhere = true;
+        return error;
+    }
     child->reaped = true;
     return 0;
 }

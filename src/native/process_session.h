@@ -35,7 +35,7 @@ int thumbulator_process_session_stop(thumbulator_process_session *session);
 int thumbulator_process_session_reap(thumbulator_process_session *session, bool *done, int *wait_status);
 /* Blocking, potentially unbounded. Only call after stop or natural exit. */
 int thumbulator_process_session_wait(thumbulator_process_session *session, int *wait_status);
-/* Requires a reaped child. */
+/* Requires a reaped child. ECHILD from stop/reap/wait also permits close. */
 int thumbulator_process_session_close(thumbulator_process_session *session);
 
 #endif

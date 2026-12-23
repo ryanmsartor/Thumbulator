@@ -65,12 +65,14 @@ static bool close_session(void)
     int error, status;
     if (session == NULL) return true;
     error = thumbulator_process_session_stop(session);
-    if (error != 0 && error != ESRCH) {
+    if (error != 0 && error != ESRCH && error != ECHILD) {
         report(RETRO_LOG_ERROR, "could not terminate native worker", error);
         return false;
     }
-    error = thumbulator_process_session_wait(session, &status);
-    if (error != 0) {
+    if (error != ECHILD) error = thumbulator_process_session_wait(session, &status);
+    if (error == ECHILD) {
+        report(RETRO_LOG_ERROR, "native worker was reaped externally; exit status unavailable", error);
+    } else if (error != 0) {
         report(RETRO_LOG_ERROR, "could not reap native worker", error);
         return false;
     }

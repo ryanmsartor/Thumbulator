@@ -11,6 +11,7 @@ typedef struct {
     pid_t pid;
     int socket_fd;
     bool reaped;
+    bool reaped_elsewhere;
     int wait_status;
 } thumbulator_process_child;
 
@@ -18,7 +19,8 @@ typedef struct {
  * the other end of the socket as stdin; the host end is nonblocking.
  * The host must not reap this child or alter SIGCHLD disposition concurrently. */
 int thumbulator_process_child_spawn(thumbulator_process_child *child, const char *path, char *const argv[]);
-/* Poll is nonblocking; done indicates the child has been reaped. */
+/* Poll is nonblocking; done indicates the child has been reaped. ECHILD
+ * indicates external reaping: its status is unavailable, but close is safe. */
 int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done);
 /* Blocking wait for use only where the host accepts an unbounded wait. */
 int thumbulator_process_child_wait(thumbulator_process_child *child);
