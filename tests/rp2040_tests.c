@@ -319,6 +319,11 @@ static int test_branch_exchange(void)
 {
     new_rom();
     put16(0x100, 0x4770); /* BX lr */
+    put16(0x102, 0x4788); /* BLX r1 */
+    put16(0x104, 0x47f0); /* BLX lr */
+    put16(0x106, 0x47f8); /* BLX pc is unsupported. */
+    put16(0x108, 0x4789); /* Invalid low encoding bits. */
+    put16(0x204, 0x4770); /* BX lr */
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     chip.cpu.registers[14] = 0x205;
     chip.cpu.carry = true;
@@ -331,6 +336,22 @@ static int test_branch_exchange(void)
     chip.bootrom[0x100] = 0x78; /* BX pc is not implemented. */
     CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
     CHECK(chip.fault_address == 0x100 && chip.cpu.registers[15] == 0x100);
+    chip.cpu.registers[15] = 0x102;
+    chip.cpu.registers[1] = 0x205;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x204);
+    CHECK(chip.cpu.registers[14] == 0x105 && chip.cpu.carry);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x104);
+    chip.cpu.registers[14] = 0x301;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x300);
+    CHECK(chip.cpu.registers[14] == 0x107);
+    chip.cpu.registers[15] = 0x102;
+    chip.cpu.registers[1] = 0x200;
+    CHECK(rp2040_step(&chip) == RP2040_INVALID_BRANCH_TARGET);
+    CHECK(chip.fault_address == 0x200 && chip.cpu.registers[15] == 0x102 && chip.cpu.registers[14] == 0x107);
+    chip.cpu.registers[15] = 0x106;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION && chip.cpu.registers[14] == 0x107);
+    chip.cpu.registers[15] = 0x108;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION && chip.cpu.registers[14] == 0x107);
     return 0;
 }
 
@@ -1538,21 +1559,35 @@ static int test_bootrom(const char *path, const char *firmware_path)
     CHECK(memcmp(chip.sram + RP2040_SRAM_SIZE - 256, flash_image, 256) == 0);
     {
         rp2040_status status = RP2040_OK;
-        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+        for (i = 0; i < 1000000 && status == RP2040_OK &&
+                    chip.cpu.registers[15] != UINT32_C(0x1000021c); ++i) {
             status = rp2040_step(&chip);
             if (status == RP2040_OK) {
                 status = rp2040_advance_ssi(&chip, 1);
             }
         }
-        CHECK(i > 20000 && i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+        CHECK(i > 20000 && i < 1000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1000021c));
-        CHECK(chip.fault_address == UINT32_C(0x1000021c) && chip.fault_instruction == 0x4788);
         CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0x10000100);
         CHECK(chip.cpu.registers[13] == 0x20042000);
         CHECK(memcmp(chip.sram + 0xc0, flash_image + 0x446c0, 0x5be4) == 0);
         CHECK(chip.flash.quad_continuous);
         CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0xf0, &value) == RP2040_OK && value == 1);
         CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0xf4, &value) == RP2040_OK && value != 0x03000000);
+        value = chip.cpu.registers[1];
+        CHECK((value & 1u) != 0);
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+        CHECK(chip.cpu.registers[15] == (value & ~UINT32_C(1)) && chip.cpu.registers[14] == 0x1000021f);
+        CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002d752));
+        CHECK(chip.fault_instruction == 0x6033 && chip.fault_address == RP2040_RESETS_BASE + 0x3000);
+        CHECK(chip.cpu.registers[14] == UINT32_C(0x1000021f));
+        CHECK(chip.cpu.registers[3] == UINT32_C(0x003c7ffe));
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);

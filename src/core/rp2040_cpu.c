@@ -283,7 +283,7 @@ rp2040_status rp2040_step(rp2040 *chip)
         } else {
             cpu->registers[dest] = dest == REG_SP ? value & ~UINT32_C(3) : value;
         }
-    } else if ((opcode & 0xff87u) == 0x4700u) {
+    } else if ((opcode & 0xff07u) == 0x4700u) {
         unsigned source = (opcode >> 3) & 15u;
         if (source == REG_PC) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
@@ -291,6 +291,9 @@ rp2040_status rp2040_step(rp2040 *chip)
         value = cpu->registers[source];
         if ((value & 1u) == 0) {
             return rp2040_fault(chip, RP2040_INVALID_BRANCH_TARGET, value);
+        }
+        if ((opcode & 0x80u) != 0) {
+            cpu->registers[REG_LR] = (pc + 2) | 1u;
         }
         next_pc = value & ~UINT32_C(1);
     } else if ((opcode & 0xffc0u) == 0x4300u) {
