@@ -48,5 +48,23 @@ int main(void)
         CHECK(!thumbulator_process_start_read(payload, size, &decoded));
         CHECK(!thumbulator_process_start_write(&start, payload, size - 1));
     }
+    {
+        thumbulator_process_reader reader;
+        uint8_t wire[13], payload[9], tail[] = { 1, 2, 3, 4 };
+        size_t i, consumed;
+        CHECK(thumbulator_process_header_write(wire, THUMBULATOR_PROCESS_TONE, sizeof(payload)));
+        memset(wire + THUMBULATOR_PROCESS_HEADER_SIZE, 0x5a, sizeof(wire) - THUMBULATOR_PROCESS_HEADER_SIZE);
+        thumbulator_process_reader_reset(&reader);
+        for (i = 0; i < sizeof(wire); ++i) {
+            CHECK(thumbulator_process_reader_feed(&reader, payload, sizeof(payload), wire + i, 1, &consumed) ==
+                  THUMBULATOR_PROCESS_READING && consumed == 1);
+        }
+        CHECK(thumbulator_process_reader_feed(&reader, payload, sizeof(payload), tail, 4, &consumed) ==
+              THUMBULATOR_PROCESS_MESSAGE_READY && consumed == 4 && reader.type == THUMBULATOR_PROCESS_TONE);
+        CHECK(payload[4] == 0x5a && payload[5] == 1 && payload[8] == 4);
+        thumbulator_process_reader_reset(&reader);
+        CHECK(thumbulator_process_reader_feed(&reader, payload, 8, wire, sizeof(wire), &consumed) ==
+              THUMBULATOR_PROCESS_BAD_MESSAGE && consumed == THUMBULATOR_PROCESS_HEADER_SIZE);
+    }
     return 0;
 }

@@ -113,3 +113,38 @@ bool thumbulator_process_start_read(const uint8_t *payload, size_t size, thumbul
                                           font_length };
     return true;
 }
+
+void thumbulator_process_reader_reset(thumbulator_process_reader *reader)
+{
+    if (reader != NULL) memset(reader, 0, sizeof(*reader));
+}
+
+thumbulator_process_read_status thumbulator_process_reader_feed(thumbulator_process_reader *reader,
+                                                                uint8_t *payload, size_t capacity,
+                                                                const uint8_t *data, size_t length,
+                                                                size_t *consumed)
+{
+    size_t count;
+    if (reader == NULL || payload == NULL || (data == NULL && length != 0) || consumed == NULL ||
+        reader->header_used > THUMBULATOR_PROCESS_HEADER_SIZE || reader->payload_used > reader->length)
+        return THUMBULATOR_PROCESS_BAD_MESSAGE;
+    *consumed = 0;
+    if (reader->header_used < THUMBULATOR_PROCESS_HEADER_SIZE) {
+        count = THUMBULATOR_PROCESS_HEADER_SIZE - reader->header_used;
+        if (count > length) count = length;
+        if (count != 0) memcpy(reader->header + reader->header_used, data, count);
+        reader->header_used += count;
+        *consumed += count;
+        if (reader->header_used < THUMBULATOR_PROCESS_HEADER_SIZE) return THUMBULATOR_PROCESS_READING;
+        if (!thumbulator_process_header_read(reader->header, &reader->type, &reader->length) ||
+            reader->length > capacity)
+            return THUMBULATOR_PROCESS_BAD_MESSAGE;
+    }
+    if (reader->length > capacity) return THUMBULATOR_PROCESS_BAD_MESSAGE;
+    count = reader->length - reader->payload_used;
+    if (count > length - *consumed) count = length - *consumed;
+    if (count != 0) memcpy(payload + reader->payload_used, data + *consumed, count);
+    reader->payload_used += count;
+    *consumed += count;
+    return reader->payload_used == reader->length ? THUMBULATOR_PROCESS_MESSAGE_READY : THUMBULATOR_PROCESS_READING;
+}
