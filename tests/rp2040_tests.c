@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "rp2040_internal.h"
+#include "firmware.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 static rp2040 chip;
 static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t flash_image[RP2040_FLASH_SIZE];
+static uint8_t firmware_uf2[RP2040_FLASH_SIZE * 2];
 
 static void put16(uint32_t address, uint16_t value)
 {
@@ -30,10 +32,57 @@ static void put32(uint32_t address, uint32_t value)
     put16(address + 2, (uint16_t)(value >> 16));
 }
 
-static uint32_t get32(const uint8_t *bytes)
+static void put_le32(uint8_t *bytes, uint32_t value)
 {
-    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
-           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+    bytes[0] = (uint8_t)value;
+    bytes[1] = (uint8_t)(value >> 8);
+    bytes[2] = (uint8_t)(value >> 16);
+    bytes[3] = (uint8_t)(value >> 24);
+}
+
+static int test_firmware_uf2(void)
+{
+    uint8_t swap[512];
+    unsigned i;
+
+    memset(firmware_uf2, 0, sizeof(firmware_uf2));
+    for (i = 0; i < RP2040_FLASH_SIZE / 256; ++i) {
+        uint8_t *block = firmware_uf2 + i * 512;
+        put_le32(block, UINT32_C(0x0a324655));
+        put_le32(block + 4, UINT32_C(0x9e5d5157));
+        put_le32(block + 8, 0x2000);
+        put_le32(block + 12, RP2040_XIP_BASE + i * 256);
+        put_le32(block + 16, 256);
+        put_le32(block + 20, i);
+        put_le32(block + 24, RP2040_FLASH_SIZE / 256);
+        put_le32(block + 28, UINT32_C(0xe48bff56));
+        memset(block + 32, (int)(i & 0xff), 256);
+        put_le32(block + 508, UINT32_C(0x0ab16f30));
+    }
+    memcpy(swap, firmware_uf2, sizeof(swap));
+    memcpy(firmware_uf2, firmware_uf2 + 512, sizeof(swap));
+    memcpy(firmware_uf2 + 512, swap, sizeof(swap));
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
+                                     flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
+    CHECK(flash_image[0] == 0 && flash_image[256] == 1 &&
+          flash_image[RP2040_FLASH_SIZE - 1] == 0xff);
+    CHECK(thumby_firmware_decode_uf2(NULL, sizeof(firmware_uf2), flash_image,
+                                     sizeof(flash_image)) == THUMBY_FIRMWARE_INVALID_ARGUMENT);
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
+                                     firmware_uf2 + 512, RP2040_FLASH_SIZE) == THUMBY_FIRMWARE_INVALID_ARGUMENT);
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2) - 1,
+                                     flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_INVALID_UF2);
+    flash_image[0] = 0x55;
+    memcpy(firmware_uf2 + 512, firmware_uf2, 512);
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
+                                     flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_INVALID_UF2);
+    CHECK(flash_image[0] == 0x55);
+    memcpy(firmware_uf2 + 512, swap, sizeof(swap));
+    firmware_uf2[28] ^= 1;
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
+                                     flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_INVALID_UF2);
+    CHECK(flash_image[0] == 0x55);
+    return 0;
 }
 
 static void new_rom(void)
@@ -2657,24 +2706,17 @@ static int test_bootrom(const char *path, const char *firmware_path)
     unsigned i;
     uint32_t value;
     uint32_t expected_halfword;
-    uint8_t block[512];
     CHECK(file != NULL);
     CHECK(fread(rom, 1, sizeof(rom), file) == sizeof(rom));
     CHECK(fgetc(file) == EOF && !ferror(file));
     CHECK(fclose(file) == 0);
     file = fopen(firmware_path, "rb");
     CHECK(file != NULL);
-    for (i = 0; i < RP2040_FLASH_SIZE / 256; ++i) {
-        CHECK(fread(block, 1, sizeof(block), file) == sizeof(block));
-        CHECK(get32(block) == UINT32_C(0x0a324655) && get32(block + 4) == UINT32_C(0x9e5d5157));
-        CHECK(get32(block + 8) == 0x2000 && get32(block + 12) == UINT32_C(0x10000000) + 256 * i);
-        CHECK(get32(block + 16) == 256 && get32(block + 20) == i);
-        CHECK(get32(block + 24) == RP2040_FLASH_SIZE / 256 && get32(block + 28) == UINT32_C(0xe48bff56));
-        CHECK(get32(block + 508) == UINT32_C(0x0ab16f30));
-        memcpy(flash_image + 256 * i, block + 32, 256);
-    }
+    CHECK(fread(firmware_uf2, 1, sizeof(firmware_uf2), file) == sizeof(firmware_uf2));
     CHECK(fgetc(file) == EOF && !ferror(file));
     CHECK(fclose(file) == 0);
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
+                                     flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);
@@ -3406,7 +3448,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2]\n", argv[0]);
         return 1;
     }
-    return test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
+    return test_firmware_uf2() || test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() || test_data_memory_barrier() ||
            test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||

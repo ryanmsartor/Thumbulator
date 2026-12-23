@@ -36,6 +36,10 @@ be redistributed.
 
 ## Implementation references
 
+The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
+describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);
+the decoder is an original implementation, not copied from the reference.
+
 Divider behavior and latency were checked against the Pico SDK's
 [SIO register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h)
 and [divider interface](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_divider/include/hardware/divider.h).

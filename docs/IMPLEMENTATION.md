@@ -47,6 +47,11 @@ advance a trace. Review timing approximations and mode differences explicitly.
 
 ## Current model and limitations
 
+The Thumby firmware decoder accepts complete 2 MiB RP2040 UF2 flash images
+with 256-byte payloads, including out-of-order blocks. It rejects duplicates,
+missing blocks, other families, and unsupported UF2 flags without modifying the
+destination. Sparse and extended UF2 files are not yet supported.
+
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register
 (VTOR), the SIO core ID, divider, spinlocks and QSPI inputs, clock wake/sleep enable, partial

@@ -24,8 +24,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the first
-block of `deps/thumby-code-editor/ThumbyFirmware.uf2`. The RP2040 model reads
+The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the complete
+`deps/thumby-code-editor/ThumbyFirmware.uf2` image. The RP2040 model reads
 and starts the firmware's second-stage bootloader but cannot yet boot firmware,
 run games, or function as a libretro core.
 
