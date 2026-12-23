@@ -121,7 +121,8 @@ An experimental worker executes a source buffer in the child and exchanges
 frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.
 An experimental process bridge connects it to libretro-style video, input, and
-audio callbacks. Named font mappings are not yet supported by this process
+audio callbacks. Its frontend-side library links independently of MicroPython;
+the interpreter remains in the worker executable. Named font mappings are not yet supported by this process
 protocol. Tests forcibly stop scripts that catch
 interrupts or sleep in native code; the host must still poll until the child
 is reaped and respect the child-management restrictions above.

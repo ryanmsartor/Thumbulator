@@ -3,7 +3,8 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "process_bridge.h"
-#include "native_game_test_helpers.h"
+#include "native_test_file.h"
+#include <time.h>
 #include <sys/wait.h>
 
 #define CHECK(condition) do { \
