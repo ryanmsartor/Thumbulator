@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "rp2040.h"
+#include "rp2040_internal.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1509,11 +1509,32 @@ static int test_ssi_flash_read(void)
 static int test_usb_endpoint_registers(void)
 {
     uint32_t value;
+    uint16_t halfword;
+    uint8_t byte;
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_DPRAM_BASE, 0) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_write16(&chip, RP2040_USBCTRL_DPRAM_BASE, 0x1234) == RP2040_OK);
+    CHECK(rp2040_write8(&chip, RP2040_USBCTRL_DPRAM_BASE + 2, 0x56) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_write8(&chip, RP2040_USBCTRL_DPRAM_BASE + 3, 0x78) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_OK && value == 0x78561234);
+    CHECK(rp2040_read16(&chip, RP2040_USBCTRL_DPRAM_BASE, &halfword) == RP2040_OK && halfword == 0x1234);
+    CHECK(rp2040_read8(&chip, RP2040_USBCTRL_DPRAM_BASE + 3, &byte) == RP2040_OK && byte == 0x78);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_DPRAM_BASE + RP2040_USBCTRL_DPRAM_SIZE - 4,
+                         0x12345678) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE + RP2040_USBCTRL_DPRAM_SIZE - 4, &value) ==
+          RP2040_OK && value == 0x12345678);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE + RP2040_USBCTRL_DPRAM_SIZE, &value) ==
+          RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write8(&chip, RP2040_USBCTRL_DPRAM_BASE + RP2040_USBCTRL_DPRAM_SIZE, 1) ==
+          RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write16(&chip, RP2040_USBCTRL_DPRAM_BASE + 1, 0) == RP2040_UNALIGNED_ACCESS);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x3c, UINT32_MAX) == RP2040_OK);
@@ -1607,6 +1628,7 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x94, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x98, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x3c, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, &value) == RP2040_OK && value == 0);
     CHECK(chip.peripherals.usb_sof_wr == 0);
@@ -2881,10 +2903,10 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x26b8));
-            CHECK(chip.fault_instruction == 0xc03a &&
-                  chip.fault_address == UINT32_C(0x50100000));
+            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x100302a0));
+            CHECK(chip.fault_instruction == 0x6423 &&
+                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x40);
         }
     }
 

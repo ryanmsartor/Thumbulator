@@ -122,6 +122,7 @@ static void reset_usb(rp2040 *chip)
     chip->peripherals.usb_phy_inputs_configured = false;
     chip->peripherals.usb_interrupt_enable = 0;
     chip->peripherals.usb_interrupt_force = 0;
+    memset(chip->peripherals.usb_dpram_valid, 0, sizeof(chip->peripherals.usb_dpram_valid));
 }
 
 static void reset_pll(rp2040_pll_state *pll)
@@ -166,6 +167,24 @@ static rp2040_status memory_at(rp2040 *chip, uint32_t address, size_t size, cons
     if (address >= RP2040_XIP_BASE && address < RP2040_XIP_BASE + UINT32_C(0x01000000)) {
         return rp2040_xip_read(chip, address, size, bytes);
     }
+    if (address >= RP2040_USBCTRL_DPRAM_BASE &&
+        address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
+        uint32_t offset = address - RP2040_USBCTRL_DPRAM_BASE;
+        size_t i;
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (size > RP2040_USBCTRL_DPRAM_SIZE - offset) {
+            return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
+        }
+        for (i = 0; i < size; ++i) {
+            if (!chip->peripherals.usb_dpram_valid[offset + i]) {
+                return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+            }
+        }
+        *bytes = &chip->peripherals.usb_dpram[offset];
+        return RP2040_OK;
+    }
     if (address >= RP2040_SRAM_BASE) {
         uint32_t offset = address - RP2040_SRAM_BASE;
         if (offset < RP2040_SRAM_SIZE && size <= RP2040_SRAM_SIZE - offset) {
@@ -174,6 +193,23 @@ static rp2040_status memory_at(rp2040 *chip, uint32_t address, size_t size, cons
         }
     }
     return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
+}
+
+static rp2040_status usb_dpram_write(rp2040 *chip, uint32_t address, uint32_t value, size_t size)
+{
+    uint32_t offset = address - RP2040_USBCTRL_DPRAM_BASE;
+    size_t i;
+    if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    }
+    if (size > RP2040_USBCTRL_DPRAM_SIZE - offset) {
+        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
+    }
+    for (i = 0; i < size; ++i) {
+        chip->peripherals.usb_dpram[offset + i] = (uint8_t)(value >> (8u * i));
+        chip->peripherals.usb_dpram_valid[offset + i] = true;
+    }
+    return RP2040_OK;
 }
 
 static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *mask)
@@ -581,6 +617,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (address >= RP2040_USBCTRL_DPRAM_BASE &&
+        address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
+        return usb_dpram_write(chip, address, value, 4);
+    }
     if (address == RP2040_VTOR) {
         chip->cpu.vector_table_offset = value & UINT32_C(0xffffff00);
         return RP2040_OK;
@@ -929,6 +969,10 @@ rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
 rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value)
 {
     uint32_t offset;
+    if (address >= RP2040_USBCTRL_DPRAM_BASE &&
+        address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
+        return usb_dpram_write(chip, address, value, 1);
+    }
     if (address < RP2040_SRAM_BASE) {
         return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
     }
@@ -959,6 +1003,10 @@ rp2040_status rp2040_write16(rp2040 *chip, uint32_t address, uint16_t value)
     uint32_t offset;
     if ((address & 1u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address >= RP2040_USBCTRL_DPRAM_BASE &&
+        address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
+        return usb_dpram_write(chip, address, value, 2);
     }
     if (address < RP2040_SRAM_BASE) {
         return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);

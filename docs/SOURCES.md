@@ -84,6 +84,11 @@ ignored; its reads are not yet modeled. Writes to the read-only masked
 interrupt status register are likewise ignored, and reads remain unsupported.
 Interrupt-enable and force bits are stored, but USB interrupt delivery and
 masked interrupt status are not modeled.
+USB DPRAM supports CPU byte, halfword and word accesses while the controller
+is out of reset. Its initial contents and reset retention are unknown: reads
+of bytes not written since initialization or USB reset return an error.
+Access while USB is in reset is conservatively unsupported. USB hardware does
+not yet modify DPRAM.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are
@@ -258,6 +263,7 @@ Register definitions and reset values were checked against the
 [chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h),
 [reset controller](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/resets.h),
 [USB registers](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/usb.h),
+[USB DPRAM layout](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_structs/include/hardware/structs/usb.h),
 [GPIO pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h),
 [QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),

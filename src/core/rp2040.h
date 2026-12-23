@@ -34,6 +34,8 @@
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_TBMAN_BASE UINT32_C(0x4006c000)
+#define RP2040_USBCTRL_DPRAM_BASE UINT32_C(0x50100000)
+#define RP2040_USBCTRL_DPRAM_SIZE 4096u
 #define RP2040_USBCTRL_REGS_BASE UINT32_C(0x50110000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
 #define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
@@ -191,6 +193,8 @@ typedef struct {
     bool usb_phy_inputs_configured;
     uint32_t usb_interrupt_enable;
     uint32_t usb_interrupt_force;
+    uint8_t usb_dpram[RP2040_USBCTRL_DPRAM_SIZE];
+    bool usb_dpram_valid[RP2040_USBCTRL_DPRAM_SIZE];
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
