@@ -58,7 +58,10 @@ enable it return an error. The write-only host start-of-frame counter stores
 its 11-bit value; the read-only last-frame register remains zero while the
 controller is disabled. SIE control stores EP0 buffering and interrupt
 configuration; other SIE control functions return an error. No frame
-generation is modeled. Other USB registers and endpoint
+generation is modeled. SIE status reads require a caller-supplied status
+through `rp2040_set_usb_sie_status`; write-clear fields can be cleared, and
+USB reset invalidates the supplied status. The caller must update it as
+external conditions change. Other USB registers and endpoint
 address atomic aliases remain unsupported. USB reset completion is still
 caller-supplied.
 Atomic write aliases are

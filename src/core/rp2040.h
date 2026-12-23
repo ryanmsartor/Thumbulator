@@ -174,6 +174,8 @@ typedef struct {
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;
     uint32_t usb_sie_ctrl;
+    uint32_t usb_sie_status;
+    bool usb_sie_status_configured;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
@@ -201,6 +203,8 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
 rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
 /* Supply the attached flash's eight-byte factory unique ID, in wire order. */
 rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8]);
+/* Supply USB SIE status; USB reset invalidates it. */
+rp2040_status rp2040_set_usb_sie_status(rp2040 *chip, uint32_t status);
 /* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved.
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);
