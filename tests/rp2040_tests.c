@@ -1660,6 +1660,24 @@ static int test_usb_endpoint_registers(void)
     return 0;
 }
 
+static int test_rtc_divider(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_RTC) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE, UINT32_C(0x12345678)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x2000, 0x8000) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE, &value) == RP2040_OK && value == 0xd678);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_RTC) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_RTC) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
 static int test_ssi_automatic_transfers(void)
 {
     uint32_t value;
@@ -2929,6 +2947,19 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(chip.cpu.registers[15] == UINT32_C(0x1003025a));
             CHECK(chip.fault_instruction == 0x64da && chip.cpu.registers[2] == 0x10000 &&
                   chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x204c);
+            /* Test-only hypothesis: skip the pull-up request as well. */
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0ba));
+            CHECK(chip.fault_instruction == 0xb25b && chip.fault_address == UINT32_C(0x1002c0ba));
         }
     }
 
@@ -2992,7 +3023,7 @@ int main(int argc, char **argv)
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
-           test_xip_control() || test_usb_endpoint_registers() || test_ssi_registers() ||
+           test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||

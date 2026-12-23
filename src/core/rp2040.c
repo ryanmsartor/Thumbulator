@@ -143,6 +143,7 @@ static uint32_t peripheral_reset_bit(uint32_t address)
     case RP2040_PADS_QSPI_BASE: return RP2040_RESET_PADS_QSPI;
     case RP2040_PLL_SYS_BASE: return RP2040_RESET_PLL_SYS;
     case RP2040_PLL_USB_BASE: return RP2040_RESET_PLL_USB;
+    case RP2040_RTC_BASE: return RP2040_RESET_RTC;
     case RP2040_TIMER_BASE: return RP2040_RESET_TIMER;
     default: return 0;
     }
@@ -301,6 +302,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_TIMER_BASE && offset == 0x38) {
         *mask = 0xfu;
         return &chip->peripherals.timer_interrupt_enable;
+    } else if (block == RP2040_RTC_BASE && offset == 0) {
+        *mask = 0xffffu;
+        return &chip->peripherals.rtc_clkdiv_m1;
     } else if (block == RP2040_WATCHDOG_BASE) {
         if (offset >= 0x0c && offset <= 0x28) {
             return &chip->peripherals.watchdog_scratch[(offset - 0x0c) / 4];
@@ -882,6 +886,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((next & RP2040_RESET_USBCTRL) != 0) {
             reset_usb(chip);
         }
+        if ((next & RP2040_RESET_RTC) != 0) {
+            chip->peripherals.rtc_clkdiv_m1 = 0;
+        }
         chip->peripherals.reset_control = next;
         if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
             rp2040_flash_qspi_changed(chip);
@@ -1091,6 +1098,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_io_qspi(chip);
     reset_pads_qspi(chip);
     reset_timer(chip);
+    chip->peripherals.rtc_clkdiv_m1 = 0;
     reset_pll(&chip->peripherals.pll[RP2040_PLL_SYS]);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);

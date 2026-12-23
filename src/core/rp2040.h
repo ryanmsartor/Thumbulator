@@ -32,6 +32,7 @@
 #define RP2040_PLL_USB_BASE UINT32_C(0x4002c000)
 #define RP2040_TIMER_BASE UINT32_C(0x40054000)
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
+#define RP2040_RTC_BASE UINT32_C(0x4005c000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_TBMAN_BASE UINT32_C(0x4006c000)
 #define RP2040_USBCTRL_DPRAM_BASE UINT32_C(0x50100000)
@@ -43,6 +44,7 @@
 #define RP2040_RESET_PADS_QSPI UINT32_C(0x00000200)
 #define RP2040_RESET_PLL_SYS UINT32_C(0x00001000)
 #define RP2040_RESET_PLL_USB UINT32_C(0x00002000)
+#define RP2040_RESET_RTC UINT32_C(0x00008000)
 #define RP2040_RESET_SYSCFG UINT32_C(0x00040000)
 #define RP2040_RESET_TIMER UINT32_C(0x00200000)
 #define RP2040_RESET_USBCTRL UINT32_C(0x01000000)
@@ -172,6 +174,7 @@ typedef struct {
     uint32_t watchdog_tick_control;
     uint32_t watchdog_tick_status;
     bool watchdog_tick_status_configured;
+    uint32_t rtc_clkdiv_m1;
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;
