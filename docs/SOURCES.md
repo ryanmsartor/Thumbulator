@@ -72,7 +72,9 @@ are stored while the controller is disabled; completion must be supplied with
 `rp2040_set_usb_abort_done`. Abort changes and USB reset invalidate it; the
 caller must update it as completion progresses. Supplied completion bits are
 write-clear. Endpoint-zero stall-arm bits and host NAK poll delays are stored,
-but packet processing and poll timing are not modeled.
+but packet processing and poll timing are not modeled. USB mux settings are
+stored without modeling physical connections; changing them invalidates the
+supplied SIE status.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are

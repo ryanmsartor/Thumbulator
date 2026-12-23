@@ -113,6 +113,7 @@ static void reset_usb(rp2040 *chip)
     chip->peripherals.usb_ep_abort_done_configured = false;
     chip->peripherals.usb_ep_stall_arm = 0;
     chip->peripherals.usb_nak_poll = 0x00100010;
+    chip->peripherals.usb_muxing = 0;
 }
 
 static void reset_pll(rp2040_pll_state *pll)
@@ -391,6 +392,13 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = chip->peripherals.usb_nak_poll;
         return RP2040_OK;
     }
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x74) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        *value = chip->peripherals.usb_muxing;
+        return RP2040_OK;
+    }
     if (address == RP2040_SIO_BASE) {
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
@@ -666,6 +674,17 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
         chip->peripherals.usb_nak_poll = value & UINT32_C(0x03ff03ff);
+        return RP2040_OK;
+    }
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x74) {
+        uint32_t next = value & 0x0fu;
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (next != chip->peripherals.usb_muxing) {
+            chip->peripherals.usb_sie_status_configured = false;
+        }
+        chip->peripherals.usb_muxing = next;
         return RP2040_OK;
     }
     if (address == RP2040_VREG_BASE + 8) {
