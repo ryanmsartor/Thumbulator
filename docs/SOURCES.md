@@ -168,7 +168,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   The original board adapter follows the SPI pin assignments in
   [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
   and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
-  no implementation was copied.
+  the independent framebuffer also follows its pixel layout and fill/set/get
+  semantics. No implementation was copied.
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);
   some API files specify GPL-3.0-or-later, while the bundled
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)

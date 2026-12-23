@@ -80,6 +80,10 @@ advance a trace. Review timing approximations and mode differences explicitly.
 
 ## Current model and limitations
 
+A reusable 72x40 Thumby framebuffer stores pixels in the API's vertical-page
+format and provides fill and clipped pixel access. It is not yet connected to
+either execution backend or frontend.
+
 An independent SSD1306 model supports selected configuration commands and
 horizontal, vertical and page-addressed display RAM writes. RAM bytes are
 unknown until written. Rendering, scrolling, analog behavior, and unrecognized

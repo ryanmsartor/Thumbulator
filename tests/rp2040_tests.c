@@ -5,6 +5,7 @@
 #include "firmware.h"
 #include "ssd1306.h"
 #include "display.h"
+#include "framebuffer.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,27 @@ static rp2040 chip;
 static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t flash_image[RP2040_FLASH_SIZE];
 static uint8_t firmware_uf2[RP2040_FLASH_SIZE * 2];
+
+static int test_thumby_framebuffer(void)
+{
+    thumby_framebuffer buffer;
+    int pixel = -1;
+    CHECK(!thumby_framebuffer_fill(NULL, 0));
+    CHECK(!thumby_framebuffer_set(NULL, 0, 0, 1));
+    CHECK(!thumby_framebuffer_get(&buffer, 0, 0, NULL));
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(thumby_framebuffer_set(&buffer, 71, 39, 1));
+    CHECK(buffer.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0x80);
+    CHECK(thumby_framebuffer_get(&buffer, 71, 39, &pixel) && pixel == 1);
+    CHECK(thumby_framebuffer_set(&buffer, 71, 39, 2));
+    CHECK(thumby_framebuffer_set(&buffer, -1, 0, 1));
+    CHECK(thumby_framebuffer_get(&buffer, 72, 39, &pixel) && pixel == 0);
+    CHECK(buffer.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0x80);
+    CHECK(thumby_framebuffer_fill(&buffer, -1));
+    CHECK(thumby_framebuffer_set(&buffer, 0, 8, 0));
+    CHECK(buffer.pixels[THUMBY_WIDTH] == 0xfe && buffer.pixels[0] == 0xff);
+    return 0;
+}
 
 static int test_ssd1306_addressing(void)
 {
@@ -3730,7 +3752,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2]\n", argv[0]);
         return 1;
     }
-    return test_ssd1306_addressing() || test_firmware_uf2() ||
+    return test_thumby_framebuffer() || test_ssd1306_addressing() || test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||
