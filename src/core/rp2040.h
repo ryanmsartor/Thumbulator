@@ -68,6 +68,7 @@ typedef struct {
     uint32_t registers[16];
     uint32_t vector_table_offset;
     uint32_t interrupt_priority[8];
+    bool primask;
     bool negative;
     bool zero;
     bool carry;

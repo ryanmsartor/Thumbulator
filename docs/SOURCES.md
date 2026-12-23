@@ -241,6 +241,8 @@ carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
 handle immediate and register-controlled shift counts. `DMB SY` advances as
 a no-op while CPU memory accesses are synchronous and ordered; multicore
 ordering and CPU timing are not modeled.
+`MRS`, `MSR`, `CPSID i` and `CPSIE i` can read or change PRIMASK, but
+interrupt delivery, privilege levels, and exceptions are not modeled.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses

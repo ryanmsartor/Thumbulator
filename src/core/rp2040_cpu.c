@@ -453,6 +453,19 @@ rp2040_status rp2040_step(rp2040 *chip)
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
         next_pc = pc + 4 + (uint32_t)offset;
+    } else if (opcode == 0xb662u || opcode == 0xb672u) {
+        cpu->primask = opcode == 0xb672u;
+    } else if (opcode == 0xf3efu) {
+        uint16_t second;
+        unsigned dest;
+        status = rp2040_read16(chip, pc + 2, &second);
+        if (status != RP2040_OK) return status;
+        dest = (second >> 8) & 15u;
+        if ((second & 0xf0ffu) != 0x8010u || dest == REG_SP || dest == REG_PC) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
+        }
+        cpu->registers[dest] = cpu->primask ? 1u : 0u;
+        next_pc = pc + 4;
     } else if (opcode == 0xf3bfu) {
         uint16_t second;
         status = rp2040_read16(chip, pc + 2, &second);
@@ -466,10 +479,14 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned source = opcode & 15u;
         status = rp2040_read16(chip, pc + 2, &second);
         if (status != RP2040_OK) return status;
-        if (second != 0x8808u || source == REG_SP || source == REG_PC) {
+        if ((second != 0x8808u && second != 0x8810u) || source == REG_SP || source == REG_PC) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        cpu->registers[REG_SP] = cpu->registers[source] & ~UINT32_C(3);
+        if (second == 0x8808u) {
+            cpu->registers[REG_SP] = cpu->registers[source] & ~UINT32_C(3);
+        } else {
+            cpu->primask = (cpu->registers[source] & 1u) != 0;
+        }
         next_pc = pc + 4;
     } else if ((opcode & 0xf800u) == 0xf000u) {
         uint16_t second;
