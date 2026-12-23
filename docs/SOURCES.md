@@ -7,10 +7,11 @@ before copying, adapting, or distributing code, firmware, or assets.
 
 ## What is required?
 
-The target is a libretro core for the original Thumby. No execution strategy,
-firmware distribution policy, or project license has been chosen yet. The
-categories below distinguish a required capability from a required copy of
-someone else's code.
+The target is an accuracy-first libretro core for the original Thumby, using
+the MicroPython runtime used by Thumby. The exact runtime version and build,
+execution strategy, firmware distribution policy, and project license have not
+been chosen yet. The categories below distinguish a required capability from
+a required copy of someone else's code.
 
 | Source | Status for this target | Reason |
 | --- | --- | --- |
@@ -23,14 +24,14 @@ someone else's code.
 | Pico SDK | Optional reference | Useful for registers and test programs; neither the SDK nor its code is intrinsically required by the core. |
 | rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
 | Thumby Code Editor and API | Conditional | Existing Thumby MicroPython games need equivalent runtime and Thumby API behavior. The original API/firmware is one route, not the only route; distributing or adapting it requires checking each component's terms. |
-| MicroPython | Conditional | A compatible Python runtime is needed to run MicroPython games. MicroPython itself, or a particular port or firmware image, is not required if an alternative is sufficiently compatible. Native-only support would not require it. |
+| MicroPython | **Required** | Use the MicroPython runtime used by Thumby for accuracy rather than substituting a different Python implementation. Identify and verify the appropriate Thumby firmware version, source revision, configuration, and dependencies before selecting a build or image. |
 | littlefs | Conditional | Filesystem compatibility is needed if supporting images that use littlefs; linking this implementation is not mandatory. A game-level approach could use a different storage implementation. |
 | Thumby C/C++ library | Optional reference | Helpful for native software compatibility; not needed in the core unless incorporated. |
 | Thumby games | Optional test content | Representative programs are needed to verify compatibility, but no particular game or repository is mandatory. Do not redistribute games without the applicable permission. |
 
 For example, a hardware-emulation route may run user-supplied firmware and
-filesystem images; a higher-level route may implement game-facing APIs using a
-host runtime. Both need compatible behavior, but they have different
+filesystem images; a higher-level route may implement game-facing APIs using
+MicroPython on the host. Both need compatible behavior, but they have different
 dependencies, fidelity, and licensing implications. A user-supplied image
 does not itself establish that its contents may be redistributed.
 
@@ -93,7 +94,9 @@ does not itself establish that its contents may be redistributed.
   is MIT. Check each file, firmware image, and asset separately before reuse.
 - [MicroPython](https://github.com/micropython/micropython), particularly its
   [RP2 port](https://github.com/micropython/micropython/tree/master/ports/rp2),
-  is a reference for the runtime used by Thumby games.
+  provides the required runtime used by Thumby games. The precise upstream
+  revision, Thumby-specific modifications, build configuration, and firmware
+  image still need to be identified and verified.
   **License:** primarily [MIT](https://github.com/micropython/micropython/blob/master/LICENSE),
   with listed exceptions and third-party components under other terms.
 - [littlefs](https://github.com/littlefs-project/littlefs) documents and
@@ -111,8 +114,9 @@ does not itself establish that its contents may be redistributed.
   terms. Check each game and obtain permission where needed before reuse or
   distribution.
 
-Only the libretro header is imported here; the other links are references, not
-bundled dependencies or permission to redistribute their contents.
+Only the libretro header is imported here; MicroPython is a planned dependency
+but is not yet bundled. The links do not grant permission to redistribute
+their contents beyond their applicable licenses.
 
 ## Candidate licenses for Thumbulator
 
@@ -132,11 +136,12 @@ header when its notice is preserved.
 How a candidate works with third-party material depends on what is actually
 copied, linked, modified, or distributed:
 
-- The imported MIT header, MIT-licensed rp2040js code, and BSD-3-Clause SDK or
-  littlefs code can generally be incorporated into an MIT-, BSD-3-Clause-,
-  Apache-2.0-, or GPL-3.0-licensed project, preserving the applicable notices
-  and other conditions. A project's own license does not erase the licenses on
-  those files.
+- The imported MIT header, primarily MIT-licensed MicroPython, MIT-licensed
+  rp2040js code, and BSD-3-Clause SDK or littlefs code can generally be
+  incorporated into an MIT-, BSD-3-Clause-, Apache-2.0-, or GPL-3.0-licensed
+  project, preserving the applicable notices and other conditions. Verify the
+  exact MicroPython build and its non-MIT components separately. A project's
+  own license does not erase the licenses on those files.
 - Copying or adapting GPL-3.0-or-later Thumby API code into the emulator would
   require a GPL-compatible distribution of the resulting covered work; an
   exclusively MIT-, BSD-3-Clause-, or Apache-2.0-licensed combined work would
@@ -153,7 +158,8 @@ copied, linked, modified, or distributed:
   review. Do not assume a software license selection overrides their terms or
   permits copying them.
 
-Before selecting a license, decide whether to reuse or distribute the original
-Thumby API/firmware, identify the exact files and versions, and assess their
-licenses and dependencies. Seek qualified legal advice where needed, especially
-for combined works or the datasheet's stated restrictions.
+Before selecting a license, identify the required MicroPython build and its
+dependencies, decide whether to reuse or distribute the original Thumby
+API/firmware, and assess the exact files and their licenses. Seek qualified
+legal advice where needed, especially for combined works or the datasheet's
+stated restrictions.
