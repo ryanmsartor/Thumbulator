@@ -8,6 +8,11 @@
 
 typedef struct thumbulator_native_session thumbulator_native_session;
 
+typedef struct {
+    uint32_t frequency_hz;
+    uint32_t duration_ms;
+} thumbulator_session_tone;
+
 typedef enum {
     THUMBULATOR_SESSION_READY,
     THUMBULATOR_SESSION_RUNNING,
@@ -44,6 +49,10 @@ thumbulator_session_status thumbulator_session_state_get(thumbulator_native_sess
 thumbulator_session_status thumbulator_session_resume(thumbulator_native_session *session, uint32_t buttons);
 thumbulator_session_status thumbulator_session_take_frame(thumbulator_native_session *session,
                                                           thumby_framebuffer *frame);
+/* Take the oldest pending tone; available is false when the queue is empty.
+ * The bounded queue fails the script rather than silently dropping tones. */
+thumbulator_session_status thumbulator_session_take_tone(thumbulator_native_session *session,
+                                                         thumbulator_session_tone *tone, bool *available);
 /* Stop is cooperative; a script that catches interrupts or blocks in native
  * code may never finish. Destroy succeeds only after FINISHED. */
 thumbulator_session_status thumbulator_session_stop(thumbulator_native_session *session);

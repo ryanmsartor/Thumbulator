@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { SESSION_TONE_CAPACITY = 256 };
+
 struct thumbulator_native_session {
     pthread_t thread;
     pthread_mutex_t mutex;
@@ -28,6 +30,9 @@ struct thumbulator_native_session {
     size_t font_length;
     thumbulator_native_font *fonts;
     size_t font_count;
+    thumbulator_session_tone tones[SESSION_TONE_CAPACITY];
+    size_t tone_head;
+    size_t tone_count;
 };
 
 static void session_error(thumbulator_native_session *session)
@@ -55,6 +60,28 @@ static bool session_buttons(void *context, uint32_t *buttons)
         return false;
     }
     return true;
+}
+
+static bool session_play_tone(void *context, uint32_t frequency_hz, uint32_t duration_ms)
+{
+    thumbulator_native_session *session = context;
+    bool success = true;
+    if (pthread_mutex_lock(&session->mutex) != 0) {
+        session_error(session);
+        return false;
+    }
+    if (session->tone_count == SESSION_TONE_CAPACITY) {
+        success = false;
+    } else {
+        size_t index = (session->tone_head + session->tone_count) % SESSION_TONE_CAPACITY;
+        session->tones[index] = (thumbulator_session_tone){ frequency_hz, duration_ms };
+        ++session->tone_count;
+    }
+    if (pthread_mutex_unlock(&session->mutex) != 0) {
+        session_error(session);
+        return false;
+    }
+    return success;
 }
 
 static bool session_present(void *context, const thumby_framebuffer *buffer)
@@ -85,7 +112,8 @@ static void *session_worker(void *context)
     thumbulator_native_config config = { .framebuffer = &session->framebuffer, .present = session_present,
                                          .buttons = session_buttons, .context = session, .poll = session_poll,
                                          .default_font = session->font, .default_font_length = session->font_length,
-                                         .fonts = session->fonts, .font_count = session->font_count };
+                                         .fonts = session->fonts, .font_count = session->font_count,
+                                         .play_tone = session_play_tone };
     bool success = true;
     thumbulator_native_status result = THUMBULATOR_NATIVE_INTERRUPTED;
     if (pthread_mutex_lock(&session->mutex) != 0) {
@@ -263,6 +291,23 @@ thumbulator_session_status thumbulator_session_take_frame(thumbulator_native_ses
     }
     if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
     return result;
+}
+
+thumbulator_session_status thumbulator_session_take_tone(thumbulator_native_session *session,
+                                                         thumbulator_session_tone *tone, bool *available)
+{
+    if (session == NULL || tone == NULL || available == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    if (atomic_load_explicit(&session->system_error, memory_order_acquire))
+        return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    *available = session->tone_count != 0;
+    if (*available) {
+        *tone = session->tones[session->tone_head];
+        session->tone_head = (session->tone_head + 1) % SESSION_TONE_CAPACITY;
+        --session->tone_count;
+    }
+    if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    return THUMBULATOR_SESSION_OK;
 }
 
 thumbulator_session_status thumbulator_session_stop(thumbulator_native_session *session)

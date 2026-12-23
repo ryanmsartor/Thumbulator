@@ -67,6 +67,41 @@ int main(void)
     thumby_framebuffer frame;
     int color;
 
+    {
+        static const char audio_source[] =
+            "import thumby\n"
+            "thumby.audio.play(440, 25)\n"
+            "thumby.audio.play(880, 10)\n";
+        thumbulator_session_tone tone;
+        bool available;
+        CHECK(thumbulator_session_create("audio.py", audio_source, sizeof(audio_source) - 1, &session) ==
+              THUMBULATOR_SESSION_OK);
+        CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+        CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+        CHECK(result == THUMBULATOR_NATIVE_OK);
+        CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
+        CHECK(tone.frequency_hz == 440 && tone.duration_ms == 25);
+        CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && available);
+        CHECK(tone.frequency_hz == 880 && tone.duration_ms == 10);
+        CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && !available);
+        CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+        {
+            static const char overflow_source[] =
+                "import thumby\n"
+                "for i in range(257): thumby.audio.play(440, 1)\n";
+            unsigned i;
+            CHECK(thumbulator_session_create("overflow.py", overflow_source, sizeof(overflow_source) - 1,
+                                             &session) == THUMBULATOR_SESSION_OK);
+            CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+            CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+            CHECK(result == THUMBULATOR_NATIVE_EXCEPTION);
+            for (i = 0; i < 256; ++i)
+                CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK &&
+                      available && tone.frequency_hz == 440);
+            CHECK(thumbulator_session_take_tone(session, &tone, &available) == THUMBULATOR_SESSION_OK && !available);
+            CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+        }
+    }
     CHECK(thumbulator_session_create("game.py", source, strlen(source), &session) == THUMBULATOR_SESSION_OK);
     source[0] = '!';
     CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_WRONG_STATE);

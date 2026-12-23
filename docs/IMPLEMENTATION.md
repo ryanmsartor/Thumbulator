@@ -86,8 +86,10 @@ The same display and button objects are exposed through the partial
 `thumbyGraphics` and `thumbyButton` modules used by some games.
 The low-level runner can send nonblocking `audio.play` tone requests to a host
 callback. The host must stop each tone after its duration; missing or failed
-audio output raises an exception. Other audio methods and session audio are not
-implemented.
+audio output raises an exception. Sessions queue up to 256 ordered tone requests
+for the host to drain; overflow raises an exception instead of dropping sound.
+Requests currently have no timestamps, so their playback timing is approximate.
+Other audio methods are not implemented.
 
 The development build enables the fork's optional random helpers used by games,
 disables unrelated Unix-port features, and treats upstream
