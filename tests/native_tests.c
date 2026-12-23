@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "runtime.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
 #define CHECK(condition) do { \
@@ -311,6 +312,24 @@ static int test_text(void)
           "assert d.textWidth == 2\n"
           "d.setFont('/lib/font5x7.bin', 5, 7, 1)\n"
           "assert d.textWidth == 5\n") == THUMBULATOR_NATIVE_OK);
+    {
+        size_t length = 1100000;
+        uint8_t *large = calloc(length, 1);
+        thumbulator_native_font large_font = { "/lib/large.bin", large, length };
+        CHECK(large != NULL);
+        config.fonts = &large_font;
+        CHECK(thumbulator_native_run(&config,
+              "import thumby\n"
+              "d = thumby.display\n"
+              "try:\n"
+              "    d.setFont('/lib/large.bin', 1100000, 7, 1)\n"
+              "    assert False\n"
+              "except MemoryError:\n"
+              "    pass\n"
+              "assert d.textWidth == 5 and d.textBitmapFile is None\n"
+              "d.drawText('!', 0, 0, 1)\n") == THUMBULATOR_NATIVE_OK);
+        free(large);
+    }
     return 0;
 }
 

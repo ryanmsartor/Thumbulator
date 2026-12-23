@@ -222,7 +222,7 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
     int width = thumbulator_native_int(args[1]);
     int height = thumbulator_native_int(args[2]);
     int spacing = thumbulator_native_int(args[3]);
-    mp_obj_t io, stream, font_bytes;
+    mp_obj_t io, stream, font_bytes, bitmap, width_obj, height_obj, spacing_obj, count_obj;
     (void)count;
     for (i = 0; i < active_config->font_count; ++i) {
         const thumbulator_native_font *candidate = &active_config->fonts[i];
@@ -244,15 +244,18 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
     io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
     font_bytes = mp_obj_new_bytes(font, font_length);
     stream = mp_call_function_1(mp_load_attr(io, qstr_from_str("BytesIO")), font_bytes);
+    width_obj = mp_obj_new_int(width);
+    height_obj = mp_obj_new_int(height);
+    spacing_obj = mp_obj_new_int(spacing);
+    count_obj = mp_obj_new_int_from_uint(font_length / (size_t)width);
+    bitmap = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_bytearray), width_obj);
     thumbulator_native_add_attribute(display, "textBitmapSource", args[0]);
     thumbulator_native_add_attribute(display, "textBitmapFile", stream);
-    thumbulator_native_add_attribute(display, "textWidth", mp_obj_new_int(width));
-    thumbulator_native_add_attribute(display, "textHeight", mp_obj_new_int(height));
-    thumbulator_native_add_attribute(display, "textSpaceWidth", mp_obj_new_int(spacing));
-    thumbulator_native_add_attribute(display, "textCharCount", mp_obj_new_int_from_uint(font_length / (size_t)width));
-    thumbulator_native_add_attribute(display, "textBitmap",
-                                     mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_bytearray),
-                                                        mp_obj_new_int(width)));
+    thumbulator_native_add_attribute(display, "textWidth", width_obj);
+    thumbulator_native_add_attribute(display, "textHeight", height_obj);
+    thumbulator_native_add_attribute(display, "textSpaceWidth", spacing_obj);
+    thumbulator_native_add_attribute(display, "textCharCount", count_obj);
+    thumbulator_native_add_attribute(display, "textBitmap", bitmap);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_set_font_obj, 4, 4, display_set_font);
