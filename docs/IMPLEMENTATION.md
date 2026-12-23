@@ -393,6 +393,11 @@ supplies explicit SSI and divider clocks and timer microseconds per CPU step,
 and can advance them independently while the CPU waits. These ratios are not
 a cycle-accurate timing model. It does not yet supply pin levels or run a
 libretro frame; processor, display and clock errors are reported separately.
+An in-process boot test loads the real boot ROM and decoded firmware, reports
+the initially missing QSPI input, then supplies explicit test-only QSPI and
+flash-status values. With one SSI clock and two divider clocks per CPU step,
+it reaches the firmware's reset-completion input without skipping instructions.
+Those pin and timing values are test assumptions, not a complete board model.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register

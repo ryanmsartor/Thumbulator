@@ -3138,6 +3138,31 @@ static int test_sio_divider(void)
     return 0;
 }
 
+static int test_machine_bootrom(void)
+{
+    static thumby_machine machine;
+    const thumby_machine_timing timing = { 1, 2, 0 };
+    thumby_machine_status status;
+    size_t completed;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_status2(&machine.chip, 2) == RP2040_OK);
+    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x24da) &&
+          machine.chip.fault_address == RP2040_SIO_BASE + 8);
+    /* Explicit test input: QSPI select and data pins are high, clock is low. */
+    CHECK(rp2040_set_qspi_inputs(&machine.chip, 0x3e) == RP2040_OK);
+    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
+    if (status != THUMBY_MACHINE_CPU_ERROR || machine.cpu_status != RP2040_INPUT_UNAVAILABLE)
+        fprintf(stderr, "machine boot: status %d cpu %d clock %d pc %08x address %08x steps %zu\n",
+                status, machine.cpu_status, machine.clock_status, machine.chip.cpu.registers[15],
+                machine.chip.fault_address, completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
+    CHECK(machine.chip.fault_address == RP2040_RESETS_BASE + 8);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002d756));
+    return 0;
+}
+
 static int test_bootrom(const char *path, const char *firmware_path)
 {
     thumby_display display;
@@ -3156,6 +3181,7 @@ static int test_bootrom(const char *path, const char *firmware_path)
     CHECK(fclose(file) == 0);
     CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
                                      flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
+    CHECK(test_machine_bootrom() == 0);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);
