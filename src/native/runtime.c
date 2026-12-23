@@ -5,6 +5,7 @@
 #include "display.h"
 
 #include <stdio.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,6 +13,8 @@
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "py/stackctrl.h"
+
+static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
 
 static void error_print(void *context, const char *text, size_t length)
 {
@@ -36,8 +39,13 @@ thumbulator_native_status thumbulator_native_run(const thumbulator_native_config
     nlr_buf_t nlr;
     if (config == NULL || config->framebuffer == NULL || source == NULL)
         return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
+    if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
+        return THUMBULATOR_NATIVE_BUSY;
     heap = malloc(HEAP_SIZE);
-    if (heap == NULL) return THUMBULATOR_NATIVE_OUT_OF_MEMORY;
+    if (heap == NULL) {
+        atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
+        return THUMBULATOR_NATIVE_OUT_OF_MEMORY;
+    }
     mp_stack_ctrl_init();
     mp_stack_set_limit(40000 * (sizeof(void *) / 4));
     gc_init(heap, (char *)heap + HEAP_SIZE);
@@ -57,5 +65,6 @@ thumbulator_native_status thumbulator_native_run(const thumbulator_native_config
     thumbulator_native_display_detach();
     mp_deinit();
     free(heap);
+    atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
     return status;
 }

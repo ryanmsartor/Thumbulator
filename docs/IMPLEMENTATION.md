@@ -45,8 +45,8 @@ The optional native development build embeds the pinned fork's Unix port and
 can execute one source string in a fresh runtime, reporting exceptions. It also
 builds the Unix executable as a separate smoke test. This prototype is not a
 libretro backend and accepts only trusted code: the Unix runtime is not a
-sandbox. Execution is synchronous, does not support concurrent instances or
-interruption of infinite loops. An interim `thumby.display` adapter implements
+sandbox. Execution is synchronous, rejects concurrent or reentrant calls, and
+does not support interruption of infinite loops. An interim `thumby.display` adapter implements
 only `width`, `height`, `fill`, `setPixel` and `getPixel` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
 callback. It does not yet load the canonical Thumby API library, implement

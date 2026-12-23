@@ -15,6 +15,8 @@ typedef struct {
     unsigned frames;
     uint8_t last_pixel;
     bool succeed;
+    const thumbulator_native_config *nested_config;
+    thumbulator_native_status nested_status;
 } present_state;
 
 static bool present(void *context, const thumby_framebuffer *buffer)
@@ -22,19 +24,22 @@ static bool present(void *context, const thumby_framebuffer *buffer)
     present_state *state = context;
     ++state->frames;
     state->last_pixel = buffer->pixels[THUMBY_FRAMEBUFFER_SIZE - 1];
+    if (state->nested_config != NULL)
+        state->nested_status = thumbulator_native_run(state->nested_config, "raise Exception()");
     return state->succeed;
 }
 
 int main(void)
 {
     thumby_framebuffer buffer;
-    present_state state = { 0, 0, true };
+    present_state state = { 0, 0, true, NULL, THUMBULATOR_NATIVE_OK };
     thumbulator_native_config config = { &buffer, present, &state };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
     CHECK(thumbulator_native_run(NULL, "") == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config, "raise ValueError('expected')") == THUMBULATOR_NATIVE_EXCEPTION);
+    state.nested_config = &config;
     CHECK(thumbulator_native_run(&config,
           "import thumby\n"
           "d = thumby.display\n"
@@ -46,6 +51,8 @@ int main(void)
           "d.update()\n"
     ) == THUMBULATOR_NATIVE_OK);
     CHECK(state.frames == 1 && state.last_pixel == 0x80);
+    CHECK(state.nested_status == THUMBULATOR_NATIVE_BUSY);
+    state.nested_config = NULL;
     state.succeed = false;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
