@@ -311,7 +311,11 @@ word loads. Register-offset byte and halfword transfers, including signed
 loads, use the existing memory and alignment rules. Register-controlled logical shifts use the low eight shift-count
 bits and preserve carry when that count is zero. `UXTH` and `UXTB` zero-extend,
 and `SXTH` and `SXTB` sign-extend, without modifying flags. High-register `ADD` preserves flags,
-uses the pipelined PC, and aligns writes to SP or PC. `ADCS` uses the incoming
+uses the pipelined PC, and aligns writes to SP or PC. High-register `CMP`
+updates arithmetic flags and rejects unpredictable PC or low-register-only
+encodings; the [Arm instruction reference](https://mikhailarkhipov.github.io/ARM-doc/A32/cmp_r.html)
+describes the encoding (copyright Arm, all rights reserved; no code copied).
+`ADCS` uses the incoming
 carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
 handle immediate and register-controlled shift counts. `DMB SY` advances as
 a no-op while CPU memory accesses are synchronous and ordered; multicore

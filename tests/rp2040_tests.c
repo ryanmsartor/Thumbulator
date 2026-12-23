@@ -543,6 +543,29 @@ static int test_signed_extend(void)
     return 0;
 }
 
+static int test_high_register_compare(void)
+{
+    new_rom();
+    put16(0x100, 0x459c); /* CMP r12, r3 */
+    put16(0x102, 0x4541); /* CMP r1, r8 */
+    put16(0x104, 0x4501); /* Both registers low: unpredictable */
+    put16(0x106, 0x4579); /* PC operand: unpredictable */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[12] = UINT32_C(0x80000000);
+    chip.cpu.registers[3] = 1;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(!chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(chip.cpu.registers[12] == UINT32_C(0x80000000) && chip.cpu.registers[3] == 1);
+    chip.cpu.registers[1] = 7;
+    chip.cpu.registers[8] = 7;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(!chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && !chip.cpu.overflow);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION && chip.cpu.registers[15] == 0x104);
+    chip.cpu.registers[15] = 0x106;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION && chip.cpu.registers[15] == 0x106);
+    return 0;
+}
+
 static int test_branches_and_faults(void)
 {
     static const struct {
@@ -3051,8 +3074,8 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
             CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x20000a3c));
-            CHECK(chip.fault_instruction == 0x459c && chip.fault_address == UINT32_C(0x20000a3c));
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x200002e2));
+            CHECK(chip.fault_instruction == 0xbf40 && chip.fault_address == UINT32_C(0x200002e2));
         }
     }
 
@@ -3103,7 +3126,7 @@ int main(int argc, char **argv)
            test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
            test_register_lsl() || test_register_lsr() || test_register_asr() ||
-           test_unsigned_extend_halfword() || test_signed_extend() ||
+           test_unsigned_extend_halfword() || test_signed_extend() || test_high_register_compare() ||
            test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||

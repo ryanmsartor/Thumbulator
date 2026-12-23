@@ -374,6 +374,13 @@ rp2040_status rp2040_step(rp2040 *chip)
         } else {
             cpu->registers[dest] = dest == REG_SP ? value & ~UINT32_C(3) : value;
         }
+    } else if ((opcode & 0xff00u) == 0x4500u) {
+        unsigned left = (opcode & 7u) | ((opcode >> 4) & 8u);
+        unsigned right = (opcode >> 3) & 15u;
+        if ((left < 8 && right < 8) || left == REG_PC || right == REG_PC) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
+        }
+        (void)sub_flags(cpu, cpu->registers[left], cpu->registers[right]);
     } else if ((opcode & 0xff00u) == 0x4600u) {
         unsigned dest = (opcode & 7u) | ((opcode >> 4) & 8u);
         unsigned source = (opcode >> 3) & 15u;
