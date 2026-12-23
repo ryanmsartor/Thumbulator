@@ -167,6 +167,13 @@ if(BUILD_TESTING)
             add_test(NAME native_process_session_image
                      COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image)
             set_tests_properties(native_process_session_image PROPERTIES TIMEOUT 10)
+            if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+                add_executable(native_worker_image_tests tests/native_worker_image_tests.c src/native/worker_image.c)
+                target_include_directories(native_worker_image_tests PRIVATE src/native)
+                target_link_options(native_worker_image_tests PRIVATE "LINKER:--wrap=memfd_create"
+                                    "LINKER:--wrap=write" "LINKER:--wrap=fchmod" "LINKER:--wrap=fcntl")
+                add_test(NAME native_worker_image_errors COMMAND native_worker_image_tests)
+            endif()
         endif()
         add_executable(native_mixer_tests tests/native_mixer_tests.c)
         target_link_libraries(native_mixer_tests PRIVATE thumbulator_native)
