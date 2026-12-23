@@ -11,14 +11,22 @@ typedef enum {
     THUMBY_MACHINE_INVALID_ARGUMENT,
     THUMBY_MACHINE_WAITING,
     THUMBY_MACHINE_CPU_ERROR,
-    THUMBY_MACHINE_DISPLAY_ERROR
+    THUMBY_MACHINE_DISPLAY_ERROR,
+    THUMBY_MACHINE_CLOCK_ERROR
 } thumby_machine_status;
+
+typedef struct {
+    uint64_t ssi_cycles;
+    uint64_t system_cycles;
+    uint64_t timer_microseconds;
+} thumby_machine_timing;
 
 typedef struct {
     rp2040 chip;
     thumby_display display;
     rp2040_status cpu_status;
     thumby_display_status display_status;
+    rp2040_status clock_status;
     bool initialized;
 } thumby_machine;
 
@@ -31,9 +39,15 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
  * occurs after the CPU step. The caller supplies the SPI input;
  * clocks and external pin levels are not advanced. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);
-/* Run at most budget CPU steps. completed includes a step followed by a
- * display error, but not a waiting or failed CPU step. */
+/* Advance the SSI, divider and timer in that order. On failure, earlier
+ * components may already have advanced. */
+thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing);
+/* Run at most budget CPU steps, advancing the supplied clocks after each
+ * successful step. completed includes a step followed by a display or clock
+ * error, but not a waiting or failed CPU step. Clock ratios are caller policy,
+ * not a cycle-accurate CPU model. */
 thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
-                                         uint16_t spi_input, size_t *completed);
+                                         uint16_t spi_input, const thumby_machine_timing *timing,
+                                         size_t *completed);
 
 #endif

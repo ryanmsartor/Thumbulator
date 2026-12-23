@@ -388,9 +388,11 @@ destination. Sparse and extended UF2 files are not yet supported.
 
 An in-process board object combines the processor, attached flash and display,
 and can execute a bounded number of CPU steps while servicing display
-transfers. Waiting for an event is reported separately from faults. It does not
-yet supply pin levels, advance clocks or run a libretro frame; errors from the
-processor and display are reported separately.
+transfers. Waiting for an event is reported separately from faults. The caller
+supplies explicit SSI and divider clocks and timer microseconds per CPU step,
+and can advance them independently while the CPU waits. These ratios are not
+a cycle-accurate timing model. It does not yet supply pin levels or run a
+libretro frame; processor, display and clock errors are reported separately.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register

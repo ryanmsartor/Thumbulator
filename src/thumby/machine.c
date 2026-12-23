@@ -12,6 +12,7 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     if (bootrom == NULL || bootrom_size != RP2040_BOOTROM_SIZE || flash == NULL || flash_size != RP2040_FLASH_SIZE)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     machine->display_status = THUMBY_DISPLAY_OK;
+    machine->clock_status = RP2040_OK;
     machine->cpu_status = rp2040_init(&machine->chip, bootrom, bootrom_size);
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     machine->cpu_status = rp2040_attach_flash(&machine->chip, flash, flash_size);
@@ -32,15 +33,30 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
     return machine->display_status == THUMBY_DISPLAY_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_DISPLAY_ERROR;
 }
 
+thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
+{
+    if (machine == NULL || !machine->initialized || timing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    machine->clock_status = rp2040_advance_ssi(&machine->chip, timing->ssi_cycles);
+    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    machine->clock_status = rp2040_advance_divider(&machine->chip, timing->system_cycles);
+    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    machine->clock_status = rp2040_advance_time(&machine->chip, timing->timer_microseconds);
+    return machine->clock_status == RP2040_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_CLOCK_ERROR;
+}
+
 thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
-                                         uint16_t spi_input, size_t *completed)
+                                         uint16_t spi_input, const thumby_machine_timing *timing,
+                                         size_t *completed)
 {
     size_t i;
-    if (machine == NULL || !machine->initialized || completed == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (machine == NULL || !machine->initialized || timing == NULL || completed == NULL)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
     *completed = 0;
     for (i = 0; i < budget; ++i) {
         thumby_machine_status status = thumby_machine_step(machine, spi_input);
         if (status == THUMBY_MACHINE_OK || status == THUMBY_MACHINE_DISPLAY_ERROR) ++*completed;
+        if (status != THUMBY_MACHINE_OK) return status;
+        status = thumby_machine_advance(machine, timing);
         if (status != THUMBY_MACHINE_OK) return status;
     }
     return THUMBY_MACHINE_OK;
