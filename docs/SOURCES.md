@@ -88,7 +88,8 @@ describes the watchdog tick.
 
 Thumb instruction encodings and behavior were also checked against the
 MIT-licensed [rp2040js implementation](../deps/thumby-code-editor/rp2040js/src/rp2040.ts)
-in the pinned Code Editor submodule. The
+in the pinned Code Editor submodule, including its exception stacking and return
+logic. The
 [Arm instruction reference](https://mikhailarkhipov.github.io/ARM-doc/A32/cmp_r.html)
 describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied).
 

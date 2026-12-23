@@ -92,6 +92,7 @@ typedef struct {
     uint32_t interrupt_priority[8];
     uint32_t interrupt_pending;
     uint32_t interrupt_enabled;
+    unsigned active_exception;
     bool primask;
     bool negative;
     bool zero;

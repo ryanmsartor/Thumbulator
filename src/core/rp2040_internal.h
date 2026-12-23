@@ -43,5 +43,7 @@ void rp2040_timer_advance(rp2040 *chip, uint64_t ticks);
 void rp2040_timer_update_irq(rp2040 *chip);
 rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);
+rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken);
+rp2040_status rp2040_exception_return(rp2040 *chip, uint32_t sp);
 
 #endif

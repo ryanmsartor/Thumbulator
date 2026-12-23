@@ -61,14 +61,12 @@ QSPI control registers, partial XOSC and PLL configuration, partial XIP cache co
 and SSI transfers, USB endpoint address registers, a timer
 counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
-The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
-not yet control clock gating, interrupts, or exception handling; reset causes
-are not yet modeled.
+Clock gating, NMI behavior and reset causes are not yet modeled.
 NVIC enable and pending registers track software writes and the modeled timer
-interrupt signals; other peripheral interrupt signals and exception delivery
-are not modeled. A step with an
-enabled, software-pending interrupt and PRIMASK clear returns
-`RP2040_UNSUPPORTED_EXCEPTION` instead of silently skipping the exception.
+interrupt signals; other peripheral interrupt signals are not modeled.
+External interrupts can enter a handler using the main stack and VTOR, with
+priority selection and basic exception return through `BX` or `POP`. Nested
+preemption, process-stack and fault exception handling are unsupported.
 USB endpoint address registers store their documented writable fields and
 reset to zero on USB or chip reset; they do not implement USB transfers,
 endpoint processing, or USB interrupts. USB main control stores mode and
@@ -290,7 +288,7 @@ it automatically. Counter reads, staged writes, pause, alarm matching on
 advanced ticks, and timer interrupt state are modeled. Arming an alarm equal
 to the current low counter value is unsupported; debug pause is not modeled.
 Alarm matching is not evaluated when software writes the counter. Timer IRQs
-can become pending, but exception delivery is not implemented. TBMAN reports a hard-wired ASIC
+can become pending and enter a handler. TBMAN reports a hard-wired ASIC
 identity, including while its reset bit is asserted. Watchdog scratch
 registers initialize to zero and persist across `rp2040_reset`; the watchdog
 timer and reset causes are not modeled. Watchdog tick ENABLE and CYCLES are
@@ -332,12 +330,12 @@ a no-op while CPU memory accesses are synchronous and ordered; multicore
 ordering and CPU timing are not modeled.
 `SEV` sets the modeled core's event latch; `WFE` consumes it or enters a wait
 that returns `RP2040_WAITING_EVENT` on subsequent steps until
-`rp2040_send_event` supplies an event. Other event sources, including
-interrupt-driven wakeup and signaling a second core, are not modeled. The
+`rp2040_send_event` supplies an event or an interrupt is taken. Other event
+sources, including signaling a second core, are not modeled. The
 event latch's reset value is not assumed: `WFE` returns an input error until
 an explicit event establishes it.
 `MRS`, `MSR`, `CPSID i` and `CPSIE i` can read or change PRIMASK, but
-interrupt delivery, privilege levels, and exceptions are not modeled.
+privilege levels and most system exceptions are not modeled.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses

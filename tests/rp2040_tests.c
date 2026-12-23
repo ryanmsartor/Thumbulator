@@ -226,6 +226,46 @@ static int test_interrupt_mask(void)
     return 0;
 }
 
+static int test_interrupt_entry_and_return(void)
+{
+    uint32_t original_sp;
+    uint32_t value;
+    new_rom();
+    put16(0x100, 0xbf00);
+    put32(4 * 16, 0x201);
+    put32(4 * 18, 0x221);
+    put16(0x200, 0x2009); /* MOVS r0, #9 */
+    put16(0x202, 0x4770); /* BX lr */
+    put16(0x220, 0xb500); /* PUSH {lr} */
+    put16(0x222, 0xbd00); /* POP {pc} */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    original_sp = chip.cpu.registers[13];
+    chip.cpu.registers[0] = 0x1234;
+    chip.cpu.registers[14] = 0x777;
+    chip.cpu.negative = true;
+    chip.cpu.carry = true;
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_IPR_BASE, 0x80) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISER, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISPR, 5) == RP2040_OK);
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.active_exception == 18 && chip.cpu.registers[15] == 0x220);
+    CHECK(chip.cpu.registers[13] == (original_sp - 32u - 4u));
+    CHECK(rp2040_read32(&chip, chip.cpu.registers[13] + 24, &value) == RP2040_OK && value == 0x100);
+    CHECK(rp2040_read32(&chip, chip.cpu.registers[13] + 28, &value) == RP2040_OK &&
+          value == UINT32_C(0xa1000200));
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x222);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 0);
+    CHECK(chip.cpu.registers[13] == original_sp && chip.cpu.registers[15] == 0x100);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 16);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[0] == 9);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 0);
+    CHECK(chip.cpu.registers[0] == 0x1234 && chip.cpu.registers[14] == 0x777);
+    CHECK(chip.cpu.registers[13] == original_sp && chip.cpu.registers[15] == 0x100);
+    CHECK(chip.cpu.negative && chip.cpu.carry && !chip.cpu.zero && !chip.cpu.overflow);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x102);
+    return 0;
+}
+
 static int test_data_memory_barrier(void)
 {
     new_rom();
@@ -3483,9 +3523,20 @@ static int test_bootrom(const char *path, const char *firmware_path)
             /* Test-only schedule: advance to the programmed alarm. */
             CHECK(rp2040_advance_time(&chip, (uint32_t)(chip.peripherals.timer_alarm[3] -
                                                         (uint32_t)chip.peripherals.timer_time)) == RP2040_OK);
-            CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_EXCEPTION);
-            CHECK(chip.fault_address == UINT32_C(0x1002b282));
-            CHECK((chip.cpu.interrupt_pending & 8u) != 0);
+            CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 19);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            {
+                uint16_t second;
+                CHECK(rp2040_read16(&chip, chip.cpu.registers[15] + 2, &second) == RP2040_OK);
+                CHECK(second == 0x8205);
+            }
+            CHECK(i < 10000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b2fe) && chip.fault_instruction == 0xf3ef);
         }
     }
 
@@ -3532,7 +3583,8 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_firmware_uf2() || test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
-           test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() || test_data_memory_barrier() ||
+           test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
+           test_interrupt_entry_and_return() || test_data_memory_barrier() ||
            test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
            test_register_lsl() || test_register_lsr() || test_register_asr() ||

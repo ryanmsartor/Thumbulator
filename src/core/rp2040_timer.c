@@ -8,6 +8,9 @@ void rp2040_timer_update_irq(rp2040 *chip)
     uint32_t active = (chip->peripherals.timer_interrupt_raw &
                        chip->peripherals.timer_interrupt_enable) |
                       chip->peripherals.timer_interrupt_force;
+    if (chip->cpu.active_exception >= 16 && chip->cpu.active_exception < 48) {
+        active &= ~(UINT32_C(1) << (chip->cpu.active_exception - 16));
+    }
     chip->cpu.interrupt_pending |= active;
 }
 
