@@ -121,6 +121,8 @@ input-triggered response and direct presentation.
 With `THUMBULATOR_TINYCALC_SOURCE`, `THUMBULATOR_FONT_FILE` and
 `THUMBULATOR_FONT8_FILE`, an optional test runs TinyCalc through initial input,
 including its in-memory 3x3 font and font switching.
+`THUMBULATOR_FIFTEEN_SOURCE` plus the default font enables an optional test of
+Fifteen's initial tone, title screen, and transition into gameplay.
 The pinned fork's `framebuf` is disabled: it does not validate backing buffer
 sizes. An exploratory Langton run passed its initial frames but crashed when
 its simulation constructed a framebuffer over an empty bytearray.

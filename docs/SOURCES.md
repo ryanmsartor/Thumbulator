@@ -58,6 +58,8 @@ same games checkout without redistributing it.
 The optional TinyCalc test similarly reads `TinyCalc/TinyCalc.py` and the Code
 Editor's `font8x8.bin` locally; that font asset's separate terms also remain to
 be established before redistribution.
+The optional Fifteen test reads `Fifteen/Fifteen.py` locally without
+redistribution; its individual licensing terms should be verified before reuse.
 An exploratory run used local `Langton/Langton.py` from the same games checkout
 without redistributing it.
 
