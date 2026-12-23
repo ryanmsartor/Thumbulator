@@ -139,6 +139,11 @@ if(BUILD_TESTING)
             add_test(NAME native_fifteen_game COMMAND native_fifteen_tests
                      "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
             set_tests_properties(native_fifteen_game PROPERTIES TIMEOUT 10)
+            add_executable(libretro_fifteen_tests tests/libretro_fifteen_tests.c)
+            target_link_libraries(libretro_fifteen_tests PRIVATE thumbulator_native)
+            add_test(NAME libretro_fifteen_game COMMAND libretro_fifteen_tests
+                     "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
+            set_tests_properties(libretro_fifteen_game PROPERTIES TIMEOUT 10)
         endif()
     endif()
 endif()
