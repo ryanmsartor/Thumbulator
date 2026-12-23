@@ -40,7 +40,7 @@ boot ROM, SRAM, and partial XIP flash access, the vector table offset register
 reference/system clock controls and disabled resuscitation control, system NMI
 mask, chip-reset status, reset control, GPIO/QSPI pad and
 QSPI control registers, partial XOSC and PLL configuration, partial XIP cache controls
-and SSI transfers, a timer
+and SSI transfers, USB endpoint address registers, a timer
 counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
 The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
@@ -50,6 +50,11 @@ NVIC enable and pending registers track software writes only; peripheral
 interrupt signals and exception delivery are not modeled. A step with an
 enabled, software-pending interrupt and PRIMASK clear returns
 `RP2040_UNSUPPORTED_EXCEPTION` instead of silently skipping the exception.
+USB endpoint address registers store their documented writable fields and
+reset to zero on USB or chip reset; they do not implement USB transfers,
+endpoint processing, or USB interrupts. Other USB registers and endpoint
+address atomic aliases remain unsupported. USB reset completion is still
+caller-supplied.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
@@ -221,6 +226,7 @@ Register definitions and reset values were checked against the
 [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h),
 [chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h),
 [reset controller](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/resets.h),
+[USB registers](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/usb.h),
 [GPIO pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h),
 [QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),

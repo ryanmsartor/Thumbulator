@@ -99,6 +99,11 @@ static void reset_timer(rp2040 *chip)
     chip->peripherals.timer_interrupt_enable = 0;
 }
 
+static void reset_usb(rp2040 *chip)
+{
+    memset(chip->peripherals.usb_addr_endp, 0, sizeof(chip->peripherals.usb_addr_endp));
+}
+
 static void reset_pll(rp2040_pll_state *pll)
 {
     pll->cs = 1;
@@ -292,6 +297,13 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = 3;
         return RP2040_OK;
     }
+    if (address >= RP2040_USBCTRL_REGS_BASE && address < RP2040_USBCTRL_REGS_BASE + 0x40) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        *value = chip->peripherals.usb_addr_endp[(address - RP2040_USBCTRL_REGS_BASE) / 4];
+        return RP2040_OK;
+    }
     if (address == RP2040_SIO_BASE) {
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
@@ -464,6 +476,14 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (address == RP2040_XIP_CTRL_BASE + 4) {
         return RP2040_OK;
     }
+    if (address >= RP2040_USBCTRL_REGS_BASE && address < RP2040_USBCTRL_REGS_BASE + 0x40) {
+        unsigned index = (address - RP2040_USBCTRL_REGS_BASE) / 4;
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        chip->peripherals.usb_addr_endp[index] = value & (index == 0 ? 0x000f007fu : 0x060f007fu);
+        return RP2040_OK;
+    }
     if (address == RP2040_VREG_BASE + 8) {
         chip->peripherals.chip_reset_status &= ~(value & UINT32_C(0x01000000));
         return RP2040_OK;
@@ -496,6 +516,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         if ((next & RP2040_RESET_TIMER) != 0) {
             reset_timer(chip);
+        }
+        if ((next & RP2040_RESET_USBCTRL) != 0) {
+            reset_usb(chip);
         }
         chip->peripherals.reset_control = next;
         if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
@@ -688,6 +711,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.chip_reset_status = 0;
     chip->peripherals.xip_ctrl = 3;
     chip->peripherals.reset_control = RP2040_RESET_BITS;
+    reset_usb(chip);
     chip->peripherals.reset_done_inputs = 0;
     chip->peripherals.reset_done_inputs_configured = false;
     chip->peripherals.watchdog_tick_control = 0x200;

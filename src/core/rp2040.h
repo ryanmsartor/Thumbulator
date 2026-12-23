@@ -34,6 +34,7 @@
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_TBMAN_BASE UINT32_C(0x4006c000)
+#define RP2040_USBCTRL_REGS_BASE UINT32_C(0x50110000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
 #define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
@@ -42,6 +43,7 @@
 #define RP2040_RESET_PLL_USB UINT32_C(0x00002000)
 #define RP2040_RESET_SYSCFG UINT32_C(0x00040000)
 #define RP2040_RESET_TIMER UINT32_C(0x00200000)
+#define RP2040_RESET_USBCTRL UINT32_C(0x01000000)
 #define RP2040_RESET_BITS UINT32_C(0x01ffffff)
 
 typedef enum {
@@ -168,6 +170,7 @@ typedef struct {
     uint32_t watchdog_tick_control;
     uint32_t watchdog_tick_status;
     bool watchdog_tick_status_configured;
+    uint32_t usb_addr_endp[16];
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
