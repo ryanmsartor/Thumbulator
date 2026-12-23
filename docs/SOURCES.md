@@ -170,6 +170,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
   the independent framebuffer also follows its pixel layout and fill/set/get
   semantics. No implementation was copied.
+  The native input adapter follows the public pressed-state API in
+  [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py).
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);
   some API files specify GPL-3.0-or-later, while the bundled
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)

@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "display.h"
-
-#include "py/runtime.h"
+#include "module.h"
 
 static const thumbulator_native_config *active_config;
 
@@ -49,24 +48,18 @@ static mp_obj_t display_update(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(display_update_obj, display_update);
 
-static void add_attribute(mp_obj_t module, const char *name, mp_obj_t value)
-{
-    mp_obj_dict_store(MP_OBJ_FROM_PTR(mp_obj_module_get_globals(module)),
-                      MP_OBJ_NEW_QSTR(qstr_from_str(name)), value);
-}
-
 void thumbulator_native_display_register(const thumbulator_native_config *config)
 {
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     active_config = config;
-    add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
-    add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
-    add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
-    add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
-    add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
-    add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
-    add_attribute(thumby, "display", display);
+    thumbulator_native_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
+    thumbulator_native_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
+    thumbulator_native_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
+    thumbulator_native_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
+    thumbulator_native_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
+    thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
+    thumbulator_native_add_attribute(thumby, "display", display);
 }
 
 void thumbulator_native_display_detach(void)

@@ -7,10 +7,19 @@
 #include "framebuffer.h"
 
 typedef bool (*thumbulator_native_present_fn)(void *context, const thumby_framebuffer *buffer);
+typedef bool (*thumbulator_native_buttons_fn)(void *context, uint32_t *buttons);
+
+enum {
+    THUMBULATOR_BUTTON_A = 1u << 0, THUMBULATOR_BUTTON_B = 1u << 1,
+    THUMBULATOR_BUTTON_UP = 1u << 2, THUMBULATOR_BUTTON_DOWN = 1u << 3,
+    THUMBULATOR_BUTTON_LEFT = 1u << 4, THUMBULATOR_BUTTON_RIGHT = 1u << 5,
+    THUMBULATOR_BUTTON_ALL = (1u << 6) - 1
+};
 
 typedef struct {
     thumby_framebuffer *framebuffer;
     thumbulator_native_present_fn present;
+    thumbulator_native_buttons_fn buttons;
     void *context;
 } thumbulator_native_config;
 

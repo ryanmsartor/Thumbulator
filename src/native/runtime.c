@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "runtime.h"
+#include "buttons.h"
 #include "display.h"
 
 #include <stdio.h>
@@ -52,6 +53,7 @@ thumbulator_native_status thumbulator_native_run(const thumbulator_native_config
     mp_init();
     if (nlr_push(&nlr) == 0) {
         thumbulator_native_display_register(config);
+        thumbulator_native_buttons_register(config);
         qstr name = qstr_from_str("<thumbulator>");
         mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, source, strlen(source), false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
@@ -63,6 +65,7 @@ thumbulator_native_status thumbulator_native_run(const thumbulator_native_config
         status = THUMBULATOR_NATIVE_EXCEPTION;
     }
     thumbulator_native_display_detach();
+    thumbulator_native_buttons_detach();
     mp_deinit();
     free(heap);
     atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
