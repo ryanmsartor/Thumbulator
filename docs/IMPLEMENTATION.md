@@ -48,8 +48,10 @@ libretro backend and accepts only trusted code: the Unix runtime is not a
 sandbox. Execution is synchronous, does not support concurrent instances or
 interruption of infinite loops. An interim `thumby.display` adapter implements
 only `width`, `height`, `fill`, `setPixel` and `getPixel` against a caller-owned
-framebuffer; it does not yet load the canonical Thumby API library or present
-frames to a frontend. Missing API features raise errors.
+framebuffer, plus `update` via a caller-provided synchronous presentation
+callback. It does not yet load the canonical Thumby API library, implement
+frame-rate control, or connect to a frontend. Missing API features and
+unavailable or failed presentation raise errors.
 
 The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.

@@ -4,9 +4,9 @@
 #ifndef THUMBULATOR_NATIVE_DISPLAY_H
 #define THUMBULATOR_NATIVE_DISPLAY_H
 
-#include "framebuffer.h"
+#include "runtime.h"
 
-void thumbulator_native_display_register(thumby_framebuffer *buffer);
+void thumbulator_native_display_register(const thumbulator_native_config *config);
 void thumbulator_native_display_detach(void);
 
 #endif

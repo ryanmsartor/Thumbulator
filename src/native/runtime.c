@@ -28,13 +28,14 @@ void nlr_jump_fail(void *value)
     abort();
 }
 
-thumbulator_native_status thumbulator_native_run(thumby_framebuffer *buffer, const char *source)
+thumbulator_native_status thumbulator_native_run(const thumbulator_native_config *config, const char *source)
 {
     enum { HEAP_SIZE = 2 * 1024 * 1024 };
     thumbulator_native_status status = THUMBULATOR_NATIVE_OK;
     void *heap;
     nlr_buf_t nlr;
-    if (buffer == NULL || source == NULL) return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
+    if (config == NULL || config->framebuffer == NULL || source == NULL)
+        return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
     heap = malloc(HEAP_SIZE);
     if (heap == NULL) return THUMBULATOR_NATIVE_OUT_OF_MEMORY;
     mp_stack_ctrl_init();
@@ -42,7 +43,7 @@ thumbulator_native_status thumbulator_native_run(thumby_framebuffer *buffer, con
     gc_init(heap, (char *)heap + HEAP_SIZE);
     mp_init();
     if (nlr_push(&nlr) == 0) {
-        thumbulator_native_display_register(buffer);
+        thumbulator_native_display_register(config);
         qstr name = qstr_from_str("<thumbulator>");
         mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, source, strlen(source), false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
