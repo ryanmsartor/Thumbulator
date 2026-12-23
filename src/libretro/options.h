@@ -1,0 +1,21 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef THUMBULATOR_LIBRETRO_OPTIONS_H
+#define THUMBULATOR_LIBRETRO_OPTIONS_H
+
+#include "libretro.h"
+#include <stdint.h>
+
+typedef enum {
+    THUMBULATOR_PALETTE_DEFAULT,
+    THUMBULATOR_PALETTE_LIGHT,
+    THUMBULATOR_PALETTE_TERMINAL
+} thumbulator_palette;
+
+void thumbulator_libretro_options_register(retro_environment_t environment);
+/* An unavailable value leaves the palette unchanged; an unknown value returns false. */
+bool thumbulator_libretro_options_read(retro_environment_t environment, thumbulator_palette *palette);
+void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *background, uint32_t *foreground);
+
+#endif

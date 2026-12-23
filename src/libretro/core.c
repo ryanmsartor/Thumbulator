@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "assets.h"
+#include "options.h"
 #include "process_bridge.h"
 
 #include <errno.h>
@@ -25,6 +26,23 @@ static size_t source_length;
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 static char worker_path[CORE_PATH_SIZE];
 static bool runtime_failed, audio_backpressure, joypad_connected;
+static thumbulator_palette palette;
+
+static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
+{
+    static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
+    const uint32_t *pixels = data;
+    uint32_t background, foreground;
+    size_t i;
+    if (palette == THUMBULATOR_PALETTE_DEFAULT) {
+        video_refresh(data, width, height, pitch);
+        return;
+    }
+    thumbulator_libretro_palette_colors(palette, &background, &foreground);
+    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
+        colored[i] = pixels[i] == 0 ? background : foreground;
+    video_refresh(colored, width, height, pitch);
+}
 
 static void publish_controller_info(void)
 {
@@ -130,7 +148,11 @@ static bool start_session(void)
     return true;
 }
 
-RETRO_API void retro_set_environment(retro_environment_t cb) { environment = cb; }
+RETRO_API void retro_set_environment(retro_environment_t cb)
+{
+    environment = cb;
+    thumbulator_libretro_options_register(cb);
+}
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
 RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
 RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
@@ -141,6 +163,7 @@ RETRO_API void retro_init(void)
 {
     struct retro_log_callback callback = { 0 };
     logger = NULL;
+    palette = THUMBULATOR_PALETTE_DEFAULT;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
@@ -250,6 +273,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         retro_unload_game();
         return false;
     }
+    palette = THUMBULATOR_PALETTE_DEFAULT;
+    if (!thumbulator_libretro_options_read(environment, &palette))
+        report(RETRO_LOG_WARN, "unknown palette option", 0);
     publish_controller_info();
     return true;
 }
@@ -263,12 +289,16 @@ RETRO_API void retro_reset(void)
 RETRO_API void retro_run(void)
 {
     thumbulator_libretro_audio_status audio_status;
+    bool options_updated = false;
     int error;
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) &&
+        options_updated && !thumbulator_libretro_options_read(environment, &palette))
+        report(RETRO_LOG_WARN, "unknown palette option", 0);
     if (runtime_failed) {
         static const int16_t silence[CORE_AUDIO_FRAMES * 2] = { 0 };
         if (input_poll != NULL) input_poll();
         if (video_refresh != NULL)
-            video_refresh(bridge.pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge.pixels[0]));
+            core_video_refresh(bridge.pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge.pixels[0]));
         if (audio_batch != NULL || audio_sample != NULL) (void)core_audio_output(silence, CORE_AUDIO_FRAMES);
         return;
     }
@@ -278,7 +308,7 @@ RETRO_API void retro_run(void)
         request_shutdown("frontend callbacks unavailable", 0);
         return;
     }
-    error = thumbulator_libretro_process_bridge_step(&bridge, input_poll, core_input_state, video_refresh);
+    error = thumbulator_libretro_process_bridge_step(&bridge, input_poll, core_input_state, core_video_refresh);
     if (error != 0) {
         request_shutdown("native worker communication failed", error);
         return;

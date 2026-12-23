@@ -23,17 +23,55 @@
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
 static bool accept_format = true, single_positive, single_negative, single_stereo = true;
-static unsigned shutdowns, polls, errors, videos, audio_calls, single_samples;
+static bool variable_changed, modern_options_valid, legacy_options_valid;
+static unsigned shutdowns, polls, errors, warnings, videos, audio_calls, single_samples, options_version;
+static const char *palette_value = "Default";
+static uint32_t first_pixel, second_pixel;
 static char last_message[512];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
     (void)format;
     if (level == RETRO_LOG_ERROR) ++errors;
+    if (level == RETRO_LOG_WARN) ++warnings;
 }
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
 {
+    if (command == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
+        *(unsigned *)data = options_version;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2) {
+        const struct retro_core_options_v2 *options = data;
+        const struct retro_core_option_v2_definition *definition = options->definitions;
+        modern_options_valid = strcmp(definition->key, "thumbulator_palette") == 0 &&
+            strcmp(definition->desc, "Palette") == 0 &&
+            strcmp(definition->default_value, "Default") == 0 &&
+            strcmp(definition->values[0].value, "Default") == 0 &&
+            strcmp(definition->values[1].value, "Light Mode") == 0 &&
+            strcmp(definition->values[2].value, "Terminal") == 0 &&
+            definition->values[3].value == NULL && definition[1].key == NULL;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
+        const struct retro_variable *variables = data;
+        legacy_options_valid = strcmp(variables[0].key, "thumbulator_palette") == 0 &&
+            strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal") == 0 &&
+            variables[1].key == NULL;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *variable = data;
+        if (strcmp(variable->key, "thumbulator_palette") != 0) return false;
+        variable->value = palette_value;
+        variable_changed = false;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
+        *(bool *)data = variable_changed;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
         *(const char **)data = system_dir;
         return true;
@@ -69,6 +107,10 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     const uint32_t *pixels = data;
     ++videos;
     pixels_valid = data != NULL && width == 72 && height == 40 && pitch == 72 * sizeof(*pixels);
+    if (pixels_valid) {
+        first_pixel = pixels[0];
+        second_pixel = pixels[1];
+    }
     if (pixels_valid && pixels[game_mode ? 14 * 72 + 18 : 0] == 0x00ffffff) first = true;
     if (pixels_valid && pixels[game_mode ? 0 : 1] == 0x00ffffff) second = true;
 }
@@ -129,6 +171,10 @@ int main(int argc, char **argv)
     file = fopen(font_path, "wb");
     CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
     retro_set_environment(environment);
+    CHECK(legacy_options_valid);
+    options_version = 2;
+    retro_set_environment(environment);
+    CHECK(modern_options_valid);
     retro_set_video_refresh(video);
     retro_set_audio_sample_batch(audio);
     retro_set_input_poll(poll_input);
@@ -177,6 +223,24 @@ int main(int argc, char **argv)
     }
     CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 && (!game_mode || sound));
     if (!game_mode) {
+        unsigned previous_warnings = warnings;
+        palette_value = "Light Mode";
+        variable_changed = true;
+        retro_run();
+        CHECK(first_pixel == 0x00000000 && second_pixel == 0x00ffffff);
+        palette_value = "Terminal";
+        variable_changed = true;
+        retro_run();
+        CHECK(first_pixel == 0x0080ff80 && second_pixel == 0x00000000);
+        palette_value = "invalid";
+        variable_changed = true;
+        retro_run();
+        CHECK(first_pixel == 0x0080ff80 && second_pixel == 0x00000000 && warnings == previous_warnings + 1);
+        palette_value = "Default";
+        variable_changed = true;
+        retro_run();
+        CHECK(first_pixel == 0x00ffffff && second_pixel == 0x00000000);
+        second = false;
         retro_set_audio_sample(single_audio);
         retro_set_audio_sample_batch(NULL);
         retro_run();
@@ -225,7 +289,14 @@ int main(int argc, char **argv)
     }
     if (!game_mode) {
         unsigned old_polls, old_videos, old_audio;
+        palette_value = "Light Mode";
         CHECK(retro_load_game(&game));
+        for (i = 0; i < 3000; ++i) {
+            retro_run();
+            if (first_pixel == 0x00000000 && second_pixel == 0x00ffffff) break;
+            nanosleep(&delay, NULL);
+        }
+        CHECK(i < 3000);
         CHECK(unlink(worker) == 0);
         retro_reset();
         CHECK(shutdowns == 1);
@@ -242,6 +313,7 @@ int main(int argc, char **argv)
         retro_unload_game();
         CHECK(symlink(argv[1], worker) == 0);
         shutdowns = 0;
+        palette_value = "Default";
     }
     if (!game_mode) {
         static const char failure[] = "raise RuntimeError('expected test failure')\n";
@@ -255,9 +327,11 @@ int main(int argc, char **argv)
         CHECK(shutdowns == 1 && errors > previous_errors);
         {
             unsigned old_polls = polls, old_videos = videos, old_audio = audio_calls;
+            palette_value = "Light Mode";
+            variable_changed = true;
             retro_run();
             CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio + 1 &&
-                  shutdowns == 1);
+                  shutdowns == 1 && first_pixel == 0x00ffffff && second_pixel == 0x00ffffff);
         }
         retro_unload_game();
     }

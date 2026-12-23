@@ -147,6 +147,8 @@ The core loads trusted `.py` content, uses XRGB8888, 60 Hz video and 48 kHz
 audio, and supports reset by restarting the script. Save states and cheats are
 unsupported. Port zero supports a joypad or disconnected input. Audio timing is
 approximate and backpressure may skip output.
+The Palette core option can be changed while running: Default uses white on
+black, Light Mode uses black on white, and Terminal uses light green on black.
 The worker has no game filesystem mounted, so games requiring external data,
 game-local Python modules, or persistent saves will not work as written.
 The startup protocol limits the combined source, filename and font payload to
