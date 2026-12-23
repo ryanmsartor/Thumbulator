@@ -1,0 +1,44 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef THUMBULATOR_LIBRETRO_AUDIO_BRIDGE_H
+#define THUMBULATOR_LIBRETRO_AUDIO_BRIDGE_H
+
+#include "libretro.h"
+#include "mixer.h"
+
+enum { THUMBULATOR_LIBRETRO_AUDIO_CAPACITY = 2048 };
+
+typedef enum {
+    THUMBULATOR_LIBRETRO_AUDIO_OK,
+    THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE,
+    THUMBULATOR_LIBRETRO_AUDIO_PENDING,
+    THUMBULATOR_LIBRETRO_AUDIO_INVALID_ARGUMENT,
+    THUMBULATOR_LIBRETRO_AUDIO_SESSION_ERROR,
+    THUMBULATOR_LIBRETRO_AUDIO_INVALID_RESPONSE
+} thumbulator_libretro_audio_status;
+
+typedef struct {
+    thumbulator_native_mixer mixer;
+    int16_t samples[THUMBULATOR_LIBRETRO_AUDIO_CAPACITY * 2];
+    size_t offset;
+    size_t count;
+} thumbulator_libretro_audio;
+
+bool thumbulator_libretro_audio_init(thumbulator_libretro_audio *audio, uint32_t sample_rate);
+/* Flush submits pending frames once. BACKPRESSURE means some remain.
+ * A callback returning more than offered is reported as INVALID_RESPONSE. */
+thumbulator_libretro_audio_status thumbulator_libretro_audio_flush(thumbulator_libretro_audio *audio,
+                                                                  retro_audio_sample_batch_t output);
+/* Push generates one block only if no frames are pending. PENDING means no
+ * block was generated; flush and retry. BACKPRESSURE means the block was
+ * generated and its remainder must be flushed, not pushed again. An
+ * INVALID_RESPONSE after generation also leaves the block pending.
+ * On SESSION_ERROR, detail contains the session status. */
+thumbulator_libretro_audio_status thumbulator_libretro_audio_push(thumbulator_libretro_audio *audio,
+                                                                 thumbulator_native_session *session,
+                                                                 retro_audio_sample_batch_t output,
+                                                                 size_t frames,
+                                                                 thumbulator_session_status *detail);
+
+#endif
