@@ -67,7 +67,10 @@ do not initiate transfers. Buffer completion status remains zero because the
 controller cannot be enabled; writes clear its already-clear flags. Writes to
 the read-only buffer selector are ignored, but its reads remain unsupported
 because its value is valid only for completed buffers. Endpoint abort requests
-are stored while the controller is disabled; abort completion is not modeled.
+are stored while the controller is disabled; completion must be supplied with
+`rp2040_set_usb_abort_done`. Abort changes and USB reset invalidate it; the
+caller must update it as completion progresses. Supplied completion bits are
+write-clear.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are

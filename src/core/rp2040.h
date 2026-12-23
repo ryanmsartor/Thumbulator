@@ -178,6 +178,8 @@ typedef struct {
     bool usb_sie_status_configured;
     uint32_t usb_int_ep_ctrl;
     uint32_t usb_ep_abort;
+    uint32_t usb_ep_abort_done;
+    bool usb_ep_abort_done_configured;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
@@ -207,6 +209,8 @@ rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
 rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8]);
 /* Supply USB SIE status; USB reset invalidates it. */
 rp2040_status rp2040_set_usb_sie_status(rp2040 *chip, uint32_t status);
+/* Supply USB endpoint abort-completion bits; reset or abort changes invalidate them. */
+rp2040_status rp2040_set_usb_abort_done(rp2040 *chip, uint32_t done);
 /* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved.
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);
