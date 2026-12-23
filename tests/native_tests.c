@@ -42,6 +42,56 @@ static bool buttons(void *context, uint32_t *mask)
     return state->succeed;
 }
 
+typedef struct {
+    unsigned frames;
+    bool valid;
+} game_state;
+
+static bool game_present(void *context, const thumby_framebuffer *buffer)
+{
+    game_state *state = context;
+    uint32_t image[THUMBY_WIDTH * THUMBY_HEIGHT];
+    size_t i;
+    if (state->frames >= 3 ||
+        !thumby_framebuffer_xrgb8888(buffer, image, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT))
+        return false;
+    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i) {
+        uint32_t expected = i == state->frames ? UINT32_C(0x00ffffff) : 0;
+        if (image[i] != expected) state->valid = false;
+    }
+    ++state->frames;
+    return true;
+}
+
+static bool game_buttons(void *context, uint32_t *mask)
+{
+    game_state *state = context;
+    *mask = state->frames == 0 ? 0 :
+            state->frames < 3 ? THUMBULATOR_BUTTON_RIGHT : THUMBULATOR_BUTTON_B;
+    return true;
+}
+
+static int test_game_loop(void)
+{
+    static const char script[] =
+        "import thumby\n"
+        "x = 0\n"
+        "while not thumby.buttonB.pressed():\n"
+        "    thumby.display.fill(0)\n"
+        "    thumby.display.setPixel(x, 0, 1)\n"
+        "    thumby.display.update()\n"
+        "    if thumby.buttonR.pressed():\n"
+        "        x += 1\n";
+    thumby_framebuffer buffer;
+    game_state state = { 0, true };
+    thumbulator_native_config config = { &buffer, game_present, game_buttons, &state };
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(thumbulator_native_run_source(&config, "game.py", script, sizeof(script) - 1) ==
+          THUMBULATOR_NATIVE_OK);
+    CHECK(state.frames == 3 && state.valid);
+    return 0;
+}
+
 int main(void)
 {
     thumby_framebuffer buffer;
@@ -136,5 +186,5 @@ int main(void)
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    return 0;
+    return test_game_loop();
 }

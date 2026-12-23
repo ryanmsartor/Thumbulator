@@ -26,6 +26,7 @@ static uint8_t firmware_uf2[RP2040_FLASH_SIZE * 2];
 static int test_thumby_framebuffer(void)
 {
     thumby_framebuffer buffer;
+    uint32_t image[(THUMBY_WIDTH + 1) * THUMBY_HEIGHT];
     int pixel = -1;
     CHECK(!thumby_framebuffer_fill(NULL, 0));
     CHECK(!thumby_framebuffer_set(NULL, 0, 0, 1));
@@ -41,6 +42,14 @@ static int test_thumby_framebuffer(void)
     CHECK(thumby_framebuffer_fill(&buffer, -1));
     CHECK(thumby_framebuffer_set(&buffer, 0, 8, 0));
     CHECK(buffer.pixels[THUMBY_WIDTH] == 0xfe && buffer.pixels[0] == 0xff);
+    memset(image, 0x55, sizeof(image));
+    CHECK(!thumby_framebuffer_xrgb8888(&buffer, image, THUMBY_WIDTH - 1, sizeof(image) / sizeof(image[0])));
+    CHECK(!thumby_framebuffer_xrgb8888(&buffer, image, THUMBY_WIDTH + 1, THUMBY_WIDTH));
+    CHECK(!thumby_framebuffer_xrgb8888(&buffer, image, SIZE_MAX, SIZE_MAX));
+    CHECK(image[0] == UINT32_C(0x55555555));
+    CHECK(thumby_framebuffer_xrgb8888(&buffer, image, THUMBY_WIDTH + 1, sizeof(image) / sizeof(image[0])));
+    CHECK(image[0] == UINT32_C(0x00ffffff) && image[8 * (THUMBY_WIDTH + 1)] == 0);
+    CHECK(image[THUMBY_WIDTH] == UINT32_C(0x55555555));
     return 0;
 }
 

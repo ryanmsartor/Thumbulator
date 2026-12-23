@@ -37,3 +37,19 @@ bool thumby_framebuffer_get(const thumby_framebuffer *buffer, int x, int y, int 
     }
     return true;
 }
+
+bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
+                                 size_t pitch, size_t capacity)
+{
+    size_t x, y;
+    if (buffer == NULL || output == NULL || pitch < THUMBY_WIDTH ||
+        pitch > (SIZE_MAX - THUMBY_WIDTH) / (THUMBY_HEIGHT - 1) ||
+        capacity < pitch * (THUMBY_HEIGHT - 1) + THUMBY_WIDTH) return false;
+    for (y = 0; y < THUMBY_HEIGHT; ++y) {
+        for (x = 0; x < THUMBY_WIDTH; ++x) {
+            bool on = (buffer->pixels[(y / 8) * THUMBY_WIDTH + x] & (1u << (y % 8))) != 0;
+            output[y * pitch + x] = on ? UINT32_C(0x00ffffff) : 0;
+        }
+    }
+    return true;
+}
