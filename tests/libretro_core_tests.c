@@ -210,6 +210,7 @@ int main(int argc, char **argv)
         CHECK(unlink(worker) == 0);
         retro_reset();
         CHECK(shutdowns == 1);
+        CHECK(strstr(last_message, "could not start native worker") != NULL);
         old_polls = polls;
         old_videos = videos;
         old_audio = audio_calls;

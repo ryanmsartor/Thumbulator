@@ -83,7 +83,7 @@ static void request_shutdown(const char *message, int error)
 {
     if (runtime_failed) return;
     runtime_failed = true;
-    report(RETRO_LOG_ERROR, message, error);
+    if (message != NULL) report(RETRO_LOG_ERROR, message, error);
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
 
@@ -255,7 +255,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
 RETRO_API void retro_reset(void)
 {
     if (session == NULL) return;
-    if (!close_session() || !start_session()) request_shutdown("could not reset native game", 0);
+    if (!close_session() || !start_session()) request_shutdown(NULL, 0);
 }
 
 RETRO_API void retro_run(void)
