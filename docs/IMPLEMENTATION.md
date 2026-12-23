@@ -177,6 +177,84 @@ The core's unload/reset waits for the killed child and **can block indefinitely*
 it requires exclusive child reaping and compatible `SIGCHLD` handling. It is
 not yet suitable for general frontend distribution or untrusted code.
 
+## Native persistent save-state design investigation
+
+Save states are not implemented. The following is a design direction, not a
+claim that the pinned MicroPython runtime can yet be checkpointed. It applies
+to the native process backend, not either firmware backend.
+
+The current frame boundary is insufficient: the worker sends the framebuffer
+and waits for resume inside the native `display.show` call. Python execution,
+including its VM and native call frames, is still on the C stack. The current
+build uses setjmp-based exception handling, and MicroPython may allocate bytecode
+frames on that stack. A heap dump would miss live execution and retain invalid
+addresses; copying the C stack or `jmp_buf` across processes is not a portable
+solution. `MICROPY_STACKLESS` is currently off, and enabling it alone would not
+make native calls, generators, exception state or external resources serializable.
+
+The candidate approach is a **semantic checkpoint**, rather than a process
+image:
+
+1. Investigate a cooperative suspension point that returns control to the
+   worker with every active Python frame and exception handler represented as
+   explicit resumable state. This likely requires changes to the pinned VM and
+   to blocking native adapters. The existing VM poll hook only requests an
+   interrupt; it does not capture execution. Nested native-to-Python calls,
+   generators and exceptions must be addressed, not assumed safe.
+2. Encode the reachable object graph with stable object IDs and typed records,
+   preserving shared references and cycles. Represent code locations by
+   validated code identity and offsets, not pointers. This includes module
+   globals, dynamic qstrs, functions and closures, classes and instances,
+   containers, generators, exception stacks and VM roots. Built-in functions
+   and modules need stable identifiers. The set of supported types and the
+   treatment of bytecode and constants require a feasibility prototype;
+   unknown objects must cause an explicit save failure, not be omitted.
+3. Capture state outside the Python heap: framebuffer and its by-reference
+   buffer aliases; button levels and edge latches; display pacing; the random
+   module's static generator and initialization state; and frontend tone and
+   pending PCM. The existing audio codec is only one part of this. Host
+   monotonic timestamps cannot simply be restored on another run: define and
+   test a clock policy that preserves game-visible elapsed-time semantics.
+   Font data and memory-backed streams must be retained or reconstructed with
+   their positions and aliases. The worker currently has no game filesystem;
+   any future filesystem and external resources need their own explicit policy.
+4. Quiesce worker and frontend at the same logical boundary, with all earlier
+   frame and tone messages accounted for and no partially transferred protocol
+   message. `retro_run` currently resumes the worker automatically, and the
+   process transport allows only one queued outbound message. The protocol and
+   scheduling need redesign; a frontend calling `retro_serialize` cannot assume
+   the worker is already paused. Busy or unsupported states must fail explicitly,
+   and the design must avoid an unbounded wait for a blocked game.
+5. Restore into a separate candidate worker, validate the entire state and
+   its readiness without replaying game code or external side effects, and
+   replace the live session only on success. Failed loads
+   must leave the running worker, frontend framebuffer and audio unchanged.
+   The protocol, child-reaping and cleanup failure cases need explicit handling;
+   current worker shutdown can itself block indefinitely.
+
+The eventual container needs explicit version and backend identifiers, bounded
+lengths, compatibility identifiers for the runtime/build and game content,
+and identification of effective font assets. Start with same-build compatibility;
+cross-build or cross-platform compatibility is not yet promised. The libretro
+serialized size cannot increase during a loaded game, so the complete worst-case
+size, including representation overhead and all non-heap state, must be bounded
+before advertising support. Validate all records, references, offsets and
+resource limits before installation, including any restored executable code.
+Structural validation alone does not make arbitrary bytecode safe. State files
+are not a security sandbox: the worker, game code and state must still be trusted.
+
+Before implementing general capture and restore, prototype the suspension
+boundary and prove continuation through nested calls, exceptions, generators,
+and a native display update in a fresh process. Then prototype graph
+reconstruction with cycles, aliases and representative runtime objects. Tests
+must include a save to disk, complete worker shutdown, restore in a new worker,
+and comparison of subsequent framebuffer, button-edge and audio behavior.
+Also test corrupted or incompatible data, unsupported objects, blocked workers,
+failed candidate startup and unchanged live state after failed restoration.
+If these requirements cannot be met without restricting supported games or
+changing timing behavior, that tradeoff needs a separate decision before
+enabling the feature.
+
 For a local, experimental RetroArch trial:
 
 1. Configure and build with `THUMBULATOR_NATIVE_DEV=ON` and
