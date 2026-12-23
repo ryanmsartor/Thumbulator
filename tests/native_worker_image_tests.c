@@ -20,7 +20,7 @@
     } \
 } while (0)
 
-static int fail_create, fail_write, fail_chmod, fail_seal, interrupt_write, short_write;
+static int fail_create, fail_write, zero_write, fail_chmod, fail_seal, fail_dup, interrupt_write, short_write;
 static int created_fd = -1;
 
 int __real_memfd_create(const char *name, unsigned flags);
@@ -41,6 +41,7 @@ ssize_t __wrap_write(int fd, const void *data, size_t count)
         errno = ENOSPC;
         return -1;
     }
+    if (zero_write) return 0;
     if (interrupt_write) {
         interrupt_write = 0;
         errno = EINTR;
@@ -73,6 +74,10 @@ int __wrap_fcntl(int fd, int command, ...)
         errno = EPERM;
         return -1;
     }
+    if (command == F_DUPFD_CLOEXEC && fail_dup) {
+        errno = EMFILE;
+        return -1;
+    }
     return __real_fcntl(fd, command, value);
 }
 
@@ -80,7 +85,7 @@ int main(void)
 {
     static const uint8_t bytes[] = { 1, 2, 3, 4 };
     uint8_t result[sizeof(bytes)];
-    int fd = 9;
+    int fd = 9, saved_stdin;
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), NULL) == EINVAL);
     CHECK(thumbulator_worker_image_open(NULL, sizeof(bytes), &fd) == EINVAL && fd == -1);
     CHECK(thumbulator_worker_image_open(bytes, 0, &fd) == EINVAL && fd == -1);
@@ -91,6 +96,10 @@ int main(void)
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == ENOSPC && fd == -1);
     CHECK(fcntl(created_fd, F_GETFD) == -1 && errno == EBADF);
     fail_write = 0;
+    zero_write = 1;
+    CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == EIO && fd == -1);
+    CHECK(fcntl(created_fd, F_GETFD) == -1 && errno == EBADF);
+    zero_write = 0;
     fail_chmod = 1;
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == EPERM && fd == -1);
     CHECK(fcntl(created_fd, F_GETFD) == -1 && errno == EBADF);
@@ -99,6 +108,15 @@ int main(void)
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == EPERM && fd == -1);
     CHECK(fcntl(created_fd, F_GETFD) == -1 && errno == EBADF);
     fail_seal = 0;
+    saved_stdin = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 3);
+    CHECK(saved_stdin >= 3 || errno == EBADF);
+    if (saved_stdin >= 3) CHECK(close(STDIN_FILENO) == 0);
+    fail_dup = 1;
+    CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == EMFILE && fd == -1);
+    CHECK(created_fd == STDIN_FILENO && fcntl(created_fd, F_GETFD) == -1 && errno == EBADF);
+    fail_dup = 0;
+    if (saved_stdin >= 3)
+        CHECK(dup2(saved_stdin, STDIN_FILENO) == STDIN_FILENO && close(saved_stdin) == 0);
     interrupt_write = short_write = 1;
     CHECK(thumbulator_worker_image_open(bytes, sizeof(bytes), &fd) == 0);
     CHECK(pread(fd, result, sizeof(result), 0) == sizeof(result));
