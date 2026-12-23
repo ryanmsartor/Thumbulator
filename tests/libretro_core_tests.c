@@ -3,6 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "libretro.h"
+#include "native_test_file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +20,7 @@
 } while (0)
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
-static bool pressed, first, second, pixels_valid, audio_valid;
+static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound;
 static unsigned shutdowns, polls;
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
@@ -40,12 +41,13 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
 {
     const uint32_t *pixels = data;
     pixels_valid = data != NULL && width == 72 && height == 40 && pitch == 72 * sizeof(*pixels);
-    if (pixels_valid && pixels[0] == 0x00ffffff) first = true;
-    if (pixels_valid && pixels[1] == 0x00ffffff) second = true;
+    if (pixels_valid && pixels[game_mode ? 14 * 72 + 18 : 0] == 0x00ffffff) first = true;
+    if (pixels_valid && pixels[game_mode ? 0 : 1] == 0x00ffffff) second = true;
 }
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 {
     if (frames == 800 && samples != NULL) audio_valid = true;
+    if (frames == 800 && samples[0] == 8192 && samples[40] == -8192) sound = true;
     return frames;
 }
 static void RETRO_CALLCONV poll_input(void) { ++polls; }
@@ -70,10 +72,20 @@ int main(int argc, char **argv)
     struct retro_system_av_info av;
     char directory[256], worker[256], font_path[256];
     uint8_t font[480] = { 0 };
+    unsigned char *game_source = NULL, *game_font = NULL;
+    size_t game_length, font_length;
     FILE *file;
     const struct timespec delay = { 0, 1000000 };
     unsigned i;
-    CHECK(argc == 2 && mkdtemp(system_dir) != NULL);
+    CHECK((argc == 2 || argc == 4) && mkdtemp(system_dir) != NULL);
+    game_mode = argc == 4;
+    if (game_mode) {
+        game_source = read_file(argv[2], &game_length);
+        game_font = read_file(argv[3], &font_length);
+        CHECK(game_source != NULL && game_font != NULL && font_length == sizeof(font));
+        memcpy(font, game_font, sizeof(font));
+        game = (struct retro_game_info){ argv[2], game_source, game_length, NULL };
+    }
     CHECK(snprintf(directory, sizeof(directory), "%s/thumbulator", system_dir) < (int)sizeof(directory));
     CHECK(snprintf(worker, sizeof(worker), "%s/thumbulator_native_worker", directory) < (int)sizeof(worker));
     CHECK(snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", directory) < (int)sizeof(font_path));
@@ -90,6 +102,8 @@ int main(int argc, char **argv)
     retro_get_system_info(&info);
     CHECK(strcmp(info.valid_extensions, "py") == 0 && !info.need_fullpath);
     CHECK(retro_load_game(&game));
+    free(game_source);
+    free(game_font);
     retro_get_system_av_info(&av);
     CHECK(av.geometry.base_width == 72 && av.geometry.base_height == 40 &&
           av.timing.fps == 60.0 && av.timing.sample_rate == 48000.0);
@@ -97,7 +111,7 @@ int main(int argc, char **argv)
         retro_run();
         if (!first) nanosleep(&delay, NULL);
     }
-    CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0);
+    CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 && (!game_mode || sound));
     pressed = true;
     for (i = 0; i < 3000 && !second; ++i) {
         retro_run();

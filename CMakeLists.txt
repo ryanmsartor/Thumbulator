@@ -188,6 +188,12 @@ if(BUILD_TESTING)
         target_link_libraries(native_fifteen_tests PRIVATE thumbulator_native)
         set(THUMBULATOR_FIFTEEN_SOURCE "" CACHE FILEPATH "Optional local Fifteen game source for compatibility testing")
         if(THUMBULATOR_FIFTEEN_SOURCE AND THUMBULATOR_FONT_FILE)
+            if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
+                add_test(NAME libretro_core_fifteen_game COMMAND libretro_core_tests
+                         $<TARGET_FILE:thumbulator_native_worker>
+                         "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
+                set_tests_properties(libretro_core_fifteen_game PROPERTIES TIMEOUT 10)
+            endif()
             add_test(NAME native_fifteen_game COMMAND native_fifteen_tests
                      "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
             set_tests_properties(native_fifteen_game PROPERTIES TIMEOUT 10)
