@@ -78,6 +78,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
     }
+    if (address == RP2040_VREG_BASE + 8) {
+        *value = chip->peripherals.chip_reset_status & UINT32_C(0x01110100);
+        return RP2040_OK;
+    }
     if ((address & UINT32_C(0x3000)) == 0) {
         reg = peripheral_register(chip, address, &mask);
         if (reg != NULL) {
@@ -104,6 +108,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if ((address & 3u) != 0) {
         return fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address == RP2040_VREG_BASE + 8) {
+        chip->peripherals.chip_reset_status &= ~(value & UINT32_C(0x01000000));
+        return RP2040_OK;
     }
     reg = peripheral_register(chip, address, &mask);
     if (reg != NULL) {
@@ -171,6 +179,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.sleep_enable[1] = 0x7fff;
     chip->peripherals.nmi_mask[0] = 0;
     chip->peripherals.nmi_mask[1] = 0;
+    chip->peripherals.chip_reset_status = 0;
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
     return RP2040_OK;
@@ -258,7 +267,30 @@ rp2040_status rp2040_step(rp2040 *chip)
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
 
-    if ((opcode & 0xf800u) == 0x4800u) {
+    if ((opcode & 0xf800u) == 0x0000u) {
+        unsigned shift = (opcode >> 6) & 31u;
+        unsigned source = (opcode >> 3) & 7u;
+        value = cpu->registers[source];
+        if (shift != 0) {
+            cpu->carry = ((value >> (32u - shift)) & 1u) != 0;
+            value <<= shift;
+        }
+        cpu->registers[opcode & 7u] = value;
+        set_nz(cpu, value);
+    } else if ((opcode & 0xf800u) == 0x0800u) {
+        unsigned shift = (opcode >> 6) & 31u;
+        unsigned source = (opcode >> 3) & 7u;
+        value = cpu->registers[source];
+        if (shift == 0) {
+            cpu->carry = (value >> 31) != 0;
+            value = 0;
+        } else {
+            cpu->carry = ((value >> (shift - 1u)) & 1u) != 0;
+            value >>= shift;
+        }
+        cpu->registers[opcode & 7u] = value;
+        set_nz(cpu, value);
+    } else if ((opcode & 0xf800u) == 0x4800u) {
         uint32_t address = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
         status = rp2040_read32(chip, address, &value);
         if (status != RP2040_OK) return status;

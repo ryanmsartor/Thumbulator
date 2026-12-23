@@ -10,6 +10,7 @@
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
 #define RP2040_CLOCKS_BASE UINT32_C(0x40008000)
+#define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
 
 typedef enum {
@@ -35,6 +36,7 @@ typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t nmi_mask[2];
+    uint32_t chip_reset_status;
 } rp2040_peripherals;
 
 typedef struct {
