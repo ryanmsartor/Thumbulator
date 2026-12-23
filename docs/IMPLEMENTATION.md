@@ -85,7 +85,8 @@ per-run press and latch state.
 The same display and button objects are exposed through the partial
 `thumbyGraphics` and `thumbyButton` modules used by some games.
 
-The development build enables the fork's optional random helpers used by games,
+The development build enables the fork's optional random helpers and `framebuf`
+module used by games,
 disables unrelated Unix-port features, and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
 It uses MicroPython's setjmp-based non-local returns because the pinned

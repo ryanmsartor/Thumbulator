@@ -284,6 +284,16 @@ int main(void)
     CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
     CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_native_run(&config,
+          "import framebuf, thumby\n"
+          "fb = framebuf.FrameBuffer(thumby.display.display.buffer, 72, 40, framebuf.MONO_VLSB)\n"
+          "fb.fill(0)\n"
+          "fb.pixel(3, 8, 1)\n"
+          "assert thumby.display.getPixel(3, 8)\n"
+          "sprite = framebuf.FrameBuffer(bytearray([1, 2]), 2, 2, framebuf.MONO_VLSB)\n"
+          "fb.blit(sprite, 5, 9)\n"
+          "assert thumby.display.getPixel(5, 9) and thumby.display.getPixel(6, 10)\n") ==
+          THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_native_run(&config,
           "import random\n"
           "assert random.choice([42]) == 42\n"
           "assert random.randint(3, 3) == 3\n"
