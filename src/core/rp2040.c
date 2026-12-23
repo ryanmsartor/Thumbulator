@@ -172,6 +172,20 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
             return &chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS];
         case 0x40:
             return &chip->peripherals.clock_div[RP2040_CLOCK_SYS];
+        case 0x48:
+            *mask = 0xce0;
+            return &chip->peripherals.peripheral_clock_ctrl[0];
+        case 0x54:
+        case 0x60:
+        case 0x6c:
+            *mask = 0x130ce0;
+            return &chip->peripherals.peripheral_clock_ctrl[1 + (offset - 0x54) / 0x0c];
+        case 0x58:
+        case 0x64:
+            *mask = 0x300;
+            return &chip->peripherals.peripheral_clock_div[(offset - 0x58) / 0x0c];
+        case 0x70:
+            return &chip->peripherals.peripheral_clock_div[2];
         case 0x78:
             *mask = 0x111ff;
             return &chip->peripherals.clock_sys_resus_ctrl;
@@ -289,6 +303,11 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     if (address == RP2040_CLOCKS_BASE + 0x7c) {
         *value = 0;
+        return RP2040_OK;
+    }
+    if (address == RP2040_CLOCKS_BASE + 0x50 || address == RP2040_CLOCKS_BASE + 0x5c ||
+        address == RP2040_CLOCKS_BASE + 0x68 || address == RP2040_CLOCKS_BASE + 0x74) {
+        *value = 1;
         return RP2040_OK;
     }
     if (address == RP2040_CLOCKS_BASE + 0x38 || address == RP2040_CLOCKS_BASE + 0x44) {
@@ -592,6 +611,10 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.clock_selected[RP2040_CLOCK_SYS] = 0;
     chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = false;
     chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = false;
+    memset(chip->peripherals.peripheral_clock_ctrl, 0, sizeof(chip->peripherals.peripheral_clock_ctrl));
+    chip->peripherals.peripheral_clock_div[0] = 0x100;
+    chip->peripherals.peripheral_clock_div[1] = 0x100;
+    chip->peripherals.peripheral_clock_div[2] = 0x100;
     chip->peripherals.clock_sys_resus_ctrl = 0xff;
     chip->peripherals.xosc_ctrl = 0;
     chip->peripherals.xosc_startup = 0xc4;

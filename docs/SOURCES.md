@@ -73,8 +73,12 @@ reports no resuscitation, and writes enabling, forcing, or clearing
 resuscitation return an error. Clock failures and recovery are not modeled.
 Reference and system clock control and divisor fields are stored, but their
 sources, switching, divisors, and resulting clock rates are not simulated.
-Each SELECTED read requires a caller-supplied one-hot value or zero through
-`rp2040_set_clock_selected`, even after reset; changing that clock's control
+Peripheral, USB, ADC and RTC clock controls and their documented divisors
+are likewise stored without simulating their effects. Their SELECTED registers
+read as hardwired one. The undocumented `CLK_PERI` divisor slot remains
+unmapped rather than assuming reserved-register behavior.
+Each reference or system SELECTED read requires a caller-supplied one-hot
+value or zero through `rp2040_set_clock_selected`, even after reset; changing that clock's control
 or resetting the chip invalidates the supplied value. The caller must update
 it for changes in source availability or switch progress. The firmware test
 supplies switching and selected values as assumptions, not a timing model.

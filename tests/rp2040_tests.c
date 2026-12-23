@@ -1863,6 +1863,36 @@ static int test_pll_configuration(void)
     return 0;
 }
 
+static int test_peripheral_clocks(void)
+{
+    static const uint32_t ctrl[] = {0x48, 0x54, 0x60, 0x6c};
+    static const uint32_t div[] = {0x58, 0x64, 0x70};
+    static const uint32_t selected[] = {0x50, 0x5c, 0x68, 0x74};
+    size_t i;
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    for (i = 0; i < sizeof(ctrl) / sizeof(ctrl[0]); ++i) {
+        CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + ctrl[i], &value) == RP2040_OK && value == 0);
+        CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + ctrl[i], UINT32_MAX) == RP2040_OK);
+        CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + ctrl[i], &value) == RP2040_OK &&
+              value == (i == 0 ? 0xce0u : 0x130ce0u));
+        CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + selected[i], &value) == RP2040_OK && value == 1);
+        CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + selected[i], 1) == RP2040_UNMAPPED_WRITE);
+    }
+    for (i = 0; i < sizeof(div) / sizeof(div[0]); ++i) {
+        CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + div[i], &value) == RP2040_OK && value == 0x100);
+        CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x2000 + div[i], 0xffff) == RP2040_OK);
+        CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + div[i], &value) == RP2040_OK &&
+              value == (i == 2 ? 0xffffu : 0x300u));
+    }
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x105c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x54, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x70, &value) == RP2040_OK && value == 0x100);
+    return 0;
+}
+
 static int test_sio_divider(void)
 {
     uint32_t value;
@@ -2231,7 +2261,7 @@ static int test_bootrom(const char *path, const char *firmware_path)
         }
         CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a768));
-        CHECK(chip.fault_instruction == 0x6863 && chip.fault_address == RP2040_CLOCKS_BASE + 0x58);
+        CHECK(chip.fault_instruction == 0x6863 && chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
         CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
     }
 
@@ -2287,7 +2317,8 @@ int main(int argc, char **argv)
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
            test_watchdog_tick_configuration() || test_clock_resus_control() || test_xosc_configuration() ||
-           test_clock_mux_configuration() || test_pll_configuration() || test_sio_divider() ||
+           test_clock_mux_configuration() || test_pll_configuration() || test_peripheral_clocks() ||
+           test_sio_divider() ||
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||

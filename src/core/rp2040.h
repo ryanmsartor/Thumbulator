@@ -130,6 +130,8 @@ typedef struct {
     uint32_t clock_div[2];
     uint32_t clock_selected[2];
     bool clock_selected_configured[2];
+    uint32_t peripheral_clock_ctrl[4];
+    uint32_t peripheral_clock_div[3];
     uint32_t clock_sys_resus_ctrl;
     uint32_t xosc_ctrl;
     uint32_t xosc_startup;
