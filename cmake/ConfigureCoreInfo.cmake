@@ -1,0 +1,12 @@
+function(thumbulator_configure_core_info source output platform)
+    configure_file("${source}" "${output}" COPYONLY)
+    if(NOT platform STREQUAL "Linux")
+        file(READ "${output}" core_info)
+        string(REPLACE "firmware_count = 1" "firmware_count = 2\nfirmware1_desc = \"thumbulator_native_worker (matching executable)\"\nfirmware1_path = \"thumbulator/thumbulator_native_worker\"\nfirmware1_opt = \"false\""
+                       platform_info "${core_info}")
+        if(platform_info STREQUAL core_info)
+            message(FATAL_ERROR "Could not add the non-Linux worker to core metadata")
+        endif()
+        file(WRITE "${output}" "${platform_info}")
+    endif()
+endfunction()

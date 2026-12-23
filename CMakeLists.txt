@@ -92,16 +92,10 @@ if(THUMBULATOR_NATIVE_DEV)
         endif()
         target_link_libraries(thumbulator_native_libretro PRIVATE thumbulator_frontend)
         set_target_properties(thumbulator_native_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
-        configure_file(thumbulator_libretro.info thumbulator_native_libretro.info COPYONLY)
-        if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
-            file(READ "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info" THUMBULATOR_CORE_INFO)
-            string(REPLACE "firmware_count = 1" "firmware_count = 2\nfirmware1_desc = \"thumbulator_native_worker (matching executable)\"\nfirmware1_path = \"thumbulator/thumbulator_native_worker\"\nfirmware1_opt = \"false\""
-                           THUMBULATOR_PLATFORM_INFO "${THUMBULATOR_CORE_INFO}")
-            if(THUMBULATOR_PLATFORM_INFO STREQUAL THUMBULATOR_CORE_INFO)
-                message(FATAL_ERROR "Could not add the non-Linux worker to core metadata")
-            endif()
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info" "${THUMBULATOR_PLATFORM_INFO}")
-        endif()
+        include(cmake/ConfigureCoreInfo.cmake)
+        thumbulator_configure_core_info("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
+                                       "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info"
+                                       "${CMAKE_SYSTEM_NAME}")
     endif()
 endif()
 
@@ -145,7 +139,10 @@ if(BUILD_TESTING)
             add_test(NAME libretro_abi COMMAND libretro_abi_tests $<TARGET_FILE:thumbulator_native_libretro>)
             add_test(NAME libretro_info
                      COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info"
-                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" -P "${PROJECT_SOURCE_DIR}/tests/libretro_info_tests.cmake")
+                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" "-DSOURCE=${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
+                             "-DMODULE=${PROJECT_SOURCE_DIR}/cmake/ConfigureCoreInfo.cmake"
+                             "-DTEST_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/nonlinux_test_libretro.info"
+                             -P "${PROJECT_SOURCE_DIR}/tests/libretro_info_tests.cmake")
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 add_executable(native_embedded_image_tests tests/native_embedded_image_tests.c)
                 add_dependencies(native_embedded_image_tests thumbulator_native_libretro thumbulator_native_worker)
