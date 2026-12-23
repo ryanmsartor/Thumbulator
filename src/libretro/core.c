@@ -99,9 +99,15 @@ static void report(enum retro_log_level level, const char *message, int error)
 
 static void request_shutdown(const char *message, int error)
 {
+    int stop_error;
     if (runtime_failed) return;
     runtime_failed = true;
     if (message != NULL) report(RETRO_LOG_ERROR, message, error);
+    if (session != NULL) {
+        stop_error = thumbulator_process_session_stop(session);
+        if (stop_error != 0 && stop_error != ESRCH && stop_error != ECHILD)
+            report(RETRO_LOG_ERROR, "could not terminate native worker", stop_error);
+    }
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
 

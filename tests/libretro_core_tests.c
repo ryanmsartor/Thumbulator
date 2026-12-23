@@ -10,6 +10,7 @@
 #include <string.h>
 #include <signal.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -127,6 +128,11 @@ static void RETRO_CALLCONV single_audio(int16_t left, int16_t right)
     if (left == 8192) single_positive = true;
     if (left == -8192) single_negative = true;
     ++single_samples;
+}
+static size_t RETRO_CALLCONV invalid_audio(const int16_t *samples, size_t frames)
+{
+    (void)samples;
+    return frames + 1;
 }
 static void RETRO_CALLCONV poll_input(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
@@ -314,6 +320,23 @@ int main(int argc, char **argv)
         CHECK(symlink(argv[1], worker) == 0);
         shutdowns = 0;
         palette_value = "Default";
+    }
+    if (!game_mode) {
+        static const char busy[] = "while True: pass\n";
+        struct retro_game_info busy_game = { "busy.py", busy, sizeof(busy) - 1, NULL };
+        siginfo_t status = { 0 };
+        CHECK(retro_load_game(&busy_game));
+        retro_set_audio_sample_batch(invalid_audio);
+        retro_run();
+        CHECK(shutdowns == 1);
+        for (i = 0; i < 3000 && status.si_pid == 0; ++i) {
+            CHECK(waitid(P_ALL, 0, &status, WEXITED | WNOHANG | WNOWAIT) == 0);
+            if (status.si_pid == 0) nanosleep(&delay, NULL);
+        }
+        CHECK(status.si_pid != 0 && status.si_code == CLD_KILLED && status.si_status == SIGKILL);
+        retro_set_audio_sample_batch(audio);
+        retro_unload_game();
+        shutdowns = 0;
     }
     if (!game_mode) {
         static const char failure[] = "raise RuntimeError('expected test failure')\n";
