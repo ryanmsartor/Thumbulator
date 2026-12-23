@@ -95,8 +95,12 @@ Access while USB is in reset is conservatively unsupported. USB hardware does
 not yet modify DPRAM.
 Other USB registers and atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
-The RTC divider register is stored and resets to zero; the clock and calendar
-are not modeled, and other RTC registers remain unsupported.
+The RTC divider and force-not-leap-year bit are stored. RTC enable and load
+are unsupported; reads of control require caller-supplied active status via
+`rp2040_set_rtc_active`. A control write or reset invalidates that status;
+the caller must update it as conditions change. The clock and calendar are
+not modeled, and other RTC registers remain unsupported. The conditional
+firmware trace assumes the RTC has stopped after the disable request.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

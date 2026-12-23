@@ -99,6 +99,14 @@ static void reset_timer(rp2040 *chip)
     chip->peripherals.timer_interrupt_enable = 0;
 }
 
+static void reset_rtc(rp2040 *chip)
+{
+    chip->peripherals.rtc_clkdiv_m1 = 0;
+    chip->peripherals.rtc_ctrl = 0;
+    chip->peripherals.rtc_active = false;
+    chip->peripherals.rtc_active_configured = false;
+}
+
 static void reset_usb(rp2040 *chip)
 {
     memset(chip->peripherals.usb_addr_endp, 0, sizeof(chip->peripherals.usb_addr_endp));
@@ -340,6 +348,16 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     if (address == RP2040_NVIC_ISPR || address == RP2040_NVIC_ICPR) {
         *value = chip->cpu.interrupt_pending;
+        return RP2040_OK;
+    }
+    if (address == RP2040_RTC_BASE + 0x0c) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if (!chip->peripherals.rtc_active_configured) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        }
+        *value = chip->peripherals.rtc_ctrl | (chip->peripherals.rtc_active ? 2u : 0u);
         return RP2040_OK;
     }
     if (address >= RP2040_NVIC_IPR_BASE && address < RP2040_NVIC_IPR_BASE + 0x20) {
@@ -625,6 +643,17 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
         return usb_dpram_write(chip, address, value, 4);
     }
+    if (address == RP2040_RTC_BASE + 0x0c) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        if ((value & 0x11u) != 0) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
+        chip->peripherals.rtc_ctrl = value & 0x100u;
+        chip->peripherals.rtc_active_configured = false;
+        return RP2040_OK;
+    }
     if (address == RP2040_USBCTRL_REGS_BASE + 0x104c ||
         address == RP2040_USBCTRL_REGS_BASE + 0x204c ||
         address == RP2040_USBCTRL_REGS_BASE + 0x304c) {
@@ -887,7 +916,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             reset_usb(chip);
         }
         if ((next & RP2040_RESET_RTC) != 0) {
-            chip->peripherals.rtc_clkdiv_m1 = 0;
+            reset_rtc(chip);
         }
         chip->peripherals.reset_control = next;
         if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
@@ -1098,7 +1127,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_io_qspi(chip);
     reset_pads_qspi(chip);
     reset_timer(chip);
-    chip->peripherals.rtc_clkdiv_m1 = 0;
+    reset_rtc(chip);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_SYS]);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);
@@ -1139,6 +1168,19 @@ rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsign
     }
     chip->peripherals.watchdog_tick_status = (count << 11) | (running ? 0x400u : 0);
     chip->peripherals.watchdog_tick_status_configured = true;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active)
+{
+    if (chip == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_RTC_BASE + 0x0c);
+    }
+    chip->peripherals.rtc_active = active;
+    chip->peripherals.rtc_active_configured = true;
     return RP2040_OK;
 }
 
