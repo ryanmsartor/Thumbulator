@@ -13,6 +13,8 @@ git submodule update --init
 These are the TinyCircuits MicroPython fork and the Thumby Code Editor
 repository containing the Thumby MicroPython library. See
 [docs/SOURCES.md](docs/SOURCES.md) for version and licensing details.
+The planned accuracy modes and current model limitations are described in
+[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
 ## Building and testing
 

@@ -1,0 +1,336 @@
+# Implementation plan
+
+The target is the original monochrome Thumby, running its canonical
+TinyCircuits MicroPython firmware and API library in a libretro core. See
+[SOURCES.md](SOURCES.md) for references, licenses, and distribution caveats.
+
+## Accuracy modes
+
+Both proposed modes execute the same firmware and share the RP2040 CPU,
+memory, and hardware-visible interfaces. Firmware machine code still requires
+emulation or translation on hosts that cannot execute it directly.
+
+- **Accurate** aims for detailed RP2040 and board behavior, including timing,
+  interrupts, multicore execution, and peripheral interactions.
+- **Fast** aims for functionally compatible, lower-cost peripheral models,
+  implementing the behavior needed by firmware without promising cycle accuracy.
+  Any firmware-specific shortcut must be explicitly identified and gated to a
+  recognized build, with unsupported cases reported rather than silently faked.
+
+Neither mode is complete or currently selectable. A future libretro core
+option will select the mode; define restart and save-state compatibility before
+exposing it. Actual performance and compatibility differences must be measured.
+Keep reusable RP2040 components separate from Thumby board wiring and devices.
+
+## Fast MVP
+
+The MVP runs the canonical firmware from reset without test-only instruction
+skips, displays its startup screen in libretro, and accepts a button input.
+An observable headless firmware milestone may precede the display milestone,
+but is not itself a complete MVP. Firmware and filesystem image distribution
+remain subject to the licensing decisions in [SOURCES.md](SOURCES.md).
+
+Prioritize shared, firmware-relevant functionality:
+
+1. Establish a repeatable boot test with explicit, documented board inputs and
+   observable milestones; distinguish exploration from an unmodified boot.
+2. Resolve the reserved clock access and flash exit-XIP transfers using reliable
+   evidence, then implement the needed clock, reset, and flash behavior.
+3. Implement firmware-visible USB and RTC startup, followed by SPI, DMA, GPIO,
+   display and input behavior as the actual boot path requires.
+4. Integrate libretro and verify the startup screen and a button end to end.
+
+Defer functionality not required by the measured boot path; eventually support
+the grayscale library and its multicore and display-timing requirements.
+Neither undocumented behavior nor a successful boot should be invented to
+advance a trace. Review timing approximations and mode differences explicitly.
+
+## Current model and limitations
+
+The initial implementation in [`src/core`](../src/core) supports one processor,
+boot ROM, SRAM, and partial XIP flash access, the vector table offset register
+(VTOR), the SIO core ID, divider, spinlocks and QSPI inputs, clock wake/sleep enable, partial
+reference/system clock controls and disabled resuscitation control, system NMI
+mask, chip-reset status, reset control, GPIO/QSPI pad and
+QSPI control registers, partial XOSC and PLL configuration, partial XIP cache controls
+and SSI transfers, USB endpoint address registers, a timer
+counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
+subset of Thumb instructions.
+The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
+not yet control clock gating, interrupts, or exception handling; reset causes
+are not yet modeled.
+NVIC enable and pending registers track software writes only; peripheral
+interrupt signals and exception delivery are not modeled. A step with an
+enabled, software-pending interrupt and PRIMASK clear returns
+`RP2040_UNSUPPORTED_EXCEPTION` instead of silently skipping the exception.
+USB endpoint address registers store their documented writable fields and
+reset to zero on USB or chip reset; they do not implement USB transfers,
+endpoint processing, or USB interrupts. USB main control stores mode and
+simulation-timing bits only while the controller is disabled; attempts to
+enable it return an error. The write-only host start-of-frame counter stores
+its 11-bit value; the read-only last-frame register remains zero while the
+controller is disabled. SIE control stores EP0 buffering and interrupt
+configuration; other SIE control functions return an error. No frame
+generation is modeled. SIE status reads require a caller-supplied status
+through `rp2040_set_usb_sie_status`; write-clear fields can be cleared, and
+USB reset invalidates the supplied status. The caller must update it as
+external conditions change. Host interrupt-endpoint enables are stored, but
+do not initiate transfers. Buffer completion and endpoint stall/NAK status
+remain zero because the controller cannot be enabled; writes clear their
+already-clear flags. Writes to
+the read-only buffer selector are ignored, but its reads remain unsupported
+because its value is valid only for completed buffers. Endpoint abort requests
+are stored while the controller is disabled; completion must be supplied with
+`rp2040_set_usb_abort_done`. Abort changes and USB reset invalidate it; the
+caller must update it as completion progresses. Supplied completion bits are
+write-clear. Endpoint-zero stall-arm bits and host NAK poll delays are stored,
+but packet processing and poll timing are not modeled. USB mux and power
+override settings are stored without modeling physical connections or power
+signals. PHY direct control, override and resistor-trim settings are stored; direct-control
+reads require caller-supplied physical status via `rp2040_set_usb_phy_inputs`.
+Changing these settings, the mux or power overrides invalidates PHY inputs and
+SIE status. Atomic write aliases are supported for SIE control, subject to the
+same restrictions as ordinary writes. The reserved register slot at offset `0x88` remains unmapped.
+The firmware test separately explores the unverified assumption that a write
+to that slot is ignored, then skips the unsupported controller-enable and
+pull-up writes only to explore later execution. These are not evidence of a
+working USB device.
+Writes to the read-only raw interrupt register are
+ignored; its reads are not yet modeled. Writes to the read-only masked
+interrupt status register are likewise ignored, and reads remain unsupported.
+Interrupt-enable and force bits are stored, but USB interrupt delivery and
+masked interrupt status are not modeled.
+USB DPRAM supports CPU byte, halfword and word accesses while the controller
+is out of reset. Its initial contents and reset retention are unknown: reads
+of bytes not written since initialization or USB reset return an error.
+Access while USB is in reset is conservatively unsupported. USB hardware does
+not yet modify DPRAM.
+Other USB registers and atomic aliases remain unsupported.
+USB reset completion is still caller-supplied.
+The RTC divider, calendar setup fields, and force-not-leap-year bit are stored.
+RTC enable and load
+are unsupported; reads of control require caller-supplied active status via
+`rp2040_set_rtc_active`. A control write or reset invalidates that status;
+the caller must update it as conditions change. The clock and calendar are
+not modeled, and other RTC registers remain unsupported. The conditional
+firmware trace assumes the RTC has stopped after the disable request, then
+skips the load and enable writes, assumes it is active, and supplies the
+setup fields as a synthetic calendar. Calendar register reads require values
+from `rp2040_set_rtc_calendar`; the caller must update them as the hardware
+would, including any read-snapshot behavior. RTC control writes and reset
+invalidate the supplied calendar.
+Both PIO blocks accept writes to their 32 instruction-memory locations.
+Their reset contents are treated as unknown; PIO execution, state machines,
+and other PIO registers are not modeled.
+GPIO bank control registers retain function selection and override fields,
+but GPIO status, pin drive, peripheral connections and interrupts are not
+modeled. SIO input reads apply input-enable and input-override settings to
+physical pin levels supplied via `rp2040_set_gpio_inputs`. The caller must
+update these levels when external or output conditions change; configuration,
+output and pad changes invalidate them. SIO GPIO output and output-enable registers and their set, clear and
+XOR aliases retain their values, without yet driving pins. GPIO bank reset
+completion remains caller-supplied.
+The conditional trace supplies synthetic GPIO levels while exploring the
+firmware's hardware-ID detection; these are not a board model.
+Both SPI controllers retain their clock prescaler and control configuration
+while disabled. Enabling either controller returns an error; SPI transfers,
+other registers and reset completion are not modeled.
+Atomic write aliases are
+supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
+QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
+tick configuration registers, but not for
+chip-reset status or timer counter writes; reads through those aliases are not
+implemented. Reset control records all 25 peripheral reset bits, but asserting
+the system-configuration reset after its release is unsupported because its
+reset effects are not fully modeled. Reset completion for the GPIO pad bank,
+QSPI pads and controls, and timer is treated as immediate; it does not imply
+full peripheral functionality. For other released lines, callers must supply
+their readiness bitmask with `rp2040_set_reset_done_inputs`; reading RESET_DONE
+without it returns an error. Values for lines still in reset are masked off.
+The caller controls those readiness values, including delays due to clocks;
+they are cleared by `rp2040_reset`. The firmware test supplies ready bits for
+its initial reset release as a test assumption, not a clock model. Most
+peripheral reset effects and register interfaces remain unimplemented.
+The 32 SIO spinlocks support claim-on-read, release-on-write and state reads.
+Chip reset releases them. Only one processor is modeled, so contention and
+simultaneous multicore arbitration are not simulated.
+Timer ARMED reads as zero and disarm writes succeed because arming an alarm is
+not yet supported; accesses to the alarm registers return errors. Timer
+interrupt enables are stored, but do not generate interrupts.
+The system and USB PLLs store control, power and divider registers and reset
+their modeled state when their reset lines are asserted. Reset completion for
+those lines is still supplied by the caller. Lock starts clear on reset;
+configuration changes invalidate it until the caller supplies a new value with
+`rp2040_set_pll_locked`. The caller must update lock status as source
+availability changes; PLL frequencies and lock timing are not simulated. The
+firmware test assumes both PLLs eventually lock.
+Clock resuscitation remains disabled: the timeout field is stored, status
+reports no resuscitation, and writes enabling, forcing, or clearing
+resuscitation return an error. Clock failures and recovery are not modeled.
+Reference and system clock control and divisor fields are stored, but their
+sources, switching, divisors, and resulting clock rates are not simulated.
+Peripheral, USB, ADC and RTC clock controls and their documented divisors
+are likewise stored without simulating their effects. Their SELECTED registers
+read as hardwired one. The undocumented `CLK_PERI` divisor slot remains
+unmapped rather than assuming reserved-register behavior.
+For exploratory firmware coverage only, the test manually resumes after one
+read as zero and two ignored writes at that slot. This is an unverified
+hypothesis, not core behavior or evidence of hardware behavior. The test then
+assumes all released peripherals report reset completion.
+Each reference or system SELECTED read requires a caller-supplied one-hot
+value or zero through `rp2040_set_clock_selected`, even after reset; changing that clock's control
+or resetting the chip invalidates the supplied value. The caller must update
+it for changes in source availability or switch progress. The firmware test
+supplies switching and selected values as assumptions, not a timing model.
+XOSC control stores only the configurations `0x000aa0`, `0xfabaa0`, and
+`0xd1eaa0`, covering the SDK's initialization and disable sequences; other
+control values return an error rather than modeling invalid writes. Startup
+configuration is stored, but oscillator startup and clock generation are not
+simulated. XOSC status reads require the caller to supply STABLE, BADWRITE,
+and ENABLED using `rp2040_set_xosc_status`; configuration changes and chip
+reset invalidate those values. Dormant mode, the XOSC counter and status
+writes are not implemented. The firmware test supplies an unstable and then
+a stable status as an explicit test assumption, not a startup timing model.
+Access to the modeled GPIO pad, QSPI, and timer registers while reset is
+asserted returns an error. SIO QSPI input reads use the six physical levels
+provided by `rp2040_set_qspi_inputs`, applying pad input-enable and QSPI input
+overrides. Reads needing levels that have not been supplied return an error.
+Levels persist across `rp2040_reset` but must be supplied again after
+`rp2040_init`. The caller must resolve output feedback, pulls, external wiring,
+and contention; these electrical behaviors, QSPI status and interrupts are not
+modeled.
+
+The XIP cache controller stores its control bits, including the rule that
+powering down the cache disables it. Cache flush completes immediately and
+status reports an empty streaming FIFO. Cache data, cache-as-SRAM, streaming,
+cache aliases, and cache hit behavior are not modeled; unimplemented registers
+and accesses return errors. Read-only byte, halfword, and word accesses to the
+main XIP window are supported only for the second-stage bootloader's quad
+continuous-read SSI configuration and within the attached 2 MiB image. They
+read the image immediately without modeling cache state, bus stalls, or
+per-read SSI timing; incorrect SSI or QSPI configuration returns an error,
+even where real hardware might serve a cached hit.
+
+The XIP SSI model supports 8-bit, mode-0 standard-SPI transmit/receive
+transfers and the second-stage bootloader's specific `ebh` quad-read
+configuration. Forced chip-select transfers remain instantaneous. Automatic
+chip-select transfers use a 16-entry TX FIFO and one active frame; the caller
+must advance them using `rp2040_advance_ssi`, in SSI input-clock cycles.
+Each standard-SPI frame takes eight times the baud divider, and chip select
+stays asserted while frames remain queued. The supported quad transaction
+waits for its command and address/mode words, then takes 28 times the divider
+and returns one 32-bit word, with the first flash byte in its most significant
+byte. These are transaction-level approximations: CPU execution does not
+advance SSI, and clock edges and receive sample-delay timing are not modeled.
+The firmware test supplies one SSI clock per instruction as a test schedule,
+not as a claim about actual CPU timing.
+
+The caller can attach a read-only 2 MiB flash image with
+`rp2040_attach_flash`; its buffer must remain valid while attached. The flash
+starts in ordinary SPI mode and supports sequential read (`03h`) and status
+register 2 read (`35h`), plus the eight-byte unique ID command (`4bh`).
+Supply the unique ID in wire order with `rp2040_set_flash_unique_id`; it is
+device-specific and unavailable from the flash image. The command consumes four
+dummy bytes and errors if the ID has not been supplied or the host clocks past
+its eight bytes. The ID survives chip reset but not image replacement or
+`rp2040_init`. Supply status register 2 with
+`rp2040_set_flash_status2`: it is not present in the flash image, and a read
+without a supplied value returns an error. For a factory-default W25Q16JV
+IQ/JQ variant, the QE bit is set, but the fitted component and its actual
+status must be verified. The attachment and supplied status survive
+`rp2040_reset`; `rp2040_init` and replacing the image discard the supplied
+status. `ffh` starts an ignored transaction until chip select rises, as
+needed by the boot ROM's exit sequence when already in SPI mode. The modeled
+quad read requires QE and enters continuous-read mode when complete. That
+mode survives chip-select deassertion and RP2040 reset; attaching an image
+starts a new flash instance in ordinary SPI mode. The supported main-window
+XIP reads use that continuous-read state. One eight-clock continuous-read
+transaction with all four externally supplied data levels high and their
+outputs disabled sets an exit mode; chip-select deassertion then restores
+ordinary SPI. Continuing that transaction into dummy/data clocks is not yet
+modeled and returns an error. To explore later execution only, the firmware
+test skips three such transfers, assumes their discarded received bytes are
+zero, and supplies a synthetic unique ID; these are not core behavior or
+evidence of real flash data. Other continuous-read transactions and recovery
+from QPI mode are not modeled and return errors.
+Reset during an active quad transaction is unsupported because its
+intermediate flash state is not modeled. Other commands and reads
+beyond the image return errors. Deasserting chip select or resetting the
+RP2040 ends the current transaction.
+
+The caller still supplies physical QSPI input levels. When the flash is
+selected, the model uses the supplied SD0 level if that output is disabled
+and requires SD3 high; it drives SD1 during read data, and otherwise samples
+the supplied SD1 level. Input-enable and input overrides apply to SSI receive.
+The caller must avoid external contention; output pin waveforms are not
+modeled. The quad transaction requires the QSPI pins to be connected normally,
+with data inputs enabled and outputs not disabled. Received frames enter a
+16-entry FIFO; disabling an idle SSI clears both FIFOs. Empty reads and FIFO
+overflows return errors rather than modeling the corresponding hardware
+conditions. A failed clock advance retains completed
+frames and the failing frame, but does not apply the remaining requested
+cycles. Changing QSPI controls, pads, or external input levels, disabling
+SSI, and changing slave selection during an active automatic transfer return
+errors. Other SPI modes, flash writes and erases, and SSI interrupts remain
+unimplemented. Configuration writes while enabled also return errors.
+
+The timer advances only when its caller supplies microsecond ticks using
+`rp2040_advance_time`; instruction execution and clock sources do not advance
+it automatically. Counter reads, staged writes, and pause are modeled, but
+alarms, interrupts, and debug pause are not. TBMAN reports a hard-wired ASIC
+identity, including while its reset bit is asserted. Watchdog scratch
+registers initialize to zero and persist across `rp2040_reset`; the watchdog
+timer and reset causes are not modeled. Watchdog tick ENABLE and CYCLES are
+stored, but tick generation, phase, and clock timing are not modeled. Reads
+of TICK require caller-supplied RUNNING and COUNT values via
+`rp2040_set_watchdog_tick_status`; chip reset or a configuration change
+invalidates them. Although the SDK's
+[`watchdog_start_tick`](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_watchdog/watchdog.c)
+notes that this tick also supplies the timer reference, this model's
+`rp2040_advance_time` remains a separate caller-supplied input.
+The single modeled core's SIO divider supports signed and unsigned operands,
+result save/restore, READY and DIRTY. Each operand write restarts an
+eight-system-clock calculation; callers advance it with
+`rp2040_advance_divider`, independently of CPU execution. Result reads while
+busy return an error because intermediate values are not modeled. Divide by
+zero results are also not modeled and return an error when read; direct result
+writes can restore them. The firmware test advances the divider by two system
+clocks per instruction as a test schedule, not a CPU timing model. Divider
+behavior and latency were checked against the Pico SDK's
+[SIO register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h)
+and [divider interface](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_divider/include/hardware/divider.h).
+Unimplemented accesses and instructions return errors rather than being
+modeled as hardware exceptions.
+`MULS` retains the low 32 product bits,
+updates N and Z, and preserves C and V; CPU instruction timing is not modeled.
+Register-offset word loads use the same memory and alignment checks as other
+word loads. Register-offset byte and halfword transfers, including signed
+loads, use the existing memory and alignment rules. Register-controlled logical shifts use the low eight shift-count
+bits and preserve carry when that count is zero. `UXTH` and `UXTB` zero-extend,
+and `SXTH` and `SXTB` sign-extend, without modifying flags. High-register `ADD` preserves flags,
+uses the pipelined PC, and aligns writes to SP or PC. High-register `CMP`
+updates arithmetic flags and rejects unpredictable PC or low-register-only
+encodings; the [Arm instruction reference](https://mikhailarkhipov.github.io/ARM-doc/A32/cmp_r.html)
+describes the encoding (copyright Arm, all rights reserved; no code copied).
+`ADCS` uses the incoming
+carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
+handle immediate and register-controlled shift counts. `DMB SY` advances as
+a no-op while CPU memory accesses are synchronous and ordered; multicore
+ordering and CPU timing are not modeled.
+`SEV` sets the modeled core's event latch; `WFE` consumes it or enters a wait
+that returns `RP2040_WAITING_EVENT` on subsequent steps until
+`rp2040_send_event` supplies an event. Other event sources, including
+interrupt-driven wakeup and signaling a second core, are not modeled. The
+event latch's reset value is not assumed: `WFE` returns an input error until
+an explicit event establishes it.
+`MRS`, `MSR`, `CPSID i` and `CPSIE i` can read or change PRIMASK, but
+interrupt delivery, privilege levels, and exceptions are not modeled.
+Register `BX` and `BLX` accept only Thumb
+targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
+the base register in its list is not modeled. Byte and halfword accesses
+support ROM and configured XIP reads, SRAM and USB DPRAM reads/writes, and
+reads of SIO core ID; other narrow peripheral register accesses are unsupported.
+On a multiword transfer error, completed transfers are retained but PC and base/stack pointer
+writeback do not advance; hardware exception and restart behavior is not
+modeled. Flash writes, full XIP and cache behavior, most peripherals, interrupts, the second
+processor, CPU timing, and game execution remain unimplemented.
