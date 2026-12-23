@@ -164,6 +164,7 @@ typedef struct {
     unsigned rx_head;
     unsigned rx_count;
     uint32_t dma_control;
+    bool rx_overrun;
 } rp2040_spi_state;
 
 typedef struct {

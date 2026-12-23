@@ -2051,11 +2051,15 @@ static int test_spi_exchange(void)
     }
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 15);
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaa) == RP2040_OK);
-    CHECK(rp2040_spi_exchange(&chip, 0, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_spi_exchange(&chip, 0, 0) == RP2040_OK && chip.peripherals.spi[0].rx_overrun);
     for (i = 0; i < 8; ++i) {
         CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 8, &value) == RP2040_OK && value == 0xf0 + i);
     }
-    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0xaa);
+    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x20, 2) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(chip.peripherals.spi[0].rx_overrun);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x20, 1) == RP2040_OK);
+    CHECK(!chip.peripherals.spi[0].rx_overrun);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_SPI0) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x0c, &value) == RP2040_OK && value == 3);
@@ -3541,11 +3545,28 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_time(&chip, 1);
             }
             {
+                static const uint8_t expected[] = {0x20, 0x00, 0x40, 0xa1, 0xa8};
                 uint16_t output;
+                unsigned frames = 0;
                 CHECK(i < 10000000 && status == RP2040_OK);
                 CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x20);
                 CHECK((chip.peripherals.gpio_sio_oe & UINT32_C(0x00130000)) == UINT32_C(0x00130000));
                 CHECK((chip.peripherals.gpio_sio_out & UINT32_C(0x00130000)) == UINT32_C(0x00100000));
+                /* Test-only response: assume zero, without modeling the receive pin. */
+                for (i = 0; i < 1000000 && status == RP2040_OK && frames < sizeof(expected); ++i) {
+                    if (chip.peripherals.spi[0].tx_count != 0) {
+                        CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK);
+                        CHECK(output == expected[frames]);
+                        CHECK((chip.peripherals.gpio_sio_out & UINT32_C(0x00130000)) == UINT32_C(0x00100000));
+                        CHECK(rp2040_spi_exchange(&chip, 0, 0) == RP2040_OK);
+                        ++frames;
+                    }
+                    status = rp2040_step(&chip);
+                    if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                    if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+                    if (status == RP2040_OK) status = rp2040_advance_time(&chip, 1);
+                }
+                CHECK(status == RP2040_OK && frames == sizeof(expected));
             }
         }
     }

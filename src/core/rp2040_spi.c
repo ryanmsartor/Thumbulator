@@ -114,14 +114,30 @@ rp2040_status rp2040_spi_exchange(rp2040 *chip, unsigned spi, uint16_t input)
         return status;
     }
     state = &chip->peripherals.spi[spi];
-    if (state->rx_count == SPI_FIFO_DEPTH) {
-        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL,
-                            spi ? RP2040_SPI1_BASE : RP2040_SPI0_BASE);
-    }
     mask = (UINT32_C(1) << ((chip->peripherals.spi_ctrl0[spi] & 15u) + 1u)) - 1u;
     state->tx_head = (state->tx_head + 1) % SPI_FIFO_DEPTH;
     --state->tx_count;
-    state->rx_fifo[(state->rx_head + state->rx_count) % SPI_FIFO_DEPTH] = (uint16_t)(input & mask);
-    ++state->rx_count;
+    if (state->rx_count == SPI_FIFO_DEPTH) {
+        state->rx_overrun = true;
+    } else {
+        state->rx_fifo[(state->rx_head + state->rx_count) % SPI_FIFO_DEPTH] = (uint16_t)(input & mask);
+        ++state->rx_count;
+    }
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_spi_clear_interrupt(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    unsigned spi = (address & ~UINT32_C(0x3fff)) == RP2040_SPI1_BASE;
+    uint32_t reset = spi ? RP2040_RESET_SPI1 : RP2040_RESET_SPI0;
+    if ((chip->peripherals.reset_control & reset) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    }
+    if ((value & 2u) != 0) {
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+    }
+    if ((value & 1u) != 0) {
+        chip->peripherals.spi[spi].rx_overrun = false;
+    }
     return RP2040_OK;
 }

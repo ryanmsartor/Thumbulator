@@ -683,6 +683,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI1_BASE + 8) {
         return rp2040_spi_fifo_write(chip, address, value);
     }
+    if (address == RP2040_SPI0_BASE + 0x20 || address == RP2040_SPI1_BASE + 0x20) {
+        return rp2040_spi_clear_interrupt(chip, address, value);
+    }
     if (address >= RP2040_USBCTRL_DPRAM_BASE &&
         address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
         return usb_dpram_write(chip, address, value, 4);

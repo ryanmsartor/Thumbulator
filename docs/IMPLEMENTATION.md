@@ -139,8 +139,9 @@ firmware's hardware-ID detection; these are not a board model.
 Both SPI controllers support a limited Motorola master mode, eight-entry
 transmit and receive FIFOs, and a board-driven frame exchange. The caller
 supplies received data and decides when a frame completes; clock timing and
-pin wiring are not modeled. A full receive FIFO currently stops exchange
-with an error instead of modeling overrun. DMA enable bits are stored, but DMA
+pin wiring are not modeled. A full receive FIFO drops subsequent input while
+transmission continues and sets a sticky overrun flag that software can clear;
+interrupt status and delivery remain unsupported. DMA enable bits are stored, but DMA
 requests and transfers are not modeled. Other modes, SPI interrupts and
 reset completion remain unsupported. Supported clock and frame configuration
 can be changed while enabled if no transmit frame is queued; changes during a
@@ -303,7 +304,9 @@ notes that this tick also supplies the timer reference, this model's
 `rp2040_advance_time` remains a separate caller-supplied input.
 After the exploratory firmware trace reaches its first timer wait, the test
 advances one microsecond per instruction solely to explore later execution;
-this is not an RP2040 timing model.
+this is not an RP2040 timing model. It also supplies synthetic zero SPI input
+while observing the first display initialization commands; no display device
+or SPI input pin is modeled by that test.
 The single modeled core's SIO divider supports signed and unsigned operands,
 result save/restore, READY and DIRTY. Each operand write restarts an
 eight-system-clock calculation; callers advance it with
