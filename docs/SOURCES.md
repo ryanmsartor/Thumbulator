@@ -103,6 +103,9 @@ the caller must update it as conditions change. The clock and calendar are
 not modeled, and other RTC registers remain unsupported. The conditional
 firmware trace assumes the RTC has stopped after the disable request, then
 skips the load and enable writes and assumes it is active.
+Both PIO blocks accept writes to their 32 instruction-memory locations.
+Their reset contents are treated as unknown; PIO execution, state machines,
+and other PIO registers are not modeled.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
@@ -277,6 +280,7 @@ Register definitions and reset values were checked against the
 [USB registers](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/usb.h),
 [USB DPRAM layout](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_structs/include/hardware/structs/usb.h),
 [RTC registers](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/rtc.h),
+[PIO registers](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pio.h),
 [GPIO pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h),
 [QSPI pads](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pads_qspi.h),
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),

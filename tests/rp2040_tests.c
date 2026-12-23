@@ -1777,6 +1777,26 @@ static int test_rtc_divider(void)
     return 0;
 }
 
+static int test_pio_instruction_memory(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PIO0_BASE + 0x48, 1) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PIO0 | RP2040_RESET_PIO1) ==
+          RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PIO0_BASE + 0x48, UINT32_C(0x1234abcd)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PIO1_BASE + 0xc4, UINT32_C(0xffff5678)) == RP2040_OK);
+    CHECK(chip.peripherals.pio_instruction_valid[0][0] && chip.peripherals.pio_instruction[0][0] == 0xabcd);
+    CHECK(chip.peripherals.pio_instruction_valid[1][31] && chip.peripherals.pio_instruction[1][31] == 0x5678);
+    CHECK(rp2040_read32(&chip, RP2040_PIO0_BASE + 0x48, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_PIO1_BASE + 0xc8, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_PIO0) == RP2040_OK);
+    CHECK(!chip.peripherals.pio_instruction_valid[0][0] && chip.peripherals.pio_instruction_valid[1][31]);
+    CHECK(rp2040_reset(&chip) == RP2040_OK && !chip.peripherals.pio_instruction_valid[1][31]);
+    return 0;
+}
+
 static int test_ssi_automatic_transfers(void)
 {
     uint32_t value;
@@ -3096,9 +3116,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002beba));
-            CHECK(chip.fault_instruction == 0x5113 && chip.fault_address == UINT32_C(0x50200048));
+            CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c11c));
+            CHECK(chip.fault_instruction == 0x69d3 && chip.fault_address == RP2040_RTC_BASE + 0x1c);
         }
     }
 
@@ -3163,7 +3183,8 @@ int main(int argc, char **argv)
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
-           test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() || test_ssi_registers() ||
+           test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() ||
+           test_pio_instruction_memory() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||
