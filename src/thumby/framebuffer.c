@@ -38,6 +38,25 @@ bool thumby_framebuffer_get(const thumby_framebuffer *buffer, int x, int y, int 
     return true;
 }
 
+bool thumby_framebuffer_fill_rect(thumby_framebuffer *buffer, int x, int y, int width, int height, int color)
+{
+    int64_t left = x, top = y;
+    int64_t right = left + width, bottom = top + height;
+    int64_t px, py;
+    if (buffer == NULL) return false;
+    if (width <= 0 || height <= 0 || (color != 0 && color != 1)) return true;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
+    if (bottom > THUMBY_HEIGHT) bottom = THUMBY_HEIGHT;
+    for (py = top; py < bottom; ++py) {
+        for (px = left; px < right; ++px) {
+            thumby_framebuffer_set(buffer, (int)px, (int)py, color);
+        }
+    }
+    return true;
+}
+
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity)
 {

@@ -19,6 +19,7 @@ typedef struct {
 bool thumby_framebuffer_fill(thumby_framebuffer *buffer, int color);
 bool thumby_framebuffer_set(thumby_framebuffer *buffer, int x, int y, int color);
 bool thumby_framebuffer_get(const thumby_framebuffer *buffer, int x, int y, int *color);
+bool thumby_framebuffer_fill_rect(thumby_framebuffer *buffer, int x, int y, int width, int height, int color);
 /* Output is native-endian XRGB8888, with pitch and capacity in uint32_t pixels. */
 bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *output,
                                  size_t pitch, size_t capacity);

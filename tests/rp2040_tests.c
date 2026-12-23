@@ -8,6 +8,7 @@
 #include "framebuffer.h"
 
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 
 #define CHECK(condition)                                                        \
@@ -50,6 +51,14 @@ static int test_thumby_framebuffer(void)
     CHECK(thumby_framebuffer_xrgb8888(&buffer, image, THUMBY_WIDTH + 1, sizeof(image) / sizeof(image[0])));
     CHECK(image[0] == UINT32_C(0x00ffffff) && image[8 * (THUMBY_WIDTH + 1)] == 0);
     CHECK(image[THUMBY_WIDTH] == UINT32_C(0x55555555));
+    CHECK(thumby_framebuffer_fill(&buffer, 0));
+    CHECK(thumby_framebuffer_fill_rect(&buffer, -2, 38, 4, 8, 1));
+    CHECK(buffer.pixels[4 * THUMBY_WIDTH] == 0xc0 &&
+          buffer.pixels[4 * THUMBY_WIDTH + 1] == 0xc0 &&
+          buffer.pixels[4 * THUMBY_WIDTH + 2] == 0);
+    CHECK(thumby_framebuffer_fill_rect(&buffer, INT_MAX, INT_MAX, INT_MAX, INT_MAX, 1));
+    CHECK(thumby_framebuffer_fill_rect(&buffer, 0, 0, -1, 10, 1));
+    CHECK(buffer.pixels[0] == 0);
     return 0;
 }
 

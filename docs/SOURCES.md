@@ -169,6 +169,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
   and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
   the independent framebuffer also follows its pixel layout and fill/set/get
+  and filled-rectangle
   semantics. No implementation was copied.
   The native input adapter follows the public pressed-state API in
   [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py).
