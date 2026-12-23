@@ -175,6 +175,42 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
            id == RETRO_DEVICE_ID_JOYPAD_A && pressed;
 }
 
+static int check_loaded_font(const uint8_t glyph[5], const uint8_t arrow[5], bool reset)
+{
+    char source[1024];
+    struct retro_game_info game;
+    const struct timespec delay = { 0, 1000000 };
+    unsigned i, pass;
+    int length = snprintf(source, sizeof(source),
+        "import thumby\n"
+        "thumby.display.setFont('/lib/font5x7.bin', 5, 7, 1)\n"
+        "f = thumby.display.textBitmapFile\n"
+        "f.seek(165)\n"
+        "assert f.read(5) == bytes([%u,%u,%u,%u,%u])\n"
+        "f.seek(475)\n"
+        "assert f.read(5) == bytes([%u,%u,%u,%u,%u])\n"
+        "thumby.display.drawText('A', 0, 0, 1)\n"
+        "assert thumby.display.getPixel(0, 0) == %u\n"
+        "thumby.display.setPixel(0, 0, 1)\n"
+        "while True: thumby.display.update()\n",
+        glyph[0], glyph[1], glyph[2], glyph[3], glyph[4],
+        arrow[0], arrow[1], arrow[2], arrow[3], arrow[4], glyph[0] & 1u);
+    CHECK(length > 0 && (size_t)length < sizeof(source));
+    game = (struct retro_game_info){ "font.py", source, (size_t)length, NULL };
+    CHECK(retro_load_game(&game));
+    for (pass = 0; pass < (reset ? 2u : 1u); ++pass) {
+        if (pass != 0) retro_reset();
+        first = false;
+        for (i = 0; i < 3000 && !first && shutdowns == 0; ++i) {
+            retro_run();
+            if (!first) nanosleep(&delay, NULL);
+        }
+        CHECK(first && shutdowns == 0);
+    }
+    retro_unload_game();
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const char source[] =
@@ -188,7 +224,7 @@ int main(int argc, char **argv)
     struct retro_game_info game = { "test.py", source, sizeof(source) - 1, NULL };
     struct retro_system_info info;
     struct retro_system_av_info av;
-    char directory[256], worker[256], font_path[256];
+    char directory[256], worker[256], font_path[256], root_font_path[256];
     uint8_t font[480] = { 0 };
     unsigned char *game_source = NULL, *game_font = NULL;
     size_t game_length, font_length;
@@ -209,6 +245,7 @@ int main(int argc, char **argv)
     CHECK(snprintf(directory, sizeof(directory), "%s/thumbulator", system_dir) < (int)sizeof(directory));
     CHECK(snprintf(worker, sizeof(worker), "%s/thumbulator_native_worker", directory) < (int)sizeof(worker));
     CHECK(snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", directory) < (int)sizeof(font_path));
+    CHECK(snprintf(root_font_path, sizeof(root_font_path), "%s/font5x7.bin", system_dir) < (int)sizeof(root_font_path));
     CHECK(mkdir(directory, 0700) == 0 && symlink(argv[1], worker) == 0);
     file = fopen(font_path, "wb");
     CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
@@ -241,9 +278,38 @@ int main(int argc, char **argv)
             CHECK(strstr(last_message, "oversized Python source") != NULL);
             free(large_source);
         }
-        CHECK(unlink(font_path) == 0);
-        CHECK(!retro_load_game(&game));
-        CHECK(strstr(last_message, "system/thumbulator/font5x7.bin") != NULL);
+        {
+            static const uint8_t empty[5] = { 0 };
+            static const uint8_t fallback_a[5] = { 0x3e, 0x09, 0x09, 0x3e, 0x00 };
+            static const uint8_t fallback_arrow[5] = { 0x08, 0x1c, 0x08, 0x08, 0x00 };
+            static const uint8_t override_a[5] = { 1, 0, 0, 0, 0 };
+            static const uint8_t override_arrow[5] = { 2, 0, 0, 0, 0 };
+            CHECK(check_loaded_font(empty, empty, false) == 0);
+            CHECK(unlink(font_path) == 0);
+            CHECK(check_loaded_font(fallback_a, fallback_arrow, true) == 0);
+            file = fopen(font_path, "wb");
+            CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
+            font[165] = 1;
+            font[475] = 2;
+            file = fopen(root_font_path, "wb");
+            CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
+            CHECK(check_loaded_font(override_a, override_arrow, false) == 0);
+            file = fopen(root_font_path, "wb");
+            CHECK(file != NULL && fwrite(font, 1, 1, file) == 1 && fclose(file) == 0);
+            CHECK(!retro_load_game(&game));
+            CHECK(strstr(last_message, "could not load system font5x7.bin") != NULL);
+            CHECK(unlink(root_font_path) == 0);
+            CHECK(symlink("missing-font", root_font_path) == 0);
+            CHECK(!retro_load_game(&game));
+            CHECK(strstr(last_message, "could not load system font5x7.bin") != NULL);
+            CHECK(unlink(root_font_path) == 0);
+            file = fopen(font_path, "wb");
+            CHECK(file != NULL && fwrite(font, 1, 1, file) == 1 && fclose(file) == 0);
+            CHECK(!retro_load_game(&game));
+            CHECK(strstr(last_message, "could not load system font5x7.bin") != NULL);
+            memset(font, 0, sizeof(font));
+            first = second = false;
+        }
         file = fopen(font_path, "wb");
         CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
         CHECK(unlink(worker) == 0);

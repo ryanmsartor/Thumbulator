@@ -239,7 +239,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     char font_path[CORE_PATH_SIZE];
     thumbulator_process_start start;
     size_t name_length, start_size;
-    int error;
+    int error, written;
     if (environment == NULL || game == NULL || game->data == NULL || game->size == 0 ||
         session != NULL || source_copy != NULL) {
         report(RETRO_LOG_ERROR, "invalid content or core state", 0);
@@ -254,15 +254,27 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     error = thumbulator_libretro_asset_path(system_dir, "thumbulator_native_worker", worker_path, sizeof(worker_path));
-    if (error == 0)
-        error = thumbulator_libretro_asset_path(system_dir, "font5x7.bin", font_path, sizeof(font_path));
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not construct native asset paths", error);
         return false;
     }
+    written = snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", system_dir);
+    if (written < 0 || (size_t)written >= sizeof(font_path)) {
+        report(RETRO_LOG_ERROR, "could not construct font path", ENAMETOOLONG);
+        return false;
+    }
     error = thumbulator_libretro_read_font(font_path, font);
+    if (error == ENOENT) {
+        error = thumbulator_libretro_asset_path(system_dir, "font5x7.bin", font_path, sizeof(font_path));
+        if (error == 0) error = thumbulator_libretro_read_font(font_path, font);
+    }
+    if (error == ENOENT) {
+        thumbulator_libretro_builtin_font(font);
+        report(RETRO_LOG_INFO, "using built-in fallback font", 0);
+        error = 0;
+    }
     if (error != 0) {
-        report(RETRO_LOG_ERROR, "could not load system/thumbulator/font5x7.bin", error);
+        report(RETRO_LOG_ERROR, "could not load system font5x7.bin", error);
         return false;
     }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";

@@ -51,8 +51,8 @@ prefix without copying the game into this repository. Check the game's terms
 before redistribution. An optional file-backed sprite test similarly reads the
 local `Coinflip/coin.bin` asset without copying it into this repository.
 The optional 1nvader gameplay test also reads the Code Editor's
-`CoreThumbyFiles/lib/font5x7.bin`; its separate asset terms remain to be
-established before redistribution.
+`CoreThumbyFiles/lib/font5x7.bin`; see the provenance investigation below
+before redistributing it.
 The optional Magic8Ball test reads local `Magic8Ball/Magic8Ball.py` from the
 same games checkout without redistributing it.
 The optional TinyCalc test similarly reads `TinyCalc/TinyCalc.py` and the Code
@@ -62,6 +62,59 @@ The optional Fifteen test reads `Fifteen/Fifteen.py` locally without
 redistribution; its individual licensing terms should be verified before reuse.
 An exploratory run used local `Langton/Langton.py` from the same games checkout
 without redistributing it.
+
+### Default 5x7 font provenance
+
+The 480-byte Code Editor font at pinned revision
+`5b3710cc100a5e9aefeb627bb5b4e166abebc879` has SHA-256
+`b5b0f5519c936a68d92e4a334390bb4270db4ef2db3e6370e41fc96da4c54175`.
+Its bitmap is byte-for-byte identical to the 480 values in the
+[Procyon AVRlib `font5x7.h`](https://ccrma.stanford.edu/courses/250a-fall-2003/docs/avrlib-new/font5x7_8h-source.html),
+which identifies Pascal Stang as author and is dated October 19, 2001. The
+[archived AVRlib documentation](https://ccrma.stanford.edu/courses/250a-fall-2003/docs/avrlib-new/main.html)
+was generated in 2003. The match establishes identical bitmap data, not the
+precise route by which it reached TinyCircuits or ownership of the glyphs.
+
+The Code Editor's Git history has the same bitmap in
+[`testing/ThumbyGames/lib/font5x7.bin`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/commit/6c3592f339a9c2dcfa4c213d5d8cff6019be2a01)
+in December 2021; its [root GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/commit/75f1c787743e8c52da4a87f4e157f864285d3e75)
+was added in June 2022. This is evidence of the repository's licensing, not
+confirmation that TinyCircuits can license every third-party asset.
+
+The archived AVRlib font header names its author but contains no explicit
+license. Its accompanying [`glcd.c`](https://ccrma.stanford.edu/courses/250a-fall-2003/docs/avrlib-new/glcd_8c-source.html)
+includes that header and says it is distributed under the GNU Public License
+without specifying a version. A [downstream project](https://github.com/fnoop/flirone-v4l2/blob/b07e3a1d065befbb92aafcb2981638a22934bb13/src/font5x7.h)
+interprets a similar notice in another AVRlib source file as allowing later
+GPL versions, but that is not an explicit license grant for the font header.
+
+**Distribution status:** promising GPL-compatible evidence, but no
+font-specific grant or authoritative confirmation of its provenance was
+identified. Before embedding the bitmap in a distributed core, seek
+confirmation from TinyCircuits and, if necessary, the original rights holder
+that these exact bitmap values may be redistributed under GPL-3.0 or a
+compatible license. Preserve applicable attribution and notices, and provide
+corresponding source as required. The core instead uses the fallback below
+unless the user supplies a font; embedding the original would not avoid
+redistribution obligations.
+
+### Embedded fallback font
+
+The libretro core embeds the X11 `misc-fixed` 5x7 font from the
+[Unicode X11 font package](https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html).
+The `5x7.bdf` file in the linked
+[source archive](https://www.cl.cam.ac.uk/~mgk25/download/ucs-fonts.tar.gz)
+has SHA-256
+`4371f26897dda5bb16aaca76016ec0fb4f5d6e5a06a645656a2a17e19f74450a`
+and states: "Public domain font.  Share and enjoy." The package maintainer
+states that the original ASCII font's creators are not documented and that
+the Unicode-extension contributors retained the public-domain notice.
+
+The embedded data converts the 5x7 bounding box from seven top-to-bottom
+bitmap rows to five columns with the top pixel in the least-significant bit.
+It uses Unicode U+0020 through U+007E in ASCII order and maps U+2190 (left
+arrow) to slot 0x7F, matching the original font's character assignment.
+This is a visually different fallback, not an exact Thumby font replacement.
 
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
 describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);
