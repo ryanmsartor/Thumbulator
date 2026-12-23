@@ -46,6 +46,8 @@ subset of Thumb instructions.
 The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
 not yet control clock gating, interrupts, or exception handling; reset causes
 are not yet modeled.
+NVIC set-pending and clear-pending registers track software writes only;
+peripheral interrupt signals and exception delivery are not modeled.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

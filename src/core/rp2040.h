@@ -15,6 +15,8 @@
 #define RP2040_XIP_SSI_BASE UINT32_C(0x18000000)
 #define RP2040_VTOR UINT32_C(0xe000ed08)
 #define RP2040_NVIC_IPR_BASE UINT32_C(0xe000e400)
+#define RP2040_NVIC_ISPR UINT32_C(0xe000e200)
+#define RP2040_NVIC_ICPR UINT32_C(0xe000e280)
 #define RP2040_SRAM_SIZE (264u * 1024u)
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
@@ -68,6 +70,7 @@ typedef struct {
     uint32_t registers[16];
     uint32_t vector_table_offset;
     uint32_t interrupt_priority[8];
+    uint32_t interrupt_pending;
     bool primask;
     bool negative;
     bool zero;
