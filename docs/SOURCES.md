@@ -35,13 +35,15 @@ images. A user-supplied image does not itself establish that its contents may
 be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
-boot ROM and SRAM access, the SIO core ID and QSPI inputs, clock wake/sleep
+boot ROM, SRAM, and partial XIP flash access, the vector table offset register
+(VTOR), the SIO core ID and QSPI inputs, clock wake/sleep
 enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
 QSPI control registers, partial XIP cache controls and SSI transfers, a timer
 counter, watchdog scratch registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
-The clock and NMI registers store values but do not yet control clock gating or
-interrupts; reset causes are not yet modeled. Atomic write aliases are
+The clock, NMI, and VTOR registers store values but do not yet control clock
+gating, interrupts, or exception handling; reset causes are not yet modeled.
+Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, timer pause and watchdog scratch registers, but not for
 chip-reset status or timer counter writes; reads through those aliases are not
@@ -61,8 +63,13 @@ modeled.
 The XIP cache controller stores its control bits, including the rule that
 powering down the cache disables it. Cache flush completes immediately and
 status reports an empty streaming FIFO. Cache data, cache-as-SRAM, streaming,
-and XIP flash memory accesses are not modeled; unimplemented registers and
-accesses return errors.
+cache aliases, and cache hit behavior are not modeled; unimplemented registers
+and accesses return errors. Read-only byte, halfword, and word accesses to the
+main XIP window are supported only for the second-stage bootloader's quad
+continuous-read SSI configuration and within the attached 2 MiB image. They
+read the image immediately without modeling cache state, bus stalls, or
+per-read SSI timing; incorrect SSI or QSPI configuration returns an error,
+even where real hardware might serve a cached hit.
 
 The XIP SSI model supports 8-bit, mode-0 standard-SPI transmit/receive
 transfers and the second-stage bootloader's specific `ebh` quad-read
@@ -91,8 +98,9 @@ status. `ffh` starts an ignored transaction until chip select rises, as
 needed by the boot ROM's exit sequence when already in SPI mode. The modeled
 quad read requires QE and enters continuous-read mode when complete. That
 mode survives chip-select deassertion and RP2040 reset; attaching an image
-starts a new flash instance in ordinary SPI mode. Further transactions and
-recovery from continuous-read or QPI modes are not modeled and return errors.
+starts a new flash instance in ordinary SPI mode. The supported main-window
+XIP reads use that continuous-read state. Other transactions and recovery from
+continuous-read or QPI modes are not modeled and return errors.
 Reset during an active quad transaction is unsupported because its
 intermediate flash state is not modeled. Other commands and reads
 beyond the image return errors. Deasserting chip select or resetting the
@@ -111,9 +119,8 @@ conditions. A failed clock advance retains completed
 frames and the failing frame, but does not apply the remaining requested
 cycles. Changing QSPI controls, pads, or external input levels, disabling
 SSI, and changing slave selection during an active automatic transfer return
-errors. Other SPI modes, flash writes and erases, SSI interrupts, and
-memory-mapped flash remain unimplemented. Configuration writes while enabled
-also return errors.
+errors. Other SPI modes, flash writes and erases, and SSI interrupts remain
+unimplemented. Configuration writes while enabled also return errors.
 
 The timer advances only when its caller supplies microsecond ticks using
 `rp2040_advance_time`; instruction execution and clock sources do not advance
@@ -132,19 +139,26 @@ Register definitions and reset values were checked against the
 [QSPI control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/io_qspi.h),
 [SIO](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h),
 [XIP cache control](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/xip.h),
+[memory map](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/addressmap.h),
+[processor registers](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/m0plus.h),
 [SSI](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/ssi.h),
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
-headers from the Pico SDK revision pinned by MicroPython. Unimplemented
+headers from the Pico SDK revision pinned by MicroPython. The supported XIP
+configuration and boot exit sequence follow its
+[Winbond second-stage bootloader](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/boot_stage2/boot2_w25q080.S)
+and [exit helper](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/boot_stage2/asminclude/boot2_helpers/exit_from_boot2.S).
+Unimplemented
 accesses and instructions return errors; they are not yet modeled as hardware
 exceptions. Thumb instruction encodings and behavior were also checked against
 the MIT-licensed [rp2040js implementation](../deps/thumby-code-editor/rp2040js/src/rp2040.ts)
-in the pinned Code Editor submodule. Byte and halfword accesses currently
-support ROM reads and SRAM reads/writes only, not peripheral accesses. On a multiword
-transfer error, completed transfers are retained but PC and base/stack pointer
+in the pinned Code Editor submodule. `MSR` supports only MSP; `STMIA` with
+the base register in its list is not modeled. Byte and halfword accesses
+support ROM and configured XIP reads and SRAM reads/writes, not peripheral
+accesses. On a multiword transfer error, completed transfers are retained but PC and base/stack pointer
 writeback do not advance; hardware exception and restart behavior is not
-modeled. Flash writes, XIP memory, most peripherals, interrupts, the second
+modeled. Flash writes, full XIP and cache behavior, most peripherals, interrupts, the second
 processor, CPU timing, and game execution remain unimplemented.
 
 ## Libretro

@@ -30,6 +30,12 @@ static void put32(uint32_t address, uint32_t value)
     put16(address + 2, (uint16_t)(value >> 16));
 }
 
+static uint32_t get32(const uint8_t *bytes)
+{
+    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
+           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+}
+
 static void new_rom(void)
 {
     memset(rom, 0, sizeof(rom));
@@ -61,6 +67,49 @@ static int test_reset_and_memory(void)
     put32(4, 0x100);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_INVALID_RESET_VECTOR);
     CHECK(chip.fault_address == 4);
+    return 0;
+}
+
+static int test_vector_table_offset(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_VTOR, 0x200012ff) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0x20001200);
+    CHECK(rp2040_write32(&chip, RP2040_VTOR + 0x1000, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
+static int test_write_main_stack_pointer(void)
+{
+    uint32_t original_sp;
+    new_rom();
+    put16(0x100, 0xf382); /* MSR MSP, r2 */
+    put16(0x102, 0x8808);
+    put16(0x104, 0xf382); /* Unsupported special register. */
+    put16(0x106, 0x8809);
+    put16(0x108, 0xf38f); /* PC is not a valid source. */
+    put16(0x10a, 0x8808);
+    put16(RP2040_BOOTROM_SIZE - 2, 0xf382);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[2] = 0x20001003;
+    chip.cpu.carry = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.registers[13] == 0x20001000 && chip.cpu.registers[15] == 0x104 && chip.cpu.carry);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.cpu.registers[13] == 0x20001000 && chip.cpu.registers[15] == 0x104);
+    chip.cpu.registers[15] = 0x108;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.cpu.registers[13] == 0x20001000 && chip.cpu.registers[15] == 0x108);
+    original_sp = chip.cpu.registers[13];
+    chip.cpu.registers[15] = RP2040_BOOTROM_SIZE - 2;
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_READ);
+    CHECK(chip.fault_address == RP2040_BOOTROM_SIZE && chip.cpu.registers[13] == original_sp);
+    CHECK(chip.cpu.registers[15] == RP2040_BOOTROM_SIZE - 2);
     return 0;
 }
 
@@ -1032,6 +1081,13 @@ static int test_ssi_quad_read(void)
     CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0x60, &value) == RP2040_OK && value == 0xdeadbeef);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
     CHECK(rp2040_set_flash_status2(&chip, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0xf4, 0xa0002022) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0xf4, 0x2221) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0xeb) == RP2040_OK);
     flash_image[0x1234] = 0x12;
     flash_image[0x1235] = 0x34;
@@ -1047,6 +1103,28 @@ static int test_ssi_quad_read(void)
     CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0x60, &value) == RP2040_OK && value == 0x12345678);
     CHECK(rp2040_set_flash_status2(&chip, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0xeb) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + 0x1234, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    flash_image[0x2000] = 0xd1; /* LDRB r1, [r2, #3] */
+    flash_image[0x2001] = 0x78;
+    flash_image[0x2002] = 0x13; /* LDRH r3, [r2] */
+    flash_image[0x2003] = 0x88;
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0xf4, 0xa0002022) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + 0x1234, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + 0x1234, &value) == RP2040_OK && value == 0x78563412);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + RP2040_FLASH_SIZE - 4, &value) == RP2040_OK &&
+          value == 0xefbeadde);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + RP2040_FLASH_SIZE, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + 0x01000000, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_BASE + 0x1234, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x24, 0x10000) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_XIP_BASE + 0x1234, &value) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x24, 0) == RP2040_OK);
+    chip.cpu.registers[15] = RP2040_XIP_BASE + 0x2000;
+    chip.cpu.registers[2] = RP2040_XIP_BASE + 0x1234;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0x78);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0x3412);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 0) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE, 0x70000) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
@@ -1142,6 +1220,39 @@ static int test_load_multiple(void)
     CHECK(chip.cpu.registers[0] == 0x12345678);
     CHECK(chip.cpu.registers[3] == RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4);
     CHECK(chip.cpu.registers[15] == 0x100);
+    return 0;
+}
+
+static int test_store_multiple(void)
+{
+    uint32_t value;
+    new_rom();
+    put16(0x100, 0xc385); /* STMIA r3!, {r0, r2, r7} */
+    put16(0x102, 0xc308); /* Base register in list is not modeled. */
+    put16(0x104, 0xc300); /* Empty list is unsupported. */
+    put16(0x106, 0xc303); /* STMIA r3!, {r0, r1} */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.registers[0] = 0x11111111;
+    chip.cpu.registers[2] = 0x22222222;
+    chip.cpu.registers[7] = 0x77777777;
+    chip.cpu.carry = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.registers[3] == RP2040_SRAM_BASE + 12 && chip.cpu.carry);
+    CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE, &value) == RP2040_OK && value == 0x11111111);
+    CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE + 4, &value) == RP2040_OK && value == 0x22222222);
+    CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE + 8, &value) == RP2040_OK && value == 0x77777777);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION && chip.cpu.registers[15] == 0x102);
+    chip.cpu.registers[15] = 0x104;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION && chip.cpu.registers[15] == 0x104);
+    chip.cpu.registers[15] = 0x106;
+    chip.cpu.registers[3] = RP2040_SRAM_BASE + 1;
+    CHECK(rp2040_step(&chip) == RP2040_UNALIGNED_ACCESS && chip.cpu.registers[3] == RP2040_SRAM_BASE + 1);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4;
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_WRITE);
+    CHECK(chip.cpu.registers[15] == 0x106 && chip.cpu.registers[3] == RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4);
+    CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4, &value) == RP2040_OK &&
+          value == 0x11111111);
     return 0;
 }
 
@@ -1291,13 +1402,17 @@ static int test_bootrom(const char *path, const char *firmware_path)
     CHECK(fclose(file) == 0);
     file = fopen(firmware_path, "rb");
     CHECK(file != NULL);
-    CHECK(fread(block, 1, sizeof(block), file) == sizeof(block));
+    for (i = 0; i < RP2040_FLASH_SIZE / 256; ++i) {
+        CHECK(fread(block, 1, sizeof(block), file) == sizeof(block));
+        CHECK(get32(block) == UINT32_C(0x0a324655) && get32(block + 4) == UINT32_C(0x9e5d5157));
+        CHECK(get32(block + 8) == 0x2000 && get32(block + 12) == UINT32_C(0x10000000) + 256 * i);
+        CHECK(get32(block + 16) == 256 && get32(block + 20) == i);
+        CHECK(get32(block + 24) == RP2040_FLASH_SIZE / 256 && get32(block + 28) == UINT32_C(0xe48bff56));
+        CHECK(get32(block + 508) == UINT32_C(0x0ab16f30));
+        memcpy(flash_image + 256 * i, block + 32, 256);
+    }
+    CHECK(fgetc(file) == EOF && !ferror(file));
     CHECK(fclose(file) == 0);
-    CHECK(memcmp(block, "\x55\x46\x32\x0a\x57\x51\x5d\x9e", 8) == 0);
-    CHECK(memcmp(block + 12, "\x00\x00\x00\x10\x00\x01\x00\x00", 8) == 0);
-    CHECK(memcmp(block + 508, "\x30\x6f\xb1\x0a", 4) == 0);
-    memset(flash_image, 0xff, sizeof(flash_image));
-    memcpy(flash_image, block + 32, 256);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);
@@ -1423,15 +1538,19 @@ static int test_bootrom(const char *path, const char *firmware_path)
     CHECK(memcmp(chip.sram + RP2040_SRAM_SIZE - 256, flash_image, 256) == 0);
     {
         rp2040_status status = RP2040_OK;
-        for (i = 0; i < 10000 && status == RP2040_OK; ++i) {
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
             status = rp2040_step(&chip);
             if (status == RP2040_OK) {
                 status = rp2040_advance_ssi(&chip, 1);
             }
         }
-        CHECK(i < 10000 && status == RP2040_UNMAPPED_WRITE);
-        CHECK(chip.cpu.registers[15] == 0x20041fa0 && chip.fault_instruction == 0x6008);
-        CHECK(chip.fault_address == 0xe000ed08 && chip.flash.quad_continuous);
+        CHECK(i > 20000 && i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1000021c));
+        CHECK(chip.fault_address == UINT32_C(0x1000021c) && chip.fault_instruction == 0x4788);
+        CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0x10000100);
+        CHECK(chip.cpu.registers[13] == 0x20042000);
+        CHECK(memcmp(chip.sram + 0xc0, flash_image + 0x446c0, 0x5be4) == 0);
+        CHECK(chip.flash.quad_continuous);
         CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0xf0, &value) == RP2040_OK && value == 1);
         CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0xf4, &value) == RP2040_OK && value != 0x03000000);
     }
@@ -1478,11 +1597,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2]\n", argv[0]);
         return 1;
     }
-    return test_reset_and_memory() || test_load_store_and_flags() ||
+    return test_reset_and_memory() || test_vector_table_offset() || test_write_main_stack_pointer() ||
+           test_load_store_and_flags() ||
            test_branches_and_faults() || test_high_register_moves() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||
-           test_bit_clear() || test_load_multiple() || test_compare_register() ||
+           test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||

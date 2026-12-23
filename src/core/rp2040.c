@@ -119,18 +119,23 @@ static uint32_t atomic_write_value(uint32_t current, uint32_t value, uint32_t ad
     }
 }
 
-static const uint8_t *memory_at(const rp2040 *chip, uint32_t address, size_t size)
+static rp2040_status memory_at(rp2040 *chip, uint32_t address, size_t size, const uint8_t **bytes)
 {
     if (address < RP2040_BOOTROM_SIZE && size <= RP2040_BOOTROM_SIZE - address) {
-        return &chip->bootrom[address];
+        *bytes = &chip->bootrom[address];
+        return RP2040_OK;
+    }
+    if (address >= RP2040_XIP_BASE && address < RP2040_XIP_BASE + UINT32_C(0x01000000)) {
+        return rp2040_xip_read(chip, address, size, bytes);
     }
     if (address >= RP2040_SRAM_BASE) {
         uint32_t offset = address - RP2040_SRAM_BASE;
         if (offset < RP2040_SRAM_SIZE && size <= RP2040_SRAM_SIZE - offset) {
-            return &chip->sram[offset];
+            *bytes = &chip->sram[offset];
+            return RP2040_OK;
         }
     }
-    return NULL;
+    return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
 }
 
 static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *mask)
@@ -183,12 +188,17 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     const uint8_t *bytes;
     uint32_t *reg;
     uint32_t mask;
+    rp2040_status status;
 
     if (chip == NULL || value == NULL) {
         return RP2040_INVALID_ARGUMENT;
     }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address == RP2040_VTOR) {
+        *value = chip->cpu.vector_table_offset;
+        return RP2040_OK;
     }
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_read32(chip, address, value);
@@ -251,10 +261,8 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
             return RP2040_OK;
         }
     }
-    bytes = memory_at(chip, address, 4);
-    if (bytes == NULL) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
-    }
+    status = memory_at(chip, address, 4, &bytes);
+    if (status != RP2040_OK) return status;
     *value = read_le32(bytes);
     return RP2040_OK;
 }
@@ -270,6 +278,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address == RP2040_VTOR) {
+        chip->cpu.vector_table_offset = value & UINT32_C(0xffffff00);
+        return RP2040_OK;
     }
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_write32(chip, address, value);
@@ -356,10 +368,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
 
 rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
 {
-    const uint8_t *bytes = memory_at(chip, address, 1);
-    if (bytes == NULL) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
-    }
+    const uint8_t *bytes;
+    rp2040_status status = memory_at(chip, address, 1, &bytes);
+    if (status != RP2040_OK) return status;
     *value = *bytes;
     return RP2040_OK;
 }
@@ -381,14 +392,13 @@ rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value)
 rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value)
 {
     const uint8_t *bytes;
+    rp2040_status status;
 
     if ((address & 1u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
-    bytes = memory_at(chip, address, 2);
-    if (bytes == NULL) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_READ, address);
-    }
+    status = memory_at(chip, address, 2, &bytes);
+    if (status != RP2040_OK) return status;
     *value = (uint16_t)((uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8));
     return RP2040_OK;
 }

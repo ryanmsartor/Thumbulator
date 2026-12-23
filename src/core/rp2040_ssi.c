@@ -8,6 +8,45 @@
 #define SSI_FIFO_DEPTH 16u
 #define SSI_QUAD_READ_CTRLR0 UINT32_C(0x005f0300)
 #define SSI_QUAD_READ_SPI_CTRLR0 UINT32_C(0x00002221)
+#define SSI_XIP_SPI_CTRLR0 UINT32_C(0xa0002022)
+
+static bool quad_pins_connected(const rp2040 *chip)
+{
+    unsigned i;
+    if ((chip->peripherals.io_qspi_ctrl[0] & 0x331fu) != 0 ||
+        (chip->peripherals.pads_qspi[1] & 0x80u) != 0 ||
+        (chip->peripherals.io_qspi_ctrl[1] & 0x331fu) != 0 ||
+        (chip->peripherals.pads_qspi[6] & 0x80u) != 0) {
+        return false;
+    }
+    for (i = 0; i < 4; ++i) {
+        if ((chip->peripherals.io_qspi_ctrl[i + 2] & 0x3331fu) != 0 ||
+            (chip->peripherals.pads_qspi[i + 2] & 0xc0u) != 0x40u) {
+            return false;
+        }
+    }
+    return true;
+}
+
+rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size, const uint8_t **bytes)
+{
+    const rp2040_ssi_state *ssi = &chip->peripherals.ssi;
+    uint32_t offset = address - RP2040_XIP_BASE;
+    if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    }
+    if (offset >= RP2040_FLASH_SIZE || size > RP2040_FLASH_SIZE - offset ||
+        chip->flash.image == NULL || !chip->flash.quad_continuous ||
+        !chip->flash.status2_configured || (chip->flash.status2 & 2u) == 0 ||
+        ssi->enabled == 0 || ssi->slave_enable == 0 || ssi->tx_active || ssi->tx_count != 0 ||
+        ssi->ctrlr0 != SSI_QUAD_READ_CTRLR0 || ssi->ctrlr1 != 0 ||
+        ssi->spi_ctrlr0 != SSI_XIP_SPI_CTRLR0 || ssi->baud_rate < 2 ||
+        (ssi->baud_rate & 1u) != 0 || !quad_pins_connected(chip)) {
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+    }
+    *bytes = chip->flash.image + offset;
+    return RP2040_OK;
+}
 
 static rp2040_status transfer(rp2040 *chip, uint32_t address, uint32_t value, bool automatic)
 {
@@ -121,7 +160,6 @@ static rp2040_status queue_automatic(rp2040 *chip, uint32_t address, uint32_t va
 static rp2040_status queue_quad_read(rp2040 *chip, uint32_t address, uint32_t value)
 {
     rp2040_ssi_state *ssi = &chip->peripherals.ssi;
-    unsigned i;
     if (ssi->enabled == 0 || ssi->slave_enable == 0 || ssi->tx_active ||
         ssi->ctrlr1 != 0 || ssi->spi_ctrlr0 != SSI_QUAD_READ_SPI_CTRLR0 ||
         ssi->baud_rate < 2 || (ssi->baud_rate & 1u) != 0 ||
@@ -147,15 +185,8 @@ static rp2040_status queue_quad_read(rp2040 *chip, uint32_t address, uint32_t va
     if (ssi->tx_count != 1 || ssi->rx_count == SSI_FIFO_DEPTH ||
         (chip->flash.status2 & 2u) == 0 || (value & 0x30u) != 0x20u ||
         (value >> 8) > RP2040_FLASH_SIZE - 4u ||
-        (chip->peripherals.io_qspi_ctrl[0] & 0x331fu) != 0 ||
-        (chip->peripherals.pads_qspi[1] & 0x80u) != 0) {
+        !quad_pins_connected(chip)) {
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-    }
-    for (i = 0; i < 4; ++i) {
-        if ((chip->peripherals.io_qspi_ctrl[i + 2] & 0x3331fu) != 0 ||
-            (chip->peripherals.pads_qspi[i + 2] & 0xc0u) != 0x40u) {
-            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-        }
     }
     rp2040_flash_deselect(chip);
     ssi->tx_head = (ssi->tx_head + 1) % SSI_FIFO_DEPTH;

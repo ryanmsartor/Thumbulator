@@ -10,8 +10,10 @@
 
 #define RP2040_BOOTROM_SIZE (16u * 1024u)
 #define RP2040_FLASH_SIZE (2u * 1024u * 1024u)
+#define RP2040_XIP_BASE UINT32_C(0x10000000)
 #define RP2040_XIP_CTRL_BASE UINT32_C(0x14000000)
 #define RP2040_XIP_SSI_BASE UINT32_C(0x18000000)
+#define RP2040_VTOR UINT32_C(0xe000ed08)
 #define RP2040_SRAM_SIZE (264u * 1024u)
 #define RP2040_SRAM_BASE UINT32_C(0x20000000)
 #define RP2040_SYSCFG_BASE UINT32_C(0x40004000)
@@ -46,6 +48,7 @@ typedef enum {
 
 typedef struct {
     uint32_t registers[16];
+    uint32_t vector_table_offset;
     bool negative;
     bool zero;
     bool carry;
