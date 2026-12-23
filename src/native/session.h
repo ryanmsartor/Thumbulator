@@ -27,6 +27,10 @@ typedef enum {
  * of name and source. Only trusted scripts may be executed. */
 thumbulator_session_status thumbulator_session_create(const char *name, const char *source, size_t length,
                                                       thumbulator_native_session **session);
+/* Like create, also copying the optional 5x7 default font. */
+thumbulator_session_status thumbulator_session_create_with_font(const char *name, const char *source, size_t length,
+                                                                const uint8_t *font, size_t font_length,
+                                                                thumbulator_native_session **session);
 /* result is meaningful only in the FINISHED state. */
 thumbulator_session_status thumbulator_session_state_get(thumbulator_native_session *session,
                                                          thumbulator_session_state *state,

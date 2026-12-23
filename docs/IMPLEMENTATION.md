@@ -80,7 +80,8 @@ It uses MicroPython's setjmp-based non-local returns because the pinned
 AArch64 assembly build did not retain the raised exception with GCC 14.2.
 A host-driven experimental session runs the interpreter on a worker thread,
 pauses at display updates, and exposes frame snapshots and button levels through
-nonblocking state polling. Calls on a session must be serialized by the host;
+nonblocking state polling. A session can take its own copy of an optional
+caller-supplied default font. Calls on a session must be serialized by the host;
 the single interpreter still rejects concurrent runs. Stop is cooperative, so
 blocked native code or a script that catches interrupts may prevent completion;
 destroy is allowed only after the worker finishes. This is not yet a libretro

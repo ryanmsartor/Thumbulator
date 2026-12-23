@@ -23,6 +23,8 @@ struct thumbulator_native_session {
     char *name;
     char *source;
     size_t length;
+    uint8_t *font;
+    size_t font_length;
 };
 
 static void session_error(thumbulator_native_session *session)
@@ -78,7 +80,8 @@ static void *session_worker(void *context)
 {
     thumbulator_native_session *session = context;
     thumbulator_native_config config = { .framebuffer = &session->framebuffer, .present = session_present,
-                                         .buttons = session_buttons, .context = session, .poll = session_poll };
+                                         .buttons = session_buttons, .context = session, .poll = session_poll,
+                                         .default_font = session->font, .default_font_length = session->font_length };
     bool success = true;
     thumbulator_native_status result = THUMBULATOR_NATIVE_INTERRUPTED;
     if (pthread_mutex_lock(&session->mutex) != 0) {
@@ -117,13 +120,16 @@ static void *session_worker(void *context)
     return NULL;
 }
 
-thumbulator_session_status thumbulator_session_create(const char *name, const char *source, size_t length,
-                                                      thumbulator_native_session **out)
+thumbulator_session_status thumbulator_session_create_with_font(const char *name, const char *source, size_t length,
+                                                                const uint8_t *font, size_t font_length,
+                                                                thumbulator_native_session **out)
 {
     thumbulator_native_session *session;
     size_t name_length;
     if (name == NULL || name[0] == '\0' || source == NULL || out == NULL ||
-        memchr(source, '\0', length) != NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+        memchr(source, '\0', length) != NULL ||
+        (font == NULL ? font_length != 0 : font_length == 0 || font_length % 5 != 0))
+        return THUMBULATOR_SESSION_INVALID_ARGUMENT;
     *out = NULL;
     name_length = strlen(name);
     if (name_length == SIZE_MAX) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
@@ -131,15 +137,19 @@ thumbulator_session_status thumbulator_session_create(const char *name, const ch
     if (session == NULL) return THUMBULATOR_SESSION_OUT_OF_MEMORY;
     session->name = malloc(name_length + 1);
     session->source = malloc(length == 0 ? 1 : length);
-    if (session->name == NULL || session->source == NULL) {
+    session->font = font == NULL ? NULL : malloc(font_length);
+    if (session->name == NULL || session->source == NULL || (font != NULL && session->font == NULL)) {
         free(session->name);
         free(session->source);
+        free(session->font);
         free(session);
         return THUMBULATOR_SESSION_OUT_OF_MEMORY;
     }
     memcpy(session->name, name, name_length + 1);
     memcpy(session->source, source, length);
     session->length = length;
+    if (font != NULL) memcpy(session->font, font, font_length);
+    session->font_length = font_length;
     session->state = THUMBULATOR_SESSION_READY;
     atomic_init(&session->stop, false);
     atomic_init(&session->system_error, false);
@@ -147,6 +157,7 @@ thumbulator_session_status thumbulator_session_create(const char *name, const ch
     if (pthread_mutex_init(&session->mutex, NULL) != 0) {
         free(session->name);
         free(session->source);
+        free(session->font);
         free(session);
         return THUMBULATOR_SESSION_SYSTEM_ERROR;
     }
@@ -154,6 +165,7 @@ thumbulator_session_status thumbulator_session_create(const char *name, const ch
         pthread_mutex_destroy(&session->mutex);
         free(session->name);
         free(session->source);
+        free(session->font);
         free(session);
         return THUMBULATOR_SESSION_SYSTEM_ERROR;
     }
@@ -162,11 +174,18 @@ thumbulator_session_status thumbulator_session_create(const char *name, const ch
         pthread_mutex_destroy(&session->mutex);
         free(session->name);
         free(session->source);
+        free(session->font);
         free(session);
         return THUMBULATOR_SESSION_SYSTEM_ERROR;
     }
     *out = session;
     return THUMBULATOR_SESSION_OK;
+}
+
+thumbulator_session_status thumbulator_session_create(const char *name, const char *source, size_t length,
+                                                      thumbulator_native_session **out)
+{
+    return thumbulator_session_create_with_font(name, source, length, NULL, 0, out);
 }
 
 thumbulator_session_status thumbulator_session_state_get(thumbulator_native_session *session,
@@ -255,6 +274,7 @@ thumbulator_session_status thumbulator_session_destroy(thumbulator_native_sessio
         return THUMBULATOR_SESSION_SYSTEM_ERROR;
     free(session->name);
     free(session->source);
+    free(session->font);
     free(session);
     return THUMBULATOR_SESSION_OK;
 }

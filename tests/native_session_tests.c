@@ -32,6 +32,12 @@ static int wait_for(thumbulator_native_session *session, thumbulator_session_sta
 
 int main(void)
 {
+    static const char text_source[] =
+        "import thumby\n"
+        "thumby.display.fill(0)\n"
+        "thumby.display.drawText('!', 0, 0, 1)\n"
+        "thumby.display.update()\n";
+    uint8_t font[] = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 };
     char source[] =
         "import thumby\n"
         "x = 0\n"
@@ -77,6 +83,20 @@ int main(void)
     CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
 
     CHECK(thumbulator_session_create("done.py", "x=1", 3, &session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+    CHECK(result == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(thumbulator_session_create_with_font("text.py", text_source, sizeof(text_source) - 1,
+                                              font, sizeof(font) - 1, &session) ==
+          THUMBULATOR_SESSION_INVALID_ARGUMENT);
+    CHECK(thumbulator_session_create_with_font("text.py", text_source, sizeof(text_source) - 1,
+                                              font, sizeof(font), &session) == THUMBULATOR_SESSION_OK);
+    font[5] = 0;
+    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_OK);
+    CHECK(thumby_framebuffer_get(&frame, 0, 0, &color) && color == 1);
     CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
     CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
     CHECK(result == THUMBULATOR_NATIVE_OK);
