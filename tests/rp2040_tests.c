@@ -346,6 +346,86 @@ static int test_bit_clear(void)
     return 0;
 }
 
+static int test_load_multiple(void)
+{
+    new_rom();
+    put16(0x100, 0xcb85); /* LDMIA r3!, {r0, r2, r7} */
+    put16(0x102, 0xcb1a); /* LDMIA r3, {r1, r3, r4} */
+    put16(0x104, 0xc800); /* Empty register list is unsupported. */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, 0x11111111) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + 4, 0x22222222) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + 8, 0x33333333) == RP2040_OK);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    chip.cpu.negative = true;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.registers[0] == 0x11111111 && chip.cpu.registers[2] == 0x22222222);
+    CHECK(chip.cpu.registers[7] == 0x33333333 && chip.cpu.registers[3] == RP2040_SRAM_BASE + 12);
+    CHECK(chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.registers[1] == 0x11111111 && chip.cpu.registers[3] == 0x22222222);
+    CHECK(chip.cpu.registers[4] == 0x33333333 && chip.cpu.registers[15] == 0x104);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.fault_address == 0x104 && chip.cpu.registers[15] == 0x104);
+    chip.cpu.registers[15] = 0x100;
+    chip.cpu.registers[3] = RP2040_SRAM_BASE + 1;
+    CHECK(rp2040_step(&chip) == RP2040_UNALIGNED_ACCESS);
+    CHECK(chip.fault_address == RP2040_SRAM_BASE + 1 && chip.cpu.registers[15] == 0x100);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4, 0x12345678) == RP2040_OK);
+    chip.cpu.registers[3] = RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4;
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_READ);
+    CHECK(chip.fault_address == RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    CHECK(chip.cpu.registers[0] == 0x12345678);
+    CHECK(chip.cpu.registers[3] == RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4);
+    CHECK(chip.cpu.registers[15] == 0x100);
+    return 0;
+}
+
+static int test_compare_register(void)
+{
+    new_rom();
+    put16(0x100, 0x4288); /* CMP r0, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[0] = 0x80000000;
+    chip.cpu.registers[1] = 1;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.registers[0] == 0x80000000 && chip.cpu.registers[1] == 1);
+    CHECK(!chip.cpu.negative && !chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    chip.cpu.registers[15] = 0x100;
+    chip.cpu.registers[0] = 0;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.negative && !chip.cpu.zero && !chip.cpu.carry && !chip.cpu.overflow);
+    return 0;
+}
+
+static int test_watchdog_scratch(void)
+{
+    unsigned i;
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    for (i = 0; i < 8; ++i) {
+        CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x0c + 4 * i, &value) == RP2040_OK && value == 0);
+        CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x0c + 4 * i, i + 1) == RP2040_OK);
+    }
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x101c, 0xff) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x201c, 0x100) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x301c, 0x10) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x1c, &value) == RP2040_OK && value == 0x1ea);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x101c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 8, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x2c, 0) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x1c, &value) == RP2040_OK && value == 0x1ea);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x28, &value) == RP2040_OK && value == 8);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x1c, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
 static int test_bootrom(const char *path)
 {
     FILE *file = fopen(path, "rb");
@@ -388,8 +468,25 @@ static int test_bootrom(const char *path)
         CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 0x6c + i * 4, &value) == RP2040_OK);
         CHECK(value == 0x16);
     }
+    for (i = 0; i < 4; ++i) {
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+    }
+    CHECK(chip.cpu.registers[7] == RP2040_WATCHDOG_BASE + 0x2c);
+    CHECK(chip.cpu.registers[15] == 0x249c);
     CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
-    CHECK(chip.fault_address == 0x11a && chip.fault_instruction == 0xcf0f);
+    CHECK(chip.fault_address == 0x249c && chip.fault_instruction == 0xb5f8);
+
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x1c, 0xb007c0d3) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x20, 0x12345678) == RP2040_OK);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    for (i = 0; i < 43; ++i) {
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+    }
+    CHECK(chip.cpu.registers[0] == 0xb007c0d3 && chip.cpu.registers[1] == 0x12345678);
+    CHECK(chip.cpu.zero && chip.cpu.registers[15] == 0x120);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.fault_address == 0x120 && chip.fault_instruction == 0x4059);
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     chip.peripherals.chip_reset_status = 0x01000000;
@@ -416,5 +513,6 @@ int main(int argc, char **argv)
            test_branches_and_faults() || test_high_register_moves() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||
-           test_bit_clear();
+           test_bit_clear() || test_load_multiple() || test_compare_register() ||
+           test_watchdog_scratch();
 }

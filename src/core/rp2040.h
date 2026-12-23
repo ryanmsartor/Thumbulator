@@ -12,6 +12,7 @@
 #define RP2040_CLOCKS_BASE UINT32_C(0x40008000)
 #define RP2040_RESETS_BASE UINT32_C(0x4000c000)
 #define RP2040_PADS_BANK0_BASE UINT32_C(0x4001c000)
+#define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_SIO_BASE UINT32_C(0xd0000000)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
@@ -44,6 +45,7 @@ typedef struct {
     uint32_t chip_reset_status;
     uint32_t reset_control;
     uint32_t pads_bank0[33];
+    uint32_t watchdog_scratch[8];
 } rp2040_peripherals;
 
 typedef struct {
@@ -59,7 +61,7 @@ typedef struct {
 /* PC is the next instruction address, not the pipelined PC value.
  * A failed step leaves PC at the instruction that could not execute. */
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
-/* Reset CPU and modeled peripherals; SRAM contents are preserved. */
+/* Reset CPU and modeled peripherals; SRAM and watchdog scratch are preserved. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);
