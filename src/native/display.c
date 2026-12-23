@@ -145,13 +145,31 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
 {
     size_t length;
     const byte *text = mp_obj_str_get_data(args[0], &length);
+    mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
+    mp_obj_t stream = mp_load_attr(display, qstr_from_str("textBitmapFile"));
+    mp_obj_t font_data = MP_OBJ_NULL;
+    const uint8_t *font = active_config->default_font;
+    size_t font_length = active_config->default_font_length;
+    int width = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textWidth")));
+    int height = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textHeight")));
+    int spacing = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textSpaceWidth")));
+    int glyph_count = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textCharCount")));
     int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
     mp_int_t color = mp_obj_get_int(args[3]);
     (void)count;
-    if (active_config->default_font == NULL)
+    if (stream != mp_const_none) {
+        mp_buffer_info_t data;
+        font_data = mp_call_function_0(mp_load_attr(stream, qstr_from_str("getvalue")));
+        mp_get_buffer_raise(font_data, &data, MP_BUFFER_READ);
+        font = data.buf;
+        font_length = data.len;
+    }
+    if (font == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("default font unavailable"));
-    if (!thumby_framebuffer_text(active_config->framebuffer, active_config->default_font,
-                                 active_config->default_font_length, 5, 7, 1, text, length,
+    if (width <= 0 || glyph_count <= 0 || (size_t)glyph_count > font_length / (size_t)width)
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid font metadata"));
+    if (!thumby_framebuffer_text(active_config->framebuffer, font, (size_t)glyph_count * (size_t)width,
+                                 width, height, spacing, text, length,
                                  x, y, color == 0 ? 0 : 1))
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font"));
     return mp_const_none;
@@ -229,6 +247,8 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "textWidth", MP_OBJ_NEW_SMALL_INT(5));
     thumbulator_native_add_attribute(display, "textHeight", MP_OBJ_NEW_SMALL_INT(7));
     thumbulator_native_add_attribute(display, "textSpaceWidth", MP_OBJ_NEW_SMALL_INT(1));
+    thumbulator_native_add_attribute(display, "textCharCount", mp_obj_new_int_from_uint(config->default_font_length / 5));
+    thumbulator_native_add_attribute(display, "textBitmapFile", mp_const_none);
     thumbulator_native_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
     thumbulator_native_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
     thumbulator_native_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));

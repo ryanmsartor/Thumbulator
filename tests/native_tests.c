@@ -223,6 +223,21 @@ static int test_text(void)
           "d.drawText('!', 0, 0, 1)\n"
           "d.drawText('!', 0, 0, 0)\n"
           "assert not d.getPixel(0, 0) and not d.getPixel(0, 1)\n") == THUMBULATOR_NATIVE_OK);
+    CHECK(thumbulator_native_run(&config,
+          "import thumby, io, gc\n"
+          "d = thumby.display\n"
+          "d.textBitmapFile = io.BytesIO(bytes([0, 0, 1, 2]))\n"
+          "d.textWidth, d.textHeight, d.textSpaceWidth, d.textCharCount = 2, 2, 1, 2\n"
+          "gc.collect()\n"
+          "d.fill(0)\n"
+          "d.drawText('!!', 0, 0, 1)\n"
+          "assert d.getPixel(0, 0) and d.getPixel(1, 1) and d.getPixel(3, 0)\n"
+          "d.textCharCount = 3\n"
+          "try:\n"
+          "    d.drawText('!', 0, 0, 1)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n") == THUMBULATOR_NATIVE_OK);
     return 0;
 }
 
