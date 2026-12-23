@@ -2250,9 +2250,14 @@ static int test_rtc_divider(void)
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_set_rtc_active(&chip, true) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 2);
-    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0x10) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0x101) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_rtc_active(&chip, false) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 0x101);
+    CHECK(rp2040_set_rtc_active(&chip, true) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 0x103);
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0x100) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_set_rtc_active(&chip, false) == RP2040_OK);
@@ -3837,15 +3842,11 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0f8));
-            CHECK(chip.fault_instruction == 0x60eb && chip.cpu.registers[3] == 1 &&
-                  chip.fault_address == RP2040_RTC_BASE + 0x0c);
-            /* Test-only hypothesis: bypass RTC enable and report it active. */
-            chip.cpu.registers[15] += 2;
+            CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.fault_instruction == 0x68d8 && chip.fault_address == RP2040_RTC_BASE + 0x0c);
+            CHECK((chip.peripherals.rtc_ctrl & 1u) != 0);
+            /* Test-only assumption: the enabled RTC has started. */
             CHECK(rp2040_set_rtc_active(&chip, true) == RP2040_OK);
-            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
-            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
             status = RP2040_OK;
             for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
                 status = rp2040_step(&chip);

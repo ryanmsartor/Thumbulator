@@ -467,14 +467,13 @@ Access while USB is in reset is conservatively unsupported. USB hardware does
 not yet modify DPRAM.
 Other USB registers and atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
-The RTC divider, calendar setup fields, and force-not-leap-year bit are stored.
-RTC enable and load
-are unsupported; reads of control require caller-supplied active status via
+The RTC divider, calendar setup fields, enable request and force-not-leap-year
+bit are stored. RTC load is unsupported; reads of control require caller-supplied active status via
 `rp2040_set_rtc_active`. A control write or reset invalidates that status;
 the caller must update it as conditions change. The clock and calendar are
 not modeled, and other RTC registers remain unsupported. The conditional
 firmware trace assumes the RTC has stopped after the disable request, then
-skips the load and enable writes, assumes it is active, and supplies the
+skips the load write, assumes the requested RTC becomes active, and supplies the
 setup fields as a synthetic calendar. Calendar register reads require values
 from `rp2040_set_rtc_calendar`; the caller must update them as the hardware
 would, including any read-snapshot behavior. RTC control writes and reset

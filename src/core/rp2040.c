@@ -698,10 +698,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
-        if ((value & 0x11u) != 0) {
+        if ((value & 0x10u) != 0) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
-        chip->peripherals.rtc_ctrl = value & 0x100u;
+        chip->peripherals.rtc_ctrl = value & 0x101u;
         chip->peripherals.rtc_active_configured = false;
         chip->peripherals.rtc_calendar_configured = false;
         return RP2040_OK;
