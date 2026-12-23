@@ -174,6 +174,8 @@ typedef struct {
     bool reset_done_inputs_configured;
     uint32_t pads_bank0[33];
     uint32_t gpio_ctrl[30];
+    uint32_t gpio_sio_out;
+    uint32_t gpio_sio_oe;
     uint32_t io_qspi_ctrl[6];
     uint32_t pads_qspi[7];
     uint64_t timer_time;

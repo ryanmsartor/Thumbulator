@@ -112,7 +112,9 @@ Their reset contents are treated as unknown; PIO execution, state machines,
 and other PIO registers are not modeled.
 GPIO bank control registers retain function selection and override fields,
 but GPIO status, pin levels, peripheral connections and interrupts are not
-modeled. GPIO bank reset completion remains caller-supplied.
+modeled. SIO GPIO output and output-enable registers and their set, clear and
+XOR aliases retain their values, without yet driving pins. GPIO bank reset
+completion remains caller-supplied.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

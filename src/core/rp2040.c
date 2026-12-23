@@ -528,6 +528,11 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = 0; /* SIO CPUID for the one implemented processor. */
         return RP2040_OK;
     }
+    if (address == RP2040_SIO_BASE + 0x10 || address == RP2040_SIO_BASE + 0x20) {
+        *value = address == RP2040_SIO_BASE + 0x10 ?
+                 chip->peripherals.gpio_sio_out : chip->peripherals.gpio_sio_oe;
+        return RP2040_OK;
+    }
     if (address == RP2040_SIO_BASE + 8) {
         return read_qspi_inputs(chip, value);
     }
@@ -719,6 +724,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
         return rp2040_divider_write32(chip, address, value);
+    }
+    if (address >= RP2040_SIO_BASE + 0x10 && address <= RP2040_SIO_BASE + 0x2c) {
+        rp2040_gpio_sio_write(chip, address, value);
+        return RP2040_OK;
     }
     if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
         chip->peripherals.spinlocks &= ~(UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4));
@@ -1169,6 +1178,8 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_pads_bank0(chip);
     reset_io_qspi(chip);
     rp2040_gpio_reset(chip);
+    chip->peripherals.gpio_sio_out = 0;
+    chip->peripherals.gpio_sio_oe = 0;
     reset_pads_qspi(chip);
     reset_timer(chip);
     reset_rtc(chip);

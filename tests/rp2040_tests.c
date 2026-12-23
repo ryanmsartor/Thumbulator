@@ -1821,10 +1821,23 @@ static int test_gpio_control(void)
           value == UINT32_C(0x2003331e));
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x78, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xec, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x10, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x1c, 3) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x10, &value) == RP2040_OK &&
+          value == UINT32_C(0x3ffffffb));
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x24, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x28, 2) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x20, &value) == RP2040_OK && value == 5);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x24, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_IO_BANK0) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x7c, &value) == RP2040_OK && value == 0x1f);
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xec, &value) == RP2040_OK && value == 0x1f);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x20, &value) == RP2040_OK && value == 5);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x10, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x20, &value) == RP2040_OK && value == 0);
     return 0;
 }
 
@@ -3270,9 +3283,9 @@ static int test_bootrom(const char *path, const char *firmware_path)
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 10000000 && status == RP2040_UNMAPPED_WRITE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x100271c8));
-            CHECK(chip.fault_instruction == 0x6293 && chip.fault_address == RP2040_SIO_BASE + 0x28);
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_READ);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x10027114));
+            CHECK(chip.fault_instruction == 0x685b && chip.fault_address == RP2040_SIO_BASE + 0x04);
         }
     }
 
