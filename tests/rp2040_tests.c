@@ -359,6 +359,32 @@ static int test_high_register_moves(void)
     return 0;
 }
 
+static int test_high_register_add(void)
+{
+    new_rom();
+    put16(0x100, 0x44b6); /* ADD lr, r6 */
+    put16(0x102, 0x4478); /* ADD r0, pc */
+    put16(0x104, 0x4485); /* ADD sp, r0 */
+    put16(0x106, 0x448f); /* ADD pc, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[14] = UINT32_MAX;
+    chip.cpu.registers[6] = 2;
+    chip.cpu.negative = true;
+    chip.cpu.zero = true;
+    chip.cpu.carry = true;
+    chip.cpu.overflow = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[14] == 1);
+    CHECK(chip.cpu.registers[6] == 2 && chip.cpu.registers[15] == 0x102);
+    chip.cpu.registers[0] = 1;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[0] == 0x107);
+    chip.cpu.registers[13] = RP2040_SRAM_BASE;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[13] == RP2040_SRAM_BASE + 0x104);
+    chip.cpu.registers[1] = 7;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x110);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    return 0;
+}
+
 static int test_immediate_shifts(void)
 {
     static const struct {
@@ -2120,8 +2146,8 @@ static int test_bootrom(const char *path, const char *firmware_path)
             if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
         CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002db1a));
-        CHECK(chip.fault_instruction == 0x44b6 && chip.fault_address == UINT32_C(0x1002db1a));
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002db90));
+        CHECK(chip.fault_instruction == 0x40fe && chip.fault_address == UINT32_C(0x1002db90));
         CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
     }
 
@@ -2170,7 +2196,7 @@ int main(int argc, char **argv)
     return test_reset_and_memory() || test_vector_table_offset() || test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_multiply() || test_register_lsl() ||
            test_unsigned_extend_halfword() ||
-           test_branches_and_faults() || test_high_register_moves() ||
+           test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||
            test_immediate_shifts() || test_peripheral_registers() ||
            test_branch_exchange() || test_reset_controller_and_pads() ||
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
