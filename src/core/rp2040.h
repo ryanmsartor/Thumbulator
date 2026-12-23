@@ -23,6 +23,8 @@
 #define RP2040_PADS_BANK0_BASE UINT32_C(0x4001c000)
 #define RP2040_PADS_QSPI_BASE UINT32_C(0x40020000)
 #define RP2040_XOSC_BASE UINT32_C(0x40024000)
+#define RP2040_PLL_SYS_BASE UINT32_C(0x40028000)
+#define RP2040_PLL_USB_BASE UINT32_C(0x4002c000)
 #define RP2040_TIMER_BASE UINT32_C(0x40054000)
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
@@ -31,6 +33,8 @@
 #define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
 #define RP2040_RESET_PADS_QSPI UINT32_C(0x00000200)
+#define RP2040_RESET_PLL_SYS UINT32_C(0x00001000)
+#define RP2040_RESET_PLL_USB UINT32_C(0x00002000)
 #define RP2040_RESET_SYSCFG UINT32_C(0x00040000)
 #define RP2040_RESET_TIMER UINT32_C(0x00200000)
 #define RP2040_RESET_BITS UINT32_C(0x01ffffff)
@@ -53,6 +57,11 @@ typedef enum {
     RP2040_CLOCK_REF,
     RP2040_CLOCK_SYS
 } rp2040_clock;
+
+typedef enum {
+    RP2040_PLL_SYS,
+    RP2040_PLL_USB
+} rp2040_pll;
 
 typedef struct {
     uint32_t registers[16];
@@ -106,6 +115,15 @@ typedef struct {
 } rp2040_divider_state;
 
 typedef struct {
+    uint32_t cs;
+    uint32_t pwr;
+    uint32_t fbdiv;
+    uint32_t prim;
+    bool locked;
+    bool lock_configured;
+} rp2040_pll_state;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t clock_ctrl[2];
@@ -117,6 +135,7 @@ typedef struct {
     uint32_t xosc_startup;
     uint32_t xosc_status;
     bool xosc_status_configured;
+    rp2040_pll_state pll[2];
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
     uint32_t xip_ctrl;
@@ -177,6 +196,8 @@ rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsign
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
 /* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status);
+/* Supply PLL lock status; changes to PLL configuration invalidate it. */
+rp2040_status rp2040_set_pll_locked(rp2040 *chip, rp2040_pll pll, bool locked);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
 rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);

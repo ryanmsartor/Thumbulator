@@ -1644,6 +1644,42 @@ static int test_clock_mux_configuration(void)
     return 0;
 }
 
+static int test_pll_configuration(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_pll_locked(NULL, RP2040_PLL_SYS, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_pll_locked(&chip, (rp2040_pll)2, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_PLL_SYS | RP2040_RESET_PLL_USB) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_USB_BASE + 4, &value) == RP2040_OK && value == 0x2d);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE + 12, &value) == RP2040_OK && value == 0x77000);
+    CHECK(rp2040_write32(&chip, RP2040_PLL_SYS_BASE + 8, 125) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, false) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_OK && value == 0x80000001u);
+    CHECK(rp2040_write32(&chip, RP2040_PLL_SYS_BASE + 0x3004, 0x21) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE + 4, &value) == RP2040_OK && value == 0x0c);
+    CHECK(rp2040_write32(&chip, RP2040_PLL_USB_BASE + 8, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_USB_BASE + 8, &value) == RP2040_OK && value == 0xfff);
+    CHECK(rp2040_write32(&chip, RP2040_PLL_SYS_BASE + 0x200c, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE + 0x1000, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE + 4, &value) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_SYS_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_PLL_USB_BASE + 8, &value) == RP2040_OK && value == 0xfff);
+    return 0;
+}
+
 static int test_sio_divider(void)
 {
     uint32_t value;
@@ -1958,9 +1994,40 @@ static int test_bootrom(const char *path, const char *firmware_path)
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
             if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
-        CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b7c2));
-        CHECK(chip.fault_instruction == 0x6822 && chip.fault_address == UINT32_C(0x40028000));
+        CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b818));
+        CHECK(chip.fault_instruction == 0x6821 && chip.fault_address == RP2040_PLL_SYS_BASE);
+        CHECK(chip.peripherals.pll[RP2040_PLL_SYS].fbdiv == 125);
+        CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, false) == RP2040_OK);
+        for (i = 0; i < 100 && (i == 0 || chip.cpu.registers[15] != UINT32_C(0x1002b818)); ++i) {
+            CHECK(rp2040_step(&chip) == RP2040_OK);
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+        }
+        CHECK(i > 1 && i < 100);
+        CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b818));
+        CHECK(chip.fault_instruction == 0x6821 && chip.fault_address == RP2040_PLL_USB_BASE);
+        CHECK(chip.peripherals.pll[RP2040_PLL_SYS].prim == 0x62000);
+        CHECK(chip.peripherals.pll[RP2040_PLL_USB].fbdiv == 40);
+        CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_USB, true) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+            if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7ee));
+        CHECK(chip.fault_instruction == 0x58d1 && chip.fault_address == UINT32_C(0x1002a7ee));
+        CHECK(chip.peripherals.pll[RP2040_PLL_USB].prim == 0x52000);
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
@@ -2013,7 +2080,7 @@ int main(int argc, char **argv)
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
            test_watchdog_tick_configuration() || test_clock_resus_control() || test_xosc_configuration() ||
-           test_clock_mux_configuration() || test_sio_divider() ||
+           test_clock_mux_configuration() || test_pll_configuration() || test_sio_divider() ||
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||

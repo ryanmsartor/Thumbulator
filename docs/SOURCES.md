@@ -39,7 +39,7 @@ boot ROM, SRAM, and partial XIP flash access, the vector table offset register
 (VTOR), the SIO core ID, divider and QSPI inputs, clock wake/sleep enable, partial
 reference/system clock controls and disabled resuscitation control, system NMI
 mask, chip-reset status, reset control, GPIO/QSPI pad and
-QSPI control registers, partial XOSC configuration, partial XIP cache controls
+QSPI control registers, partial XOSC and PLL configuration, partial XIP cache controls
 and SSI transfers, a timer
 counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
@@ -61,6 +61,13 @@ The caller controls those readiness values, including delays due to clocks;
 they are cleared by `rp2040_reset`. The firmware test supplies ready bits for
 its initial reset release as a test assumption, not a clock model. Most
 peripheral reset effects and register interfaces remain unimplemented.
+The system and USB PLLs store control, power and divider registers and reset
+their modeled state when their reset lines are asserted. Reset completion for
+those lines is still supplied by the caller. Lock starts clear on reset;
+configuration changes invalidate it until the caller supplies a new value with
+`rp2040_set_pll_locked`. The caller must update lock status as source
+availability changes; PLL frequencies and lock timing are not simulated. The
+firmware test assumes both PLLs eventually lock.
 Clock resuscitation remains disabled: the timeout field is stored, status
 reports no resuscitation, and writes enabling, forcing, or clearing
 resuscitation return an error. Clock failures and recovery are not modeled.
@@ -179,6 +186,7 @@ and [divider interface](https://github.com/raspberrypi/pico-sdk/blob/2062372d203
 Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
 [XOSC](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/xosc.h),
+[PLL](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pll.h),
 [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h),
 [chip-reset](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/vreg_and_chip_reset.h),
 [reset controller](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/resets.h),
@@ -196,6 +204,7 @@ and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d5
 headers from the Pico SDK revision pinned by MicroPython. The clock
 initialization sequence follows the SDK's
 [clock implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_clocks/clocks.c).
+PLL initialization follows its [PLL implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_pll/pll.c).
 The XOSC startup
 sequence follows its [XOSC implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_xosc/xosc.c).
 The supported XIP
