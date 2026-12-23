@@ -47,7 +47,11 @@ rejecting embedded NUL bytes. It also
 builds the Unix executable as a separate smoke test. This prototype is not a
 libretro backend and accepts only trusted code: the Unix runtime is not a
 sandbox. Execution is synchronous, rejects concurrent or reentrant calls, and
-does not support interruption of infinite loops. An interim `thumby.display` adapter implements
+can request a `KeyboardInterrupt` at bytecode jump checks via a host poll
+callback. This is cooperative: scripts may catch the exception, and native
+code, blocking calls, compilation and execution between checks cannot be
+forcibly stopped. It is not a security or timeout guarantee.
+An interim `thumby.display` adapter implements
 only `width`, `height`, `fill`, `setPixel` and `getPixel` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
 callback. It does not yet load the canonical Thumby API library, implement

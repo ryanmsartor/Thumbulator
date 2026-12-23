@@ -14,7 +14,7 @@ if(THUMBULATOR_NATIVE_DEV)
     if(NOT THUMBULATOR_MAKE)
         message(FATAL_ERROR "GNU Make is required for the MicroPython development runtime")
     endif()
-    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-setjmp")
+    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-hook")
     set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
     set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
     add_custom_target(micropython_native ALL
@@ -23,7 +23,8 @@ if(THUMBULATOR_NATIVE_DEV)
                 "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                 MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
-                MICROPY_USE_READLINE=0 CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1
+                MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/native/usermods"
+                "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -include ${PROJECT_SOURCE_DIR}/src/native/usermods/vm_hook/vm_hook.h"
                 "CWARN=-Wall -Wextra -Wno-unused-parameter"
                 "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all lib
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"

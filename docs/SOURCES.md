@@ -190,7 +190,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   fork's [`ports/unix`](../deps/micropython/ports/unix) directly; it does not
   copy its implementation into Thumbulator. The native runtime also references
   the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
-  and Unix port initialization.
+  and Unix port initialization. The execution poll uses MicroPython's
+  [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)

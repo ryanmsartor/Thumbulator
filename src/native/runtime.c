@@ -4,6 +4,7 @@
 #include "runtime.h"
 #include "buttons.h"
 #include "display.h"
+#include "usermods/vm_hook/vm_hook.h"
 
 #include <stdio.h>
 #include <stdatomic.h>
@@ -54,6 +55,7 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
     mp_stack_set_limit(40000 * (sizeof(void *) / 4));
     gc_init(heap, (char *)heap + HEAP_SIZE);
     mp_init();
+    thumbulator_vm_set_poll(config->poll, config->context);
     if (nlr_push(&nlr) == 0) {
         thumbulator_native_display_register(config);
         thumbulator_native_buttons_register(config);
@@ -64,9 +66,17 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
         mp_call_function_0(code);
         nlr_pop();
     } else {
-        mp_obj_print_exception(&mp_stderr_print, MP_OBJ_FROM_PTR(nlr.ret_val));
-        status = THUMBULATOR_NATIVE_EXCEPTION;
+        mp_obj_t exception = MP_OBJ_FROM_PTR(nlr.ret_val);
+        if (!thumbulator_vm_interrupted() ||
+            !mp_obj_is_subclass_fast(MP_OBJ_FROM_PTR(mp_obj_get_type(exception)),
+                                     MP_OBJ_FROM_PTR(&mp_type_KeyboardInterrupt))) {
+            mp_obj_print_exception(&mp_stderr_print, exception);
+            status = THUMBULATOR_NATIVE_EXCEPTION;
+        }
     }
+    if (status == THUMBULATOR_NATIVE_OK && thumbulator_vm_interrupted())
+        status = THUMBULATOR_NATIVE_INTERRUPTED;
+    thumbulator_vm_set_poll(NULL, NULL);
     thumbulator_native_display_detach();
     thumbulator_native_buttons_detach();
     mp_deinit();

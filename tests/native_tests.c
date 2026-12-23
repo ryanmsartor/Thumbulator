@@ -71,6 +71,42 @@ static bool game_buttons(void *context, uint32_t *mask)
     return true;
 }
 
+static bool interrupt_after_jumps(void *context)
+{
+    unsigned *remaining = context;
+    if (*remaining == 0) return false;
+    --*remaining;
+    return true;
+}
+
+static bool interrupt_once(void *context)
+{
+    unsigned *remaining = context;
+    if (*remaining == 0) {
+        *remaining = 1;
+        return false;
+    }
+    return true;
+}
+
+static int test_interrupt(void)
+{
+    thumby_framebuffer buffer;
+    unsigned remaining = 20;
+    thumbulator_native_config config = { .framebuffer = &buffer, .context = &remaining,
+                                         .poll = interrupt_after_jumps };
+    CHECK(thumbulator_native_run(&config, "while True:\n    pass\n") == THUMBULATOR_NATIVE_INTERRUPTED);
+    CHECK(remaining == 0);
+    config.poll = interrupt_once;
+    CHECK(thumbulator_native_run(&config,
+          "try:\n    while True:\n        pass\n"
+          "except KeyboardInterrupt:\n    raise ValueError('not an interruption')\n") ==
+          THUMBULATOR_NATIVE_EXCEPTION);
+    config.poll = NULL;
+    CHECK(thumbulator_native_run(&config, "assert 1 + 1 == 2") == THUMBULATOR_NATIVE_OK);
+    return 0;
+}
+
 static int test_game_loop(void)
 {
     static const char script[] =
@@ -186,5 +222,5 @@ int main(void)
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    return test_game_loop();
+    return test_game_loop() || test_interrupt();
 }

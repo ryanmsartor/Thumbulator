@@ -10,6 +10,8 @@
 typedef bool (*thumbulator_native_present_fn)(void *context, const thumby_framebuffer *buffer);
 /* On success, write a combination of THUMBULATOR_BUTTON_* bits to buttons. */
 typedef bool (*thumbulator_native_buttons_fn)(void *context, uint32_t *buttons);
+/* Called at MicroPython VM jump checks; return false to request interruption. */
+typedef bool (*thumbulator_native_poll_fn)(void *context);
 
 enum {
     THUMBULATOR_BUTTON_A = 1u << 0, THUMBULATOR_BUTTON_B = 1u << 1,
@@ -23,6 +25,7 @@ typedef struct {
     thumbulator_native_present_fn present;
     thumbulator_native_buttons_fn buttons;
     void *context;
+    thumbulator_native_poll_fn poll;
 } thumbulator_native_config;
 
 typedef enum {
@@ -30,6 +33,7 @@ typedef enum {
     THUMBULATOR_NATIVE_INVALID_ARGUMENT,
     THUMBULATOR_NATIVE_OUT_OF_MEMORY,
     THUMBULATOR_NATIVE_BUSY,
+    THUMBULATOR_NATIVE_INTERRUPTED,
     THUMBULATOR_NATIVE_EXCEPTION
 } thumbulator_native_status;
 
