@@ -1012,7 +1012,12 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
 rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
 {
     const uint8_t *bytes;
-    rp2040_status status = memory_at(chip, address, 1, &bytes);
+    rp2040_status status;
+    if (address >= RP2040_SIO_BASE && address < RP2040_SIO_BASE + 4) {
+        *value = 0;
+        return RP2040_OK;
+    }
+    status = memory_at(chip, address, 1, &bytes);
     if (status != RP2040_OK) return status;
     *value = *bytes;
     return RP2040_OK;
@@ -1043,6 +1048,10 @@ rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value)
 
     if ((address & 1u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address == RP2040_SIO_BASE || address == RP2040_SIO_BASE + 2) {
+        *value = 0;
+        return RP2040_OK;
     }
     status = memory_at(chip, address, 2, &bytes);
     if (status != RP2040_OK) return status;

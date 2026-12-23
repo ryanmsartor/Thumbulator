@@ -46,6 +46,8 @@ static void new_rom(void)
 static int test_reset_and_memory(void)
 {
     uint32_t value = 0;
+    uint16_t halfword;
+    uint8_t byte;
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom) - 1) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
@@ -62,6 +64,10 @@ static int test_reset_and_memory(void)
     CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE + 1, &value) == RP2040_UNALIGNED_ACCESS);
     CHECK(rp2040_write32(&chip, 0, 0) == RP2040_UNMAPPED_WRITE);
     CHECK(rp2040_read32(&chip, RP2040_SIO_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read8(&chip, RP2040_SIO_BASE + 3, &byte) == RP2040_OK && byte == 0);
+    CHECK(rp2040_read16(&chip, RP2040_SIO_BASE + 2, &halfword) == RP2040_OK && halfword == 0);
+    CHECK(rp2040_read16(&chip, RP2040_SIO_BASE + 1, &halfword) == RP2040_UNALIGNED_ACCESS);
+    CHECK(rp2040_read8(&chip, RP2040_SIO_BASE + 4, &byte) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE, &value) == RP2040_OK && value == 0x78563412);
     put32(4, 0x100);
@@ -3019,6 +3025,34 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0f4));
             CHECK(chip.fault_instruction == 0x60eb && chip.cpu.registers[3] == 0x10 &&
                   chip.fault_address == RP2040_RTC_BASE + 0x0c);
+            /* Test-only hypothesis: bypass the RTC load to inspect later execution. */
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c0f8));
+            CHECK(chip.fault_instruction == 0x60eb && chip.cpu.registers[3] == 1 &&
+                  chip.fault_address == RP2040_RTC_BASE + 0x0c);
+            /* Test-only hypothesis: bypass RTC enable and report it active. */
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_set_rtc_active(&chip, true) == RP2040_OK);
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_INSTRUCTION);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x20000a3c));
+            CHECK(chip.fault_instruction == 0x459c && chip.fault_address == UINT32_C(0x20000a3c));
         }
     }
 

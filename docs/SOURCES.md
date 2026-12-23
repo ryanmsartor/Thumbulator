@@ -101,7 +101,8 @@ are unsupported; reads of control require caller-supplied active status via
 `rp2040_set_rtc_active`. A control write or reset invalidates that status;
 the caller must update it as conditions change. The clock and calendar are
 not modeled, and other RTC registers remain unsupported. The conditional
-firmware trace assumes the RTC has stopped after the disable request.
+firmware trace assumes the RTC has stopped after the disable request, then
+skips the load and enable writes and assumes it is active.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and
@@ -320,8 +321,9 @@ interrupt delivery, privilege levels, and exceptions are not modeled.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses
-support ROM and configured XIP reads and SRAM and USB DPRAM reads/writes,
-not peripheral register accesses. On a multiword transfer error, completed transfers are retained but PC and base/stack pointer
+support ROM and configured XIP reads, SRAM and USB DPRAM reads/writes, and
+reads of SIO core ID; other narrow peripheral register accesses are unsupported.
+On a multiword transfer error, completed transfers are retained but PC and base/stack pointer
 writeback do not advance; hardware exception and restart behavior is not
 modeled. Flash writes, full XIP and cache behavior, most peripherals, interrupts, the second
 processor, CPU timing, and game execution remain unimplemented.
