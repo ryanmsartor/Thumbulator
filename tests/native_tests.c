@@ -259,6 +259,12 @@ static int test_text(void)
           "except OSError:\n"
           "    pass\n"
           "assert d.textWidth == 2\n"
+          "try:\n"
+          "    d.setFont('/lib/custom.bin', 3, 2, 1)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n"
+          "assert d.textWidth == 2\n"
           "d.setFont('/lib/font5x7.bin', 5, 7, 1)\n"
           "assert d.textWidth == 5\n") == THUMBULATOR_NATIVE_OK);
     return 0;
