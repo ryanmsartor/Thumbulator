@@ -122,6 +122,14 @@ int main(int argc, char **argv)
     CHECK(argc == 2);
 #endif
     CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
+#ifdef __linux__
+    if (argc == 3 && strcmp(argv[2], "image-stdin") == 0)
+        CHECK(fcntl(STDIN_FILENO, F_GETFD) == -1 && errno == EBADF);
+    if (argc == 3 && strcmp(argv[2], "image-stdout") == 0)
+        CHECK(fcntl(STDOUT_FILENO, F_GETFD) == -1 && errno == EBADF);
+    if (argc == 3 && strcmp(argv[2], "image-stderr") == 0)
+        CHECK(fcntl(STDERR_FILENO, F_GETFD) == -1 && errno == EBADF);
+#endif
     {
         thumbulator_process_session *invalid = session;
         CHECK(thumbulator_process_session_create(NULL, &start, &invalid) == EINVAL && invalid == NULL);

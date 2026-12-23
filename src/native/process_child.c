@@ -19,7 +19,7 @@ int thumbulator_process_child_spawn(thumbulator_process_child *child, const char
 {
     posix_spawn_file_actions_t actions;
     struct sigaction sigchld;
-    int sockets[2], error, flags;
+    int sockets[2], error, flags, i;
     pid_t pid;
     if (child == NULL || path == NULL || path[0] == '\0' || argv == NULL || argv[0] == NULL)
         return EINVAL;
@@ -36,6 +36,19 @@ int thumbulator_process_child_spawn(thumbulator_process_child *child, const char
         return error;
     }
 #endif
+    for (i = 0; i < 2; ++i) {
+        if (sockets[i] < 3) {
+            int copy = fcntl(sockets[i], F_DUPFD_CLOEXEC, 3);
+            if (copy < 0) {
+                error = errno;
+                close(sockets[0]);
+                close(sockets[1]);
+                return error;
+            }
+            close(sockets[i]);
+            sockets[i] = copy;
+        }
+    }
     flags = fcntl(sockets[0], F_GETFL);
     if (flags < 0 || fcntl(sockets[0], F_SETFL, flags | O_NONBLOCK) < 0) {
         error = errno;
