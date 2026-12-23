@@ -53,7 +53,7 @@ if(THUMBULATOR_NATIVE_DEV)
         VERBATIM)
     add_library(thumbulator_frontend STATIC src/native/process_protocol.c src/native/process_child.c
                 src/native/process_transport.c src/native/process_session.c src/libretro/input.c
-                src/libretro/audio_bridge.c src/libretro/process_bridge.c src/libretro/assets.c)
+                src/libretro/audio_bridge.c src/libretro/audio_state.c src/libretro/process_bridge.c src/libretro/assets.c)
     target_include_directories(thumbulator_frontend PUBLIC src/native src/thumby src/libretro)
     target_compile_features(thumbulator_frontend PUBLIC c_std_11)
     target_link_libraries(thumbulator_frontend PUBLIC thumbulator_core)
