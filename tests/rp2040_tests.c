@@ -330,7 +330,7 @@ static int test_machine_display_path(void)
     thumby_framebuffer frame;
     const uint32_t controls = (1u << 16) | (1u << 17) | (1u << 20);
     size_t i, completed;
-    uint32_t pc = 0x100;
+    uint32_t pc = 0x100, input_program;
     memset(rom, 0, sizeof(rom));
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
     put32(4, pc | 1);
@@ -344,6 +344,15 @@ static int test_machine_display_path(void)
         put16(pc + 2, 0x6008);
         pc += 4;
     }
+    input_program = pc;
+    put16(pc, 0x6810);      /* ldr r0, [r2] */
+    put16(pc + 2, 0x4218);  /* tst r0, r3 */
+    put16(pc + 4, 0xd002);  /* beq pressed */
+    put16(pc + 6, 0x20a4);  /* movs r0, #0xa4 */
+    put16(pc + 8, 0x6008);  /* str r0, [r1] */
+    put16(pc + 10, 0xe001); /* b end */
+    put16(pc + 12, 0x20a5); /* pressed: movs r0, #0xa5 */
+    put16(pc + 14, 0x6008); /* str r0, [r1] */
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
                          RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0 | RP2040_RESET_SPI0) == RP2040_OK);
@@ -362,6 +371,22 @@ static int test_machine_display_path(void)
     CHECK(rp2040_write32(&machine.chip, RP2040_SIO_BASE + 0x14, 1u << 17) == RP2040_OK);
     CHECK(thumby_machine_run(&machine, THUMBY_FRAMEBUFFER_SIZE * 2, 0, &stopped, &completed) == THUMBY_MACHINE_OK);
     CHECK(completed == THUMBY_FRAMEBUFFER_SIZE * 2);
+    CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT));
+    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
+        CHECK(pixels[i] == ((i / THUMBY_WIDTH) % 8 == 7 ? UINT32_C(0x00ffffff) : 0));
+    CHECK(rp2040_write32(&machine.chip, RP2040_SIO_BASE + 0x18, 1u << 17) == RP2040_OK);
+    machine.chip.cpu.registers[2] = RP2040_SIO_BASE + 4;
+    machine.chip.cpu.registers[3] = 1u << 27;
+    CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_A, 0) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run(&machine, 5, 0, &stopped, &completed) == THUMBY_MACHINE_OK && completed == 5);
+    CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT));
+    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
+        CHECK(pixels[i] == UINT32_C(0x00ffffff));
+    machine.chip.cpu.registers[15] = input_program;
+    CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run(&machine, 6, 0, &stopped, &completed) == THUMBY_MACHINE_OK && completed == 6);
     CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_OK);
     CHECK(thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT));
     for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
