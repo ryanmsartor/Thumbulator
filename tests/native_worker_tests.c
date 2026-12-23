@@ -1,0 +1,86 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#define _POSIX_C_SOURCE 200809L
+#include "process_child.h"
+#include "process_protocol.h"
+#include "runtime.h"
+
+#include <errno.h>
+#include <poll.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static bool transfer(int fd, void *data, size_t length, bool writing)
+{
+    size_t offset = 0;
+    while (offset < length) {
+        struct pollfd pollfd = { fd, writing ? POLLOUT : POLLIN, 0 };
+        ssize_t n;
+        if (poll(&pollfd, 1, 3000) <= 0) return false;
+        n = writing ? write(fd, (uint8_t *)data + offset, length - offset) :
+                      read(fd, (uint8_t *)data + offset, length - offset);
+        if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        if (n <= 0) return false;
+        offset += (size_t)n;
+    }
+    return true;
+}
+
+int main(int argc, char **argv)
+{
+    static const char source[] =
+        "import thumby\n"
+        "thumby.display.setPixel(1, 2, 1)\n"
+        "thumby.display.update()\n"
+        "assert thumby.buttonA.pressed()\n";
+    thumbulator_process_start start = { "test.py", source, sizeof(source) - 1, NULL, 0 };
+    thumbulator_process_child child;
+    thumbulator_process_message type;
+    uint8_t header[8], payload[512], button[4];
+    uint32_t length;
+    size_t size;
+    char *args[] = { NULL, NULL };
+    const struct timespec delay = { 0, 1000000 };
+    bool done = false;
+    unsigned i;
+    CHECK(argc == 2);
+    args[0] = argv[1];
+    CHECK(thumbulator_process_start_size(&start, &size) && size <= sizeof(payload));
+    CHECK(thumbulator_process_start_write(&start, payload, size));
+    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_START, (uint32_t)size));
+    CHECK(transfer(child.socket_fd, header, sizeof(header), true));
+    CHECK(transfer(child.socket_fd, payload, size, true));
+    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_RESUME, 4));
+    thumbulator_process_put_u32(button, 0);
+    CHECK(transfer(child.socket_fd, header, sizeof(header), true));
+    CHECK(transfer(child.socket_fd, button, sizeof(button), true));
+    CHECK(transfer(child.socket_fd, header, sizeof(header), false));
+    CHECK(thumbulator_process_header_read(header, &type, &length) && type == THUMBULATOR_PROCESS_FRAME);
+    CHECK(transfer(child.socket_fd, payload, length, false));
+    CHECK((payload[1] & (1u << 2)) != 0);
+    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_RESUME, 4));
+    thumbulator_process_put_u32(button, THUMBULATOR_BUTTON_A);
+    CHECK(transfer(child.socket_fd, header, sizeof(header), true));
+    CHECK(transfer(child.socket_fd, button, sizeof(button), true));
+    CHECK(transfer(child.socket_fd, header, sizeof(header), false));
+    CHECK(thumbulator_process_header_read(header, &type, &length) && type == THUMBULATOR_PROCESS_FINISH);
+    CHECK(transfer(child.socket_fd, payload, length, false));
+    CHECK(thumbulator_process_get_u32(payload) == THUMBULATOR_NATIVE_OK);
+    for (i = 0; i < 3000 && !done; ++i) {
+        CHECK(thumbulator_process_child_poll(&child, &done) == 0);
+        if (!done) nanosleep(&delay, NULL);
+    }
+    CHECK(done && thumbulator_process_child_close(&child) == 0);
+    return 0;
+}

@@ -1,0 +1,124 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#define _POSIX_C_SOURCE 200809L
+#include "process_protocol.h"
+#include "runtime.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+typedef struct {
+    uint32_t buttons;
+} worker_context;
+
+static bool read_exact(void *data, size_t length)
+{
+    uint8_t *bytes = data;
+    size_t done = 0;
+    while (done < length) {
+        ssize_t n = read(STDIN_FILENO, bytes + done, length - done);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        done += (size_t)n;
+    }
+    return true;
+}
+
+static bool write_exact(const void *data, size_t length)
+{
+    const uint8_t *bytes = data;
+    size_t done = 0;
+    while (done < length) {
+        ssize_t n = write(STDIN_FILENO, bytes + done, length - done);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        done += (size_t)n;
+    }
+    return true;
+}
+
+static bool send_message(thumbulator_process_message type, const void *payload, uint32_t length)
+{
+    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE];
+    if (!thumbulator_process_header_write(header, type, length) ||
+        !write_exact(header, sizeof(header))) return false;
+    return write_exact(payload, length);
+}
+
+static bool receive_resume(worker_context *context)
+{
+    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE], payload[4];
+    thumbulator_process_message type;
+    uint32_t length;
+    if (!read_exact(header, sizeof(header)) ||
+        !thumbulator_process_header_read(header, &type, &length) ||
+        type != THUMBULATOR_PROCESS_RESUME ||
+        !read_exact(payload, sizeof(payload))) return false;
+    context->buttons = thumbulator_process_get_u32(payload);
+    return (context->buttons & ~THUMBULATOR_BUTTON_ALL) == 0;
+}
+
+static bool present(void *context, const thumby_framebuffer *buffer)
+{
+    return send_message(THUMBULATOR_PROCESS_FRAME, buffer->pixels, THUMBY_FRAMEBUFFER_SIZE) &&
+           receive_resume(context);
+}
+
+static bool buttons(void *context, uint32_t *value)
+{
+    *value = ((worker_context *)context)->buttons;
+    return true;
+}
+
+static bool send_tone(bool stop, uint32_t frequency, uint32_t duration)
+{
+    uint8_t payload[9] = { 0 };
+    payload[0] = stop;
+    thumbulator_process_put_u32(payload + 1, frequency);
+    thumbulator_process_put_u32(payload + 5, duration);
+    return send_message(THUMBULATOR_PROCESS_TONE, payload, sizeof(payload));
+}
+
+static bool play_tone(void *context, uint32_t frequency, uint32_t duration)
+{
+    (void)context;
+    return send_tone(false, frequency, duration);
+}
+
+static bool stop_tone(void *context)
+{
+    (void)context;
+    return send_tone(true, 0, 0);
+}
+
+int main(void)
+{
+    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE], result_bytes[4], *payload;
+    thumbulator_process_message type;
+    thumbulator_process_start start;
+    thumbulator_native_status result;
+    thumbulator_native_config config;
+    thumby_framebuffer framebuffer = { 0 };
+    worker_context context = { 0 };
+    uint32_t length;
+    if (!read_exact(header, sizeof(header)) ||
+        !thumbulator_process_header_read(header, &type, &length) || type != THUMBULATOR_PROCESS_START)
+        return 1;
+    payload = malloc(length);
+    if (payload == NULL) return 1;
+    if (!read_exact(payload, length) ||
+        !thumbulator_process_start_read(payload, length, &start) || !receive_resume(&context)) {
+        free(payload);
+        return 1;
+    }
+    config = (thumbulator_native_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
+                                         .context = &context, .default_font = start.font,
+                                         .default_font_length = start.font_length, .play_tone = play_tone,
+                                         .stop_tone = stop_tone };
+    result = thumbulator_native_run_source(&config, start.name, start.source, start.source_length);
+    free(payload);
+    thumbulator_process_put_u32(result_bytes, (uint32_t)result);
+    return send_message(THUMBULATOR_PROCESS_FINISH, result_bytes, sizeof(result_bytes)) ? 0 : 1;
+}

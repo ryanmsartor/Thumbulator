@@ -117,7 +117,9 @@ The experimental child manager uses `posix_spawn`, a nonblocking parent
 socket, targeted `SIGKILL`, and nonblocking reaping. It requires the host not
 to reap its child or change `SIGCHLD` handling concurrently; automatic child
 reaping is rejected. Reaping is not guaranteed to complete within a deadline.
-The interpreter is not yet connected to this manager.
+An experimental worker executes a source buffer in the child and exchanges
+frames, button levels, and tone requests over the protocol. It is not yet
+connected to the frontend bridge.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
 buttons to session button levels. An experimental nonblocking bridge polls
 input, resumes the session and presents its most recent frame as XRGB8888.
