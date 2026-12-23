@@ -329,7 +329,17 @@ RETRO_API void retro_run(void)
     }
     if (bridge.audio.count != 0) {
         audio_status = thumbulator_libretro_audio_flush(&bridge.audio, core_audio_output);
-        if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) return;
+        if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) {
+            int16_t discarded[CORE_AUDIO_FRAMES * 2];
+            if (!thumby_tone_render(&bridge.tone, discarded, CORE_AUDIO_FRAMES,
+                                    sizeof(discarded) / sizeof(discarded[0]))) {
+                request_shutdown("could not advance audio", 0);
+                return;
+            }
+            if (!audio_backpressure) report(RETRO_LOG_WARN, "frontend audio is backpressured", 0);
+            audio_backpressure = true;
+            return;
+        }
         if (audio_status != THUMBULATOR_LIBRETRO_AUDIO_OK) {
             request_shutdown("frontend audio callback failed", 0);
             return;

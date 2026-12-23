@@ -25,6 +25,7 @@ static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
 static bool accept_format = true, single_positive, single_negative, single_stereo = true;
 static bool variable_changed, modern_options_valid, legacy_options_valid;
+static bool hold_audio, held_tone, audio_drained, silence_after_drain;
 static unsigned shutdowns, polls, errors, warnings, videos, audio_calls, single_samples, options_version;
 static const char *palette_value = "Default";
 static uint32_t first_pixel, second_pixel;
@@ -133,6 +134,20 @@ static size_t RETRO_CALLCONV invalid_audio(const int16_t *samples, size_t frames
 {
     (void)samples;
     return frames + 1;
+}
+static size_t RETRO_CALLCONV backpressured_audio(const int16_t *samples, size_t frames)
+{
+    size_t i;
+    if (hold_audio && samples[0] != 0) held_tone = true;
+    if (held_tone && hold_audio) return 0;
+    if (held_tone && !audio_drained) {
+        audio_drained = true;
+    } else if (audio_drained) {
+        silence_after_drain = true;
+        for (i = 0; i < frames * 2; ++i)
+            if (samples[i] != 0) silence_after_drain = false;
+    }
+    return frames;
 }
 static void RETRO_CALLCONV poll_input(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
@@ -320,6 +335,27 @@ int main(int argc, char **argv)
         CHECK(symlink(argv[1], worker) == 0);
         shutdowns = 0;
         palette_value = "Default";
+    }
+    if (!game_mode) {
+        static const char tone_game[] =
+            "import thumby\n"
+            "thumby.audio.play(250, 20)\n"
+            "while True: thumby.display.update()\n";
+        struct retro_game_info game_with_tone = { "tone.py", tone_game, sizeof(tone_game) - 1, NULL };
+        CHECK(retro_load_game(&game_with_tone));
+        hold_audio = true;
+        retro_set_audio_sample_batch(backpressured_audio);
+        for (i = 0; i < 3000 && !held_tone; ++i) {
+            retro_run();
+            if (!held_tone) nanosleep(&delay, NULL);
+        }
+        CHECK(held_tone && shutdowns == 0);
+        for (i = 0; i < 3; ++i) retro_run();
+        hold_audio = false;
+        retro_run();
+        CHECK(audio_drained && silence_after_drain && shutdowns == 0);
+        retro_set_audio_sample_batch(audio);
+        retro_unload_game();
     }
     if (!game_mode) {
         static const char busy[] = "while True: pass\n";
