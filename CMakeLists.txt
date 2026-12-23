@@ -31,8 +31,10 @@ if(THUMBULATOR_NATIVE_DEV)
     string(REPLACE "\\" "\\\\" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
     string(REPLACE "\"" "\\\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
     string(REPLACE "\n" "\\n\"\n\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h"
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h.in"
          "static const char thumbulator_sprite_source[] =\n\"${THUMBULATOR_SPRITE_CODE}\";\n")
+    configure_file("${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h.in"
+                   "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h" COPYONLY)
     set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
     set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
     set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
