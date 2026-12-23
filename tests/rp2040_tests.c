@@ -1861,6 +1861,27 @@ static int test_gpio_control(void)
     return 0;
 }
 
+static int test_spi_prescaler(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 4) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI0 | RP2040_RESET_SPI1) ==
+          RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x10, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x10, &value) == RP2040_OK && value == 0xfe);
+    CHECK(rp2040_write32(&chip, RP2040_SPI1_BASE + 0x10, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI1_BASE + 0x2010, 0x10) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI1_BASE + 0x10, &value) == RP2040_OK && value == 0x16);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_SPI1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_SPI1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SPI1_BASE + 0x10, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 0x10, &value) == RP2040_OK && value == 0xfe);
+    return 0;
+}
+
 static int test_ssi_automatic_transfers(void)
 {
     uint32_t value;
@@ -3306,6 +3327,30 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
             CHECK(chip.cpu.registers[15] == UINT32_C(0x10027114));
             CHECK(chip.fault_instruction == 0x685b && chip.fault_address == RP2040_SIO_BASE + 0x04);
+            CHECK(chip.cpu.registers[2] == 15 && chip.peripherals.gpio_ctrl[15] == 5 &&
+                  chip.peripherals.pads_bank0[16] == 0x5a);
+            /* Test-only input: pin 15 is high; other pin levels are synthetic. */
+            CHECK(rp2040_set_gpio_inputs(&chip, 1u << 15) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_INPUT_UNAVAILABLE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x10027114) && chip.cpu.registers[2] == 14);
+            CHECK(chip.fault_instruction == 0x685b && chip.fault_address == RP2040_SIO_BASE + 0x04);
+            /* Test-only input: pin 14 is low; other pin levels are synthetic. */
+            CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 10000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 10000000 && status == RP2040_UNMAPPED_READ);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c1b6));
+            CHECK(chip.fault_instruction == 0x683a && chip.fault_address == RP2040_SPI0_BASE);
         }
     }
 
@@ -3371,7 +3416,7 @@ int main(int argc, char **argv)
            test_negate_and_address() || test_halfword_transfers() ||
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
            test_xip_control() || test_usb_endpoint_registers() || test_rtc_divider() ||
-           test_pio_instruction_memory() || test_gpio_control() || test_ssi_registers() ||
+           test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() || test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||
