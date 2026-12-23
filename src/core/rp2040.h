@@ -180,6 +180,7 @@ typedef struct {
     uint32_t usb_ep_abort;
     uint32_t usb_ep_abort_done;
     bool usb_ep_abort_done_configured;
+    uint32_t usb_ep_stall_arm;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;

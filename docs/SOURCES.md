@@ -70,7 +70,8 @@ because its value is valid only for completed buffers. Endpoint abort requests
 are stored while the controller is disabled; completion must be supplied with
 `rp2040_set_usb_abort_done`. Abort changes and USB reset invalidate it; the
 caller must update it as completion progresses. Supplied completion bits are
-write-clear.
+write-clear. Endpoint-zero stall-arm bits are stored, but packet processing is
+not modeled.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are
