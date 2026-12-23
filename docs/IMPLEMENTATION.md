@@ -402,6 +402,10 @@ flash-status values. With one SSI clock and two divider clocks per CPU step,
 and explicit reset, oscillator, clock-selection and PLL readiness assumptions,
 it reaches the reserved clock-register read without skipping instructions.
 Those input and timing values are test assumptions, not a complete board model.
+With a test-only read-zero/write-ignored hypothesis for that clock slot, all
+reset lines assumed ready, and a synthetic flash ID, the same in-process test
+continues without instruction skips to a reserved USB register write. The
+hypothesis is not evidence of physical hardware behavior.
 The board accepts button states on the original Thumby's active-low GPIO pins
 while preserving separately supplied levels for other pins. It reapplies these
 levels before each CPU step because GPIO configuration changes invalidate the

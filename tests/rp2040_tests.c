@@ -272,6 +272,24 @@ static rp2040_status reserved_probe_write(void *context, uint32_t address, uint3
     return probe->result;
 }
 
+static rp2040_status experimental_clock_read(void *context, uint32_t address, uint32_t *value)
+{
+    reserved_probe *probe = context;
+    if (address != RP2040_CLOCKS_BASE + 0x4c) return RP2040_UNMAPPED_READ;
+    ++probe->reads;
+    *value = 0;
+    return RP2040_OK;
+}
+
+static rp2040_status experimental_clock_write(void *context, uint32_t address, uint32_t value)
+{
+    reserved_probe *probe = context;
+    if (address != RP2040_CLOCKS_BASE + 0x4c) return RP2040_UNMAPPED_WRITE;
+    ++probe->writes;
+    probe->value = value;
+    return RP2040_OK;
+}
+
 static int test_reserved_handlers(void)
 {
     reserved_probe probe = { 0, 0x1234, 0, 0, RP2040_OK };
@@ -3334,7 +3352,9 @@ static int test_sio_divider(void)
 static int test_machine_bootrom(void)
 {
     static thumby_machine machine;
+    static const uint8_t test_id[8] = {0, 1, 2, 3, 4, 5, 6, 7};
     const thumby_machine_timing timing = { 1, 2, 0 };
+    reserved_probe probe = { 0, 0, 0, 0, RP2040_OK };
     thumby_machine_status status;
     size_t completed;
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
@@ -3388,6 +3408,20 @@ static int test_machine_bootrom(void)
     CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_READ);
     CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002a768) &&
           machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x4c);
+    /* Research-only hypothesis: this clock slot reads zero and ignores writes. */
+    CHECK(rp2040_set_reserved_handlers(&machine.chip, experimental_clock_read,
+                                       experimental_clock_write, &probe) == RP2040_OK);
+    CHECK(rp2040_set_reset_done_inputs(&machine.chip, RP2040_RESET_BITS) == RP2040_OK);
+    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x200004a6) &&
+          machine.chip.fault_address == RP2040_XIP_SSI_BASE + 0x60);
+    CHECK(probe.reads == 1 && probe.writes == 2 && !machine.chip.flash.quad_continuous);
+    CHECK(rp2040_set_flash_unique_id(&machine.chip, test_id) == RP2040_OK);
+    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
+    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE);
+    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x26b8) &&
+          machine.chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x88);
     return 0;
 }
 
