@@ -149,6 +149,17 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
         return &chip->peripherals.xip_ctrl;
     } else if (block == RP2040_CLOCKS_BASE) {
         switch (offset) {
+        case 0x30:
+            *mask = 0x63;
+            return &chip->peripherals.clock_ctrl[RP2040_CLOCK_REF];
+        case 0x34:
+            *mask = 0x300;
+            return &chip->peripherals.clock_div[RP2040_CLOCK_REF];
+        case 0x3c:
+            *mask = 0xe1;
+            return &chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS];
+        case 0x40:
+            return &chip->peripherals.clock_div[RP2040_CLOCK_SYS];
         case 0x78:
             *mask = 0x111ff;
             return &chip->peripherals.clock_sys_resus_ctrl;
@@ -253,6 +264,14 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     if (address == RP2040_CLOCKS_BASE + 0x7c) {
         *value = 0;
+        return RP2040_OK;
+    }
+    if (address == RP2040_CLOCKS_BASE + 0x38 || address == RP2040_CLOCKS_BASE + 0x44) {
+        rp2040_clock clock = address == RP2040_CLOCKS_BASE + 0x38 ? RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
+        if (!chip->peripherals.clock_selected_configured[clock]) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        }
+        *value = chip->peripherals.clock_selected[clock];
         return RP2040_OK;
     }
     if (address == RP2040_XOSC_BASE + 4) {
@@ -400,6 +419,12 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             next != previous) {
             chip->peripherals.xosc_status_configured = false;
         }
+        if (reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_REF] && next != previous) {
+            chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = false;
+        }
+        if (reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS] && next != previous) {
+            chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = false;
+        }
         if (reg == &chip->peripherals.xip_ctrl && (*reg & 8u) != 0) {
             *reg &= ~UINT32_C(1);
         }
@@ -505,6 +530,14 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.wake_enable[1] = 0x7fff;
     chip->peripherals.sleep_enable[0] = UINT32_MAX;
     chip->peripherals.sleep_enable[1] = 0x7fff;
+    chip->peripherals.clock_ctrl[RP2040_CLOCK_REF] = 0;
+    chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS] = 0;
+    chip->peripherals.clock_div[RP2040_CLOCK_REF] = 0x100;
+    chip->peripherals.clock_div[RP2040_CLOCK_SYS] = 0x100;
+    chip->peripherals.clock_selected[RP2040_CLOCK_REF] = 0;
+    chip->peripherals.clock_selected[RP2040_CLOCK_SYS] = 0;
+    chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = false;
+    chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = false;
     chip->peripherals.clock_sys_resus_ctrl = 0xff;
     chip->peripherals.xosc_ctrl = 0;
     chip->peripherals.xosc_startup = 0xc4;
@@ -560,6 +593,18 @@ rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsign
     }
     chip->peripherals.watchdog_tick_status = (count << 11) | (running ? 0x400u : 0);
     chip->peripherals.watchdog_tick_status_configured = true;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected)
+{
+    if (chip == NULL || (clock != RP2040_CLOCK_REF && clock != RP2040_CLOCK_SYS) ||
+        (selected != 0 && selected != 1 && selected != 2 &&
+         !(clock == RP2040_CLOCK_REF && selected == 4))) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    chip->peripherals.clock_selected[clock] = selected;
+    chip->peripherals.clock_selected_configured[clock] = true;
     return RP2040_OK;
 }
 

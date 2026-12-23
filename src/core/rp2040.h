@@ -49,6 +49,11 @@ typedef enum {
     RP2040_INPUT_UNAVAILABLE
 } rp2040_status;
 
+typedef enum {
+    RP2040_CLOCK_REF,
+    RP2040_CLOCK_SYS
+} rp2040_clock;
+
 typedef struct {
     uint32_t registers[16];
     uint32_t vector_table_offset;
@@ -91,6 +96,10 @@ typedef struct {
 typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
+    uint32_t clock_ctrl[2];
+    uint32_t clock_div[2];
+    uint32_t clock_selected[2];
+    bool clock_selected_configured[2];
     uint32_t clock_sys_resus_ctrl;
     uint32_t xosc_ctrl;
     uint32_t xosc_startup;
@@ -149,6 +158,8 @@ rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
 rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 /* Supply RUNNING and COUNT (0..511); configuration changes and chip reset invalidate them. */
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
+/* Supply a one-hot SELECTED value or zero; control changes and chip reset invalidate it. */
+rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
 /* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */

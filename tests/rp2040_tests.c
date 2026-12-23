@@ -1565,6 +1565,48 @@ static int test_xosc_configuration(void)
     return 0;
 }
 
+static int test_clock_mux_configuration(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x30, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x34, &value) == RP2040_OK && value == 0x100);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x3c, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x40, &value) == RP2040_OK && value == 0x100);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_clock_selected(NULL, RP2040_CLOCK_SYS, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_clock_selected(&chip, (rp2040_clock)2, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 4) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 3) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 4) == RP2040_OK);
+    CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_OK && value == 4);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x303c, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x203c, 0x21) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x3c, &value) == RP2040_OK && value == 0x21);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_OK && value == 4);
+    CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x1030, 0x22) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x34, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x34, &value) == RP2040_OK && value == 0x300);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x2040, 0xff) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x40, &value) == RP2040_OK && value == 0x1ff);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x1044, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x44, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x40, &value) == RP2040_OK && value == 0x100);
+    return 0;
+}
+
 static int test_bootrom(const char *path, const char *firmware_path)
 {
     FILE *file = fopen(path, "rb");
@@ -1766,9 +1808,39 @@ static int test_bootrom(const char *path, const char *firmware_path)
             status = rp2040_step(&chip);
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
         }
-        CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a83e));
-        CHECK(chip.fault_instruction == 0x601a && chip.fault_address == RP2040_CLOCKS_BASE + 0x303c);
+        CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a840));
+        CHECK(chip.fault_instruction == 0x6c6b && chip.fault_address == RP2040_CLOCKS_BASE + 0x44);
+        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 0) == RP2040_OK);
+        for (i = 0; i < 100 && (i == 0 || chip.cpu.registers[15] != UINT32_C(0x1002a840)); ++i) {
+            CHECK(rp2040_step(&chip) == RP2040_OK);
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        }
+        CHECK(i > 1 && i < 100);
+        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+        }
+        CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a84c));
+        CHECK(chip.fault_instruction == 0x6bac && chip.fault_address == RP2040_CLOCKS_BASE + 0x38);
+        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 0) == RP2040_OK);
+        for (i = 0; i < 100 && (i == 0 || chip.cpu.registers[15] != UINT32_C(0x1002a84c)); ++i) {
+            CHECK(rp2040_step(&chip) == RP2040_OK);
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+        }
+        CHECK(i > 1 && i < 100);
+        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 1) == RP2040_OK);
+        status = RP2040_OK;
+        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+            status = rp2040_step(&chip);
+            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+        }
+        CHECK(i < 1000000 && status == RP2040_UNMAPPED_READ);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002d8d2));
+        CHECK(chip.fault_instruction == 0x6f93 && chip.fault_address == RP2040_SIO_BASE + 0x78);
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
@@ -1821,6 +1893,7 @@ int main(int argc, char **argv)
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
            test_watchdog_tick_configuration() || test_clock_resus_control() || test_xosc_configuration() ||
+           test_clock_mux_configuration() ||
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||

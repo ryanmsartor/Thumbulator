@@ -36,8 +36,9 @@ be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register
-(VTOR), the SIO core ID and QSPI inputs, clock wake/sleep enable and disabled
-resuscitation control, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
+(VTOR), the SIO core ID and QSPI inputs, clock wake/sleep enable, partial
+reference/system clock controls and disabled resuscitation control, system NMI
+mask, chip-reset status, reset control, GPIO/QSPI pad and
 QSPI control registers, partial XOSC configuration, partial XIP cache controls
 and SSI transfers, a timer
 counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
@@ -63,6 +64,13 @@ peripheral reset effects and register interfaces remain unimplemented.
 Clock resuscitation remains disabled: the timeout field is stored, status
 reports no resuscitation, and writes enabling, forcing, or clearing
 resuscitation return an error. Clock failures and recovery are not modeled.
+Reference and system clock control and divisor fields are stored, but their
+sources, switching, divisors, and resulting clock rates are not simulated.
+Each SELECTED read requires a caller-supplied one-hot value or zero through
+`rp2040_set_clock_selected`, even after reset; changing that clock's control
+or resetting the chip invalidates the supplied value. The caller must update
+it for changes in source availability or switch progress. The firmware test
+supplies switching and selected values as assumptions, not a timing model.
 XOSC control stores only the configurations `0x000aa0`, `0xfabaa0`, and
 `0xd1eaa0`, covering the SDK's initialization and disable sequences; other
 control values return an error rather than modeling invalid writes. Startup
@@ -174,7 +182,10 @@ Register definitions and reset values were checked against the
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
-headers from the Pico SDK revision pinned by MicroPython. The XOSC startup
+headers from the Pico SDK revision pinned by MicroPython. The clock
+initialization sequence follows the SDK's
+[clock implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_clocks/clocks.c).
+The XOSC startup
 sequence follows its [XOSC implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_xosc/xosc.c).
 The supported XIP
 configuration and boot exit sequence follow its
