@@ -172,6 +172,7 @@ typedef struct {
     bool watchdog_tick_status_configured;
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
+    uint32_t usb_sof_wr;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;

@@ -103,6 +103,7 @@ static void reset_usb(rp2040 *chip)
 {
     memset(chip->peripherals.usb_addr_endp, 0, sizeof(chip->peripherals.usb_addr_endp));
     chip->peripherals.usb_main_ctrl = 0;
+    chip->peripherals.usb_sof_wr = 0;
 }
 
 static void reset_pll(rp2040_pll_state *pll)
@@ -500,6 +501,13 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
         chip->peripherals.usb_main_ctrl = value & UINT32_C(0x80000002);
+        return RP2040_OK;
+    }
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x44) {
+        if ((chip->peripherals.reset_control & RP2040_RESET_USBCTRL) != 0) {
+            return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+        }
+        chip->peripherals.usb_sof_wr = value & 0x7ffu;
         return RP2040_OK;
     }
     if (address == RP2040_VREG_BASE + 8) {
