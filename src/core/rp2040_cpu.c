@@ -362,6 +362,17 @@ rp2040_status rp2040_step(rp2040 *chip)
         }
         cpu->registers[dest] = value;
         set_nz(cpu, value);
+    } else if ((opcode & 0xffc0u) == 0x40c0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        unsigned shift = cpu->registers[source] & 0xffu;
+        value = cpu->registers[dest];
+        if (shift != 0) {
+            cpu->carry = shift <= 32 && ((value >> (shift - 1u)) & 1u) != 0;
+            value = shift < 32 ? value >> shift : 0;
+        }
+        cpu->registers[dest] = value;
+        set_nz(cpu, value);
     } else if ((opcode & 0xffc0u) == 0x4180u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;
