@@ -320,6 +320,55 @@ static int test_thumby_machine(void)
     return 0;
 }
 
+static int test_machine_display_path(void)
+{
+    static thumby_machine machine;
+    static uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
+    static const uint8_t commands[] = { 0xa1, 0xc8, 0xa8, 39, 0x20, 0, 0x21, 28, 99,
+                                        0x22, 0, 4, 0xaf };
+    const thumby_machine_timing stopped = { 0, 0, 0 };
+    thumby_framebuffer frame;
+    const uint32_t controls = (1u << 16) | (1u << 17) | (1u << 20);
+    size_t i, completed;
+    uint32_t pc = 0x100;
+    memset(rom, 0, sizeof(rom));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, pc | 1);
+    for (i = 0; i < sizeof(commands); ++i) {
+        put16(pc, (uint16_t)(0x2000u | commands[i])); /* movs r0, #command */
+        put16(pc + 2, 0x6008); /* str r0, [r1] */
+        pc += 4;
+    }
+    for (i = 0; i < THUMBY_FRAMEBUFFER_SIZE; ++i) {
+        put16(pc, 0x2080); /* movs r0, #0x80 */
+        put16(pc + 2, 0x6008);
+        pc += 4;
+    }
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0 | RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 4, 2) == RP2040_OK);
+    for (i = 16; i <= 20; ++i)
+        CHECK(rp2040_write32(&machine.chip, RP2040_IO_BANK0_BASE + (uint32_t)i * 8 + 4,
+                             i == 18 || i == 19 ? 1 : 5) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SIO_BASE + 0x24, controls) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SIO_BASE + 0x14, 1u << 20) == RP2040_OK);
+    machine.chip.cpu.registers[1] = RP2040_SPI0_BASE + 8;
+    CHECK(thumby_machine_run(&machine, sizeof(commands) * 2, 0, &stopped, &completed) == THUMBY_MACHINE_OK);
+    CHECK(completed == sizeof(commands) * 2);
+    CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SIO_BASE + 0x14, 1u << 17) == RP2040_OK);
+    CHECK(thumby_machine_run(&machine, THUMBY_FRAMEBUFFER_SIZE * 2, 0, &stopped, &completed) == THUMBY_MACHINE_OK);
+    CHECK(completed == THUMBY_FRAMEBUFFER_SIZE * 2);
+    CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT));
+    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
+        CHECK(pixels[i] == ((i / THUMBY_WIDTH) % 8 == 7 ? UINT32_C(0x00ffffff) : 0));
+    return 0;
+}
+
 static int test_thumby_button_gpio(void)
 {
     uint32_t levels = UINT32_MAX;
@@ -4038,7 +4087,8 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
-           test_thumby_display_snapshot() || test_thumby_machine() || test_thumby_button_gpio() ||
+           test_thumby_display_snapshot() || test_thumby_machine() || test_machine_display_path() ||
+           test_thumby_button_gpio() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||

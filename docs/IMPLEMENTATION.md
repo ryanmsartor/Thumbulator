@@ -393,6 +393,8 @@ supplies explicit SSI and divider clocks and timer microseconds per CPU step,
 and can advance them independently while the CPU waits. These ratios are not
 a cycle-accurate timing model. It does not yet model all pin levels or run a
 libretro frame; processor, display and clock errors are reported separately.
+A synthetic CPU program exercises SPI display writes through to XRGB8888
+pixels; its GPIO and SPI setup is supplied by the test, not firmware startup.
 An in-process boot test loads the real boot ROM and decoded firmware, reports
 the initially missing QSPI input, then supplies explicit test-only QSPI and
 flash-status values. With one SSI clock and two divider clocks per CPU step,
