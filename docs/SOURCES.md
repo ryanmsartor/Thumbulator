@@ -46,8 +46,10 @@ subset of Thumb instructions.
 The clock, NMI, VTOR and NVIC interrupt-priority registers store values but do
 not yet control clock gating, interrupts, or exception handling; reset causes
 are not yet modeled.
-NVIC set-pending and clear-pending registers track software writes only;
-peripheral interrupt signals and exception delivery are not modeled.
+NVIC enable and pending registers track software writes only; peripheral
+interrupt signals and exception delivery are not modeled. A step with an
+enabled, software-pending interrupt and PRIMASK clear returns
+`RP2040_UNSUPPORTED_EXCEPTION` instead of silently skipping the exception.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, XOSC control and startup, timer pause and watchdog scratch and

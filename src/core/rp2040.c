@@ -265,6 +265,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = chip->cpu.vector_table_offset;
         return RP2040_OK;
     }
+    if (address == RP2040_NVIC_ISER || address == RP2040_NVIC_ICER) {
+        *value = chip->cpu.interrupt_enabled;
+        return RP2040_OK;
+    }
     if (address == RP2040_NVIC_ISPR || address == RP2040_NVIC_ICPR) {
         *value = chip->cpu.interrupt_pending;
         return RP2040_OK;
@@ -421,6 +425,14 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if (address == RP2040_VTOR) {
         chip->cpu.vector_table_offset = value & UINT32_C(0xffffff00);
+        return RP2040_OK;
+    }
+    if (address == RP2040_NVIC_ISER) {
+        chip->cpu.interrupt_enabled |= value;
+        return RP2040_OK;
+    }
+    if (address == RP2040_NVIC_ICER) {
+        chip->cpu.interrupt_enabled &= ~value;
         return RP2040_OK;
     }
     if (address == RP2040_NVIC_ISPR) {

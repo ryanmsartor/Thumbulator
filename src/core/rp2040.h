@@ -15,6 +15,8 @@
 #define RP2040_XIP_SSI_BASE UINT32_C(0x18000000)
 #define RP2040_VTOR UINT32_C(0xe000ed08)
 #define RP2040_NVIC_IPR_BASE UINT32_C(0xe000e400)
+#define RP2040_NVIC_ISER UINT32_C(0xe000e100)
+#define RP2040_NVIC_ICER UINT32_C(0xe000e180)
 #define RP2040_NVIC_ISPR UINT32_C(0xe000e200)
 #define RP2040_NVIC_ICPR UINT32_C(0xe000e280)
 #define RP2040_SRAM_SIZE (264u * 1024u)
@@ -53,7 +55,8 @@ typedef enum {
     RP2040_UNSUPPORTED_INSTRUCTION,
     RP2040_UNSUPPORTED_PERIPHERAL,
     RP2040_PERIPHERAL_IN_RESET,
-    RP2040_INPUT_UNAVAILABLE
+    RP2040_INPUT_UNAVAILABLE,
+    RP2040_UNSUPPORTED_EXCEPTION
 } rp2040_status;
 
 typedef enum {
@@ -71,6 +74,7 @@ typedef struct {
     uint32_t vector_table_offset;
     uint32_t interrupt_priority[8];
     uint32_t interrupt_pending;
+    uint32_t interrupt_enabled;
     bool primask;
     bool negative;
     bool zero;
