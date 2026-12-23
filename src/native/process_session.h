@@ -23,6 +23,7 @@ typedef struct thumbulator_process_session thumbulator_process_session;
 /* Returns errno or zero. Once a child exists, create returns it even if later
  * setup failed; pump reports that error and the caller must stop/reap/close.
  * The worker executable and scripts must be trusted; this is not a sandbox.
+ * On failure before spawning, a non-NULL out is cleared.
  * Calls must be serialized, and the host must not reap this child elsewhere. */
 int thumbulator_process_session_create(const char *worker, const thumbulator_process_start *start,
                                        thumbulator_process_session **out);

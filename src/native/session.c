@@ -168,12 +168,13 @@ thumbulator_session_status thumbulator_session_create_with_fonts(const char *nam
 {
     thumbulator_native_session *session;
     size_t name_length, fonts_size;
-    if (name == NULL || name[0] == '\0' || source == NULL || out == NULL ||
+    if (out == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    *out = NULL;
+    if (name == NULL || name[0] == '\0' || source == NULL ||
         memchr(source, '\0', length) != NULL ||
         (font == NULL ? font_length != 0 : font_length == 0 || font_length % 5 != 0) ||
         !thumbulator_native_fonts_size(fonts, font_count, &fonts_size))
         return THUMBULATOR_SESSION_INVALID_ARGUMENT;
-    *out = NULL;
     name_length = strlen(name);
     if (name_length == SIZE_MAX) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
     session = calloc(1, sizeof(*session));

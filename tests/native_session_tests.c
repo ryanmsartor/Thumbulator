@@ -129,6 +129,9 @@ int main(void)
         }
     }
     CHECK(thumbulator_session_create("game.py", source, strlen(source), &session) == THUMBULATOR_SESSION_OK);
+    other = session;
+    CHECK(thumbulator_session_create(NULL, source, strlen(source), &other) ==
+          THUMBULATOR_SESSION_INVALID_ARGUMENT && other == NULL);
     source[0] = '!';
     CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_WRONG_STATE);
     CHECK(thumbulator_session_take_frame(session, &frame) == THUMBULATOR_SESSION_WRONG_STATE);

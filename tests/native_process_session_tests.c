@@ -3,6 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "process_session.h"
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -83,6 +84,12 @@ int main(int argc, char **argv)
     const struct timespec delay = { 0, 1000000 };
     CHECK(argc == 2);
     CHECK(thumbulator_process_session_create(argv[1], &start, &session) == 0);
+    {
+        thumbulator_process_session *invalid = session;
+        CHECK(thumbulator_process_session_create(NULL, &start, &invalid) == EINVAL && invalid == NULL);
+        invalid = session;
+        CHECK(thumbulator_process_session_create(argv[1], NULL, &invalid) == EINVAL && invalid == NULL);
+    }
     CHECK(wait_state(session, THUMBULATOR_PROCESS_READY, &event, &got) && !got);
     CHECK(thumbulator_process_session_resume(session, 0) == 0);
     for (i = 0; i < 3000; ++i) {

@@ -20,9 +20,10 @@ int thumbulator_process_session_create(const char *worker, const thumbulator_pro
     size_t size;
     int error;
     char *args[2];
-    if (out == NULL || worker == NULL || worker[0] == '\0' ||
-        !thumbulator_process_start_size(start, &size)) return EINVAL;
+    if (out == NULL) return EINVAL;
     *out = NULL;
+    if (worker == NULL || worker[0] == '\0' ||
+        !thumbulator_process_start_size(start, &size)) return EINVAL;
     payload = malloc(size);
     if (payload == NULL) return ENOMEM;
     if (!thumbulator_process_start_write(start, payload, size)) {

@@ -30,7 +30,8 @@ typedef enum {
 } thumbulator_session_status;
 
 /* Calls on one session must be serialized by the host. The session owns copies
- * of name and source. Only trusted scripts may be executed. */
+ * of name and source. A non-NULL output is cleared on failure.
+ * Only trusted scripts may be executed. */
 thumbulator_session_status thumbulator_session_create(const char *name, const char *source, size_t length,
                                                       thumbulator_native_session **session);
 /* Like create, also copying the optional 5x7 default font. */
