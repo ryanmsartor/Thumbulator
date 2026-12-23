@@ -44,6 +44,37 @@ decorators for the host runtime; the remaining source is used as supplied.
 The source and its license notice must accompany distributions as required by
 its license.
 
+### Experimental native worker distribution
+
+On Linux, the shared core contains the complete native worker executable.
+Embedding it does not remove the licenses of the components in that executable
+or the GPL obligations for the combined distribution. For this build:
+
+- The pinned [TinyCircuits MicroPython fork](../deps/micropython/LICENSE) is
+  primarily MIT-licensed; retain its copyright and permission notices and check
+  individual files for additional notices.
+- MicroPython's enabled regular-expression module includes `lib/re1.5`.
+  The fork's license index identifies it as BSD-3-Clause, but the referenced
+  `LICENSE` file is absent from the pinned directory. The
+  [upstream license](https://github.com/pfalcon/re1.5/blob/master/LICENSE)
+  contains the BSD-3-Clause terms and requires reproduction of its notice and
+  disclaimer with binary distributions. Verify the notices for the exact
+  included files and include them in the distribution materials.
+- Its enabled `uzlib` sources contain zlib license notices; retain those
+  notices in source distributions and mark altered versions.
+- The included `lib/crypto-algorithms/sha256.c` and header state that their
+  author released them into the public domain.
+- The embedded, modified `thumbySprite.py` is GPL-3.0-or-later as described
+  above; the fallback font and libretro header have their separate notices
+  described below.
+
+The tested AArch64 Linux worker dynamically requires the system C and math
+libraries and dynamic loader; exact dependencies and their distribution terms
+vary with the toolchain and platform. Check the actual release binaries and
+any libraries distributed with them. A single core file is not a substitute for
+the applicable notices, GPL corresponding source and installation information
+where required. This is not a complete release license audit or legal advice.
+
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
 `5e1c52ff246d55da4c63d656c778447bbe7ba2f8`); it runs the initialization

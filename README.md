@@ -38,10 +38,10 @@ ctest --test-dir build/native -R native_ --output-on-failure
 ```
 
 This builds the pinned MicroPython fork's Unix port and an experimental embedded
-source runner, not a game-capable libretro core. Run only trusted code: the
-runtime is not sandboxed. The build requires GNU Make and Python 3; optional
-Unix-port dependencies are disabled. The runner currently exposes only a small
-subset of the Thumby display API.
+source runner. An experimental native libretro core can also be enabled; see
+[IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for setup and limitations. Run only
+trusted code: the runtime is not sandboxed. The build requires GNU Make and
+Python 3; optional Unix-port dependencies are disabled.
 
 ## License
 

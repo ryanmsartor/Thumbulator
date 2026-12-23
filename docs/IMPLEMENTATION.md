@@ -147,7 +147,8 @@ With `THUMBULATOR_NATIVE_DEV=ON` and
 `thumbulator_native_libretro` as a development-only shared core. On Linux the
 core embeds the matching worker executable and runs it from a sealed anonymous
 file through `/proc/self/fd`; execution requires kernel and frontend policies
-that permit executable `memfd` files and access to procfs. On other supported
+that permit executable `memfd` files and access to procfs. The worker still
+requires the dynamic libraries and loader for which it was built. On other supported
 Unix hosts, place `thumbulator_native_worker` under
 `<system directory>/thumbulator/`. The core embeds a public-domain 5x7
 fallback font. To use a different font, place a 480-byte `font5x7.bin` directly
