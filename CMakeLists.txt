@@ -41,7 +41,7 @@ if(THUMBULATOR_NATIVE_DEV)
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
     add_library(thumbulator_native STATIC src/native/runtime.c src/native/display.c src/native/buttons.c src/native/audio.c src/native/sprite.c src/native/font_assets.c
-                src/native/session.c src/native/mixer.c src/libretro/input.c src/libretro/bridge.c src/libretro/audio_bridge.c)
+                src/native/session.c src/native/mixer.c src/native/process_protocol.c src/libretro/input.c src/libretro/bridge.c src/libretro/audio_bridge.c)
     add_dependencies(thumbulator_native micropython_native)
     target_include_directories(thumbulator_native PUBLIC src/native src/thumby src/libretro PRIVATE
         deps/micropython deps/micropython/ports/unix
@@ -75,6 +75,9 @@ if(BUILD_TESTING)
         target_link_libraries(native_session_tests PRIVATE thumbulator_native)
         add_test(NAME native_session COMMAND native_session_tests)
         set_tests_properties(native_session PROPERTIES TIMEOUT 10)
+        add_executable(native_process_protocol_tests tests/native_process_protocol_tests.c)
+        target_link_libraries(native_process_protocol_tests PRIVATE thumbulator_native)
+        add_test(NAME native_process_protocol COMMAND native_process_protocol_tests)
         add_executable(native_mixer_tests tests/native_mixer_tests.c)
         target_link_libraries(native_mixer_tests PRIVATE thumbulator_native)
         add_test(NAME native_mixer COMMAND native_mixer_tests)

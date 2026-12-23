@@ -110,6 +110,9 @@ the single interpreter still rejects concurrent runs. Stop is cooperative, so
 blocked native code or a script that catches interrupts may prevent completion;
 destroy is allowed only after the worker finishes. This is not yet a libretro
 core. Safe frontend shutdown remains unresolved.
+An experimental process protocol is being developed to isolate interpreter
+execution and permit the host to terminate non-cooperative games. Process
+isolation will not sandbox scripts or restrict their OS permissions.
 A separate input adapter maps libretro's port-zero joypad directions and A/B
 buttons to session button levels. An experimental nonblocking bridge polls
 input, resumes the session and presents its most recent frame as XRGB8888.
