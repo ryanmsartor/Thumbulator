@@ -30,7 +30,9 @@
 #define RP2040_RESET_IO_QSPI UINT32_C(0x00000040)
 #define RP2040_RESET_PADS_BANK0 UINT32_C(0x00000100)
 #define RP2040_RESET_PADS_QSPI UINT32_C(0x00000200)
+#define RP2040_RESET_SYSCFG UINT32_C(0x00040000)
 #define RP2040_RESET_TIMER UINT32_C(0x00200000)
+#define RP2040_RESET_BITS UINT32_C(0x01ffffff)
 
 typedef enum {
     RP2040_OK,
@@ -92,6 +94,8 @@ typedef struct {
     uint32_t chip_reset_status;
     uint32_t xip_ctrl;
     uint32_t reset_control;
+    uint32_t reset_done_inputs;
+    bool reset_done_inputs_configured;
     uint32_t pads_bank0[33];
     uint32_t io_qspi_ctrl[6];
     uint32_t pads_qspi[7];
@@ -131,6 +135,9 @@ rp2040_status rp2040_step(rp2040 *chip);
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
 /* Advance automatic SSI transfers by externally supplied SSI input clock cycles. */
 rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
+/* Supply readiness bits for reset lines without modeled completion; cleared on chip reset.
+ * Bits for internally modeled completion are ignored. */
+rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
 rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);

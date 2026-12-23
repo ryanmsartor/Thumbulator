@@ -19,13 +19,18 @@ static uint32_t add_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
     return result;
 }
 
-static uint32_t sub_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
+static uint32_t sub_borrow_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right, unsigned borrow)
 {
-    uint32_t result = left - right;
+    uint32_t result = left - right - borrow;
     set_nz(cpu, result);
-    cpu->carry = left >= right;
+    cpu->carry = (uint64_t)left >= (uint64_t)right + borrow;
     cpu->overflow = (((left ^ right) & (left ^ result)) >> 31) != 0;
     return result;
+}
+
+static uint32_t sub_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right)
+{
+    return sub_borrow_flags(cpu, left, right, 0);
 }
 
 static bool condition_passed(const rp2040_cpu *cpu, unsigned condition)
@@ -99,6 +104,10 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned left = (opcode >> 3) & 7u;
         unsigned right = (opcode >> 6) & 7u;
         cpu->registers[opcode & 7u] = add_flags(cpu, cpu->registers[left], cpu->registers[right]);
+    } else if ((opcode & 0xfe00u) == 0x1a00u) {
+        unsigned left = (opcode >> 3) & 7u;
+        unsigned right = (opcode >> 6) & 7u;
+        cpu->registers[opcode & 7u] = sub_flags(cpu, cpu->registers[left], cpu->registers[right]);
     } else if ((opcode & 0xfe00u) == 0x1c00u) {
         unsigned source = (opcode >> 3) & 7u;
         cpu->registers[opcode & 7u] = add_flags(cpu, cpu->registers[source], (opcode >> 6) & 7u);
@@ -316,6 +325,11 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned dest = opcode & 7u;
         cpu->registers[dest] ^= cpu->registers[source];
         set_nz(cpu, cpu->registers[dest]);
+    } else if ((opcode & 0xffc0u) == 0x4180u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        cpu->registers[dest] = sub_borrow_flags(cpu, cpu->registers[dest],
+                                                cpu->registers[source], cpu->carry ? 0u : 1u);
     } else if ((opcode & 0xffc0u) == 0x4200u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

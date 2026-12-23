@@ -47,11 +47,18 @@ Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
 QSPI controls, timer pause and watchdog scratch registers, but not for
 chip-reset status or timer counter writes; reads through those aliases are not
-implemented. Only
-the GPIO pad bank, QSPI pads and controls, and timer can be taken out of reset;
-attempts to change other reset bits return an error. Reset completion for these
-partially modeled blocks is treated as immediate; it does not imply full
-peripheral functionality. Access to their modeled registers while reset is
+implemented. Reset control records all 25 peripheral reset bits, but asserting
+the system-configuration reset after its release is unsupported because its
+reset effects are not fully modeled. Reset completion for the GPIO pad bank,
+QSPI pads and controls, and timer is treated as immediate; it does not imply
+full peripheral functionality. For other released lines, callers must supply
+their readiness bitmask with `rp2040_set_reset_done_inputs`; reading RESET_DONE
+without it returns an error. Values for lines still in reset are masked off.
+The caller controls those readiness values, including delays due to clocks;
+they are cleared by `rp2040_reset`. The firmware test supplies ready bits for
+its initial reset release as a test assumption, not a clock model. Most
+peripheral reset effects and register interfaces remain unimplemented.
+Access to the modeled GPIO pad, QSPI, and timer registers while reset is
 asserted returns an error. SIO QSPI input reads use the six physical levels
 provided by `rp2040_set_qspi_inputs`, applying pad input-enable and QSPI input
 overrides. Reads needing levels that have not been supplied return an error.

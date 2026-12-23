@@ -231,7 +231,11 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return RP2040_OK;
     }
     if (address == RP2040_RESETS_BASE + 8) {
-        *value = ~chip->peripherals.reset_control & MODELED_RESETS;
+        uint32_t released = ~chip->peripherals.reset_control & RP2040_RESET_BITS;
+        if ((released & ~MODELED_RESETS) != 0 && !chip->peripherals.reset_done_inputs_configured) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        }
+        *value = released & (MODELED_RESETS | chip->peripherals.reset_done_inputs);
         return RP2040_OK;
     }
     if (address == RP2040_TIMER_BASE + 0x08 || address == RP2040_TIMER_BASE + 0x0c ||
@@ -296,8 +300,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if ((address & ~UINT32_C(0x3fff)) == RP2040_RESETS_BASE &&
         (address & UINT32_C(0xfff)) == 0) {
         uint32_t current = chip->peripherals.reset_control;
-        uint32_t next = atomic_write_value(current, value, address) & UINT32_C(0x01ffffff);
-        if (((current ^ next) & ~MODELED_RESETS) != 0) {
+        uint32_t next = atomic_write_value(current, value, address) & RP2040_RESET_BITS;
+        if ((next & ~current & RP2040_RESET_SYSCFG) != 0) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
         if (chip->peripherals.ssi.tx_active &&
@@ -453,7 +457,9 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.nmi_mask[1] = 0;
     chip->peripherals.chip_reset_status = 0;
     chip->peripherals.xip_ctrl = 3;
-    chip->peripherals.reset_control = UINT32_C(0x01ffffff);
+    chip->peripherals.reset_control = RP2040_RESET_BITS;
+    chip->peripherals.reset_done_inputs = 0;
+    chip->peripherals.reset_done_inputs_configured = false;
     reset_pads_bank0(chip);
     reset_io_qspi(chip);
     reset_pads_qspi(chip);
@@ -474,6 +480,16 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
         chip->peripherals.timer_pause == 0) {
         chip->peripherals.timer_time += microseconds;
     }
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready)
+{
+    if (chip == NULL || (ready & ~RP2040_RESET_BITS) != 0) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    chip->peripherals.reset_done_inputs = ready & ~MODELED_RESETS;
+    chip->peripherals.reset_done_inputs_configured = true;
     return RP2040_OK;
 }
 
