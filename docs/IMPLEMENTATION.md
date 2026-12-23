@@ -61,8 +61,9 @@ only `width`, `height`, `fill`, `setPixel`, `getPixel`, `drawLine`,
 `drawSpriteWithMask` against a caller-owned
 framebuffer, plus `update` via a caller-provided synchronous presentation
 callback. `drawText` uses an optional caller-provided 5x7 font or a game-supplied
-in-memory font stream and reports an error if no font is supplied. The in-memory
-stream must support `getvalue`; arbitrary file streams are not yet supported.
+font stream and reports an error if no font is supplied. Font streams must
+support seeking and reading into the configured glyph bitmap; truncated glyphs
+raise an error.
 `setFont` resolves named fonts from explicit caller-supplied memory mappings;
 the supplied default font also maps to `/lib/font5x7.bin`. This does not mount
 or access the host filesystem.

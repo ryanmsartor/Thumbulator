@@ -143,13 +143,49 @@ static mp_obj_t display_draw_sprite(size_t count, const mp_obj_t *args)
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_sprite_obj, 1, 1, display_draw_sprite);
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_sprite_mask_obj, 2, 2, display_draw_sprite);
 
+static void display_draw_stream_text(mp_obj_t display, mp_obj_t stream, const byte *text, size_t length,
+                                     int width, int height, int spacing, int glyph_count,
+                                     int x, int y, int color)
+{
+    mp_obj_t bitmap = mp_load_attr(display, qstr_from_str("textBitmap"));
+    mp_buffer_info_t data;
+    int64_t position = x, step = (int64_t)width + spacing;
+    size_t i;
+    const uint8_t space = ' ';
+    if (width <= 0 || height <= 0 || height > 8 || glyph_count <= 0)
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid font metadata"));
+    mp_get_buffer_raise(bitmap, &data, MP_BUFFER_WRITE);
+    if (data.len != (size_t)width)
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid font bitmap size"));
+    for (i = 0; i < length && text[i] != 0; ++i) {
+        size_t glyph;
+        if (text[i] >= 32 && (glyph = (size_t)text[i] - 32) < (size_t)glyph_count &&
+            position > -(int64_t)width && position < THUMBY_WIDTH &&
+            (int64_t)y + height > 0 && y < THUMBY_HEIGHT) {
+            mp_obj_t read_count;
+            if (glyph > SIZE_MAX / (size_t)width)
+                mp_raise_msg(&mp_type_OverflowError, MP_ERROR_TEXT("font offset too large"));
+            mp_call_function_1(mp_load_attr(stream, qstr_from_str("seek")),
+                               mp_obj_new_int_from_uint(glyph * (size_t)width));
+            read_count = mp_call_function_1(mp_load_attr(stream, qstr_from_str("readinto")), bitmap);
+            if (mp_obj_get_int(read_count) != width)
+                mp_raise_ValueError(MP_ERROR_TEXT("incomplete font glyph"));
+            if (!thumby_framebuffer_text(active_config->framebuffer, data.buf, data.len, width, height,
+                                         spacing, &space, 1, (int)position, y, color))
+                mp_raise_ValueError(MP_ERROR_TEXT("invalid font"));
+        }
+        if (step > 0 && position > INT64_MAX - step) position = INT64_MAX;
+        else if (step < 0 && position < INT64_MIN - step) position = INT64_MIN;
+        else position += step;
+    }
+}
+
 static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
 {
     size_t length;
     const byte *text = mp_obj_str_get_data(args[0], &length);
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     mp_obj_t stream = mp_load_attr(display, qstr_from_str("textBitmapFile"));
-    mp_obj_t font_data = MP_OBJ_NULL;
     const uint8_t *font = active_config->default_font;
     size_t font_length = active_config->default_font_length;
     int width = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textWidth")));
@@ -160,11 +196,9 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
     mp_int_t color = mp_obj_get_int(args[3]);
     (void)count;
     if (stream != mp_const_none) {
-        mp_buffer_info_t data;
-        font_data = mp_call_function_0(mp_load_attr(stream, qstr_from_str("getvalue")));
-        mp_get_buffer_raise(font_data, &data, MP_BUFFER_READ);
-        font = data.buf;
-        font_length = data.len;
+        display_draw_stream_text(display, stream, text, length, width, height, spacing,
+                                 glyph_count, x, y, color == 0 ? 0 : 1);
+        return mp_const_none;
     }
     if (font == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("default font unavailable"));
@@ -296,6 +330,8 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(display, "textSpaceWidth", MP_OBJ_NEW_SMALL_INT(1));
     thumbulator_native_add_attribute(display, "textCharCount", mp_obj_new_int_from_uint(config->default_font_length / 5));
     thumbulator_native_add_attribute(display, "textBitmapFile", mp_const_none);
+    thumbulator_native_add_attribute(display, "textBitmap",
+                                     mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_bytearray), MP_OBJ_NEW_SMALL_INT(5)));
     thumbulator_native_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
     thumbulator_native_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
     thumbulator_native_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
