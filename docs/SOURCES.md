@@ -8,10 +8,10 @@ before copying, adapting, or distributing code, firmware, or assets.
 ## What is required?
 
 The target is an accuracy-first libretro core for the original Thumby, using
-the MicroPython runtime used by Thumby. The exact runtime version and build,
-execution strategy, firmware distribution policy, and project license have not
-been chosen yet. The categories below distinguish a required capability from
-a required copy of someone else's code.
+the MicroPython runtime and library used by Thumby. The exact runtime build,
+execution strategy, and firmware distribution policy have not been chosen yet.
+The categories below distinguish a required capability from a required copy of
+someone else's code.
 
 | Source | Status for this target | Reason |
 | --- | --- | --- |
@@ -23,8 +23,8 @@ a required copy of someone else's code.
 | RP2040 datasheet | Optional reference, subject to terms | Hardware-level emulation requires accurate CPU and peripheral behavior, not necessarily this particular document. Its stated use restriction requires review for emulator work. |
 | Pico SDK | Optional reference | Useful for registers and test programs; neither the SDK nor its code is intrinsically required by the core. |
 | rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
-| Thumby Code Editor and API | Conditional | Existing Thumby MicroPython games need equivalent runtime and Thumby API behavior. The original API/firmware is one route, not the only route; distributing or adapting it requires checking each component's terms. |
-| MicroPython | **Required** | Use the MicroPython runtime used by Thumby for accuracy rather than substituting a different Python implementation. Identify and verify the appropriate Thumby firmware version, source revision, configuration, and dependencies before selecting a build or image. |
+| Thumby Code Editor and API | **Required** | The original Thumby API library is required for accuracy and is provided by the Code Editor submodule. The rest of the editor is not itself required; check individual component terms before distribution or adaptation. |
+| MicroPython | **Required** | Use the TinyCircuits MicroPython fork rather than substituting a different Python implementation. The selected revision is associated with a Thumby firmware image, but its exact build configuration and dependencies still need verification. |
 | littlefs | Conditional | Filesystem compatibility is needed if supporting images that use littlefs; linking this implementation is not mandatory. A game-level approach could use a different storage implementation. |
 | Thumby C/C++ library | Optional reference | Helpful for native software compatibility; not needed in the core unless incorporated. |
 | Thumby games | Optional test content | Representative programs are needed to verify compatibility, but no particular game or repository is mandatory. Do not redistribute games without the applicable permission. |
@@ -86,19 +86,27 @@ does not itself establish that its contents may be redistributed.
 - [Thumby Code Editor](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor)
   contains an emulator, firmware images, and
   [Thumby API files](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/tree/master/CoreThumbyFiles/lib),
-  including the modified SSD1306 display driver. These are useful references for
-  peripheral behavior and compatibility.
+  including the modified SSD1306 display driver. The required API files are in
+  the [`deps/thumby-code-editor`](../deps/thumby-code-editor) submodule's
+  `CoreThumbyFiles/lib` directory. The submodule includes the whole editor
+  repository, not just the library.
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);
   some API files specify GPL-3.0-or-later, while the bundled
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)
   is MIT. Check each file, firmware image, and asset separately before reuse.
-- [MicroPython](https://github.com/micropython/micropython), particularly its
-  [RP2 port](https://github.com/micropython/micropython/tree/master/ports/rp2),
-  provides the required runtime used by Thumby games. The precise upstream
-  revision, Thumby-specific modifications, build configuration, and firmware
-  image still need to be identified and verified.
-  **License:** primarily [MIT](https://github.com/micropython/micropython/blob/master/LICENSE),
-  with listed exceptions and third-party components under other terms.
+- [TinyCircuits' MicroPython fork](https://github.com/TinyCircuits/micropython)
+  provides the required runtime and is included as the
+  [`deps/micropython`](../deps/micropython) submodule. Its pinned revision
+  `ef54c1377d35f2eaf35fb94f814df8c81a048239` is on the `thumby-1.19.1`
+  branch. The Code Editor's `ThumbyFirmware.uf2` contains the build string
+  `MicroPython v1.18-624-gef54c1377 on 2025-03-07`, which identifies the same
+  short revision. This is evidence of a match, not proof of an identical build:
+  configuration, local changes, toolchain, and dependencies still need
+  verification. Its
+  [upstream MicroPython project](https://github.com/micropython/micropython)
+  is also a useful reference.
+  **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
+  exceptions and third-party components under other terms.
 - [littlefs](https://github.com/littlefs-project/littlefs) documents and
   implements a flash filesystem relevant to MicroPython images.
   **License:** [BSD-3-Clause](https://github.com/littlefs-project/littlefs/blob/master/LICENSE.md).
@@ -114,34 +122,24 @@ does not itself establish that its contents may be redistributed.
   terms. Check each game and obtain permission where needed before reuse or
   distribution.
 
-Only the libretro header is imported here; MicroPython is a planned dependency
-but is not yet bundled. The links do not grant permission to redistribute
-their contents beyond their applicable licenses.
+The libretro header is vendored and the TinyCircuits MicroPython fork and
+Code Editor are Git submodules. Initialize them with `git submodule update
+--init`; additional nested dependencies may be needed for a particular build.
+These sources do not grant permission to redistribute their contents beyond
+their applicable licenses.
 
-## Candidate licenses for Thumbulator
+## Thumbulator license
 
-The project [license file](../LICENSE.md) is currently empty: no license for
-Thumbulator's original code has been selected. The following are candidates,
-not a legal opinion or a determination that every future dependency is
-compatible. They all permit distribution alongside the existing MIT-licensed
-header when its notice is preserved.
-
-| License for original code | Tradeoff |
-| --- | --- |
-| [MIT](https://opensource.org/license/mit) | Permissive and simple; downstream users may distribute proprietary modifications. Preserve copyright and permission notices. |
-| [BSD-3-Clause](https://opensource.org/license/bsd-3-clause) | Permissive, with notice requirements and a no-endorsement clause; proprietary modifications are permitted. |
-| [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | Permissive, with an explicit contributor patent license and additional notice and change-marking requirements. |
-| [GPL-3.0-only or GPL-3.0-or-later](https://spdx.org/licenses/GPL-3.0-or-later.html) | Strong copyleft for covered distributed works, including corresponding-source obligations. The “or later” option also permits use under later GPL versions. |
-
-How a candidate works with third-party material depends on what is actually
+Thumbulator's original work is licensed under GPL-3.0-or-later; the GPL
+version 3 text is in [LICENSE.md](../LICENSE.md). Third-party material retains
+its own licenses, and distribution obligations depend on what is actually
 copied, linked, modified, or distributed:
 
 - The imported MIT header, primarily MIT-licensed MicroPython, MIT-licensed
   rp2040js code, and BSD-3-Clause SDK or littlefs code can generally be
-  incorporated into an MIT-, BSD-3-Clause-, Apache-2.0-, or GPL-3.0-licensed
-  project, preserving the applicable notices and other conditions. Verify the
-  exact MicroPython build and its non-MIT components separately. A project's
-  own license does not erase the licenses on those files.
+  incorporated into a GPL-3.0-licensed project, preserving the applicable
+  notices and other conditions. Verify the exact MicroPython build and its
+  non-MIT components separately.
 - Copying or adapting GPL-3.0-or-later Thumby API code into the emulator would
   require a GPL-compatible distribution of the resulting covered work; an
   exclusively MIT-, BSD-3-Clause-, or Apache-2.0-licensed combined work would
@@ -158,8 +156,7 @@ copied, linked, modified, or distributed:
   review. Do not assume a software license selection overrides their terms or
   permits copying them.
 
-Before selecting a license, identify the required MicroPython build and its
-dependencies, decide whether to reuse or distribute the original Thumby
-API/firmware, and assess the exact files and their licenses. Seek qualified
-legal advice where needed, especially for combined works or the datasheet's
-stated restrictions.
+Before distributing a build, identify the required MicroPython configuration
+and dependencies, decide how to distribute the Thumby API/firmware, and assess
+the exact files and their licenses. Seek qualified legal advice where needed,
+especially for combined works or the datasheet's stated restrictions.

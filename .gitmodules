@@ -1,0 +1,6 @@
+[submodule "deps/micropython"]
+	path = deps/micropython
+	url = https://github.com/TinyCircuits/micropython.git
+[submodule "deps/thumby-code-editor"]
+	path = deps/thumby-code-editor
+	url = https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor.git
