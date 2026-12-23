@@ -255,6 +255,34 @@ If these requirements cannot be met without restricting supported games or
 changing timing behavior, that tradeoff needs a separate decision before
 enabling the feature.
 
+An opt-in, test-only suspension experiment builds a separate MicroPython
+library with stackless execution and a modified VM hook:
+
+```
+cmake -S . -B build/checkpoint-prototype -DTHUMBULATOR_NATIVE_DEV=ON \
+  -DTHUMBULATOR_CHECKPOINT_PROTOTYPE=ON -DBUILD_TESTING=ON
+cmake --build build/checkpoint-prototype --target checkpoint_suspension_tests
+ctest --test-dir build/checkpoint-prototype -R '^checkpoint_suspension$' --output-on-failure
+```
+
+In the tested cases it repeatedly suspends and resumes nested bytecode calls
+and an active exception handler in the same process, including across garbage
+collection. It defers a request while a generator is executing through a
+reentrant VM call and lets a pending keyboard interrupt be handled. A request
+from the real display presentation callback is honored only after that C
+callback returns and execution reaches a later VM jump check. Straight-line
+execution may finish without reaching a suspension point.
+
+This is not a worker checkpoint: it uses live pointers, relies on a
+conservatively scanned C-stack root, and neither writes a state nor survives
+process exit. It does not suspend a blocked native call, preserve the precise
+display boundary, handle all reentrant/native execution or establish a
+cross-process representation. Injecting new pending events while paused is
+not covered. The experimental stackless/setjmp build also emits GCC warnings
+that VM locals may be clobbered by `longjmp`; those require investigation
+before the approach can be considered safe. Production builds and save-state
+metadata are unchanged.
+
 For a local, experimental RetroArch trial:
 
 1. Configure and build with `THUMBULATOR_NATIVE_DEV=ON` and

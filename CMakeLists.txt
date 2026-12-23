@@ -112,6 +112,39 @@ if(BUILD_TESTING)
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
     if(THUMBULATOR_NATIVE_DEV)
+        option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
+        if(THUMBULATOR_CHECKPOINT_PROTOTYPE)
+            set(THUMBULATOR_PROBE_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-checkpoint-probe")
+            set(THUMBULATOR_PROBE_LIB "${THUMBULATOR_PROBE_BUILD}/libmicropython.a")
+            set(THUMBULATOR_PROBE_HOOK "${PROJECT_SOURCE_DIR}/tests/checkpoint_vm/usermods/probe/probe.h")
+            add_custom_target(micropython_checkpoint_probe
+                COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
+                        VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/native/variant"
+                        "BUILD=${THUMBULATOR_PROBE_BUILD}" "PROG=${THUMBULATOR_PROBE_BUILD}/micropython"
+                        "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
+                        MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
+                        MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
+                        MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/tests/checkpoint_vm/usermods"
+                        "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -DMICROPY_STACKLESS=1 -DMICROPY_STACKLESS_STRICT=1 -include ${THUMBULATOR_PROBE_HOOK}"
+                        "CWARN=-Wall -Wextra -Wno-unused-parameter"
+                        "LIBMICROPYTHON=${THUMBULATOR_PROBE_LIB}" "${THUMBULATOR_PROBE_LIB}"
+                BYPRODUCTS "${THUMBULATOR_PROBE_LIB}"
+                VERBATIM)
+            add_executable(checkpoint_suspension_tests tests/checkpoint_vm/suspension_tests.c
+                           src/native/display.c src/native/buttons.c src/native/usermods/vm_hook/vm_hook.c)
+            add_dependencies(checkpoint_suspension_tests micropython_checkpoint_probe)
+            target_include_directories(checkpoint_suspension_tests PRIVATE
+                tests/checkpoint_vm/usermods/probe src/native src/thumby
+                deps/micropython deps/micropython/ports/unix
+                src/native/variant "${THUMBULATOR_PROBE_BUILD}")
+            target_compile_definitions(checkpoint_suspension_tests PRIVATE UNIX MICROPY_NLR_SETJMP=1
+                                       MICROPY_STACKLESS=1 MICROPY_STACKLESS_STRICT=1)
+            target_compile_features(checkpoint_suspension_tests PRIVATE c_std_11)
+            target_link_libraries(checkpoint_suspension_tests PRIVATE thumbulator_core
+                                  "${THUMBULATOR_PROBE_LIB}" Threads::Threads m)
+            add_test(NAME checkpoint_suspension COMMAND checkpoint_suspension_tests)
+            set_tests_properties(checkpoint_suspension PROPERTIES TIMEOUT 10)
+        endif()
         if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
             add_executable(libretro_core_tests tests/libretro_core_tests.c)
             target_link_libraries(libretro_core_tests PRIVATE thumbulator_native_libretro)
