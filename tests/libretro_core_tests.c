@@ -20,8 +20,14 @@
 } while (0)
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
-static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound;
-static unsigned shutdowns, polls;
+static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, accept_format = true;
+static unsigned shutdowns, polls, errors;
+
+static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
+{
+    (void)format;
+    if (level == RETRO_LOG_ERROR) ++errors;
+}
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
 {
@@ -30,7 +36,11 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
-        return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+        return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_GET_LOG_INTERFACE) {
+        ((struct retro_log_callback *)data)->log = log_message;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
         ++shutdowns;
         return true;
@@ -101,6 +111,17 @@ int main(int argc, char **argv)
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
     CHECK(strcmp(info.valid_extensions, "py") == 0 && !info.need_fullpath);
+    if (!game_mode) {
+        struct retro_game_info invalid = { "bad.py", "x\0y", 3, NULL };
+        accept_format = false;
+        CHECK(!retro_load_game(&game));
+        accept_format = true;
+        CHECK(!retro_load_game(&invalid));
+        CHECK(unlink(worker) == 0);
+        CHECK(!retro_load_game(&game));
+        CHECK(symlink(argv[1], worker) == 0);
+        CHECK(errors >= 3);
+    }
     CHECK(retro_load_game(&game));
     free(game_source);
     free(game_font);
@@ -118,7 +139,27 @@ int main(int argc, char **argv)
         if (!second) nanosleep(&delay, NULL);
     }
     CHECK(second && shutdowns == 0);
+    pressed = false;
+    first = second = sound = false;
+    retro_reset();
+    for (i = 0; i < 3000 && !first; ++i) {
+        retro_run();
+        if (!first) nanosleep(&delay, NULL);
+    }
+    CHECK(first && !second && shutdowns == 0);
     retro_unload_game();
+    if (!game_mode) {
+        static const char failure[] = "raise RuntimeError('expected test failure')\n";
+        struct retro_game_info bad_game = { "failure.py", failure, sizeof(failure) - 1, NULL };
+        unsigned previous_errors = errors;
+        CHECK(retro_load_game(&bad_game));
+        for (i = 0; i < 3000 && shutdowns == 0; ++i) {
+            retro_run();
+            if (shutdowns == 0) nanosleep(&delay, NULL);
+        }
+        CHECK(shutdowns == 1 && errors > previous_errors);
+        retro_unload_game();
+    }
     retro_deinit();
     CHECK(unlink(worker) == 0 && unlink(font_path) == 0 && rmdir(directory) == 0 && rmdir(system_dir) == 0);
     return 0;
