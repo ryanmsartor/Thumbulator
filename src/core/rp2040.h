@@ -108,7 +108,9 @@ typedef struct {
     unsigned phase;
     unsigned address_bytes;
     uint8_t status2;
+    uint8_t unique_id[8];
     bool status2_configured;
+    bool unique_id_configured;
     bool quad_continuous;
 } rp2040_flash_state;
 
@@ -191,6 +193,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
 /* Supply the attached flash's status register 2, which is not stored in the image. */
 rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
+/* Supply the attached flash's eight-byte factory unique ID, in wire order. */
+rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8]);
 /* Reset CPU and peripherals; SRAM, watchdog scratch, flash and external inputs are preserved.
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);

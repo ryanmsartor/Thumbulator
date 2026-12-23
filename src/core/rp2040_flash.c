@@ -3,13 +3,17 @@
 
 #include "rp2040_internal.h"
 
+#include <string.h>
+
 enum {
     FLASH_COMMAND,
     FLASH_ADDRESS,
     FLASH_READ,
     FLASH_STATUS2,
     FLASH_IGNORE,
-    FLASH_QUAD_EXIT
+    FLASH_QUAD_EXIT,
+    FLASH_ID_DUMMY,
+    FLASH_ID_READ
 };
 
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size)
@@ -22,8 +26,24 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     }
     chip->flash.image = image;
     chip->flash.status2_configured = false;
+    chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
     rp2040_flash_deselect(chip);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8])
+{
+    if (chip == NULL || id == NULL || chip->flash.image == NULL) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if (chip->flash.quad_continuous ||
+        (chip->peripherals.ssi.tx_active && chip->flash.unique_id_configured) ||
+        chip->flash.phase != FLASH_COMMAND) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    memcpy(chip->flash.unique_id, id, sizeof(chip->flash.unique_id));
+    chip->flash.unique_id_configured = true;
     return RP2040_OK;
 }
 
@@ -86,6 +106,11 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
                 return RP2040_INPUT_UNAVAILABLE;
             }
             flash->phase = FLASH_STATUS2;
+        } else if (output == 0x4b) {
+            if (!flash->unique_id_configured) {
+                return RP2040_INPUT_UNAVAILABLE;
+            }
+            flash->phase = FLASH_ID_DUMMY;
         } else if (output == 0xff) {
             flash->phase = FLASH_IGNORE;
         } else {
@@ -112,6 +137,19 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
         break;
     case FLASH_STATUS2:
         *input = flash->status2;
+        *driven = true;
+        break;
+    case FLASH_ID_DUMMY:
+        if (++flash->address_bytes == 4) {
+            flash->address_bytes = 0;
+            flash->phase = FLASH_ID_READ;
+        }
+        break;
+    case FLASH_ID_READ:
+        if (flash->address_bytes == sizeof(flash->unique_id)) {
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        }
+        *input = flash->unique_id[flash->address_bytes++];
         *driven = true;
         break;
     case FLASH_IGNORE:

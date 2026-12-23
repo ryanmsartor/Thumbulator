@@ -143,7 +143,12 @@ not as a claim about actual CPU timing.
 The caller can attach a read-only 2 MiB flash image with
 `rp2040_attach_flash`; its buffer must remain valid while attached. The flash
 starts in ordinary SPI mode and supports sequential read (`03h`) and status
-register 2 read (`35h`). Supply the latter's value with
+register 2 read (`35h`), plus the eight-byte unique ID command (`4bh`).
+Supply the unique ID in wire order with `rp2040_set_flash_unique_id`; it is
+device-specific and unavailable from the flash image. The command consumes four
+dummy bytes and errors if the ID has not been supplied or the host clocks past
+its eight bytes. The ID survives chip reset but not image replacement or
+`rp2040_init`. Supply status register 2 with
 `rp2040_set_flash_status2`: it is not present in the flash image, and a read
 without a supplied value returns an error. For a factory-default W25Q16JV
 IQ/JQ variant, the QE bit is set, but the fitted component and its actual
@@ -158,7 +163,10 @@ XIP reads use that continuous-read state. One eight-clock continuous-read
 transaction with all four externally supplied data levels high and their
 outputs disabled sets an exit mode; chip-select deassertion then restores
 ordinary SPI. Continuing that transaction into dummy/data clocks is not yet
-modeled and returns an error. Other continuous-read transactions and recovery
+modeled and returns an error. To explore later execution only, the firmware
+test skips three such transfers, assumes their discarded received bytes are
+zero, and supplies a synthetic unique ID; these are not core behavior or
+evidence of real flash data. Other continuous-read transactions and recovery
 from QPI mode are not modeled and return errors.
 Reset during an active quad transaction is unsupported because its
 intermediate flash state is not modeled. Other commands and reads
