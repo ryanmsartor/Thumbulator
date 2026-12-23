@@ -295,6 +295,8 @@ rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
 rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active);
 rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time);
+/* Complete a pending RTC load with externally supplied calendar values. */
+rp2040_status rp2040_complete_rtc_load(rp2040 *chip, uint32_t date, uint32_t time);
 rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
 /* Inspect and complete queued master SPI frames. The caller supplies the input
  * and determines transfer completion; the SPI timing is not modeled. */

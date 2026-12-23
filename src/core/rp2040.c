@@ -698,10 +698,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
-        if ((value & 0x10u) != 0) {
-            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-        }
-        chip->peripherals.rtc_ctrl = value & 0x101u;
+        chip->peripherals.rtc_ctrl = (chip->peripherals.rtc_ctrl & 0x10u) | (value & 0x111u);
         chip->peripherals.rtc_active_configured = false;
         chip->peripherals.rtc_calendar_configured = false;
         return RP2040_OK;
@@ -1307,6 +1304,19 @@ rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time
     chip->peripherals.rtc_calendar[0] = date;
     chip->peripherals.rtc_calendar[1] = time;
     chip->peripherals.rtc_calendar_configured = true;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_complete_rtc_load(rp2040 *chip, uint32_t date, uint32_t time)
+{
+    rp2040_status status;
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_RTC_BASE + 0x0c);
+    if ((chip->peripherals.rtc_ctrl & 0x10u) == 0) return RP2040_INVALID_ARGUMENT;
+    status = rp2040_set_rtc_calendar(chip, date, time);
+    if (status != RP2040_OK) return status;
+    chip->peripherals.rtc_ctrl &= ~UINT32_C(0x10);
     return RP2040_OK;
 }
 
