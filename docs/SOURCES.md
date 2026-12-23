@@ -81,6 +81,8 @@ SIE status. The reserved register slot at offset `0x88` remains unmapped.
 The firmware test separately explores the unverified assumption that a write
 to that slot is ignored. Writes to the read-only raw interrupt register are
 ignored; its reads are not yet modeled.
+Interrupt-enable and force bits are stored, but USB interrupt delivery and
+masked interrupt status are not modeled.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are

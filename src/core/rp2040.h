@@ -189,6 +189,8 @@ typedef struct {
     uint32_t usb_phy_trim;
     uint32_t usb_phy_inputs;
     bool usb_phy_inputs_configured;
+    uint32_t usb_interrupt_enable;
+    uint32_t usb_interrupt_force;
     rp2040_ssi_state ssi;
     rp2040_divider_state divider;
     uint32_t spinlocks;
