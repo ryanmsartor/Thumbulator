@@ -78,6 +78,9 @@ signals. PHY direct control, override and resistor-trim settings are stored; dir
 reads require caller-supplied physical status via `rp2040_set_usb_phy_inputs`.
 Changing these settings, the mux or power overrides invalidates PHY inputs and
 SIE status. The reserved register slot at offset `0x88` remains unmapped.
+The firmware test separately explores the unverified assumption that a write
+to that slot is ignored. Writes to the read-only raw interrupt register are
+ignored; its reads are not yet modeled.
 Other USB registers and endpoint address atomic aliases remain unsupported.
 USB reset completion is still caller-supplied.
 Atomic write aliases are

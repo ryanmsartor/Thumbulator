@@ -1551,6 +1551,8 @@ static int test_usb_endpoint_registers(void)
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x58, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x5c, UINT32_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x5c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x8c, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x8c, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x60, 0x80000003) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_REGS_BASE + 0x60, &value) == RP2040_OK &&
           value == UINT32_C(0x80000003));
@@ -2854,6 +2856,24 @@ static int test_bootrom(const char *path, const char *firmware_path)
             CHECK(chip.cpu.registers[15] == UINT32_C(0x26b8));
             CHECK(chip.fault_instruction == 0xc03a &&
                   chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x88);
+            CHECK(chip.cpu.registers[0] == RP2040_USBCTRL_REGS_BASE + 0x80);
+            CHECK(chip.cpu.registers[4] == 0 && chip.cpu.registers[5] == 0);
+            /* Test-only hypothesis: the reserved-slot write has no effect. */
+            CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x8c, chip.cpu.registers[5]) == RP2040_OK);
+            chip.cpu.registers[0] += 16;
+            chip.cpu.registers[15] += 2;
+            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
+            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
+            status = RP2040_OK;
+            for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
+                status = rp2040_step(&chip);
+                if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
+                if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
+            }
+            CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
+            CHECK(chip.cpu.registers[15] == UINT32_C(0x26c4));
+            CHECK(chip.fault_instruction == 0xc00a &&
+                  chip.fault_address == RP2040_USBCTRL_REGS_BASE + 0x90);
         }
     }
 
