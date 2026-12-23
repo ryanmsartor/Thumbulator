@@ -343,6 +343,43 @@ static int test_register_lsr(void)
     return 0;
 }
 
+static int test_register_asr(void)
+{
+    static const struct {
+        uint32_t value, shift, result;
+        bool carry_in, carry_out;
+    } cases[] = {
+        {0x80000001, 0, 0x80000001, true, true},
+        {0x80000001, 1, 0xc0000000, false, true},
+        {0x80000000, 31, UINT32_MAX, true, false},
+        {0x80000000, 32, UINT32_MAX, false, true},
+        {0x80000000, 255, UINT32_MAX, false, true},
+        {0x7fffffff, 32, 0, true, false},
+        {7, 256, 7, false, false}
+    };
+    size_t i;
+    new_rom();
+    put16(0x100, 0x413e); /* ASRS r6, r7 */
+    put16(0x102, 0x4109); /* ASRS r1, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        chip.cpu.registers[15] = 0x100;
+        chip.cpu.registers[6] = cases[i].value;
+        chip.cpu.registers[7] = cases[i].shift;
+        chip.cpu.carry = cases[i].carry_in;
+        chip.cpu.overflow = true;
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+        CHECK(chip.cpu.registers[6] == cases[i].result && chip.cpu.registers[7] == cases[i].shift);
+        CHECK(chip.cpu.carry == cases[i].carry_out && chip.cpu.overflow);
+        CHECK(chip.cpu.zero == (cases[i].result == 0));
+        CHECK(chip.cpu.negative == ((cases[i].result >> 31) != 0));
+        CHECK(chip.cpu.registers[15] == 0x102);
+    }
+    chip.cpu.registers[1] = 3;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 0);
+    return 0;
+}
+
 static int test_unsigned_extend_halfword(void)
 {
     new_rom();
@@ -475,7 +512,11 @@ static int test_immediate_shifts(void)
         {0x0800, 0,  0x80000000, false, 0,          true},
         {0x0800, 0,  0x7fffffff, true,  0,          false},
         {0x0800, 1,  1,          false, 0,          true},
-        {0x0800, 31, 0x80000000, true,  1,          false}
+        {0x0800, 31, 0x80000000, true,  1,          false},
+        {0x1000, 0,  0x80000000, false, UINT32_MAX, true},
+        {0x1000, 0,  0x7fffffff, true,  0,          false},
+        {0x1000, 1,  0x80000001, false, 0xc0000000, true},
+        {0x1000, 31, 0x80000000, true,  UINT32_MAX, false}
     };
     size_t i;
     new_rom();
@@ -2309,7 +2350,7 @@ int main(int argc, char **argv)
     }
     return test_reset_and_memory() || test_vector_table_offset() || test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
-           test_register_lsl() || test_register_lsr() ||
+           test_register_lsl() || test_register_lsr() || test_register_asr() ||
            test_unsigned_extend_halfword() ||
            test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||
            test_immediate_shifts() || test_peripheral_registers() ||

@@ -226,7 +226,8 @@ word loads. Register-controlled logical shifts use the low eight shift-count
 bits and preserve carry when that count is zero. `UXTH` zero-extends the
 low halfword without modifying flags. High-register `ADD` preserves flags,
 uses the pipelined PC, and aligns writes to SP or PC. `ADCS` uses the incoming
-carry and updates N, Z, C and V.
+carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
+handle immediate and register-controlled shift counts.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses

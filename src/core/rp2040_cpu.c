@@ -9,6 +9,18 @@ static void set_nz(rp2040_cpu *cpu, uint32_t value)
     cpu->zero = value == 0;
 }
 
+static uint32_t arithmetic_shift_right(rp2040_cpu *cpu, uint32_t value, unsigned shift)
+{
+    bool negative = (value >> 31) != 0;
+    if (shift == 0) return value;
+    if (shift >= 32) {
+        cpu->carry = negative;
+        return negative ? UINT32_MAX : 0;
+    }
+    cpu->carry = ((value >> (shift - 1u)) & 1u) != 0;
+    return (value >> shift) | (negative ? UINT32_MAX << (32u - shift) : 0);
+}
+
 static uint32_t add_carry_flags(rp2040_cpu *cpu, uint32_t left, uint32_t right, unsigned carry)
 {
     uint64_t sum = (uint64_t)left + right + carry;
@@ -103,6 +115,12 @@ rp2040_status rp2040_step(rp2040 *chip)
             cpu->carry = ((value >> (shift - 1u)) & 1u) != 0;
             value >>= shift;
         }
+        cpu->registers[opcode & 7u] = value;
+        set_nz(cpu, value);
+    } else if ((opcode & 0xf800u) == 0x1000u) {
+        unsigned shift = (opcode >> 6) & 31u;
+        unsigned source = (opcode >> 3) & 7u;
+        value = arithmetic_shift_right(cpu, cpu->registers[source], shift == 0 ? 32 : shift);
         cpu->registers[opcode & 7u] = value;
         set_nz(cpu, value);
     } else if ((opcode & 0xfe00u) == 0x1800u) {
@@ -376,6 +394,13 @@ rp2040_status rp2040_step(rp2040 *chip)
             cpu->carry = shift <= 32 && ((value >> (shift - 1u)) & 1u) != 0;
             value = shift < 32 ? value >> shift : 0;
         }
+        cpu->registers[dest] = value;
+        set_nz(cpu, value);
+    } else if ((opcode & 0xffc0u) == 0x4100u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        unsigned shift = cpu->registers[source] & 0xffu;
+        value = arithmetic_shift_right(cpu, cpu->registers[dest], shift);
         cpu->registers[dest] = value;
         set_nz(cpu, value);
     } else if ((opcode & 0xffc0u) == 0x4140u) {
