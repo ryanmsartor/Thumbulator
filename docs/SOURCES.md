@@ -52,7 +52,9 @@ enabled, software-pending interrupt and PRIMASK clear returns
 `RP2040_UNSUPPORTED_EXCEPTION` instead of silently skipping the exception.
 USB endpoint address registers store their documented writable fields and
 reset to zero on USB or chip reset; they do not implement USB transfers,
-endpoint processing, or USB interrupts. Other USB registers and endpoint
+endpoint processing, or USB interrupts. USB main control stores mode and
+simulation-timing bits only while the controller is disabled; attempts to
+enable it return an error. Other USB registers and endpoint
 address atomic aliases remain unsupported. USB reset completion is still
 caller-supplied.
 Atomic write aliases are
