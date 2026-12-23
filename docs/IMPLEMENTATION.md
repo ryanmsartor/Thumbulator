@@ -344,7 +344,7 @@ Prioritize shared, firmware-relevant functionality:
 
 1. Establish a repeatable boot test with explicit, documented board inputs and
    observable milestones; distinguish exploration from an unmodified boot.
-2. Resolve the reserved clock access and flash exit-XIP transfers using reliable
+2. Resolve the reserved clock access and remaining flash behavior using reliable
    evidence, then implement the needed clock, reset, and flash behavior.
 3. Implement firmware-visible USB and RTC startup, followed by SPI, DMA, GPIO,
    display and input behavior as the actual boot path requires.
@@ -611,14 +611,14 @@ needed by the boot ROM's exit sequence when already in SPI mode. The modeled
 quad read requires QE and enters continuous-read mode when complete. That
 mode survives chip-select deassertion and RP2040 reset; attaching an image
 starts a new flash instance in ordinary SPI mode. The supported main-window
-XIP reads use that continuous-read state. One eight-clock continuous-read
+XIP reads use that continuous-read state. An eight-clock continuous-read
 transaction with all four externally supplied data levels high and their
 outputs disabled sets an exit mode; chip-select deassertion then restores
-ordinary SPI. Continuing that transaction into dummy/data clocks is not yet
-modeled and returns an error. To explore later execution only, the firmware
-test skips three such transfers, assumes their discarded received bytes are
-zero, and supplies a synthetic unique ID; these are not core behavior or
-evidence of real flash data. Other continuous-read transactions and recovery
+ordinary SPI. Further eight-clock transfers with those same levels are accepted
+until deselection, supporting the boot ROM's 32-clock exit sequence. Received
+values come from the supplied pin levels, not a model of flash dummy/data output.
+The exploratory firmware test supplies a synthetic unique ID and still skips
+other unsupported accesses. Other continuous-read transactions and recovery
 from QPI mode are not modeled and return errors.
 Reset during an active quad transaction is unsupported because its
 intermediate flash state is not modeled. Other commands and reads

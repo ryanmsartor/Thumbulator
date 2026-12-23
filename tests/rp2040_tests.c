@@ -2702,7 +2702,14 @@ static int test_ssi_quad_read(void)
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_OK);
     CHECK(chip.flash.quad_continuous);
     CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0x60, &value) == RP2040_OK && value == 0xff);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x3a) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x3e) == RP2040_OK);
+    for (i = 0; i < 3; ++i) {
+        CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_OK);
+        CHECK(rp2040_read32(&chip, RP2040_XIP_SSI_BASE + 0x60, &value) == RP2040_OK && value == 0xff);
+        CHECK(chip.flash.quad_continuous);
+    }
     CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
     CHECK(!chip.flash.quad_continuous);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
@@ -3743,32 +3750,11 @@ static int test_bootrom(const char *path, const char *firmware_path)
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
             if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
         }
-        CHECK(i < 1000000 && status == RP2040_UNSUPPORTED_PERIPHERAL);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x17a2));
-        CHECK(chip.fault_instruction == 0x6627 && chip.fault_address == RP2040_XIP_SSI_BASE + 0x60);
-        CHECK(chip.flash.quad_continuous && chip.peripherals.ssi.rx_count == 1);
+        CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x200004a6));
+        CHECK(chip.fault_instruction == 0x6611 && chip.fault_address == RP2040_XIP_SSI_BASE + 0x60);
+        CHECK(chip.cpu.registers[1] == 0x4b && !chip.flash.quad_continuous);
         {
-            unsigned bypassed = 0;
-            /* Test-only hypothesis: the discarded bytes after the mode frame are zero. */
-            while (bypassed < 3) {
-                unsigned index = (chip.peripherals.ssi.rx_head + chip.peripherals.ssi.rx_count) % 16;
-                chip.peripherals.ssi.rx_fifo[index] = 0;
-                ++chip.peripherals.ssi.rx_count;
-                chip.cpu.registers[15] += 2;
-                ++bypassed;
-                status = RP2040_OK;
-                for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
-                    status = rp2040_step(&chip);
-                    if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
-                    if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
-                }
-                if (bypassed < 3) CHECK(status == RP2040_UNSUPPORTED_PERIPHERAL &&
-                                        chip.cpu.registers[15] == 0x17a2);
-            }
-            CHECK(status == RP2040_INPUT_UNAVAILABLE);
-            CHECK(chip.cpu.registers[15] == UINT32_C(0x200004a6));
-            CHECK(chip.fault_instruction == 0x6611 && chip.fault_address == RP2040_XIP_SSI_BASE + 0x60);
-            CHECK(chip.cpu.registers[1] == 0x4b && !chip.flash.quad_continuous);
             {
                 static const uint8_t test_id[8] = {0, 1, 2, 3, 4, 5, 6, 7};
                 CHECK(rp2040_set_flash_unique_id(&chip, test_id) == RP2040_OK);

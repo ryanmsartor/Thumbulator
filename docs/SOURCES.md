@@ -198,6 +198,9 @@ The supported XIP
 configuration and boot exit sequence follow its
 [Winbond second-stage bootloader](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/boot_stage2/boot2_w25q080.S)
 and [exit helper](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/boot_stage2/asminclude/boot2_helpers/exit_from_boot2.S).
+The 32-clock all-high flash-exit sequence also follows the BSD-3-Clause
+[boot ROM flash implementation](https://github.com/raspberrypi/pico-bootrom-rp2040/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/bootrom/program_flash_generic.c);
+the model does not copy its implementation.
 The SDK's [watchdog implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_watchdog/watchdog.c)
 describes the watchdog tick.
 

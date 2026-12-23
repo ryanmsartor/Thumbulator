@@ -91,7 +91,7 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
     if (flash->quad_continuous) {
-        if (flash->phase != FLASH_COMMAND || !quad_high) {
+        if ((flash->phase != FLASH_COMMAND && flash->phase != FLASH_QUAD_EXIT) || !quad_high) {
             return RP2040_UNSUPPORTED_PERIPHERAL;
         }
         flash->phase = FLASH_QUAD_EXIT;
