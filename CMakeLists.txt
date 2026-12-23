@@ -159,6 +159,12 @@ if(BUILD_TESTING)
             add_test(NAME native_1nvader_game COMMAND native_1nvader_tests
                      "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}")
             set_tests_properties(native_1nvader_game PROPERTIES TIMEOUT 10)
+            if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
+                add_test(NAME libretro_core_1nvader_game COMMAND libretro_core_tests
+                         $<TARGET_FILE:thumbulator_native_worker>
+                         "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}" 1nvader)
+                set_tests_properties(libretro_core_1nvader_game PROPERTIES TIMEOUT 10)
+            endif()
         endif()
         add_executable(native_magic8ball_tests tests/native_magic8ball_tests.c)
         target_link_libraries(native_magic8ball_tests PRIVATE thumbulator_native)

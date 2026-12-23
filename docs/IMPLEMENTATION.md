@@ -180,7 +180,9 @@ An optional `THUMBULATOR_1NVADER_SOURCE` CMake path enables a test of the
 local, user-supplied 1nvader game's initialization and sprite data; it does not
 run the game's main loop. Supplying `THUMBULATOR_FONT_FILE` as well enables a
 separate test of the unmodified game's menu text, start and fire inputs, and
-first gameplay frames. `THUMBULATOR_COIN_FILE` enables a file-backed sprite
+first gameplay frames. With the experimental core enabled, a shared-core test
+also checks its menu, start input, controller disconnect, reset and unload.
+`THUMBULATOR_COIN_FILE` enables a file-backed sprite
 test against the local Coinflip asset using the opt-in host filesystem; it
 also checks the font-stream reader against a host file.
 `THUMBULATOR_MAGIC8BALL_SOURCE` enables a test of the unmodified game's splash

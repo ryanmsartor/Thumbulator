@@ -23,6 +23,7 @@
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
+static bool invader_mode;
 static bool accept_format = true, single_positive, single_negative, single_stereo = true;
 static bool variable_changed, modern_options_valid, legacy_options_valid;
 static bool hold_audio, held_tone, audio_drained, silence_after_drain;
@@ -113,8 +114,10 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         first_pixel = pixels[0];
         second_pixel = pixels[1];
     }
-    if (pixels_valid && pixels[game_mode ? 14 * 72 + 18 : 0] == 0x00ffffff) first = true;
-    if (pixels_valid && pixels[game_mode ? 0 : 1] == 0x00ffffff) second = true;
+    if (pixels_valid && pixels[invader_mode ? 7 * 72 + 16 : game_mode ? 14 * 72 + 18 : 0] == 0x00ffffff)
+        first = true;
+    if (pixels_valid && pixels[invader_mode ? 36 * 72 + 32 : game_mode ? 0 : 1] == 0x00ffffff)
+        second = true;
 }
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 {
@@ -176,8 +179,10 @@ int main(int argc, char **argv)
     FILE *file;
     const struct timespec delay = { 0, 1000000 };
     unsigned i;
-    CHECK((argc == 2 || argc == 4) && mkdtemp(system_dir) != NULL);
-    game_mode = argc == 4;
+    CHECK((argc == 2 || argc == 4 || (argc == 5 && strcmp(argv[4], "1nvader") == 0)) &&
+          mkdtemp(system_dir) != NULL);
+    invader_mode = argc == 5;
+    game_mode = argc >= 4;
     if (game_mode) {
         game_source = read_file(argv[2], &game_length);
         game_font = read_file(argv[3], &font_length);
@@ -242,7 +247,8 @@ int main(int argc, char **argv)
         retro_run();
         if (!first) nanosleep(&delay, NULL);
     }
-    CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 && (!game_mode || sound));
+    CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 &&
+          (!game_mode || invader_mode || sound));
     if (!game_mode) {
         unsigned previous_warnings = warnings;
         palette_value = "Light Mode";
@@ -283,7 +289,7 @@ int main(int argc, char **argv)
     CHECK(second && shutdowns == 0);
     pressed = false;
     first = second = sound = false;
-    if (game_mode) {
+    if (game_mode && !invader_mode) {
         retro_set_audio_sample(single_audio);
         retro_set_audio_sample_batch(NULL);
     }
@@ -293,7 +299,7 @@ int main(int argc, char **argv)
         if (!first) nanosleep(&delay, NULL);
     }
     CHECK(first && !second && shutdowns == 0);
-    if (game_mode) {
+    if (game_mode && !invader_mode) {
         CHECK(single_positive && single_negative && single_stereo);
         retro_set_audio_sample_batch(audio);
     }
