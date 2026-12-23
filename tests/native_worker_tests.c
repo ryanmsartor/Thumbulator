@@ -39,7 +39,8 @@ static bool transfer(int fd, void *data, size_t length, bool writing)
 int main(int argc, char **argv)
 {
     static const char source[] =
-        "import thumby\n"
+        "import thumby, sys\n"
+        "assert sys.stdin.read(1) == ''\n"
         "thumby.display.setPixel(1, 2, 1)\n"
         "thumby.display.update()\n"
         "assert thumby.buttonA.pressed()\n";

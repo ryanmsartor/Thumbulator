@@ -125,6 +125,8 @@ resources, but competing child reapers remain unsupported.
 An experimental worker executes a source buffer in the child and exchanges
 frames, button levels, and tone requests over the protocol. A nonblocking
 process-session API owns startup, event delivery, termination and reaping.
+The worker separates its protocol socket from the script's standard input,
+which reads EOF; interactive console input is not supported.
 An experimental process bridge connects it to libretro-style video, input, and
 audio callbacks. Its frontend-side library links independently of MicroPython;
 the interpreter remains in the worker executable. Named font mappings are not

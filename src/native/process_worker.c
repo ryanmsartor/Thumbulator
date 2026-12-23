@@ -6,8 +6,12 @@
 #include "runtime.h"
 
 #include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+
+static int protocol_fd;
 
 typedef struct {
     uint32_t buttons;
@@ -18,7 +22,7 @@ static bool read_exact(void *data, size_t length)
     uint8_t *bytes = data;
     size_t done = 0;
     while (done < length) {
-        ssize_t n = read(STDIN_FILENO, bytes + done, length - done);
+        ssize_t n = read(protocol_fd, bytes + done, length - done);
         if (n < 0 && errno == EINTR) continue;
         if (n <= 0) return false;
         done += (size_t)n;
@@ -31,7 +35,7 @@ static bool write_exact(const void *data, size_t length)
     const uint8_t *bytes = data;
     size_t done = 0;
     while (done < length) {
-        ssize_t n = write(STDIN_FILENO, bytes + done, length - done);
+        ssize_t n = write(protocol_fd, bytes + done, length - done);
         if (n < 0 && errno == EINTR) continue;
         if (n <= 0) return false;
         done += (size_t)n;
@@ -103,6 +107,23 @@ int main(void)
     thumby_framebuffer framebuffer = { 0 };
     worker_context context = { 0 };
     uint32_t length;
+    int input;
+    protocol_fd = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 3);
+    if (protocol_fd < 0) {
+        perror("thumbulator worker: duplicate protocol socket");
+        return 1;
+    }
+    input = open("/dev/null", O_RDONLY);
+    if (input < 0) {
+        perror("thumbulator worker: open /dev/null");
+        return 1;
+    }
+    if (dup2(input, STDIN_FILENO) < 0) {
+        perror("thumbulator worker: redirect stdin");
+        close(input);
+        return 1;
+    }
+    close(input);
     if (!read_exact(header, sizeof(header)) ||
         !thumbulator_process_header_read(header, &type, &length) || type != THUMBULATOR_PROCESS_START)
         return 1;
