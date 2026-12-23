@@ -112,6 +112,8 @@ input-triggered response and direct presentation.
 With `THUMBULATOR_TINYCALC_SOURCE`, `THUMBULATOR_FONT_FILE` and
 `THUMBULATOR_FONT8_FILE`, an optional test runs TinyCalc through initial input,
 including its in-memory 3x3 font and font switching.
+`THUMBULATOR_LANGTON_SOURCE` enables a test of the unmodified game's initial
+frames and its construction of a `framebuf` over the display buffer.
 
 ## Fast MVP
 
