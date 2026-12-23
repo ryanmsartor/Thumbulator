@@ -142,6 +142,16 @@ int main(int argc, char **argv)
         CHECK(!retro_load_game(&game));
         accept_format = true;
         CHECK(!retro_load_game(&invalid));
+        {
+            size_t length = 1024 * 1024;
+            char *large_source = malloc(length);
+            struct retro_game_info large_game = { "large.py", large_source, length, NULL };
+            CHECK(large_source != NULL);
+            memset(large_source, ' ', length);
+            CHECK(!retro_load_game(&large_game));
+            CHECK(strstr(last_message, "oversized Python source") != NULL);
+            free(large_source);
+        }
         CHECK(unlink(font_path) == 0);
         CHECK(!retro_load_game(&game));
         CHECK(strstr(last_message, "system/thumbulator/font5x7.bin") != NULL);

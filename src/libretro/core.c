@@ -201,10 +201,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
     const char *system_dir = NULL, *name;
     char font_path[CORE_PATH_SIZE];
-    size_t name_length;
+    thumbulator_process_start start;
+    size_t name_length, start_size;
     int error;
     if (environment == NULL || game == NULL || game->data == NULL || game->size == 0 ||
-        game->size > THUMBULATOR_PROCESS_MAX_START || session != NULL || source_copy != NULL) {
+        session != NULL || source_copy != NULL) {
         report(RETRO_LOG_ERROR, "invalid content or core state", 0);
         return false;
     }
@@ -229,11 +230,12 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
-    name_length = strlen(name);
-    if (name_length >= THUMBULATOR_PROCESS_MAX_START || memchr(game->data, '\0', game->size) != NULL) {
-        report(RETRO_LOG_ERROR, "invalid Python source", 0);
+    start = (thumbulator_process_start){ name, game->data, game->size, font, sizeof(font) };
+    if (!thumbulator_process_start_size(&start, &start_size)) {
+        report(RETRO_LOG_ERROR, "invalid or oversized Python source", 0);
         return false;
     }
+    name_length = strlen(name);
     name_copy = malloc(name_length + 1);
     source_copy = malloc(game->size);
     if (name_copy == NULL || source_copy == NULL) {
