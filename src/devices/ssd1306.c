@@ -76,6 +76,10 @@ static ssd1306_status argument(ssd1306 *display, uint8_t value)
         if (value < 15 || value > 63) return SSD1306_UNSUPPORTED;
         display->multiplex = value;
         break;
+    case 0xad:
+        if ((value & 0xcfu) != 0) return SSD1306_UNSUPPORTED;
+        display->ssd1315_iref = value;
+        break;
     case 0xd3:
         if (value > 63) return SSD1306_UNSUPPORTED;
         display->display_offset = value;
@@ -122,6 +126,11 @@ ssd1306_status ssd1306_write(ssd1306 *display, bool data, uint8_t value)
         switch (value) {
         case 0x20: case 0x81: case 0x8d: case 0xa8: case 0xd3:
         case 0xd5: case 0xd9: case 0xda: case 0xdb:
+            display->command = value;
+            display->arguments_remaining = 1;
+            break;
+        case 0xad:
+            if (!display->ssd1315_iref_enabled) return SSD1306_UNSUPPORTED;
             display->command = value;
             display->arguments_remaining = 1;
             break;

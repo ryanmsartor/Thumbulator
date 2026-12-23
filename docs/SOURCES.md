@@ -244,12 +244,19 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   documents display commands and graphics RAM addressing, used in the original
   controller model; no implementation was copied. **License:** copyright 2008
   Solomon Systech Limited; no redistribution license was identified.
+- [SSD1315 datasheet](https://github.com/janhavelka/SSD1315/blob/a3c32c2afab163018847fbd9cdd2f2d8248a9796/docs/SSD1315_datasheet.pdf),
+  Appendix IV, documents the IREF selection command used in the optional
+  experimental extension; no implementation was copied. **License:** Solomon
+  Systech documentation; no redistribution license was identified. The fitted
+  Thumby display controller has not been verified to be an SSD1315.
 - [Thumby hardware design](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby)
   contains schematics and board revisions for wiring and components.
   The [current schematic](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby/blob/3e866e2bc1069ab494d4ac092ce753eb7e12ddcf/design_files/ASM4008.sch)
   associates the 16-Mbit SPI flash device set and part number AS-ITM-00628
   with W25Q16JVUXIQ, but its instantiated part value says AT24C512C. The exact
-  fitted component therefore still needs independent verification.
+  fitted component therefore still needs independent verification. The display
+  is identified as AS-ITM-00485, a 0.42-inch 72x40 OLED, without identifying
+  its controller.
   **License:** the [README](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby#license)
   says design files are CC BY-SA 3.0 and requires its notice on redistribution
   or derived designs; the repository also contains a GPL-3.0 license file.

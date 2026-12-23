@@ -27,10 +27,20 @@ thumby_display_status thumby_display_init(thumby_display *display)
 {
     if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
     display->reset_asserted = false;
+    display->experimental_ssd1315_iref = false;
     display->spi_status = RP2040_OK;
     display->rejected_frame = 0;
     return ssd1306_reset(&display->controller) == SSD1306_OK ?
            THUMBY_DISPLAY_OK : THUMBY_DISPLAY_INVALID_ARGUMENT;
+}
+
+thumby_display_status thumby_display_set_experimental_ssd1315_iref(thumby_display *display, bool enabled)
+{
+    if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    if (display->controller.arguments_remaining != 0) return THUMBY_DISPLAY_UNSUPPORTED;
+    display->experimental_ssd1315_iref = enabled;
+    display->controller.ssd1315_iref_enabled = enabled;
+    return THUMBY_DISPLAY_OK;
 }
 
 thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
@@ -42,8 +52,10 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     if (display == NULL || chip == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
     reset_known = sio_output(chip, DISPLAY_RESET, &reset);
     if (reset_known && !reset) {
-        if (!display->reset_asserted &&
-            ssd1306_reset(&display->controller) != SSD1306_OK) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+        if (!display->reset_asserted) {
+            if (ssd1306_reset(&display->controller) != SSD1306_OK) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+            display->controller.ssd1315_iref_enabled = display->experimental_ssd1315_iref;
+        }
         display->reset_asserted = true;
     } else {
         display->reset_asserted = false;

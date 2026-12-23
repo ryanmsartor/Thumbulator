@@ -184,6 +184,16 @@ static int test_ssd1306_addressing(void)
     CHECK(display.column == 28 && display.page == 2 &&
           display.ram_valid[2][29] && display.ram[2][29] == 0xdd);
     CHECK(ssd1306_write(&display, false, 0xad) == SSD1306_UNSUPPORTED);
+    display.ssd1315_iref_enabled = true;
+    CHECK(ssd1306_write(&display, false, 0xad) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, true, 0x30) == SSD1306_UNSUPPORTED);
+    CHECK(ssd1306_write(&display, false, 0x21) == SSD1306_UNSUPPORTED);
+    CHECK(ssd1306_write(&display, false, 0x30) == SSD1306_OK && display.ssd1315_iref == 0x30);
+    CHECK(ssd1306_write(&display, false, 0xad) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0x20) == SSD1306_OK && display.ssd1315_iref == 0x20);
+    CHECK(ssd1306_write(&display, false, 0xad) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK && display.ssd1315_iref == 0);
+    CHECK(ssd1306_write(&display, false, 0xaf) == SSD1306_OK && display.display_on);
     CHECK(ssd1306_reset(&display) == SSD1306_OK && !display.ram_valid[0][28]);
     return 0;
 }
@@ -194,6 +204,13 @@ static int test_thumby_display_snapshot(void)
     thumby_framebuffer frame;
     unsigned page, column;
     CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_experimental_ssd1315_iref(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xad) == SSD1306_OK);
+    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(ssd1306_write(&display.controller, false, 0x10) == SSD1306_OK);
+    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, false) == THUMBY_DISPLAY_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xad) == SSD1306_UNSUPPORTED);
     memset(&frame, 0xaa, sizeof(frame));
     CHECK(thumby_display_snapshot(NULL, &frame) == THUMBY_DISPLAY_INVALID_ARGUMENT);
     CHECK(thumby_display_snapshot(&display, NULL) == THUMBY_DISPLAY_INVALID_ARGUMENT);
@@ -2574,6 +2591,14 @@ static int test_thumby_display(void)
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xad) == RP2040_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_UNSUPPORTED);
     CHECK(display.rejected_frame == 0xad && chip.peripherals.spi[0].tx_count == 1);
+    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x30) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(display.controller.ssd1315_iref == 0x30);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 1u << 20) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(display.controller.ssd1315_iref_enabled && display.controller.ssd1315_iref == 0);
     return 0;
 }
 
@@ -3540,6 +3565,17 @@ static int test_machine_bootrom(void)
               machine.display.rejected_frame == 0xad);
         CHECK(machine.display.controller.multiplex == 39 && machine.display.controller.segment_remap &&
               machine.display.controller.com_remap && machine.display.controller.charge_pump == 0x14);
+        CHECK(thumby_display_set_experimental_ssd1315_iref(&machine.display, true) == THUMBY_DISPLAY_OK);
+        CHECK(thumby_display_poll(&machine.display, &machine.chip, 0) == THUMBY_DISPLAY_OK);
+        status = thumby_machine_run(&machine, 10000000, 0, &tick, &completed);
+        if (status != THUMBY_MACHINE_CPU_ERROR || machine.cpu_status != RP2040_UNMAPPED_WRITE)
+            fprintf(stderr, "experimental IREF trace: status %d cpu %d display %d pc %08x address %08x steps %zu\n",
+                    status, machine.cpu_status, machine.display_status, machine.chip.cpu.registers[15],
+                    machine.chip.fault_address, completed);
+        CHECK(machine.display.controller.ssd1315_iref == 0x30);
+        CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
+              machine.chip.cpu.registers[15] == UINT32_C(0x10027794) &&
+              machine.chip.fault_address == UINT32_C(0x50000000));
     }
     return 0;
 }

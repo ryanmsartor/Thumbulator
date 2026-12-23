@@ -413,7 +413,10 @@ high for its first hardware-ID read and subsequently low; this artificial
 change is not a verified board wiring model. After advancing to the timer alarm
 and assuming one microsecond per CPU step, the display receives initialization
 commands and stops on unsupported command `0xad`. These hypotheses are not
-evidence of physical hardware behavior.
+evidence of physical hardware behavior. An additional opt-in experiment
+interprets `0xad 0x30` as the SSD1315 IREF command and reaches an unmapped write
+at `0x50000000`, in the DMA register region. The fitted display controller has
+not been established; IREF's analog brightness effect is not modeled.
 The board accepts button states on the original Thumby's active-low GPIO pins
 while preserving separately supplied levels for other pins. It reapplies these
 levels before each CPU step because GPIO configuration changes invalidate the
@@ -681,8 +684,10 @@ After the exploratory firmware trace reaches its first timer wait, the test
 advances one microsecond per instruction solely to explore later execution;
 this is not an RP2040 timing model. It also supplies synthetic zero SPI input
 while feeding display initialization commands to the board adapter. It stops
-at command `AD`, whose applicability to the modeled SSD1306 is unresolved;
-the SPI input pin is not modeled by that test.
+at command `AD`, whose applicability to the modeled SSD1306 is unresolved.
+The in-process trace can opt in to an SSD1315 IREF experiment, but the
+exploratory trace retains the default rejection. The SPI input pin is not
+modeled by either test.
 The single modeled core's SIO divider supports signed and unsigned operands,
 result save/restore, READY and DIRTY. Each operand write restarts an
 eight-system-clock calculation; callers advance it with

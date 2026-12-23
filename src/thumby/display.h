@@ -19,11 +19,15 @@ typedef enum {
 typedef struct {
     ssd1306 controller;
     bool reset_asserted;
+    bool experimental_ssd1315_iref;
     rp2040_status spi_status;
     uint16_t rejected_frame;
 } thumby_display;
 
 thumby_display_status thumby_display_init(thumby_display *display);
+/* Opt in to the SSD1315 IREF command; the fitted controller is unverified.
+ * The analog effect on brightness is not modeled. */
+thumby_display_status thumby_display_set_experimental_ssd1315_iref(thumby_display *display, bool enabled);
 /* Call after every CPU step, including while reset changes; complete at most
  * one queued SPI0 frame with caller-supplied, externally determined input. */
 thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
