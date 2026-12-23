@@ -150,8 +150,16 @@ int main(void)
         return 1;
     payload = malloc(length);
     if (payload == NULL) return 1;
-    if (!read_exact(payload, length) ||
-        !thumbulator_process_start_read(payload, length, &start) || !receive_resume(&context)) {
+    if (!read_exact(payload, length)) {
+        free(payload);
+        return 1;
+    }
+    if (!thumbulator_process_start_read(payload, length, &start)) {
+        fputs("thumbulator worker: invalid or incompatible startup payload\n", stderr);
+        free(payload);
+        return 1;
+    }
+    if (!receive_resume(&context)) {
         free(payload);
         return 1;
     }

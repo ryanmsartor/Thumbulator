@@ -78,9 +78,11 @@ bool thumbulator_process_start_write(const thumbulator_process_start *start, uin
     size_t required, name_length;
     if (payload == NULL || !thumbulator_process_start_size(start, &required) || size != required) return false;
     name_length = strlen(start->name) + 1;
-    thumbulator_process_put_u32(payload, (uint32_t)name_length);
-    thumbulator_process_put_u32(payload + 4, (uint32_t)start->source_length);
-    thumbulator_process_put_u32(payload + 8, (uint32_t)start->font_length);
+    thumbulator_process_put_u32(payload, THUMBULATOR_PROCESS_START_MAGIC);
+    thumbulator_process_put_u32(payload + 4, THUMBULATOR_PROCESS_PROTOCOL_VERSION);
+    thumbulator_process_put_u32(payload + 8, (uint32_t)name_length);
+    thumbulator_process_put_u32(payload + 12, (uint32_t)start->source_length);
+    thumbulator_process_put_u32(payload + 16, (uint32_t)start->font_length);
     memcpy(payload + THUMBULATOR_PROCESS_START_PREFIX, start->name, name_length);
     memcpy(payload + THUMBULATOR_PROCESS_START_PREFIX + name_length, start->source, start->source_length);
     if (start->font_length != 0)
@@ -95,9 +97,11 @@ bool thumbulator_process_start_read(const uint8_t *payload, size_t size, thumbul
     const uint8_t *data;
     if (payload == NULL || start == NULL || size < THUMBULATOR_PROCESS_START_PREFIX ||
         size > THUMBULATOR_PROCESS_MAX_START) return false;
-    name_length = thumbulator_process_get_u32(payload);
-    source_length = thumbulator_process_get_u32(payload + 4);
-    font_length = thumbulator_process_get_u32(payload + 8);
+    if (thumbulator_process_get_u32(payload) != THUMBULATOR_PROCESS_START_MAGIC ||
+        thumbulator_process_get_u32(payload + 4) != THUMBULATOR_PROCESS_PROTOCOL_VERSION) return false;
+    name_length = thumbulator_process_get_u32(payload + 8);
+    source_length = thumbulator_process_get_u32(payload + 12);
+    font_length = thumbulator_process_get_u32(payload + 16);
     data_length = size - THUMBULATOR_PROCESS_START_PREFIX;
     if (name_length < 2 || name_length > data_length ||
         source_length > data_length - name_length ||

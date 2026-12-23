@@ -115,5 +115,19 @@ int main(int argc, char **argv)
         CHECK(done && WIFEXITED(child.wait_status) && WEXITSTATUS(child.wait_status) != 0);
         CHECK(thumbulator_process_child_close(&child) == 0);
     }
+    CHECK(thumbulator_process_start_size(&start, &size) && size <= sizeof(payload));
+    CHECK(thumbulator_process_start_write(&start, payload, size));
+    thumbulator_process_put_u32(payload + 4, THUMBULATOR_PROCESS_PROTOCOL_VERSION + 1);
+    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_START, (uint32_t)size));
+    CHECK(transfer(child.socket_fd, header, sizeof(header), true));
+    CHECK(transfer(child.socket_fd, payload, size, true));
+    done = false;
+    for (i = 0; i < 3000 && !done; ++i) {
+        CHECK(thumbulator_process_child_poll(&child, &done) == 0);
+        if (!done) nanosleep(&delay, NULL);
+    }
+    CHECK(done && WIFEXITED(child.wait_status) && WEXITSTATUS(child.wait_status) != 0);
+    CHECK(thumbulator_process_child_close(&child) == 0);
     return 0;
 }

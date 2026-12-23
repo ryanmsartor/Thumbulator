@@ -148,6 +148,7 @@ With `THUMBULATOR_NATIVE_DEV=ON` and
 matching `thumbulator_native_worker` executable and a separately acquired
 480-byte `font5x7.bin` under `<system directory>/thumbulator/`. Asset
 redistribution terms remain unresolved; see [SOURCES.md](SOURCES.md).
+The worker startup payload is versioned; mismatched versions are rejected.
 The core loads trusted `.py` content, uses XRGB8888, 60 Hz video and 48 kHz
 audio, and supports reset by restarting the script. Save states and cheats are
 unsupported. Port zero supports a joypad or disconnected input. Audio timing is
