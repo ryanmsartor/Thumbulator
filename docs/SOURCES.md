@@ -36,16 +36,16 @@ be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
 boot ROM, SRAM, and partial XIP flash access, the vector table offset register
-(VTOR), the SIO core ID and QSPI inputs, clock wake/sleep
-enable, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
+(VTOR), the SIO core ID and QSPI inputs, clock wake/sleep enable and disabled
+resuscitation control, system NMI mask, chip-reset status, reset control, GPIO/QSPI pad and
 QSPI control registers, partial XIP cache controls and SSI transfers, a timer
-counter, watchdog scratch registers, the TBMAN platform identity, and a small
+counter, watchdog scratch and tick configuration registers, the TBMAN platform identity, and a small
 subset of Thumb instructions.
 The clock, NMI, and VTOR registers store values but do not yet control clock
 gating, interrupts, or exception handling; reset causes are not yet modeled.
 Atomic write aliases are
 supported for XIP cache control, the clock, NMI, reset control, GPIO/QSPI pads,
-QSPI controls, timer pause and watchdog scratch registers, but not for
+QSPI controls, timer pause and watchdog scratch and tick configuration registers, but not for
 chip-reset status or timer counter writes; reads through those aliases are not
 implemented. Reset control records all 25 peripheral reset bits, but asserting
 the system-configuration reset after its release is unsupported because its
@@ -58,6 +58,9 @@ The caller controls those readiness values, including delays due to clocks;
 they are cleared by `rp2040_reset`. The firmware test supplies ready bits for
 its initial reset release as a test assumption, not a clock model. Most
 peripheral reset effects and register interfaces remain unimplemented.
+Clock resuscitation remains disabled: the timeout field is stored, status
+reports no resuscitation, and writes enabling, forcing, or clearing
+resuscitation return an error. Clock failures and recovery are not modeled.
 Access to the modeled GPIO pad, QSPI, and timer registers while reset is
 asserted returns an error. SIO QSPI input reads use the six physical levels
 provided by `rp2040_set_qspi_inputs`, applying pad input-enable and QSPI input
@@ -135,7 +138,14 @@ it automatically. Counter reads, staged writes, and pause are modeled, but
 alarms, interrupts, and debug pause are not. TBMAN reports a hard-wired ASIC
 identity, including while its reset bit is asserted. Watchdog scratch
 registers initialize to zero and persist across `rp2040_reset`; the watchdog
-timer and reset causes are not modeled.
+timer and reset causes are not modeled. Watchdog tick ENABLE and CYCLES are
+stored, but tick generation, phase, and clock timing are not modeled. Reads
+of TICK require caller-supplied RUNNING and COUNT values via
+`rp2040_set_watchdog_tick_status`; chip reset or a configuration change
+invalidates them. Although the SDK's
+[`watchdog_start_tick`](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_watchdog/watchdog.c)
+notes that this tick also supplies the timer reference, this model's
+`rp2040_advance_time` remains a separate caller-supplied input.
 Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
 [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h),

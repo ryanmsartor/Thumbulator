@@ -90,6 +90,7 @@ typedef struct {
 typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
+    uint32_t clock_sys_resus_ctrl;
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
     uint32_t xip_ctrl;
@@ -104,6 +105,9 @@ typedef struct {
     uint32_t timer_write_low;
     uint32_t timer_pause;
     uint32_t watchdog_scratch[8];
+    uint32_t watchdog_tick_control;
+    uint32_t watchdog_tick_status;
+    bool watchdog_tick_status_configured;
     rp2040_ssi_state ssi;
 } rp2040_peripherals;
 
@@ -138,6 +142,8 @@ rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
 /* Supply readiness bits for reset lines without modeled completion; cleared on chip reset.
  * Bits for internally modeled completion are ignored. */
 rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
+/* Supply RUNNING and COUNT (0..511); configuration changes and chip reset invalidate them. */
+rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
 rp2040_status rp2040_set_qspi_inputs(rp2040 *chip, uint32_t levels);
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value);

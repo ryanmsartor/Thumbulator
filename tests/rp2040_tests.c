@@ -1462,12 +1462,67 @@ static int test_watchdog_scratch(void)
     CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x1c, &value) == RP2040_OK && value == 0x1ea);
     CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x101c, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 8, &value) == RP2040_UNMAPPED_READ);
-    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x2c, 0) == RP2040_UNMAPPED_WRITE);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x1c, &value) == RP2040_OK && value == 0x1ea);
     CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x28, &value) == RP2040_OK && value == 8);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x1c, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
+static int test_watchdog_tick_configuration(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_watchdog_tick_status(NULL, true, 0) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, true, 512) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, true, 7) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_OK && value == 0x3e00);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x2c, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, false, 3) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_OK && value == 0x1bff);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x102c, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, false, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_OK && value == 0x3fe);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x302c, 0x200) == RP2040_OK);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, false, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_OK && value == 0x1fe);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x202c, 0x200) == RP2040_OK);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, true, 0x1ff) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_WATCHDOG_BASE + 0x202c, 0xfffffc00) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_OK && value == 0xffffe);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x102c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_watchdog_tick_status(&chip, false, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_WATCHDOG_BASE + 0x2c, &value) == RP2040_OK && value == 0x200);
+    return 0;
+}
+
+static int test_clock_resus_control(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x78, &value) == RP2040_OK && value == 0xff);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x7c, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x78, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x2078, 0x101) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x78, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x78, 0x1000) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x78, 0x10000) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x2078, 0x55) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x1078, 0x0f) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x3078, 0x08) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x78, &value) == RP2040_OK && value == 0x52);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x7c, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x1078, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x78, &value) == RP2040_OK && value == 0xff);
     return 0;
 }
 
@@ -1655,8 +1710,10 @@ static int test_bootrom(const char *path, const char *firmware_path)
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
         }
         CHECK(i < 1000000 && status == RP2040_UNMAPPED_WRITE);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b844));
-        CHECK(chip.fault_instruction == 0x62d3 && chip.fault_address == RP2040_WATCHDOG_BASE + 0x2c);
+        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b936));
+        CHECK(chip.fault_instruction == 0x601a && chip.fault_address == UINT32_C(0x40024000));
+        CHECK(chip.peripherals.watchdog_tick_control == 0x20c);
+        CHECK(chip.peripherals.clock_sys_resus_ctrl == 0);
     }
 
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
@@ -1708,6 +1765,7 @@ int main(int argc, char **argv)
            test_branch_exchange() || test_reset_controller_and_pads() ||
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
+           test_watchdog_tick_configuration() || test_clock_resus_control() ||
            test_qspi_registers_and_timer() || test_tst_register() ||
            test_qspi_inputs() || test_stack_pointer_adjustment() || test_bit_and() ||
            test_negate_and_address() || test_halfword_transfers() ||

@@ -149,6 +149,9 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
         return &chip->peripherals.xip_ctrl;
     } else if (block == RP2040_CLOCKS_BASE) {
         switch (offset) {
+        case 0x78:
+            *mask = 0x111ff;
+            return &chip->peripherals.clock_sys_resus_ctrl;
         case 0xa0: return &chip->peripherals.wake_enable[0];
         case 0xa4:
             *mask = 0x7fff;
@@ -177,8 +180,14 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
     } else if (block == RP2040_TIMER_BASE && offset == 0x30) {
         *mask = 1u;
         return &chip->peripherals.timer_pause;
-    } else if (block == RP2040_WATCHDOG_BASE && offset >= 0x0c && offset <= 0x28) {
-        return &chip->peripherals.watchdog_scratch[(offset - 0x0c) / 4];
+    } else if (block == RP2040_WATCHDOG_BASE) {
+        if (offset >= 0x0c && offset <= 0x28) {
+            return &chip->peripherals.watchdog_scratch[(offset - 0x0c) / 4];
+        }
+        if (offset == 0x2c) {
+            *mask = 0x3ff;
+            return &chip->peripherals.watchdog_tick_control;
+        }
     }
     return NULL;
 }
@@ -224,6 +233,17 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     if (address == RP2040_VREG_BASE + 8) {
         *value = chip->peripherals.chip_reset_status & UINT32_C(0x01110100);
+        return RP2040_OK;
+    }
+    if (address == RP2040_WATCHDOG_BASE + 0x2c) {
+        if (!chip->peripherals.watchdog_tick_status_configured) {
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        }
+        *value = chip->peripherals.watchdog_tick_control | chip->peripherals.watchdog_tick_status;
+        return RP2040_OK;
+    }
+    if (address == RP2040_CLOCKS_BASE + 0x7c) {
+        *value = 0;
         return RP2040_OK;
     }
     if (address == RP2040_RESETS_BASE) {
@@ -339,6 +359,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     reg = peripheral_register(chip, address, &mask);
     if (reg != NULL) {
+        uint32_t previous = *reg;
+        uint32_t next = atomic_write_value(previous, value, address) & mask;
         if ((chip->peripherals.reset_control & peripheral_reset_bit(address)) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
@@ -347,7 +369,13 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
              (address & ~UINT32_C(0x3fff)) == RP2040_PADS_QSPI_BASE)) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
-        *reg = atomic_write_value(*reg, value, address) & mask;
+        if (reg == &chip->peripherals.clock_sys_resus_ctrl && (next & 0x11100u) != 0) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        }
+        *reg = next;
+        if (reg == &chip->peripherals.watchdog_tick_control && *reg != previous) {
+            chip->peripherals.watchdog_tick_status_configured = false;
+        }
         if (reg == &chip->peripherals.xip_ctrl && (*reg & 8u) != 0) {
             *reg &= ~UINT32_C(1);
         }
@@ -453,6 +481,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.wake_enable[1] = 0x7fff;
     chip->peripherals.sleep_enable[0] = UINT32_MAX;
     chip->peripherals.sleep_enable[1] = 0x7fff;
+    chip->peripherals.clock_sys_resus_ctrl = 0xff;
     chip->peripherals.nmi_mask[0] = 0;
     chip->peripherals.nmi_mask[1] = 0;
     chip->peripherals.chip_reset_status = 0;
@@ -460,6 +489,9 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.reset_control = RP2040_RESET_BITS;
     chip->peripherals.reset_done_inputs = 0;
     chip->peripherals.reset_done_inputs_configured = false;
+    chip->peripherals.watchdog_tick_control = 0x200;
+    chip->peripherals.watchdog_tick_status = 0;
+    chip->peripherals.watchdog_tick_status_configured = false;
     reset_pads_bank0(chip);
     reset_io_qspi(chip);
     reset_pads_qspi(chip);
@@ -490,6 +522,16 @@ rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready)
     }
     chip->peripherals.reset_done_inputs = ready & ~MODELED_RESETS;
     chip->peripherals.reset_done_inputs_configured = true;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count)
+{
+    if (chip == NULL || count > 0x1ffu) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    chip->peripherals.watchdog_tick_status = (count << 11) | (running ? 0x400u : 0);
+    chip->peripherals.watchdog_tick_status_configured = true;
     return RP2040_OK;
 }
 
