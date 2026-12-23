@@ -50,6 +50,9 @@ The optional native compatibility test uses the local, user-supplied
 prefix without copying the game into this repository. Check the game's terms
 before redistribution. An optional file-backed sprite test similarly reads the
 local `Coinflip/coin.bin` asset without copying it into this repository.
+The optional 1nvader gameplay test also reads the Code Editor's
+`CoreThumbyFiles/lib/font5x7.bin`; its separate asset terms remain to be
+established before redistribution.
 
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
 describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);
