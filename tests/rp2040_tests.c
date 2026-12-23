@@ -166,10 +166,78 @@ static int test_high_register_moves(void)
     return 0;
 }
 
+static int test_peripheral_registers(void)
+{
+    uint32_t value;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa0, &value) == RP2040_OK);
+    CHECK(value == UINT32_MAX);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK);
+    CHECK(value == 0x7fff);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa8, &value) == RP2040_OK);
+    CHECK(value == UINT32_MAX);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xac, &value) == RP2040_OK);
+    CHECK(value == 0x7fff);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE + 4, &value) == RP2040_OK && value == 0);
+
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xa0, 0x12345678) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa0, &value) == RP2040_OK && value == 0x12345678);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xa4, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK && value == 0x7fff);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x1000 + 0xa4, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x2000 + 0xa4, 0xffff0002) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x3000 + 0xa4, 2) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xa8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xac, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xac, &value) == RP2040_OK && value == 0x7fff);
+    CHECK(rp2040_write32(&chip, RP2040_SYSCFG_BASE + 4, 0x12345678) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SYSCFG_BASE + 0x2000, 0x80000001) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE, &value) == RP2040_OK && value == 0x80000001);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE + 4, &value) == RP2040_OK && value == 0x12345678);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xb0, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xb0, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x1000 + 0xa0, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x2000 + 0xb0, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x4000 + 0xa0, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xa1, 0) == RP2040_UNALIGNED_ACCESS);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa0, &value) == RP2040_OK && value == UINT32_MAX);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK && value == 0x7fff);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa8, &value) == RP2040_OK && value == UINT32_MAX);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE + 4, &value) == RP2040_OK && value == 0);
+    return 0;
+}
+
+static int test_branch_exchange(void)
+{
+    new_rom();
+    put16(0x100, 0x4770); /* BX lr */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    chip.cpu.registers[14] = 0x205;
+    chip.cpu.carry = true;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x204);
+    CHECK(chip.cpu.carry);
+    chip.cpu.registers[15] = 0x100;
+    chip.cpu.registers[14] = 0x204;
+    CHECK(rp2040_step(&chip) == RP2040_INVALID_BRANCH_TARGET);
+    CHECK(chip.fault_address == 0x204 && chip.cpu.registers[15] == 0x100);
+    chip.bootrom[0x100] = 0x78; /* BX pc is not implemented. */
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.fault_address == 0x100 && chip.cpu.registers[15] == 0x100);
+    return 0;
+}
+
 static int test_bootrom(const char *path)
 {
     FILE *file = fopen(path, "rb");
     unsigned i;
+    uint32_t value;
     CHECK(file != NULL);
     CHECK(fread(rom, 1, sizeof(rom), file) == sizeof(rom));
     CHECK(fgetc(file) == EOF && !ferror(file));
@@ -177,15 +245,22 @@ static int test_bootrom(const char *path)
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);
-    for (i = 0; i < 10; ++i) {
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xa0, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0xa4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SYSCFG_BASE, UINT32_MAX) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SYSCFG_BASE + 4, UINT32_MAX) == RP2040_OK);
+    for (i = 0; i < 19; ++i) {
         CHECK(rp2040_step(&chip) == RP2040_OK);
     }
-    CHECK(chip.cpu.registers[15] == 0x4a);
-    CHECK(chip.cpu.registers[0] == 0x400080a0);
-    CHECK(chip.cpu.registers[1] == UINT32_MAX);
+    CHECK(chip.cpu.registers[15] == 0xf8);
+    CHECK(chip.cpu.registers[1] == 0x40064008);
     CHECK(chip.cpu.registers[12] == 0xf7);
-    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_WRITE);
-    CHECK(chip.fault_address == 0x400080a0 && chip.cpu.registers[15] == 0x4a);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa0, &value) == RP2040_OK && value == UINT32_MAX);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0xa4, &value) == RP2040_OK && value == 0x7fff);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SYSCFG_BASE + 4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_step(&chip) == RP2040_UNMAPPED_READ);
+    CHECK(chip.fault_address == 0x40064008 && chip.cpu.registers[15] == 0xf8);
     return 0;
 }
 
@@ -199,5 +274,6 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_reset_and_memory() || test_load_store_and_flags() ||
-           test_branches_and_faults() || test_high_register_moves();
+           test_branches_and_faults() || test_high_register_moves() ||
+           test_peripheral_registers() || test_branch_exchange();
 }

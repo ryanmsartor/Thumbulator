@@ -34,10 +34,17 @@ images. A user-supplied image does not itself establish that its contents may
 be redistributed.
 
 The initial implementation in [`src/core`](../src/core) supports one processor,
-boot ROM and SRAM access, the SIO core ID register, and a small subset of Thumb
-instructions. Unimplemented accesses and instructions return errors; they are
-not yet modeled as hardware exceptions. Flash, peripherals, interrupts, the
-second processor, timing, and game execution remain unimplemented.
+boot ROM and SRAM access, the SIO core ID, clock wake/sleep enable and system
+NMI mask registers, and a small subset of Thumb instructions. The clock and
+NMI registers store values but do not yet control clock gating or interrupts;
+atomic write aliases are supported, but reads through those aliases are not
+implemented. Register definitions and reset values were checked against the
+[clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h)
+and [system configuration](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/syscfg.h)
+headers from the Pico SDK revision pinned by MicroPython. Unimplemented
+accesses and instructions return errors; they are not yet modeled as hardware
+exceptions. Flash, most peripherals, interrupts, the second processor, timing,
+and game execution remain unimplemented.
 
 ## Libretro
 
