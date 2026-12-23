@@ -16,6 +16,9 @@ typedef struct {
     uint8_t last_pixel;
     bool succeed;
     uint32_t buttons;
+    const uint32_t *button_sequence;
+    size_t button_sequence_size;
+    size_t button_sequence_index;
     const thumbulator_native_config *nested_config;
     thumbulator_native_status nested_status;
 } present_state;
@@ -25,6 +28,8 @@ static bool present(void *context, const thumby_framebuffer *buffer)
     present_state *state = context;
     ++state->frames;
     state->last_pixel = buffer->pixels[THUMBY_FRAMEBUFFER_SIZE - 1];
+    if (state->button_sequence_index < state->button_sequence_size)
+        state->buttons = state->button_sequence[state->button_sequence_index++];
     if (state->nested_config != NULL)
         state->nested_status = thumbulator_native_run(state->nested_config, "raise Exception()");
     return state->succeed;
@@ -40,7 +45,7 @@ static bool buttons(void *context, uint32_t *mask)
 int main(void)
 {
     thumby_framebuffer buffer;
-    present_state state = { 0, 0, true, 0, NULL, THUMBULATOR_NATIVE_OK };
+    present_state state = { .succeed = true };
     thumbulator_native_config config = { &buffer, present, buttons, &state };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
     CHECK(thumbulator_native_run(NULL, "") == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
@@ -74,6 +79,39 @@ int main(void)
     state.buttons = 0;
     CHECK(thumbulator_native_run(&config, "import thumby\nassert not thumby.inputPressed()") ==
           THUMBULATOR_NATIVE_OK);
+    {
+        static const uint32_t sequence[] = { THUMBULATOR_BUTTON_A, 0, THUMBULATOR_BUTTON_A, 0,
+                                             THUMBULATOR_BUTTON_UP };
+        state.button_sequence = sequence;
+        state.button_sequence_size = sizeof(sequence) / sizeof(sequence[0]);
+        CHECK(thumbulator_native_run(&config,
+              "import thumby\n"
+              "assert not thumby.buttonA.justPressed()\n"
+              "thumby.display.update()\n"
+              "assert thumby.actionJustPressed()\n"
+              "assert not thumby.buttonA.justPressed()\n"
+              "thumby.display.update()\n"
+              "thumby.buttonA.update()\n"
+              "thumby.display.update()\n"
+              "thumby.buttonA.update()\n"
+              "thumby.display.update()\n"
+              "assert thumby.buttonA.justPressed()\n"
+              "assert not thumby.buttonA.justPressed()\n"
+              "thumby.display.update()\n"
+              "assert thumby.dpadJustPressed()\n"
+        ) == THUMBULATOR_NATIVE_OK);
+        state.button_sequence = NULL;
+        state.button_sequence_size = state.button_sequence_index = 0;
+        state.buttons = 0;
+    }
+    state.buttons = THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_B;
+    CHECK(thumbulator_native_run(&config,
+          "import thumby\n"
+          "assert thumby.inputJustPressed()\n"
+          "assert thumby.actionJustPressed()\n"
+          "assert not thumby.actionJustPressed()\n"
+    ) == THUMBULATOR_NATIVE_OK);
+    state.buttons = 0;
     config.buttons = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.buttonA.pressed()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
@@ -81,7 +119,7 @@ int main(void)
     state.succeed = false;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);
-    CHECK(state.frames == 2);
+    CHECK(state.frames == 7);
     config.present = NULL;
     CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
           THUMBULATOR_NATIVE_EXCEPTION);

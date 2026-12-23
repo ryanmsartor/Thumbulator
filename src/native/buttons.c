@@ -5,53 +5,124 @@
 #include "module.h"
 
 static const thumbulator_native_config *active_config;
+static uint32_t previous_buttons;
+static uint32_t latched_buttons;
 
-static mp_obj_t pressed(uint32_t mask)
+static uint32_t read_buttons(void)
 {
-    uint32_t buttons;
+    uint32_t buttons = UINT32_MAX;
     if (active_config->buttons == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("button input unavailable"));
     if (!active_config->buttons(active_config->context, &buttons) ||
         (buttons & ~THUMBULATOR_BUTTON_ALL) != 0)
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("button input failed"));
-    return mp_obj_new_bool((buttons & mask) != 0);
+    return buttons;
+}
+
+static mp_obj_t pressed(uint32_t mask)
+{
+    return mp_obj_new_bool((read_buttons() & mask) != 0);
+}
+
+static bool just_pressed(uint32_t mask)
+{
+    bool current = (read_buttons() & mask) != 0;
+    bool result = (current && (previous_buttons & mask) == 0) || (latched_buttons & mask) != 0;
+    latched_buttons &= ~mask;
+    if (current) previous_buttons |= mask;
+    else previous_buttons &= ~mask;
+    return result;
+}
+
+static mp_obj_t update_button(uint32_t mask)
+{
+    bool current = (read_buttons() & mask) != 0;
+    if (current && (previous_buttons & mask) == 0) latched_buttons |= mask;
+    if (current) previous_buttons |= mask;
+    else previous_buttons &= ~mask;
+    return mp_const_none;
 }
 
 #define BUTTON_FUNCTION(name, mask) \
     static mp_obj_t name(void) { return pressed(mask); } \
     static MP_DEFINE_CONST_FUN_OBJ_0(name##_obj, name)
 
-BUTTON_FUNCTION(button_a, THUMBULATOR_BUTTON_A);
-BUTTON_FUNCTION(button_b, THUMBULATOR_BUTTON_B);
-BUTTON_FUNCTION(button_u, THUMBULATOR_BUTTON_UP);
-BUTTON_FUNCTION(button_d, THUMBULATOR_BUTTON_DOWN);
-BUTTON_FUNCTION(button_l, THUMBULATOR_BUTTON_LEFT);
-BUTTON_FUNCTION(button_r, THUMBULATOR_BUTTON_RIGHT);
+#define BUTTON_METHODS(name, mask) \
+    BUTTON_FUNCTION(name, mask); \
+    static mp_obj_t name##_just(void) { return mp_obj_new_bool(just_pressed(mask)); } \
+    static MP_DEFINE_CONST_FUN_OBJ_0(name##_just_obj, name##_just); \
+    static mp_obj_t name##_update(void) { return update_button(mask); } \
+    static MP_DEFINE_CONST_FUN_OBJ_0(name##_update_obj, name##_update)
+
+BUTTON_METHODS(button_a, THUMBULATOR_BUTTON_A);
+BUTTON_METHODS(button_b, THUMBULATOR_BUTTON_B);
+BUTTON_METHODS(button_u, THUMBULATOR_BUTTON_UP);
+BUTTON_METHODS(button_d, THUMBULATOR_BUTTON_DOWN);
+BUTTON_METHODS(button_l, THUMBULATOR_BUTTON_LEFT);
+BUTTON_METHODS(button_r, THUMBULATOR_BUTTON_RIGHT);
 BUTTON_FUNCTION(input_pressed, THUMBULATOR_BUTTON_ALL);
 BUTTON_FUNCTION(action_pressed, THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_B);
 BUTTON_FUNCTION(dpad_pressed, THUMBULATOR_BUTTON_UP | THUMBULATOR_BUTTON_DOWN |
                               THUMBULATOR_BUTTON_LEFT | THUMBULATOR_BUTTON_RIGHT);
 
-static void add_button(mp_obj_t thumby, const char *name, const char *module_name, mp_obj_t function)
+static mp_obj_t input_just_pressed(void)
+{
+    return mp_obj_new_bool(just_pressed(THUMBULATOR_BUTTON_A) ||
+                           just_pressed(THUMBULATOR_BUTTON_B) ||
+                           just_pressed(THUMBULATOR_BUTTON_UP) ||
+                           just_pressed(THUMBULATOR_BUTTON_DOWN) ||
+                           just_pressed(THUMBULATOR_BUTTON_LEFT) ||
+                           just_pressed(THUMBULATOR_BUTTON_RIGHT));
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(input_just_pressed_obj, input_just_pressed);
+
+static mp_obj_t action_just_pressed(void)
+{
+    return mp_obj_new_bool(just_pressed(THUMBULATOR_BUTTON_A) || just_pressed(THUMBULATOR_BUTTON_B));
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(action_just_pressed_obj, action_just_pressed);
+
+static mp_obj_t dpad_just_pressed(void)
+{
+    return mp_obj_new_bool(just_pressed(THUMBULATOR_BUTTON_UP) ||
+                           just_pressed(THUMBULATOR_BUTTON_DOWN) ||
+                           just_pressed(THUMBULATOR_BUTTON_LEFT) ||
+                           just_pressed(THUMBULATOR_BUTTON_RIGHT));
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(dpad_just_pressed_obj, dpad_just_pressed);
+
+static void add_button(mp_obj_t thumby, const char *name, const char *module_name,
+                       mp_obj_t pressed_fn, mp_obj_t just_fn, mp_obj_t update_fn)
 {
     mp_obj_t button = mp_obj_new_module(qstr_from_str(module_name));
-    thumbulator_native_add_attribute(button, "pressed", function);
+    thumbulator_native_add_attribute(button, "pressed", pressed_fn);
+    thumbulator_native_add_attribute(button, "justPressed", just_fn);
+    thumbulator_native_add_attribute(button, "update", update_fn);
     thumbulator_native_add_attribute(thumby, name, button);
 }
+
+#define ADD_BUTTON(thumby, name, module, function) \
+    add_button(thumby, name, module, MP_OBJ_FROM_PTR(&function##_obj), \
+               MP_OBJ_FROM_PTR(&function##_just_obj), MP_OBJ_FROM_PTR(&function##_update_obj))
 
 void thumbulator_native_buttons_register(const thumbulator_native_config *config)
 {
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     active_config = config;
-    add_button(thumby, "buttonA", "_thumbulator_button_a", MP_OBJ_FROM_PTR(&button_a_obj));
-    add_button(thumby, "buttonB", "_thumbulator_button_b", MP_OBJ_FROM_PTR(&button_b_obj));
-    add_button(thumby, "buttonU", "_thumbulator_button_u", MP_OBJ_FROM_PTR(&button_u_obj));
-    add_button(thumby, "buttonD", "_thumbulator_button_d", MP_OBJ_FROM_PTR(&button_d_obj));
-    add_button(thumby, "buttonL", "_thumbulator_button_l", MP_OBJ_FROM_PTR(&button_l_obj));
-    add_button(thumby, "buttonR", "_thumbulator_button_r", MP_OBJ_FROM_PTR(&button_r_obj));
+    previous_buttons = 0;
+    latched_buttons = 0;
+    ADD_BUTTON(thumby, "buttonA", "_thumbulator_button_a", button_a);
+    ADD_BUTTON(thumby, "buttonB", "_thumbulator_button_b", button_b);
+    ADD_BUTTON(thumby, "buttonU", "_thumbulator_button_u", button_u);
+    ADD_BUTTON(thumby, "buttonD", "_thumbulator_button_d", button_d);
+    ADD_BUTTON(thumby, "buttonL", "_thumbulator_button_l", button_l);
+    ADD_BUTTON(thumby, "buttonR", "_thumbulator_button_r", button_r);
     thumbulator_native_add_attribute(thumby, "inputPressed", MP_OBJ_FROM_PTR(&input_pressed_obj));
     thumbulator_native_add_attribute(thumby, "actionPressed", MP_OBJ_FROM_PTR(&action_pressed_obj));
     thumbulator_native_add_attribute(thumby, "dpadPressed", MP_OBJ_FROM_PTR(&dpad_pressed_obj));
+    thumbulator_native_add_attribute(thumby, "inputJustPressed", MP_OBJ_FROM_PTR(&input_just_pressed_obj));
+    thumbulator_native_add_attribute(thumby, "actionJustPressed", MP_OBJ_FROM_PTR(&action_just_pressed_obj));
+    thumbulator_native_add_attribute(thumby, "dpadJustPressed", MP_OBJ_FROM_PTR(&dpad_just_pressed_obj));
 }
 
 void thumbulator_native_buttons_detach(void)

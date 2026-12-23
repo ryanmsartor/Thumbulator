@@ -7,6 +7,7 @@
 #include "framebuffer.h"
 
 typedef bool (*thumbulator_native_present_fn)(void *context, const thumby_framebuffer *buffer);
+/* On success, write a combination of THUMBULATOR_BUTTON_* bits to buttons. */
 typedef bool (*thumbulator_native_buttons_fn)(void *context, uint32_t *buttons);
 
 enum {

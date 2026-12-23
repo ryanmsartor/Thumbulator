@@ -54,8 +54,10 @@ frame-rate control, or connect to a frontend. Missing API features and
 unavailable or failed presentation raise errors.
 The host can supply current button levels for the six `pressed` methods and
 the `inputPressed`, `dpadPressed` and `actionPressed` helpers. Missing,
-failed or invalid input is reported as an exception; edge-triggered and
-latched button behavior is not yet implemented.
+failed or invalid input is reported as an exception. Individual `justPressed`
+and `update` methods and the corresponding aggregate edge helpers maintain
+per-run press and latch state. Automatic button updates during FPS waits are
+not yet implemented.
 
 The development build disables optional Unix-port features and treats upstream
 compiler warnings as nonfatal; modern GCC warns about its stack-top marker.
