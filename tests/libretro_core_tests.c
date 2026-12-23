@@ -261,6 +261,23 @@ int main(int argc, char **argv)
         CHECK(strstr(last_message, "could not start native worker") != NULL);
         CHECK(waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD);
     }
+    {
+        int status;
+        unsigned old_polls, old_videos, old_audio;
+        CHECK(retro_load_game(&game));
+        allocations_before_failure = 1;
+        retro_reset();
+        CHECK(allocations_before_failure == -1 && shutdowns == 1);
+        CHECK(strstr(last_message, "could not start native worker") != NULL);
+        old_polls = polls;
+        old_videos = videos;
+        old_audio = audio_calls;
+        retro_run();
+        CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio + 1);
+        retro_unload_game();
+        CHECK(waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD);
+        shutdowns = 0;
+    }
 #endif
     CHECK(retro_load_game(&game));
     CHECK(controller_info_valid);
