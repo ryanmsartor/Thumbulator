@@ -453,6 +453,14 @@ rp2040_status rp2040_step(rp2040 *chip)
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
         next_pc = pc + 4 + (uint32_t)offset;
+    } else if (opcode == 0xf3bfu) {
+        uint16_t second;
+        status = rp2040_read16(chip, pc + 2, &second);
+        if (status != RP2040_OK) return status;
+        if (second != 0x8f5fu) {
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
+        }
+        next_pc = pc + 4;
     } else if ((opcode & 0xfff0u) == 0xf380u) {
         uint16_t second;
         unsigned source = opcode & 15u;

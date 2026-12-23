@@ -213,6 +213,7 @@ headers from the Pico SDK revision pinned by MicroPython. The clock
 initialization sequence follows the SDK's
 [clock implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_clocks/clocks.c).
 PLL initialization follows its [PLL implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_pll/pll.c).
+Barrier and spinlock usage follows its [synchronization header](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_sync/include/hardware/sync.h).
 The XOSC startup
 sequence follows its [XOSC implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_xosc/xosc.c).
 The supported XIP
@@ -232,7 +233,9 @@ bits and preserve carry when that count is zero. `UXTH` zero-extends the
 low halfword without modifying flags. High-register `ADD` preserves flags,
 uses the pipelined PC, and aligns writes to SP or PC. `ADCS` uses the incoming
 carry and updates N, Z, C and V. Arithmetic right shifts sign-extend and
-handle immediate and register-controlled shift counts.
+handle immediate and register-controlled shift counts. `DMB SY` advances as
+a no-op while CPU memory accesses are synchronous and ordered; multicore
+ordering and CPU timing are not modeled.
 Register `BX` and `BLX` accept only Thumb
 targets and reject PC as the source. `MSR` supports only MSP; `STMIA` with
 the base register in its list is not modeled. Byte and halfword accesses
