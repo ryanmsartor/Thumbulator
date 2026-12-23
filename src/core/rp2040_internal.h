@@ -37,6 +37,8 @@ rp2040_status rp2040_gpio_sio_read_inputs(rp2040 *chip, uint32_t *value);
 void rp2040_spi_reset(rp2040 *chip, unsigned spi);
 void rp2040_dma_reset(rp2040 *chip);
 uint32_t *rp2040_dma_address_register(rp2040 *chip, uint32_t address);
+rp2040_status rp2040_dma_count_read(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_dma_count_write(rp2040 *chip, uint32_t address, uint32_t value);
 uint32_t *rp2040_spi_register(rp2040 *chip, uint32_t address, uint32_t *mask);
 rp2040_status rp2040_spi_fifo_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_spi_fifo_write(rp2040 *chip, uint32_t address, uint32_t value);

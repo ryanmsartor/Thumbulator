@@ -415,10 +415,11 @@ and assuming one microsecond per CPU step, the display receives initialization
 commands and stops on unsupported command `0xad`. These hypotheses are not
 evidence of physical hardware behavior. An additional opt-in experiment
 interprets `0xad 0x30` as the SSD1315 IREF command and reaches a DMA channel
-transfer-count write, which is not yet modeled. The fitted display controller has
+control-alias write, which is not yet modeled. The fitted display controller has
 not been established; IREF's analog brightness effect is not modeled.
-The DMA model initially exposes only channel read and write address registers;
-transfer execution and other DMA registers are not yet modeled.
+The DMA model exposes channel read and write address registers and transfer
+count reload values, but transfer execution and other DMA registers are not yet
+modeled.
 The board accepts button states on the original Thumby's active-low GPIO pins
 while preserving separately supplied levels for other pins. It reapplies these
 levels before each CPU step because GPIO configuration changes invalidate the
