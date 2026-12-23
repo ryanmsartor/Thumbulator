@@ -26,6 +26,7 @@ distinguish a required capability from a required copy of someone else's code.
 | rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
 | Thumby Code Editor and API | **Required** | The original Thumby API library is required for accuracy and is provided by the Code Editor submodule. The rest of the editor is not itself required; check individual component terms before distribution or adaptation. |
 | MicroPython | **Required** | Use the TinyCircuits MicroPython fork rather than substituting a different Python implementation. The selected revision is associated with a Thumby firmware image, but its exact build configuration and dependencies still need verification. |
+| Thumby grayscale library | **Planned inclusion and support** | Include the library eventually and support games that use its four-shade display output; integration and distribution details remain to be decided. |
 | littlefs | Conditional | Filesystem compatibility is needed if supporting images that use littlefs; linking this implementation is not mandatory. A game-level approach could use a different storage implementation. |
 | Thumby C/C++ library | Optional reference | Helpful for native software compatibility; not needed in the core unless incorporated. |
 | Thumby games | Optional test content | Representative programs are needed to verify compatibility, but no particular game or repository is mandatory. Do not redistribute games without the applicable permission. |
@@ -373,6 +374,17 @@ processor, CPU timing, and game execution remain unimplemented.
   is also a useful reference.
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
+- [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)
+  is planned for eventual inclusion and compatibility support; it is not yet
+  included. Its [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)
+  uses a second-core thread, timed display updates, and contrast modulation to
+  produce four shades on the monochrome OLED. Supporting it will require
+  multicore execution and appropriate display and timing behavior; the
+  library requires MicroPython 1.19.1 or later. Its README cautions that the
+  flickering effect may be unsuitable for people with epilepsy.
+  **License:** the library file states GPL-3.0-or-later; the repository
+  includes the [GPL-3.0 license text](https://github.com/Timendus/thumby-grayscale/blob/main/LICENSE).
+  Check other files and assets separately before distribution.
 - [littlefs](https://github.com/littlefs-project/littlefs) documents and
   implements a flash filesystem relevant to MicroPython images.
   **License:** [BSD-3-Clause](https://github.com/littlefs-project/littlefs/blob/master/LICENSE.md).
