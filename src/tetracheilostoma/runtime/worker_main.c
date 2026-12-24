@@ -127,8 +127,8 @@ int main(void)
     thumbulator_process_start start;
     thumbulator_native_status result;
     thumbulator_native_config config;
-    thumbulator_native_font small_font_mapping;
-    bool has_small_font_mapping = false;
+    thumbulator_native_font font_mappings[2];
+    size_t font_mapping_count = 0;
     thumby_framebuffer framebuffer = { 0 };
     worker_context context = { 0 };
     uint32_t length;
@@ -207,19 +207,19 @@ int main(void)
             result = THUMBULATOR_NATIVE_EXCEPTION;
             goto send_result;
         }
-        if (strcmp(file.name, "lib/font3x5.bin") == 0) {
-            small_font_mapping = (thumbulator_native_font){
-                .path = "/lib/font3x5.bin", .data = file.data, .length = file.length
+        if (strcmp(file.name, "lib/font3x5.bin") == 0 || strcmp(file.name, "lib/font8x8.bin") == 0) {
+            const char *path = strcmp(file.name, "lib/font3x5.bin") == 0 ?
+                               "/lib/font3x5.bin" : "/lib/font8x8.bin";
+            font_mappings[font_mapping_count++] = (thumbulator_native_font){
+                .path = path, .data = file.data, .length = file.length
             };
-            has_small_font_mapping = true;
-            break;
+            if (font_mapping_count == sizeof(font_mappings) / sizeof(font_mappings[0])) break;
         }
     }
     config = (thumbulator_native_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
                                          .default_font_length = start.font_length,
-                                         .fonts = has_small_font_mapping ? &small_font_mapping : NULL,
-                                         .font_count = has_small_font_mapping ? 1 : 0,
+                                         .fonts = font_mappings, .font_count = font_mapping_count,
                                          .play_tone = play_tone,
                                          .stop_tone = stop_tone,
                                          .filesystem_root = start.filesystem_root != NULL ? start.filesystem_root :

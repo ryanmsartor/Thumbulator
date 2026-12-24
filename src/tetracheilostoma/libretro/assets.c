@@ -41,6 +41,16 @@ void thumbulator_libretro_builtin_font(uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZ
     memcpy(font, builtin_font, sizeof(builtin_font));
 }
 
+/* Pad each public-domain 5x7 glyph to an 8x8 cell, keeping ASCII and arrow slots. */
+void thumbulator_libretro_builtin_large_font(uint8_t font[THUMBULATOR_LARGE_FONT_SIZE])
+{
+    size_t glyph, x;
+    memset(font, 0, THUMBULATOR_LARGE_FONT_SIZE);
+    for (glyph = 0; glyph < 96; ++glyph)
+        for (x = 0; x < 5; ++x)
+            font[glyph * 8 + x + 1] = builtin_font[glyph * 5 + x];
+}
+
 typedef struct {
     uint8_t top;
     uint8_t row_count;
@@ -145,6 +155,32 @@ int thumbulator_libretro_read_small_font(const char *path, uint8_t font[THUMBULA
     else if (count != THUMBULATOR_SMALL_FONT_SIZE) error = EINVAL;
     if (fclose(file) != 0 && error == 0) error = errno;
     if (error == 0) memcpy(font, bytes, THUMBULATOR_SMALL_FONT_SIZE);
+    return error;
+}
+
+int thumbulator_libretro_read_large_font(const char *path, uint8_t font[THUMBULATOR_LARGE_FONT_SIZE])
+{
+    uint8_t bytes[THUMBULATOR_LARGE_FONT_SIZE + 1];
+    FILE *file;
+    size_t count;
+    int error = 0;
+    if (path == NULL || font == NULL) return EINVAL;
+    file = fopen(path, "rb");
+    if (file == NULL) {
+        error = errno;
+        if (error == ENOENT) {
+            struct stat status;
+            if (lstat(path, &status) == 0) return EINVAL;
+            if (errno != ENOENT) return errno;
+        }
+        return error;
+    }
+    errno = 0;
+    count = fread(bytes, 1, sizeof(bytes), file);
+    if (ferror(file)) error = errno != 0 ? errno : EIO;
+    else if (count != THUMBULATOR_LARGE_FONT_SIZE) error = EINVAL;
+    if (fclose(file) != 0 && error == 0) error = errno;
+    if (error == 0) memcpy(font, bytes, THUMBULATOR_LARGE_FONT_SIZE);
     return error;
 }
 

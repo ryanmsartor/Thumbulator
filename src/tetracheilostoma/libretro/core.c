@@ -33,6 +33,7 @@ static char *source_copy, *name_copy;
 static size_t source_length;
 static thumbulator_game_files game_files;
 static uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE];
+static uint8_t large_font[THUMBULATOR_LARGE_FONT_SIZE];
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 #ifndef THUMBULATOR_EMBEDDED_WORKER
 static char worker_path[CORE_PATH_SIZE];
@@ -85,6 +86,33 @@ static void report(enum retro_log_level level, const char *message, int error)
         snprintf(text, sizeof(text), "Thumbulator: %s%s%s", message, error != 0 ? ": " : "", detail);
         environment(RETRO_ENVIRONMENT_SET_MESSAGE, &notice);
     }
+}
+
+static int stage_runtime_font(const char *name, const uint8_t *data, size_t length)
+{
+    thumbulator_process_file *items;
+    char *name_copy;
+    uint8_t *data_copy;
+    size_t name_length;
+    if (name == NULL || data == NULL || length == 0 ||
+        game_files.count >= SIZE_MAX / sizeof(*game_files.items)) return EINVAL;
+    name_length = strlen(name);
+    items = realloc(game_files.items, (game_files.count + 1) * sizeof(*game_files.items));
+    if (items == NULL) return ENOMEM;
+    game_files.items = items;
+    name_copy = malloc(name_length + 1);
+    data_copy = malloc(length);
+    if (name_copy == NULL || data_copy == NULL) {
+        free(name_copy);
+        free(data_copy);
+        return ENOMEM;
+    }
+    memcpy(name_copy, name, name_length + 1);
+    memcpy(data_copy, data, length);
+    game_files.items[game_files.count++] = (thumbulator_process_file){
+        .name = name_copy, .data = data_copy, .length = length
+    };
+    return 0;
 }
 
 static void update_fastforward(bool held)
@@ -381,31 +409,40 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(RETRO_LOG_ERROR, "could not load system font3x5.bin", error);
         return false;
     }
+    error = ENOENT;
+    if (has_system_dir) {
+        written = snprintf(font_path, sizeof(font_path), "%s/font8x8.bin", system_dir);
+        if (written < 0 || (size_t)written >= sizeof(font_path)) {
+            report(RETRO_LOG_ERROR, "could not construct font path", ENAMETOOLONG);
+            return false;
+        }
+        error = thumbulator_libretro_read_large_font(font_path, large_font);
+        if (error == ENOENT) {
+            error = thumbulator_libretro_asset_path(system_dir, "font8x8.bin", font_path, sizeof(font_path));
+            if (error == 0) error = thumbulator_libretro_read_large_font(font_path, large_font);
+        }
+    }
+    if (error == ENOENT) {
+        thumbulator_libretro_builtin_large_font(large_font);
+        report(RETRO_LOG_INFO, "using built-in fallback font8x8.bin", 0);
+        error = 0;
+    }
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not load system font8x8.bin", error);
+        return false;
+    }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
     error = thumbulator_game_files_load(name, &game_files);
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not read game companion files", error);
         return false;
     }
-    {
-        thumbulator_process_file *files = realloc(game_files.items,
-            (game_files.count + 1) * sizeof(*game_files.items));
-        uint8_t *font_copy = malloc(sizeof(small_font));
-        char *font_name = malloc(sizeof("lib/font3x5.bin"));
-        if (files == NULL || font_copy == NULL || font_name == NULL) {
-            free(font_copy);
-            free(font_name);
-            if (files != NULL) game_files.items = files;
-            report(RETRO_LOG_ERROR, "could not stage fallback font", ENOMEM);
-            thumbulator_game_files_free(&game_files);
-            return false;
-        }
-        memcpy(font_name, "lib/font3x5.bin", sizeof("lib/font3x5.bin"));
-        game_files.items = files;
-        memcpy(font_copy, small_font, sizeof(small_font));
-        game_files.items[game_files.count++] = (thumbulator_process_file){
-            .name = font_name, .data = font_copy, .length = sizeof(small_font)
-        };
+    error = stage_runtime_font("lib/font3x5.bin", small_font, sizeof(small_font));
+    if (error == 0) error = stage_runtime_font("lib/font8x8.bin", large_font, sizeof(large_font));
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not stage runtime fonts", error);
+        thumbulator_game_files_free(&game_files);
+        return false;
     }
     start = (thumbulator_process_start){
         .name = name, .source = game->data, .source_length = game->size,

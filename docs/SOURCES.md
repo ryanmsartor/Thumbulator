@@ -173,6 +173,15 @@ system directory or `thumbulator/font3x5.bin` beneath it; absent either file,
 the converted fallback is used. A present file of the wrong size is rejected,
 matching the 5x7 font override behavior.
 
+The `/lib/font8x8.bin` fallback pads the documented public-domain X11 5x7
+glyphs by one blank column on the left and two on the right. It keeps the
+original seven bitmap rows in the 8-row cell, with 96 glyphs including the
+left arrow at slot 0x7f. This avoids redistributing the Code Editor's
+`font8x8.bin`, whose font-specific terms remain unverified. Users can override
+it with an exact 768-byte `font8x8.bin` in the frontend system directory or
+`thumbulator/font8x8.bin` beneath it; absent an override, this padded fallback
+is used, and a present file of another size is rejected.
+
 ### Hardware and format provenance
 
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
