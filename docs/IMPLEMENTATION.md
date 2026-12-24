@@ -441,7 +441,9 @@ hook, and the editor's rp2040js implements it as a host flash copy. This ROM
 therefore cannot be treated as an unmodified hardware boot ROM for that path.
 With the editor hook enabled on an in-memory writable copy, the firmware
 completes a 256-byte flash copy, clears the launch scratch flag, and later
-reaches an unimplemented ROSC random-bit read. A game has not yet been
+reaches a ROSC random-bit read for which the test has not supplied an input.
+The register accepts a caller-supplied bit, but does not generate entropy or
+simulate the oscillator. A game has not yet been
 identified as running. The test reads the assets from the submodule;
 they are not copied into the project. These remain startup hypotheses, not a
 verified board timing model.

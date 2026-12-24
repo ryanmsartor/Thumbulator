@@ -437,6 +437,12 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = chip->peripherals.psm_force_off;
         return RP2040_OK;
     }
+    if (address == RP2040_ROSC_BASE + 0x1c) {
+        if (!chip->peripherals.rosc_random_bit_configured)
+            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
+        *value = chip->peripherals.rosc_random_bit ? 1u : 0u;
+        return RP2040_OK;
+    }
     if (address == RP2040_XIP_CTRL_BASE + 4) {
         *value = 0;
         return RP2040_OK;
@@ -1304,6 +1310,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.xosc_startup = 0xc4;
     chip->peripherals.xosc_status = 0;
     chip->peripherals.xosc_status_configured = false;
+    chip->peripherals.rosc_random_bit_configured = false;
     chip->peripherals.nmi_mask[0] = 0;
     chip->peripherals.nmi_mask[1] = 0;
     chip->peripherals.chip_reset_status = 0;
@@ -1442,6 +1449,14 @@ rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status)
     }
     chip->peripherals.xosc_status = status;
     chip->peripherals.xosc_status_configured = true;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_rosc_random_bit(rp2040 *chip, bool bit)
+{
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    chip->peripherals.rosc_random_bit = bit;
+    chip->peripherals.rosc_random_bit_configured = true;
     return RP2040_OK;
 }
 

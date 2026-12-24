@@ -3500,6 +3500,25 @@ static int test_xosc_configuration(void)
     return 0;
 }
 
+static int test_rosc_random_input(void)
+{
+    uint32_t value = 42;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_rosc_random_bit(NULL, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(value == 42 && chip.fault_address == RP2040_ROSC_BASE + 0x1c);
+    CHECK(rp2040_set_rosc_random_bit(&chip, true) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_set_rosc_random_bit(&chip, false) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x101c, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_write32(&chip, RP2040_ROSC_BASE + 0x1c, 1) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_INPUT_UNAVAILABLE);
+    return 0;
+}
+
 static int test_clock_mux_configuration(void)
 {
     uint32_t value;
@@ -4052,8 +4071,8 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 }
             }
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
-            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_READ &&
-                  machine.chip.fault_address == UINT32_C(0x4006001c) &&
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                  machine.chip.fault_address == RP2040_ROSC_BASE + 0x1c &&
                   machine.chip.peripherals.watchdog_scratch[0] == 0);
         }
     }
@@ -4806,6 +4825,7 @@ int main(int argc, char **argv)
            test_bit_clear() || test_load_multiple() || test_store_multiple() || test_compare_register() ||
            test_push_pop() || test_register_add_and_xor() || test_watchdog_scratch() ||
            test_watchdog_tick_configuration() || test_clock_resus_control() || test_xosc_configuration() ||
+           test_rosc_random_input() ||
            test_clock_mux_configuration() || test_pll_configuration() || test_peripheral_clocks() ||
            test_sio_spinlocks() || test_sio_divider() ||
            test_qspi_registers_and_timer() || test_timer_alarms() || test_tst_register() ||

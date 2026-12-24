@@ -36,6 +36,7 @@
 #define RP2040_TIMER_BASE UINT32_C(0x40054000)
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_RTC_BASE UINT32_C(0x4005c000)
+#define RP2040_ROSC_BASE UINT32_C(0x40060000)
 #define RP2040_VREG_BASE UINT32_C(0x40064000)
 #define RP2040_TBMAN_BASE UINT32_C(0x4006c000)
 #define RP2040_DMA_BASE UINT32_C(0x50000000)
@@ -196,6 +197,8 @@ typedef struct {
     uint32_t xosc_startup;
     uint32_t xosc_status;
     bool xosc_status_configured;
+    bool rosc_random_bit;
+    bool rosc_random_bit_configured;
     rp2040_pll_state pll[2];
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
@@ -356,6 +359,8 @@ rp2040_status rp2040_send_event(rp2040 *chip);
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
 /* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status);
+/* Supply the ROSC output bit; reset invalidates it. No entropy is generated. */
+rp2040_status rp2040_set_rosc_random_bit(rp2040 *chip, bool bit);
 /* Supply PLL lock status; changes to PLL configuration invalidate it. */
 rp2040_status rp2040_set_pll_locked(rp2040 *chip, rp2040_pll pll, bool locked);
 /* Supply all physical QSPI levels in SCLK, SS, SD0, SD1, SD2, SD3 bit order. */
