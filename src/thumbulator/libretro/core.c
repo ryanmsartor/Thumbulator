@@ -173,7 +173,6 @@ static bool configure_boot_inputs(thumby_machine *machine)
     return rp2040_set_experimental_multicore(&machine->chip, true) == RP2040_OK &&
            (!approximate_boot || (
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
-            rp2040_set_experimental_pwm_silent(&machine->chip, true) == RP2040_OK &&
             thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&
             thumby_display_set_experimental_short_multiplex(&machine->display, true) == THUMBY_DISPLAY_OK &&
             thumby_display_set_experimental_grayscale_nop(&machine->display, true) == THUMBY_DISPLAY_OK &&

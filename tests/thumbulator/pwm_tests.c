@@ -24,7 +24,7 @@ int main(void)
     unsigned i;
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_set_experimental_pwm_silent(NULL, true) == RP2040_INVALID_ARGUMENT);
-    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x7c, 0x10) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x7c, 0x10) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_set_experimental_pwm_silent(&chip, true) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);

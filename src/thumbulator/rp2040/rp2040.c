@@ -1455,6 +1455,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     rp2040_spi_reset(chip, 1);
     rp2040_dma_reset(chip);
     rp2040_pwm_reset(chip);
+    chip->experimental_pwm_silent = true;
     reset_pll(&chip->peripherals.pll[RP2040_PLL_SYS]);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);
@@ -1668,7 +1669,6 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->usb_disconnected = true;
     chip->experimental_core1_dormant = false;
     chip->experimental_multicore = false;
-    chip->experimental_pwm_silent = false;
     chip->reserved_read = NULL;
     chip->reserved_write = NULL;
     chip->reserved_context = NULL;

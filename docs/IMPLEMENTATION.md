@@ -252,8 +252,7 @@ libretro boot profile for the pinned editor image.
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
-- An opt-in PWM register model is enabled by the experimental libretro boot
-  profile. The board scheduler advances counters with approximate system
+- The PWM register model is enabled by default. The board scheduler advances counters with approximate system
   cycles; fractional dividers use averaged timing rather than cycle-accurate
   sigma-delta timing. A zero integer divider reports an unavailable counter.
   The libretro buzzer renderer samples the GP28 PWM settings throughout each
