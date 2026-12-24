@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "python_game.h"
+#include "companions.h"
 #include "lfs2.h"
 
 #include <stdio.h>
@@ -13,8 +14,8 @@ enum { BLOCK_SIZE = 4096,
 
 bool thumbulator_firmware_set_game_path(thumbulator_firmware_session *session, const char *path)
 {
-    const char *name;
-    size_t i, length;
+    const char *name, *parent;
+    size_t i, length, directory_length;
     if (session == NULL) return false;
     if (path == NULL || path[0] == '\0') return true;
     name = path;
@@ -31,6 +32,17 @@ bool thumbulator_firmware_set_game_path(thumbulator_firmware_session *session, c
     for (i = 0; i < length; ++i) {
         unsigned char c = (unsigned char)name[i];
         if (c < 32 || c == 127 || c == '\'' || c == '\\') return false;
+    }
+    session->python_host_dir[0] = '\0';
+    if (name != path) {
+        parent = name - 1;
+        while (parent != path && parent[-1] != '/' && parent[-1] != '\\') --parent;
+        directory_length = (size_t)(name - path - 1);
+        if ((size_t)(name - 1 - parent) == length && memcmp(parent, name, length) == 0) {
+            if (directory_length >= sizeof(session->python_host_dir)) return false;
+            memcpy(session->python_host_dir, path, directory_length);
+            session->python_host_dir[directory_length] = '\0';
+        }
     }
     memcpy(session->python_name, name, length);
     session->python_name[length] = '\0';
@@ -159,6 +171,8 @@ int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,
     if (status < 0) return status;
     status = lfs2_mkdir(&fs, game_dir);
     if (status == LFS2_ERR_EXIST) status = 0;
+    if (status == 0) status = thumbulator_stage_companions(&fs, session->python_host_dir,
+                                                        game_dir, session->python_name);
     if (status == 0) status = write_file(&fs, game_path, source, size);
     if (status == 0) status = update_main(&fs, game_path);
     unmount_status = lfs2_unmount(&fs);

@@ -1,11 +1,17 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
 #include "libretro.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(__unix__) || defined(__APPLE__)
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -182,6 +188,21 @@ int main(int argc, char **argv)
         " thumby.display.setPixel(1, 0, 0)\n"
         " thumby.display.update()\n"
         "while True: pass\n";
+#if defined(__unix__) || defined(__APPLE__)
+    static const char python_companions[] =
+        "import sys\n"
+        "sys.path.append('/Games/Probe')\n"
+        "import helper\n"
+        "import thumby\n"
+        "with open('/Games/Probe/data.bin', 'rb') as f: data = f.read()\n"
+        "if helper.VALUE == 37 and data in (b'asset', b'new'):\n"
+        " thumby.display.fill(1)\n"
+        " if data == b'new': thumby.display.setPixel(0, 0, 0)\n"
+        " thumby.display.update()\n"
+        "while True: pass\n";
+    char temporary[] = "/tmp/thumbulator-companions-XXXXXX";
+    char directory[256], content_path[256], helper_path[256], asset_path[256], link_path[256];
+#endif
     static const char invalid_python[] = "bad\0source";
     struct retro_system_info info;
     struct retro_system_av_info av;
@@ -266,6 +287,52 @@ int main(int argc, char **argv)
     for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && white_frames != 0);
     retro_unload_game();
+#if defined(__unix__) || defined(__APPLE__)
+    CHECK(mkdtemp(temporary) != NULL);
+    CHECK(snprintf(directory, sizeof(directory), "%s/Probe", temporary) > 0);
+    CHECK(mkdir(directory, 0700) == 0);
+    CHECK(snprintf(content_path, sizeof(content_path), "%s/Probe/Probe.py", temporary) > 0);
+    CHECK(snprintf(helper_path, sizeof(helper_path), "%s/Probe/helper.py", temporary) > 0);
+    CHECK(snprintf(asset_path, sizeof(asset_path), "%s/Probe/data.bin", temporary) > 0);
+    CHECK(snprintf(link_path, sizeof(link_path), "%s/Probe/link.bin", temporary) > 0);
+    file = fopen(content_path, "wb");
+    CHECK(file != NULL && fputs("invalid source", file) >= 0 && fclose(file) == 0);
+    file = fopen(helper_path, "wb");
+    CHECK(file != NULL && fputs("VALUE = 37\n", file) >= 0 && fclose(file) == 0);
+    file = fopen(asset_path, "wb");
+    CHECK(file != NULL && fwrite("asset", 1, 5, file) == 5 && fclose(file) == 0);
+    game.path = content_path;
+    game.data = python_companions;
+    game.size = sizeof(python_companions) - 1;
+    CHECK(symlink("data.bin", link_path) == 0);
+    CHECK(!retro_load_game(&game) && strstr(last_message, "could not stage Python game") != NULL);
+    CHECK(unlink(link_path) == 0);
+    CHECK(retro_load_game(&game));
+    white_frames = 0;
+    for (i = 0; i < 5000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || white_frames == 0)
+        fprintf(stderr, "Companion trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && white_frames != 0);
+    save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    save = malloc(save_size);
+    CHECK(save != NULL);
+    memcpy(save, retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save_size);
+    retro_unload_game();
+    file = fopen(asset_path, "wb");
+    CHECK(file != NULL && fwrite("new", 1, 3, file) == 3 && fclose(file) == 0);
+    CHECK(retro_load_game(&game));
+    memcpy(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save, save_size);
+    free(save);
+    saved_frames = 0;
+    for (i = 0; i < 5000 && shutdowns == 1 && saved_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || saved_frames == 0)
+        fprintf(stderr, "Companion restore trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && saved_frames != 0);
+    retro_unload_game();
+    CHECK(unlink(content_path) == 0 && unlink(helper_path) == 0 && unlink(asset_path) == 0);
+    CHECK(rmdir(directory) == 0 && rmdir(temporary) == 0);
+    game.path = "test.PY";
+#endif
     game.data = python_save;
     game.size = sizeof(python_save) - 1;
     CHECK(retro_load_game(&game));

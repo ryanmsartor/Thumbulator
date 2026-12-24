@@ -24,6 +24,7 @@ typedef struct {
     size_t python_source_size;
     bool python_restage_pending;
     char python_name[THUMBULATOR_GAME_NAME_MAX + 1];
+    char python_host_dir[4096];
     bool display_wait_reported;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;

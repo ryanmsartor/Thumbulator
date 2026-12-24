@@ -112,8 +112,13 @@ frontends that persist it can restore saves on the next load. The currently
 selected source is restaged before the first frame after frontend restoration.
 The snapshot includes the entire filesystem, not just `/Saves`; incompatible
 or corrupt snapshots can prevent loading. UF2 content has no save RAM yet.
-Companion assets and game-local modules are not supplied;
-code depending on its original path may not work. The core executes the game
+On Unix, sibling `.py` and `.bin` files are staged from a same-named game
+directory, without following symbolic links. Other extensions, nested
+directories and pathless content are not staged. Each companion is limited to
+1 MiB and there may be at most 256; errors fail loading. Companion files are
+restaged after save RAM restoration, but files removed on the host may remain
+in an older filesystem snapshot. Other host platforms currently do not stage
+companion files and log a warning. The core executes the game
 in the emulated firmware, not the native worker.
 
 Strict behavior is the default: unavailable hardware inputs and unsupported

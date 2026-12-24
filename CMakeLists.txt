@@ -117,7 +117,8 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
         message(FATAL_ERROR "The Thumbulator libretro core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
     add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/image_files.c
-                src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c src/shared/libretro/input.c
+                src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c
+                src/thumbulator/libretro/companions.c src/shared/libretro/input.c
                 deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
     target_include_directories(thumbulator_libretro PRIVATE src/thumbulator/libretro src/shared/libretro
                                deps/micropython/lib/littlefs)
@@ -172,7 +173,7 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         add_executable(firmware_session_tests tests/thumbulator/libretro/session_tests.c
                        src/thumbulator/libretro/image_files.c src/thumbulator/libretro/session.c
-                       src/thumbulator/libretro/python_game.c
+                       src/thumbulator/libretro/python_game.c src/thumbulator/libretro/companions.c
                        deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
         target_include_directories(firmware_session_tests PRIVATE src/thumbulator/libretro deps/micropython/lib/littlefs)
         target_link_libraries(firmware_session_tests PRIVATE thumbulator_core)

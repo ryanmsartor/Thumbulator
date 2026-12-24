@@ -48,6 +48,8 @@ int main(int argc, char **argv)
     CHECK(!thumbulator_firmware_set_game_path(session, "/Games/../'.py"));
     CHECK(strcmp(session->python_name, "ThumbulatorContent") == 0);
     CHECK(thumbulator_firmware_set_game_path(session, "C:\\Games\\Example\\Example.PY"));
+    CHECK(strcmp(session->python_host_dir, "C:\\Games\\Example") == 0);
+    CHECK(thumbulator_firmware_set_game_path(session, "Example.PY"));
     CHECK(thumbulator_firmware_stage_game(session, "x = 2\n", 6) == 0);
     thumbulator_firmware_destroy(session);
     return 0;
