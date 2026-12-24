@@ -178,11 +178,6 @@ static bool configure_boot_inputs(thumby_machine *machine)
             thumby_display_set_experimental_grayscale_nop(&machine->display, true) == THUMBY_DISPLAY_OK));
 }
 
-static bool resolve_boot_input(thumby_machine *machine)
-{
-    return false;
-}
-
 static int system_file_path(const char *system_dir, const char *name, bool canonical,
                             char *path, size_t capacity)
 {
@@ -384,7 +379,6 @@ RETRO_API void retro_run(void)
     thumby_machine_status status;
     uint32_t buttons = 0;
     size_t completed, remaining, i;
-    unsigned retries = 0;
     bool exposure_started = false, exposure_unknown = false, saw_short = false;
     bool options_updated = false;
     char message[160];
@@ -440,15 +434,6 @@ RETRO_API void retro_run(void)
                 remaining -= completed;
                 if (status == THUMBY_MACHINE_WAITING) {
                     waiting = true;
-                    continue;
-                }
-                if (status == THUMBY_MACHINE_CPU_ERROR &&
-                    session->machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                    approximate_boot && resolve_boot_input(&session->machine)) {
-                    if (++retries > 64) {
-                        fail_runtime("experimental boot input retry limit exceeded");
-                        return;
-                    }
                     continue;
                 }
             }
