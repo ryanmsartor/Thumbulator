@@ -66,7 +66,10 @@ static int file_baseline(lfs2_t *fs, const char *path, uint8_t baseline[BASELINE
 
 static bool supported_file(const char *name)
 {
-    static const char *extensions[] = { "py", "bin", "txt", "json", "ujson" };
+    static const char *extensions[] = {
+        "py", "mpy", "bin", "txt", "json", "ujson",
+        "dat", "ch8", "mid", "tsh", "bas", "ima"
+    };
     const char *extension = strrchr(name, '.');
     size_t i, j;
     if (extension == NULL) return false;

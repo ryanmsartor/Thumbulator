@@ -63,6 +63,10 @@ int main(void)
     char directory[] = "/tmp/thumbulator-companion-unit-XXXXXX";
     char path[128], text_path[128], json_path[128], ujson_path[128], actual[6];
     char nested_dir[128], nested_path[128], link_path[128];
+    static const char *formats[] = { "mpy", "dat", "ch8", "mid", "tsh", "bas", "ima" };
+    char format_paths[sizeof(formats) / sizeof(formats[0])][128], target[128];
+    struct lfs2_info info;
+    size_t i;
     lfs2_t fs;
     lfs2_file_t file;
     FILE *host;
@@ -80,10 +84,19 @@ int main(void)
     CHECK(host != NULL && fwrite("{\"a\":1}", 1, 7, host) == 7 && fclose(host) == 0);
     host = fopen(ujson_path, "wb");
     CHECK(host != NULL && fwrite("[1]", 1, 3, host) == 3 && fclose(host) == 0);
+    for (i = 0; i < sizeof(formats) / sizeof(formats[0]); ++i) {
+        CHECK(snprintf(format_paths[i], sizeof(format_paths[i]), "%s/test.%s", directory, formats[i]) > 0);
+        host = fopen(format_paths[i], "wb");
+        CHECK(host != NULL && fwrite("x", 1, 1, host) == 1 && fclose(host) == 0);
+    }
     memset(storage, 0xff, sizeof(storage));
     CHECK(lfs2_format(&fs, &config) == 0 && lfs2_mount(&fs, &config) == 0);
     CHECK(lfs2_mkdir(&fs, "/Game") == 0);
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && !preserved);
+    for (i = 0; i < sizeof(formats) / sizeof(formats[0]); ++i) {
+        CHECK(snprintf(target, sizeof(target), "/Game/test.%s", formats[i]) > 0);
+        CHECK(lfs2_stat(&fs, target, &info) == 0 && info.type == LFS2_TYPE_REG && info.size == 1);
+    }
     CHECK(lfs2_file_open(&fs, &file, "/Game/words.TXT", LFS2_O_RDONLY) == 0);
     CHECK(lfs2_file_read(&fs, &file, actual, 5) == 5 && memcmp(actual, "words", 5) == 0);
     CHECK(lfs2_file_close(&fs, &file) == 0);
@@ -139,6 +152,7 @@ int main(void)
     CHECK(lfs2_file_open(&fs, &file, "/Game/sub/Game.py", LFS2_O_RDONLY) == 0);
     CHECK(lfs2_file_read(&fs, &file, actual, 6) == 6 && memcmp(actual, "nested", 6) == 0);
     CHECK(lfs2_file_close(&fs, &file) == 0 && lfs2_unmount(&fs) == 0);
+    for (i = 0; i < sizeof(formats) / sizeof(formats[0]); ++i) CHECK(unlink(format_paths[i]) == 0);
     CHECK(unlink(path) == 0 && unlink(text_path) == 0 && unlink(json_path) == 0 &&
           unlink(ujson_path) == 0 && unlink(nested_path) == 0 &&
           rmdir(nested_dir) == 0 && rmdir(directory) == 0);
