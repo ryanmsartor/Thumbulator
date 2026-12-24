@@ -8,6 +8,6 @@
 #include <stdint.h>
 
 /* Returns errno or zero. The caller owns the close-on-exec descriptor. */
-int thumbulator_worker_image_open(const uint8_t *image, size_t size, int *out);
+int tetracheilostoma_worker_image_open(const uint8_t *image, size_t size, int *out);
 
 #endif

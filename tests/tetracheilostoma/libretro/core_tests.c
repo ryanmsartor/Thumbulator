@@ -266,8 +266,8 @@ int main(int argc, char **argv)
         memcpy(font, game_font, sizeof(font));
         game = (struct retro_game_info){ argv[2], game_source, game_length, NULL };
     }
-    CHECK(snprintf(directory, sizeof(directory), "%s/thumbulator", system_dir) < (int)sizeof(directory));
-    CHECK(snprintf(worker, sizeof(worker), "%s/thumbulator_native_worker", directory) < (int)sizeof(worker));
+    CHECK(snprintf(directory, sizeof(directory), "%s/tetracheilostoma", system_dir) < (int)sizeof(directory));
+    CHECK(snprintf(worker, sizeof(worker), "%s/tetracheilostoma_worker", directory) < (int)sizeof(worker));
     CHECK(snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", directory) < (int)sizeof(font_path));
     CHECK(snprintf(root_font_path, sizeof(root_font_path), "%s/font5x7.bin", system_dir) < (int)sizeof(root_font_path));
     CHECK(mkdir(directory, 0700) == 0);

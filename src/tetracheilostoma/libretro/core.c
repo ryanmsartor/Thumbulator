@@ -38,7 +38,7 @@ static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 #ifndef THUMBULATOR_EMBEDDED_WORKER
 static char worker_path[CORE_PATH_SIZE];
 #else
-extern const uint8_t thumbulator_worker_image_start[], thumbulator_worker_image_end[];
+extern const uint8_t tetracheilostoma_worker_image_start[], tetracheilostoma_worker_image_end[];
 #endif
 static bool runtime_failed, audio_backpressure, joypad_connected;
 static bool fastforward_warning;
@@ -200,15 +200,15 @@ static bool start_session(void)
     };
     int error;
 #ifdef THUMBULATOR_EMBEDDED_WORKER
-    uintptr_t begin = (uintptr_t)thumbulator_worker_image_start;
-    uintptr_t end = (uintptr_t)thumbulator_worker_image_end;
+    uintptr_t begin = (uintptr_t)tetracheilostoma_worker_image_start;
+    uintptr_t end = (uintptr_t)tetracheilostoma_worker_image_end;
     char image_path[64];
     int fd, written;
     if (end <= begin) {
         report(RETRO_LOG_ERROR, "invalid embedded worker image", 0);
         return false;
     }
-    error = thumbulator_worker_image_open(thumbulator_worker_image_start, (size_t)(end - begin), &fd);
+    error = tetracheilostoma_worker_image_open(tetracheilostoma_worker_image_start, (size_t)(end - begin), &fd);
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not prepare embedded worker", error);
         return false;
@@ -357,9 +357,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(RETRO_LOG_ERROR, "frontend did not provide a system directory", 0);
         return false;
     }
-    error = thumbulator_libretro_asset_path(system_dir, "thumbulator_native_worker", worker_path, sizeof(worker_path));
+    error = thumbulator_libretro_asset_path(system_dir, "tetracheilostoma_worker", worker_path, sizeof(worker_path));
     if (error == 0 && access(worker_path, F_OK) != 0 && errno == ENOENT)
-        error = thumbulator_libretro_system_path(system_dir, "thumbulator_native_worker",
+        error = thumbulator_libretro_system_path(system_dir, "tetracheilostoma_worker",
                                                  worker_path, sizeof(worker_path));
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not construct native asset paths", error);

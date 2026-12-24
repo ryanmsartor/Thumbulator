@@ -40,14 +40,14 @@ if(THUMBULATOR_NATIVE_DEV)
     string(REPLACE "\\" "\\\\" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
     string(REPLACE "\"" "\\\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
     string(REPLACE "\n" "\\n\"\n\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h.in"
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_sprite_source.h.in"
          "static const char thumbulator_sprite_source[] =\n\"${THUMBULATOR_SPRITE_CODE}\";\n")
-    configure_file("${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h.in"
-                   "${CMAKE_CURRENT_BINARY_DIR}/native_sprite_source.h" COPYONLY)
+    configure_file("${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_sprite_source.h.in"
+                   "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_sprite_source.h" COPYONLY)
     set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
     set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
     set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
-    add_custom_target(micropython_native ALL
+    add_custom_target(tetracheilostoma_micropython ALL
         COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
                 VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/variant"
                 "BUILD=${THUMBULATOR_MP_BUILD}" "PROG=${THUMBULATOR_MP_EXE}"
@@ -60,52 +60,52 @@ if(THUMBULATOR_NATIVE_DEV)
                 "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all "${THUMBULATOR_MP_LIB}"
         BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
         VERBATIM)
-    add_library(thumbulator_frontend STATIC src/tetracheilostoma/runtime/process_protocol.c src/tetracheilostoma/runtime/process_child.c
+    add_library(tetracheilostoma_frontend STATIC src/tetracheilostoma/runtime/process_protocol.c src/tetracheilostoma/runtime/process_child.c
                 src/tetracheilostoma/runtime/process_transport.c src/tetracheilostoma/runtime/process_session.c src/shared/libretro/input.c
                 src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c src/tetracheilostoma/libretro/game_files.c src/tetracheilostoma/runtime/worker_files.c)
-    target_include_directories(thumbulator_frontend PUBLIC src/tetracheilostoma/runtime
+    target_include_directories(tetracheilostoma_frontend PUBLIC src/tetracheilostoma/runtime
                                src/tetracheilostoma/libretro src/shared/libretro)
-    target_compile_features(thumbulator_frontend PUBLIC c_std_11)
-    target_link_libraries(thumbulator_frontend PUBLIC thumby_shared)
-    set_target_properties(thumbulator_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+    target_compile_features(tetracheilostoma_frontend PUBLIC c_std_11)
+    target_link_libraries(tetracheilostoma_frontend PUBLIC thumby_shared)
+    set_target_properties(tetracheilostoma_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        target_sources(thumbulator_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
+        target_sources(tetracheilostoma_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
     endif()
-    add_library(thumbulator_native STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
+    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
                 src/tetracheilostoma/runtime/session.c src/tetracheilostoma/runtime/mixer.c src/tetracheilostoma/libretro/thread_bridge.c src/tetracheilostoma/libretro/audio_session.c)
-    add_dependencies(thumbulator_native micropython_native)
-    target_include_directories(thumbulator_native PUBLIC src/tetracheilostoma/runtime
+    add_dependencies(tetracheilostoma_runtime tetracheilostoma_micropython)
+    target_include_directories(tetracheilostoma_runtime PUBLIC src/tetracheilostoma/runtime
         src/tetracheilostoma/libretro src/shared/libretro PRIVATE
         deps/micropython deps/micropython/ports/unix
         src/tetracheilostoma/runtime/variant "${THUMBULATOR_MP_BUILD}" "${CMAKE_CURRENT_BINARY_DIR}")
-    target_compile_definitions(thumbulator_native PRIVATE UNIX MICROPY_NLR_SETJMP=1)
-    target_compile_features(thumbulator_native PUBLIC c_std_11)
-    target_link_libraries(thumbulator_native PUBLIC thumbulator_frontend "${THUMBULATOR_MP_LIB}" Threads::Threads m)
-    add_executable(thumbulator_native_worker src/tetracheilostoma/runtime/worker_main.c)
-    target_link_libraries(thumbulator_native_worker PRIVATE thumbulator_native)
+    target_compile_definitions(tetracheilostoma_runtime PRIVATE UNIX MICROPY_NLR_SETJMP=1)
+    target_compile_features(tetracheilostoma_runtime PUBLIC c_std_11)
+    target_link_libraries(tetracheilostoma_runtime PUBLIC tetracheilostoma_frontend "${THUMBULATOR_MP_LIB}" Threads::Threads m)
+    add_executable(tetracheilostoma_worker src/tetracheilostoma/runtime/worker_main.c)
+    target_link_libraries(tetracheilostoma_worker PRIVATE tetracheilostoma_runtime)
     if(THUMBULATOR_NATIVE_STATIC_WORKER)
-        target_link_options(thumbulator_native_worker PRIVATE -static)
+        target_link_options(tetracheilostoma_worker PRIVATE -static)
     endif()
     if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
         add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c src/shared/libretro/options.c)
-        add_custom_target(thumbulator_native_libretro DEPENDS tetracheilostoma_libretro)
+        add_custom_target(tetracheilostoma_libretro_custom DEPENDS tetracheilostoma_libretro)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             enable_language(ASM)
-            set(THUMBULATOR_WORKER_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_worker_image.S")
-            add_custom_command(OUTPUT "${THUMBULATOR_WORKER_IMAGE}"
-                COMMAND "${CMAKE_COMMAND}" "-DINPUT=$<TARGET_FILE:thumbulator_native_worker>"
-                        "-DOUTPUT=${THUMBULATOR_WORKER_IMAGE}"
+            set(TETRACHEILOSTOMA_WORKER_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_worker_image.S")
+            add_custom_command(OUTPUT "${TETRACHEILOSTOMA_WORKER_IMAGE}"
+                COMMAND "${CMAKE_COMMAND}" "-DINPUT=$<TARGET_FILE:tetracheilostoma_worker>"
+                        "-DOUTPUT=${TETRACHEILOSTOMA_WORKER_IMAGE}"
                         -P "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
-                DEPENDS thumbulator_native_worker "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
+                DEPENDS tetracheilostoma_worker "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
                 VERBATIM)
-            add_library(thumbulator_worker_image OBJECT "${THUMBULATOR_WORKER_IMAGE}")
-            target_sources(tetracheilostoma_libretro PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
+            add_library(tetracheilostoma_worker_image OBJECT "${TETRACHEILOSTOMA_WORKER_IMAGE}")
+            target_sources(tetracheilostoma_libretro PRIVATE $<TARGET_OBJECTS:tetracheilostoma_worker_image>)
             target_compile_definitions(tetracheilostoma_libretro PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
         endif()
-        target_link_libraries(tetracheilostoma_libretro PRIVATE thumbulator_frontend)
+        target_link_libraries(tetracheilostoma_libretro PRIVATE tetracheilostoma_frontend)
         set_target_properties(tetracheilostoma_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
         include(cmake/ConfigureCoreInfo.cmake)
-        thumbulator_configure_core_info("${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
+        tetracheilostoma_configure_core_info("${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
                                        "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_libretro.info"
                                        "${CMAKE_SYSTEM_NAME}")
     endif()
@@ -312,31 +312,31 @@ if(BUILD_TESTING)
             set_tests_properties(checkpoint_suspension PROPERTIES TIMEOUT 10)
         endif()
         if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
-            add_executable(libretro_core_tests tests/tetracheilostoma/libretro/core_tests.c)
-            target_link_libraries(libretro_core_tests PRIVATE tetracheilostoma_libretro)
-            target_include_directories(libretro_core_tests PRIVATE src/shared/libretro)
+            add_executable(tetracheilostoma_libretro_tests tests/tetracheilostoma/libretro/core_tests.c)
+            target_link_libraries(tetracheilostoma_libretro_tests PRIVATE tetracheilostoma_libretro)
+            target_include_directories(tetracheilostoma_libretro_tests PRIVATE src/shared/libretro)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-                target_compile_definitions(libretro_core_tests PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
+                target_compile_definitions(tetracheilostoma_libretro_tests PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
             endif()
-            add_test(NAME libretro_core COMMAND libretro_core_tests $<TARGET_FILE:thumbulator_native_worker>)
-            set_tests_properties(libretro_core PROPERTIES TIMEOUT 10)
+            add_test(NAME tetracheilostoma_libretro COMMAND tetracheilostoma_libretro_tests $<TARGET_FILE:tetracheilostoma_worker>)
+            set_tests_properties(tetracheilostoma_libretro PROPERTIES TIMEOUT 10)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-                add_executable(libretro_core_alloc_tests tests/tetracheilostoma/libretro/core_tests.c src/tetracheilostoma/libretro/core.c
+                add_executable(tetracheilostoma_libretro_alloc_tests tests/tetracheilostoma/libretro/core_tests.c src/tetracheilostoma/libretro/core.c
                                src/shared/libretro/options.c)
-                target_sources(libretro_core_alloc_tests PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
-                target_link_libraries(libretro_core_alloc_tests PRIVATE thumbulator_frontend)
-                target_compile_definitions(libretro_core_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1
+                target_sources(tetracheilostoma_libretro_alloc_tests PRIVATE $<TARGET_OBJECTS:tetracheilostoma_worker_image>)
+                target_link_libraries(tetracheilostoma_libretro_alloc_tests PRIVATE tetracheilostoma_frontend)
+                target_compile_definitions(tetracheilostoma_libretro_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1
                                            THUMBULATOR_EMBEDDED_WORKER=1)
-                target_link_options(libretro_core_alloc_tests PRIVATE "LINKER:--wrap=malloc")
-                add_test(NAME libretro_core_alloc_failure COMMAND libretro_core_alloc_tests
-                         $<TARGET_FILE:thumbulator_native_worker>)
-                set_tests_properties(libretro_core_alloc_failure PROPERTIES TIMEOUT 10)
+                target_link_options(tetracheilostoma_libretro_alloc_tests PRIVATE "LINKER:--wrap=malloc")
+                add_test(NAME tetracheilostoma_libretro_alloc_failure COMMAND tetracheilostoma_libretro_alloc_tests
+                         $<TARGET_FILE:tetracheilostoma_worker>)
+                set_tests_properties(tetracheilostoma_libretro_alloc_failure PROPERTIES TIMEOUT 10)
             endif()
-            add_executable(libretro_abi_tests tests/tetracheilostoma/libretro/abi_tests.c)
-            target_include_directories(libretro_abi_tests PRIVATE src/shared/libretro)
-            target_link_libraries(libretro_abi_tests PRIVATE ${CMAKE_DL_LIBS})
-            add_test(NAME libretro_abi COMMAND libretro_abi_tests $<TARGET_FILE:tetracheilostoma_libretro>)
-            add_test(NAME libretro_info
+            add_executable(tetracheilostoma_libretro_abi_tests tests/tetracheilostoma/libretro/abi_tests.c)
+            target_include_directories(tetracheilostoma_libretro_abi_tests PRIVATE src/shared/libretro)
+            target_link_libraries(tetracheilostoma_libretro_abi_tests PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME tetracheilostoma_libretro_abi COMMAND tetracheilostoma_libretro_abi_tests $<TARGET_FILE:tetracheilostoma_libretro>)
+            add_test(NAME tetracheilostoma_libretro_info
                      COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_libretro.info"
                              "-DPLATFORM=${CMAKE_SYSTEM_NAME}" "-DSOURCE=${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
                              "-DFIRMWARE_INFO=${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
@@ -344,159 +344,159 @@ if(BUILD_TESTING)
                              "-DTEST_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/nonlinux_test_libretro.info"
                              -P "${PROJECT_SOURCE_DIR}/tests/shared/libretro/info_tests.cmake")
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-                add_executable(native_embedded_image_tests tests/tetracheilostoma/libretro/embedded_worker_tests.c)
-                add_dependencies(native_embedded_image_tests tetracheilostoma_libretro thumbulator_native_worker)
-                add_test(NAME native_embedded_image COMMAND native_embedded_image_tests
-                         $<TARGET_FILE:tetracheilostoma_libretro> $<TARGET_FILE:thumbulator_native_worker>)
+                add_executable(tetracheilostoma_embedded_worker_tests tests/tetracheilostoma/libretro/embedded_worker_tests.c)
+                add_dependencies(tetracheilostoma_embedded_worker_tests tetracheilostoma_libretro tetracheilostoma_worker)
+                add_test(NAME tetracheilostoma_embedded_worker COMMAND tetracheilostoma_embedded_worker_tests
+                         $<TARGET_FILE:tetracheilostoma_libretro> $<TARGET_FILE:tetracheilostoma_worker>)
             endif()
         endif()
-        add_test(NAME native_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c
-                 "print('Thumbulator native MicroPython')")
-        set_tests_properties(native_runtime_smoke PROPERTIES
-                             PASS_REGULAR_EXPRESSION "Thumbulator native MicroPython")
-        add_executable(native_tests tests/tetracheilostoma/runtime/runtime_tests.c)
-        target_link_libraries(native_tests PRIVATE thumbulator_native)
-        add_test(NAME native_embed COMMAND native_tests)
-        add_executable(native_session_tests tests/tetracheilostoma/runtime/session_tests.c)
-        target_link_libraries(native_session_tests PRIVATE thumbulator_native)
-        add_test(NAME native_session COMMAND native_session_tests)
-        set_tests_properties(native_session PROPERTIES TIMEOUT 10)
-        add_executable(native_process_protocol_tests tests/tetracheilostoma/runtime/process_protocol_tests.c)
-        target_link_libraries(native_process_protocol_tests PRIVATE thumbulator_frontend)
-        add_test(NAME native_process_protocol COMMAND native_process_protocol_tests)
-        add_executable(native_process_fixture tests/tetracheilostoma/runtime/process_fixture.c)
-        add_executable(native_process_child_tests tests/tetracheilostoma/runtime/process_child_tests.c)
-        target_link_libraries(native_process_child_tests PRIVATE thumbulator_frontend)
-        add_test(NAME native_process_child COMMAND native_process_child_tests $<TARGET_FILE:native_process_fixture>)
-        set_tests_properties(native_process_child PROPERTIES TIMEOUT 10)
-        add_executable(native_process_transport_tests tests/tetracheilostoma/runtime/process_transport_tests.c)
-        target_link_libraries(native_process_transport_tests PRIVATE thumbulator_frontend)
-        add_test(NAME native_process_transport COMMAND native_process_transport_tests)
-        add_executable(native_worker_tests tests/tetracheilostoma/runtime/worker_tests.c)
-        target_link_libraries(native_worker_tests PRIVATE thumbulator_frontend)
-        add_test(NAME native_worker COMMAND native_worker_tests $<TARGET_FILE:thumbulator_native_worker>)
-        set_tests_properties(native_worker PROPERTIES TIMEOUT 10)
-        add_executable(native_process_session_tests tests/tetracheilostoma/runtime/process_session_tests.c)
-        target_link_libraries(native_process_session_tests PRIVATE thumbulator_frontend)
-        add_test(NAME native_process_session COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker>)
-        set_tests_properties(native_process_session PROPERTIES TIMEOUT 10)
+        add_test(NAME tetracheilostoma_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c
+                 "print('Tetracheilostoma MicroPython')")
+        set_tests_properties(tetracheilostoma_runtime_smoke PROPERTIES
+                             PASS_REGULAR_EXPRESSION "Tetracheilostoma MicroPython")
+        add_executable(tetracheilostoma_runtime_tests tests/tetracheilostoma/runtime/runtime_tests.c)
+        target_link_libraries(tetracheilostoma_runtime_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_runtime COMMAND tetracheilostoma_runtime_tests)
+        add_executable(tetracheilostoma_session_tests tests/tetracheilostoma/runtime/session_tests.c)
+        target_link_libraries(tetracheilostoma_session_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_session COMMAND tetracheilostoma_session_tests)
+        set_tests_properties(tetracheilostoma_session PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_process_protocol_tests tests/tetracheilostoma/runtime/process_protocol_tests.c)
+        target_link_libraries(tetracheilostoma_process_protocol_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_process_protocol COMMAND tetracheilostoma_process_protocol_tests)
+        add_executable(tetracheilostoma_process_fixture tests/tetracheilostoma/runtime/process_fixture.c)
+        add_executable(tetracheilostoma_process_child_tests tests/tetracheilostoma/runtime/process_child_tests.c)
+        target_link_libraries(tetracheilostoma_process_child_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_process_child COMMAND tetracheilostoma_process_child_tests $<TARGET_FILE:tetracheilostoma_process_fixture>)
+        set_tests_properties(tetracheilostoma_process_child PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_process_transport_tests tests/tetracheilostoma/runtime/process_transport_tests.c)
+        target_link_libraries(tetracheilostoma_process_transport_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_process_transport COMMAND tetracheilostoma_process_transport_tests)
+        add_executable(tetracheilostoma_worker_tests tests/tetracheilostoma/runtime/worker_tests.c)
+        target_link_libraries(tetracheilostoma_worker_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_worker COMMAND tetracheilostoma_worker_tests $<TARGET_FILE:tetracheilostoma_worker>)
+        set_tests_properties(tetracheilostoma_worker PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_process_session_tests tests/tetracheilostoma/runtime/process_session_tests.c)
+        target_link_libraries(tetracheilostoma_process_session_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_process_session COMMAND tetracheilostoma_process_session_tests $<TARGET_FILE:tetracheilostoma_worker>)
+        set_tests_properties(tetracheilostoma_process_session PROPERTIES TIMEOUT 10)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             if(THUMBULATOR_NATIVE_STATIC_WORKER AND CMAKE_READELF)
-                add_test(NAME native_static_worker_dependencies
+                add_test(NAME tetracheilostoma_static_worker_dependencies
                          COMMAND "${CMAKE_COMMAND}" "-DREADELF=${CMAKE_READELF}"
-                                 "-DWORKER=$<TARGET_FILE:thumbulator_native_worker>"
+                                 "-DWORKER=$<TARGET_FILE:tetracheilostoma_worker>"
                                  -P "${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/runtime/static_worker_tests.cmake")
             endif()
-            add_test(NAME native_process_session_image
-                     COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image)
-            set_tests_properties(native_process_session_image PROPERTIES TIMEOUT 10)
+            add_test(NAME tetracheilostoma_process_session_image
+                     COMMAND tetracheilostoma_process_session_tests $<TARGET_FILE:tetracheilostoma_worker> image)
+            set_tests_properties(tetracheilostoma_process_session_image PROPERTIES TIMEOUT 10)
             foreach(stream IN ITEMS stdin stdout stderr stdio)
-                add_test(NAME native_process_session_image_${stream}
-                         COMMAND native_process_session_tests $<TARGET_FILE:thumbulator_native_worker> image-${stream})
-                set_tests_properties(native_process_session_image_${stream} PROPERTIES TIMEOUT 10)
+                add_test(NAME tetracheilostoma_process_session_image_${stream}
+                         COMMAND tetracheilostoma_process_session_tests $<TARGET_FILE:tetracheilostoma_worker> image-${stream})
+                set_tests_properties(tetracheilostoma_process_session_image_${stream} PROPERTIES TIMEOUT 10)
             endforeach()
             if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-                add_executable(native_worker_image_tests tests/tetracheilostoma/runtime/worker_image_tests.c src/tetracheilostoma/runtime/worker_image.c)
-                target_include_directories(native_worker_image_tests PRIVATE src/tetracheilostoma/runtime)
-                target_link_options(native_worker_image_tests PRIVATE "LINKER:--wrap=memfd_create"
+                add_executable(tetracheilostoma_worker_image_tests tests/tetracheilostoma/runtime/worker_image_tests.c src/tetracheilostoma/runtime/worker_image.c)
+                target_include_directories(tetracheilostoma_worker_image_tests PRIVATE src/tetracheilostoma/runtime)
+                target_link_options(tetracheilostoma_worker_image_tests PRIVATE "LINKER:--wrap=memfd_create"
                                     "LINKER:--wrap=write" "LINKER:--wrap=fchmod" "LINKER:--wrap=fcntl")
-                add_test(NAME native_worker_image_errors COMMAND native_worker_image_tests)
+                add_test(NAME tetracheilostoma_worker_image_errors COMMAND tetracheilostoma_worker_image_tests)
             endif()
         endif()
-        add_executable(native_mixer_tests tests/tetracheilostoma/runtime/mixer_tests.c)
-        target_link_libraries(native_mixer_tests PRIVATE thumbulator_native)
-        add_test(NAME native_mixer COMMAND native_mixer_tests)
-        set_tests_properties(native_mixer PROPERTIES TIMEOUT 10)
-        add_executable(libretro_assets_tests tests/tetracheilostoma/libretro/assets_tests.c)
-        target_link_libraries(libretro_assets_tests PRIVATE thumbulator_frontend)
-        add_test(NAME libretro_assets COMMAND libretro_assets_tests)
-        add_executable(libretro_game_files_tests tests/tetracheilostoma/libretro/game_files_tests.c)
-        target_link_libraries(libretro_game_files_tests PRIVATE thumbulator_frontend)
-        add_test(NAME libretro_game_files COMMAND libretro_game_files_tests)
-        add_executable(libretro_bridge_tests tests/tetracheilostoma/libretro/thread_bridge_tests.c)
-        target_link_libraries(libretro_bridge_tests PRIVATE thumbulator_native)
-        add_test(NAME libretro_bridge COMMAND libretro_bridge_tests)
-        set_tests_properties(libretro_bridge PROPERTIES TIMEOUT 10)
-        add_executable(libretro_process_bridge_tests tests/tetracheilostoma/libretro/process_bridge_tests.c)
-        target_link_libraries(libretro_process_bridge_tests PRIVATE thumbulator_frontend)
-        add_test(NAME libretro_process_bridge COMMAND libretro_process_bridge_tests $<TARGET_FILE:thumbulator_native_worker>)
-        set_tests_properties(libretro_process_bridge PROPERTIES TIMEOUT 10)
-        add_executable(libretro_audio_tests tests/tetracheilostoma/libretro/audio_tests.c)
-        target_link_libraries(libretro_audio_tests PRIVATE thumbulator_native)
-        add_test(NAME libretro_audio COMMAND libretro_audio_tests)
-        set_tests_properties(libretro_audio PROPERTIES TIMEOUT 10)
-        add_executable(native_game_tests tests/tetracheilostoma/runtime/1nvader_sprites_tests.c)
-        target_link_libraries(native_game_tests PRIVATE thumbulator_native)
+        add_executable(tetracheilostoma_mixer_tests tests/tetracheilostoma/runtime/mixer_tests.c)
+        target_link_libraries(tetracheilostoma_mixer_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_mixer COMMAND tetracheilostoma_mixer_tests)
+        set_tests_properties(tetracheilostoma_mixer PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_assets_tests tests/tetracheilostoma/libretro/assets_tests.c)
+        target_link_libraries(tetracheilostoma_assets_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_assets COMMAND tetracheilostoma_assets_tests)
+        add_executable(tetracheilostoma_game_files_tests tests/tetracheilostoma/libretro/game_files_tests.c)
+        target_link_libraries(tetracheilostoma_game_files_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_game_files COMMAND tetracheilostoma_game_files_tests)
+        add_executable(tetracheilostoma_thread_bridge_tests tests/tetracheilostoma/libretro/thread_bridge_tests.c)
+        target_link_libraries(tetracheilostoma_thread_bridge_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_thread_bridge COMMAND tetracheilostoma_thread_bridge_tests)
+        set_tests_properties(tetracheilostoma_thread_bridge PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_process_bridge_tests tests/tetracheilostoma/libretro/process_bridge_tests.c)
+        target_link_libraries(tetracheilostoma_process_bridge_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_process_bridge COMMAND tetracheilostoma_process_bridge_tests $<TARGET_FILE:tetracheilostoma_worker>)
+        set_tests_properties(tetracheilostoma_process_bridge PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_libretro_audio_tests tests/tetracheilostoma/libretro/audio_tests.c)
+        target_link_libraries(tetracheilostoma_libretro_audio_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_libretro_audio COMMAND tetracheilostoma_libretro_audio_tests)
+        set_tests_properties(tetracheilostoma_libretro_audio PROPERTIES TIMEOUT 10)
+        add_executable(tetracheilostoma_1nvader_sprite_tests tests/tetracheilostoma/runtime/1nvader_sprites_tests.c)
+        target_link_libraries(tetracheilostoma_1nvader_sprite_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_1NVADER_SOURCE "" CACHE FILEPATH "Optional local 1nvader game source for compatibility testing")
         if(THUMBULATOR_1NVADER_SOURCE)
-            add_test(NAME native_1nvader_sprites COMMAND native_game_tests "${THUMBULATOR_1NVADER_SOURCE}")
+            add_test(NAME tetracheilostoma_1nvader_sprites COMMAND tetracheilostoma_1nvader_sprite_tests "${THUMBULATOR_1NVADER_SOURCE}")
         endif()
-        add_executable(native_1nvader_tests tests/tetracheilostoma/runtime/1nvader_tests.c)
-        target_link_libraries(native_1nvader_tests PRIVATE thumbulator_native)
+        add_executable(tetracheilostoma_1nvader_tests tests/tetracheilostoma/runtime/1nvader_tests.c)
+        target_link_libraries(tetracheilostoma_1nvader_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_FONT_FILE "" CACHE FILEPATH "Optional local 5x7 font for game compatibility testing")
         if(THUMBULATOR_1NVADER_SOURCE AND THUMBULATOR_FONT_FILE)
-            add_test(NAME native_1nvader_game COMMAND native_1nvader_tests
+            add_test(NAME tetracheilostoma_1nvader_game COMMAND tetracheilostoma_1nvader_tests
                      "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}")
-            set_tests_properties(native_1nvader_game PROPERTIES TIMEOUT 10)
+            set_tests_properties(tetracheilostoma_1nvader_game PROPERTIES TIMEOUT 10)
             if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
-                add_test(NAME libretro_core_1nvader_game COMMAND libretro_core_tests
-                         $<TARGET_FILE:thumbulator_native_worker>
+                add_test(NAME tetracheilostoma_libretro_1nvader_game COMMAND tetracheilostoma_libretro_tests
+                         $<TARGET_FILE:tetracheilostoma_worker>
                          "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}" 1nvader)
-                set_tests_properties(libretro_core_1nvader_game PROPERTIES TIMEOUT 10)
+                set_tests_properties(tetracheilostoma_libretro_1nvader_game PROPERTIES TIMEOUT 10)
             endif()
         endif()
-        add_executable(native_magic8ball_tests tests/tetracheilostoma/runtime/magic8ball_tests.c)
-        target_link_libraries(native_magic8ball_tests PRIVATE thumbulator_native)
+        add_executable(tetracheilostoma_magic8ball_tests tests/tetracheilostoma/runtime/magic8ball_tests.c)
+        target_link_libraries(tetracheilostoma_magic8ball_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_MAGIC8BALL_SOURCE "" CACHE FILEPATH "Optional local Magic8Ball source for compatibility testing")
         if(THUMBULATOR_MAGIC8BALL_SOURCE)
             if(THUMBULATOR_FONT_FILE)
-                add_test(NAME native_magic8ball_game COMMAND native_magic8ball_tests
+                add_test(NAME tetracheilostoma_magic8ball_game COMMAND tetracheilostoma_magic8ball_tests
                          "${THUMBULATOR_MAGIC8BALL_SOURCE}" "${THUMBULATOR_FONT_FILE}")
             else()
-                add_test(NAME native_magic8ball_game COMMAND native_magic8ball_tests "${THUMBULATOR_MAGIC8BALL_SOURCE}")
+                add_test(NAME tetracheilostoma_magic8ball_game COMMAND tetracheilostoma_magic8ball_tests "${THUMBULATOR_MAGIC8BALL_SOURCE}")
             endif()
-            add_executable(native_tinycalc_tests tests/tetracheilostoma/runtime/tinycalc_tests.c)
-            target_link_libraries(native_tinycalc_tests PRIVATE thumbulator_native)
+            add_executable(tetracheilostoma_tinycalc_tests tests/tetracheilostoma/runtime/tinycalc_tests.c)
+            target_link_libraries(tetracheilostoma_tinycalc_tests PRIVATE tetracheilostoma_runtime)
             set(THUMBULATOR_TINYCALC_SOURCE "" CACHE FILEPATH "Optional local TinyCalc source for compatibility testing")
             set(THUMBULATOR_FONT8_FILE "" CACHE FILEPATH "Optional local 8x8 font for game compatibility testing")
             if(THUMBULATOR_TINYCALC_SOURCE AND THUMBULATOR_FONT_FILE AND THUMBULATOR_FONT8_FILE)
-                add_test(NAME native_tinycalc_game COMMAND native_tinycalc_tests
+                add_test(NAME tetracheilostoma_tinycalc_game COMMAND tetracheilostoma_tinycalc_tests
                          "${THUMBULATOR_TINYCALC_SOURCE}" "${THUMBULATOR_FONT_FILE}" "${THUMBULATOR_FONT8_FILE}")
-                set_tests_properties(native_tinycalc_game PROPERTIES TIMEOUT 10)
+                set_tests_properties(tetracheilostoma_tinycalc_game PROPERTIES TIMEOUT 10)
             endif()
-            set_tests_properties(native_magic8ball_game PROPERTIES TIMEOUT 10)
+            set_tests_properties(tetracheilostoma_magic8ball_game PROPERTIES TIMEOUT 10)
         endif()
-        add_executable(native_coin_tests tests/tetracheilostoma/runtime/coinflip_assets_tests.c)
-        target_link_libraries(native_coin_tests PRIVATE thumbulator_native)
+        add_executable(tetracheilostoma_coin_tests tests/tetracheilostoma/runtime/coinflip_assets_tests.c)
+        target_link_libraries(tetracheilostoma_coin_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_COIN_FILE "" CACHE FILEPATH "Optional local Coinflip sprite asset for compatibility testing")
         if(THUMBULATOR_COIN_FILE)
-            add_test(NAME native_coin_sprites COMMAND native_coin_tests)
-            set_tests_properties(native_coin_sprites PROPERTIES ENVIRONMENT "THUMBULATOR_COIN_FILE=${THUMBULATOR_COIN_FILE}")
+            add_test(NAME tetracheilostoma_coin_sprites COMMAND tetracheilostoma_coin_tests)
+            set_tests_properties(tetracheilostoma_coin_sprites PROPERTIES ENVIRONMENT "THUMBULATOR_COIN_FILE=${THUMBULATOR_COIN_FILE}")
         endif()
-        add_executable(native_fifteen_tests tests/tetracheilostoma/runtime/fifteen_tests.c)
-        target_link_libraries(native_fifteen_tests PRIVATE thumbulator_native)
+        add_executable(tetracheilostoma_fifteen_tests tests/tetracheilostoma/runtime/fifteen_tests.c)
+        target_link_libraries(tetracheilostoma_fifteen_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_FIFTEEN_SOURCE "" CACHE FILEPATH "Optional local Fifteen game source for compatibility testing")
         if(THUMBULATOR_FIFTEEN_SOURCE AND THUMBULATOR_FONT_FILE)
             if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
-                add_test(NAME libretro_core_fifteen_game COMMAND libretro_core_tests
-                         $<TARGET_FILE:thumbulator_native_worker>
+                add_test(NAME tetracheilostoma_libretro_fifteen_game COMMAND tetracheilostoma_libretro_tests
+                         $<TARGET_FILE:tetracheilostoma_worker>
                          "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
-                set_tests_properties(libretro_core_fifteen_game PROPERTIES TIMEOUT 10)
+                set_tests_properties(tetracheilostoma_libretro_fifteen_game PROPERTIES TIMEOUT 10)
             endif()
-            add_test(NAME native_fifteen_game COMMAND native_fifteen_tests
+            add_test(NAME tetracheilostoma_fifteen_game COMMAND tetracheilostoma_fifteen_tests
                      "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
-            set_tests_properties(native_fifteen_game PROPERTIES TIMEOUT 10)
-            add_executable(libretro_fifteen_tests tests/tetracheilostoma/libretro/fifteen_tests.c)
-            target_link_libraries(libretro_fifteen_tests PRIVATE thumbulator_native)
-            add_test(NAME libretro_fifteen_game COMMAND libretro_fifteen_tests
+            set_tests_properties(tetracheilostoma_fifteen_game PROPERTIES TIMEOUT 10)
+            add_executable(tetracheilostoma_libretro_fifteen_tests tests/tetracheilostoma/libretro/fifteen_tests.c)
+            target_link_libraries(tetracheilostoma_libretro_fifteen_tests PRIVATE tetracheilostoma_runtime)
+            add_test(NAME tetracheilostoma_libretro_fifteen COMMAND tetracheilostoma_libretro_fifteen_tests
                      "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
-            set_tests_properties(libretro_fifteen_game PROPERTIES TIMEOUT 10)
-            add_executable(libretro_process_fifteen_tests tests/tetracheilostoma/libretro/process_fifteen_tests.c)
-            target_link_libraries(libretro_process_fifteen_tests PRIVATE thumbulator_frontend)
-            add_test(NAME libretro_process_fifteen_game COMMAND libretro_process_fifteen_tests
-                     $<TARGET_FILE:thumbulator_native_worker>
+            set_tests_properties(tetracheilostoma_libretro_fifteen PROPERTIES TIMEOUT 10)
+            add_executable(tetracheilostoma_process_libretro_fifteen_tests tests/tetracheilostoma/libretro/process_fifteen_tests.c)
+            target_link_libraries(tetracheilostoma_process_libretro_fifteen_tests PRIVATE tetracheilostoma_frontend)
+            add_test(NAME tetracheilostoma_process_libretro_fifteen COMMAND tetracheilostoma_process_libretro_fifteen_tests
+                     $<TARGET_FILE:tetracheilostoma_worker>
                      "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")
-            set_tests_properties(libretro_process_fifteen_game PROPERTIES TIMEOUT 10)
+            set_tests_properties(tetracheilostoma_process_libretro_fifteen PROPERTIES TIMEOUT 10)
         endif()
     endif()
 endif()

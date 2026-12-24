@@ -396,7 +396,7 @@ hardware model from a native-only build.
   optional `THUMBULATOR_NATIVE_STATIC_WORKER=ON` links the worker statically;
   toolchain libraries and their distribution obligations still apply.
 - On other supported Unix hosts, put the matching executable
-  `thumbulator_native_worker` under `<system directory>/thumby/`. The system
+  `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
   directory itself is checked as a fallback.
 - The core embeds a public-domain 5x7 fallback font, which differs from the
   original. Optional 480-byte `font5x7.bin`, 288-byte `font3x5.bin` and

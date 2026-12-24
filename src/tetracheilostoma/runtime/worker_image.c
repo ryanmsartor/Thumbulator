@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-int thumbulator_worker_image_open(const uint8_t *image, size_t size, int *out)
+int tetracheilostoma_worker_image_open(const uint8_t *image, size_t size, int *out)
 {
     size_t written = 0;
     int fd, error, flags = MFD_CLOEXEC | MFD_ALLOW_SEALING;

@@ -136,7 +136,7 @@ int main(int argc, char **argv)
             CHECK(close(STDOUT_FILENO) == 0);
         if (strcmp(argv[2], "image-stderr") == 0 || strcmp(argv[2], "image-stdio") == 0)
             CHECK(close(STDERR_FILENO) == 0);
-        CHECK(thumbulator_worker_image_open(bytes, (size_t)st.st_size, &image_fd) == 0);
+        CHECK(tetracheilostoma_worker_image_open(bytes, (size_t)st.st_size, &image_fd) == 0);
         CHECK(munmap(bytes, (size_t)st.st_size) == 0);
         CHECK(image_fd >= 3);
         CHECK((fcntl(image_fd, F_GETFD) & FD_CLOEXEC) != 0);
