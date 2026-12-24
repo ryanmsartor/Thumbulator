@@ -32,6 +32,7 @@ static thumbulator_libretro_process_bridge bridge;
 static char *source_copy, *name_copy;
 static size_t source_length;
 static thumbulator_game_files game_files;
+static uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE];
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 #ifndef THUMBULATOR_EMBEDDED_WORKER
 static char worker_path[CORE_PATH_SIZE];
@@ -358,11 +359,53 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(RETRO_LOG_ERROR, "could not load system font5x7.bin", error);
         return false;
     }
+    error = ENOENT;
+    if (has_system_dir) {
+        written = snprintf(font_path, sizeof(font_path), "%s/font3x5.bin", system_dir);
+        if (written < 0 || (size_t)written >= sizeof(font_path)) {
+            report(RETRO_LOG_ERROR, "could not construct font path", ENAMETOOLONG);
+            return false;
+        }
+        error = thumbulator_libretro_read_small_font(font_path, small_font);
+        if (error == ENOENT) {
+            error = thumbulator_libretro_asset_path(system_dir, "font3x5.bin", font_path, sizeof(font_path));
+            if (error == 0) error = thumbulator_libretro_read_small_font(font_path, small_font);
+        }
+    }
+    if (error == ENOENT) {
+        thumbulator_libretro_builtin_small_font(small_font);
+        report(RETRO_LOG_INFO, "using built-in fallback font3x5.bin", 0);
+        error = 0;
+    }
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not load system font3x5.bin", error);
+        return false;
+    }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
     error = thumbulator_game_files_load(name, &game_files);
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not read game companion files", error);
         return false;
+    }
+    {
+        thumbulator_process_file *files = realloc(game_files.items,
+            (game_files.count + 1) * sizeof(*game_files.items));
+        uint8_t *font_copy = malloc(sizeof(small_font));
+        char *font_name = malloc(sizeof("lib/font3x5.bin"));
+        if (files == NULL || font_copy == NULL || font_name == NULL) {
+            free(font_copy);
+            free(font_name);
+            if (files != NULL) game_files.items = files;
+            report(RETRO_LOG_ERROR, "could not stage fallback font", ENOMEM);
+            thumbulator_game_files_free(&game_files);
+            return false;
+        }
+        memcpy(font_name, "lib/font3x5.bin", sizeof("lib/font3x5.bin"));
+        game_files.items = files;
+        memcpy(font_copy, small_font, sizeof(small_font));
+        game_files.items[game_files.count++] = (thumbulator_process_file){
+            .name = font_name, .data = font_copy, .length = sizeof(small_font)
+        };
     }
     start = (thumbulator_process_start){
         .name = name, .source = game->data, .source_length = game->size,

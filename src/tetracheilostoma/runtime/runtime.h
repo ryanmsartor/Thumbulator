@@ -38,7 +38,7 @@ typedef struct {
     /* Optional ASCII-space-based 5x7 font, five bytes per glyph; borrowed for the run. */
     const uint8_t *default_font;
     size_t default_font_length;
-    /* Optional path-to-font mappings, borrowed for the run; no filesystem access is implied. */
+    /* Optional path-to-font mappings, including packed 3x5 glyphs; borrowed for the run. */
     const thumbulator_native_font *fonts;
     size_t font_count;
     thumbulator_native_tone_fn play_tone;

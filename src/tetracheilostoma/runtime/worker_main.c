@@ -127,6 +127,8 @@ int main(void)
     thumbulator_process_start start;
     thumbulator_native_status result;
     thumbulator_native_config config;
+    thumbulator_native_font small_font_mapping;
+    bool has_small_font_mapping = false;
     thumby_framebuffer framebuffer = { 0 };
     worker_context context = { 0 };
     uint32_t length;
@@ -198,9 +200,27 @@ int main(void)
             }
         }
     }
+    for (size_t i = 0; i < start.file_count; ++i) {
+        thumbulator_process_file file;
+        if (!thumbulator_process_start_file(&start, i, &file)) {
+            thumbulator_worker_files_remove(&start, game_directory);
+            result = THUMBULATOR_NATIVE_EXCEPTION;
+            goto send_result;
+        }
+        if (strcmp(file.name, "lib/font3x5.bin") == 0) {
+            small_font_mapping = (thumbulator_native_font){
+                .path = "/lib/font3x5.bin", .data = file.data, .length = file.length
+            };
+            has_small_font_mapping = true;
+            break;
+        }
+    }
     config = (thumbulator_native_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
-                                         .default_font_length = start.font_length, .play_tone = play_tone,
+                                         .default_font_length = start.font_length,
+                                         .fonts = has_small_font_mapping ? &small_font_mapping : NULL,
+                                         .font_count = has_small_font_mapping ? 1 : 0,
+                                         .play_tone = play_tone,
                                          .stop_tone = stop_tone,
                                          .filesystem_root = start.filesystem_root != NULL ? start.filesystem_root :
                                                             game_directory[0] == '\0' ? NULL : game_directory,

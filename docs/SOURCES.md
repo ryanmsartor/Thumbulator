@@ -156,6 +156,23 @@ It uses Unicode U+0020 through U+007E in ASCII order and maps U+2190 (left
 arrow) to slot 0x7F, matching the original font's character assignment.
 This is a visually different fallback, not an exact Thumby font replacement.
 
+The `/lib/font3x5.bin` fallback uses the ASCII glyphs from Adafruit's
+[TomThumb font](https://os.mbed.com/users/oliverb/code/Adafruit-GFX-Library-master/file/3bf8ef959338/Fonts/TomThumb.h/),
+converted from 3-bit scanlines to the target's three column bytes per glyph.
+The source header credits Brian J. Swetland and Vassilii Khachaturov for the
+original 3x5 font, and Robey Pointer for readability modifications. It grants
+use under the 3-clause BSD license. The 96th slot uses the public-domain X11
+left-arrow glyph. This conversion preserves ASCII 0x20–0x7e plus that arrow
+at slot 0x7f; it does not copy the unverified Code Editor `font3x5.bin`.
+
+The full original copyright, conditions, and disclaimer are retained in
+[`docs/licenses/TOMTHUMB-BSD-3-Clause.txt`](licenses/TOMTHUMB-BSD-3-Clause.txt).
+
+Users can supply a 288-byte replacement as `font3x5.bin` in the frontend
+system directory or `thumbulator/font3x5.bin` beneath it; absent either file,
+the converted fallback is used. A present file of the wrong size is rejected,
+matching the 5x7 font override behavior.
+
 ### Hardware and format provenance
 
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
