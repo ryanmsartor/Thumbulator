@@ -420,6 +420,9 @@ The first 72x40 frame matches the DMA source buffer, and firmware subsequently
 completes another DMA block. FIFO readiness is an assumption, not a modeled
 DREQ signal. Continuing for roughly 29 million additional CPU steps reaches a
 fresh system-clock selection request; its completion is not automatic.
+Supplying additional explicit clock-selection and PLL-lock inputs permits a
+further five million instructions; these are still startup hypotheses, not a
+verified board timing model.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.
