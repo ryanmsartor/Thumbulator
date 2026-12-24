@@ -116,7 +116,7 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
     if(NOT THUMBULATOR_BUILD_HARDWARE)
         message(FATAL_ERROR "The Thumbulator libretro core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
-    add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/image_files.c
+    add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/display_exposure.c src/thumbulator/libretro/image_files.c
                 src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c
                 src/thumbulator/libretro/companions.c src/shared/libretro/input.c
                 deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
@@ -138,6 +138,13 @@ if(BUILD_TESTING)
     target_link_libraries(libretro_input_tests PRIVATE thumby_shared)
     add_test(NAME libretro_input COMMAND libretro_input_tests)
     if(THUMBULATOR_BUILD_HARDWARE)
+        if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+            add_executable(display_exposure_tests tests/thumbulator/libretro/display_exposure_tests.c
+                           src/thumbulator/libretro/display_exposure.c)
+            target_include_directories(display_exposure_tests PRIVATE src/thumbulator/libretro)
+            target_link_libraries(display_exposure_tests PRIVATE thumby_shared)
+            add_test(NAME display_exposure COMMAND display_exposure_tests)
+        endif()
         add_executable(pwm_tests tests/thumbulator/pwm_tests.c)
         target_link_libraries(pwm_tests PRIVATE thumbulator_core)
         add_test(NAME pwm_unit COMMAND pwm_tests)
