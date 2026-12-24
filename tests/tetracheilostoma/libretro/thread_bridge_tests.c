@@ -45,28 +45,28 @@ int main(void)
         "    thumby.display.fill(0)\n"
         "    thumby.display.setPixel(x, 0, 1)\n"
         "    thumby.display.update()\n";
-    thumbulator_native_session *session;
-    thumbulator_native_status result;
-    thumbulator_session_state state;
+    tetracheilostoma_session *session;
+    tetracheilostoma_status result;
+    tetracheilostoma_session_state state;
     thumbulator_libretro_bridge bridge;
-    CHECK(thumbulator_session_create("bridge.py", source, sizeof(source) - 1, &session) ==
-          THUMBULATOR_SESSION_OK);
+    CHECK(tetracheilostoma_session_create("bridge.py", source, sizeof(source) - 1, &session) ==
+          TETRACHEILOSTOMA_SESSION_OK);
     CHECK(thumbulator_libretro_bridge_init(&bridge, session));
     CHECK(thumbulator_libretro_bridge_step(&bridge, poll_input, input_state, video, &state, &result) ==
-          THUMBULATOR_SESSION_OK && state == THUMBULATOR_SESSION_READY);
+          TETRACHEILOSTOMA_SESSION_OK && state == TETRACHEILOSTOMA_SESSION_READY);
     CHECK(video_valid && first_pixel == 0 && second_pixel == 0);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FRAME, &result) == 0);
     pressed = true;
     CHECK(thumbulator_libretro_bridge_step(&bridge, poll_input, input_state, video, &state, &result) ==
-          THUMBULATOR_SESSION_OK && state == THUMBULATOR_SESSION_FRAME);
+          TETRACHEILOSTOMA_SESSION_OK && state == TETRACHEILOSTOMA_SESSION_FRAME);
     CHECK(first_pixel == 0x00ffffff && second_pixel == 0);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FRAME, &result) == 0);
     CHECK(thumbulator_libretro_bridge_step(&bridge, poll_input, input_state, video, &state, &result) ==
-          THUMBULATOR_SESSION_OK && state == THUMBULATOR_SESSION_FRAME);
+          TETRACHEILOSTOMA_SESSION_OK && state == TETRACHEILOSTOMA_SESSION_FRAME);
     CHECK(first_pixel == 0 && second_pixel == 0x00ffffff);
     CHECK(polls == 3 && frames == 3);
-    CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
-    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(tetracheilostoma_session_stop(session) == TETRACHEILOSTOMA_SESSION_OK);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FINISHED, &result) == 0);
+    CHECK(tetracheilostoma_session_destroy(session) == TETRACHEILOSTOMA_SESSION_OK);
     return 0;
 }

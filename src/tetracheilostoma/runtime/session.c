@@ -11,15 +11,15 @@
 
 enum { SESSION_TONE_CAPACITY = 256 };
 
-struct thumbulator_native_session {
+struct tetracheilostoma_session {
     pthread_t thread;
     pthread_mutex_t mutex;
     pthread_cond_t changed;
     atomic_bool stop;
     atomic_bool system_error;
     atomic_bool worker_done;
-    thumbulator_session_state state;
-    thumbulator_native_status result;
+    tetracheilostoma_session_state state;
+    tetracheilostoma_status result;
     uint32_t buttons;
     thumby_framebuffer framebuffer;
     thumby_framebuffer frame;
@@ -28,28 +28,28 @@ struct thumbulator_native_session {
     size_t length;
     uint8_t *font;
     size_t font_length;
-    thumbulator_native_font *fonts;
+    tetracheilostoma_font *fonts;
     size_t font_count;
-    thumbulator_session_tone tones[SESSION_TONE_CAPACITY];
+    tetracheilostoma_session_tone tones[SESSION_TONE_CAPACITY];
     size_t tone_head;
     size_t tone_count;
 };
 
-static void session_error(thumbulator_native_session *session)
+static void session_error(tetracheilostoma_session *session)
 {
     atomic_store_explicit(&session->system_error, true, memory_order_release);
 }
 
 static bool session_poll(void *context)
 {
-    thumbulator_native_session *session = context;
+    tetracheilostoma_session *session = context;
     return !atomic_load_explicit(&session->stop, memory_order_acquire) &&
            !atomic_load_explicit(&session->system_error, memory_order_acquire);
 }
 
 static bool session_buttons(void *context, uint32_t *buttons)
 {
-    thumbulator_native_session *session = context;
+    tetracheilostoma_session *session = context;
     if (pthread_mutex_lock(&session->mutex) != 0) {
         session_error(session);
         return false;
@@ -62,7 +62,7 @@ static bool session_buttons(void *context, uint32_t *buttons)
     return true;
 }
 
-static bool session_queue_tone(thumbulator_native_session *session, thumbulator_session_tone tone)
+static bool session_queue_tone(tetracheilostoma_session *session, tetracheilostoma_session_tone tone)
 {
     bool success = true;
     if (pthread_mutex_lock(&session->mutex) != 0) {
@@ -85,25 +85,25 @@ static bool session_queue_tone(thumbulator_native_session *session, thumbulator_
 
 static bool session_play_tone(void *context, uint32_t frequency_hz, uint32_t duration_ms)
 {
-    return session_queue_tone(context, (thumbulator_session_tone){ false, frequency_hz, duration_ms });
+    return session_queue_tone(context, (tetracheilostoma_session_tone){ false, frequency_hz, duration_ms });
 }
 
 static bool session_stop_tone(void *context)
 {
-    return session_queue_tone(context, (thumbulator_session_tone){ true, 0, 0 });
+    return session_queue_tone(context, (tetracheilostoma_session_tone){ true, 0, 0 });
 }
 
 static bool session_present(void *context, const thumby_framebuffer *buffer)
 {
-    thumbulator_native_session *session = context;
+    tetracheilostoma_session *session = context;
     bool success = true;
     if (pthread_mutex_lock(&session->mutex) != 0) {
         session_error(session);
         return false;
     }
     session->frame = *buffer;
-    session->state = THUMBULATOR_SESSION_FRAME;
-    while (success && session->state != THUMBULATOR_SESSION_RUNNING &&
+    session->state = TETRACHEILOSTOMA_SESSION_FRAME;
+    while (success && session->state != TETRACHEILOSTOMA_SESSION_RUNNING &&
            !atomic_load_explicit(&session->stop, memory_order_acquire)) {
         if (pthread_cond_wait(&session->changed, &session->mutex) != 0) success = false;
     }
@@ -117,20 +117,20 @@ static bool session_present(void *context, const thumby_framebuffer *buffer)
 
 static void *session_worker(void *context)
 {
-    thumbulator_native_session *session = context;
-    thumbulator_native_config config = { .framebuffer = &session->framebuffer, .present = session_present,
+    tetracheilostoma_session *session = context;
+    tetracheilostoma_config config = { .framebuffer = &session->framebuffer, .present = session_present,
                                          .buttons = session_buttons, .context = session, .poll = session_poll,
                                          .default_font = session->font, .default_font_length = session->font_length,
                                          .fonts = session->fonts, .font_count = session->font_count,
                                          .play_tone = session_play_tone, .stop_tone = session_stop_tone };
     bool success = true;
-    thumbulator_native_status result = THUMBULATOR_NATIVE_INTERRUPTED;
+    tetracheilostoma_status result = TETRACHEILOSTOMA_INTERRUPTED;
     if (pthread_mutex_lock(&session->mutex) != 0) {
         session_error(session);
         atomic_store_explicit(&session->worker_done, true, memory_order_release);
         return NULL;
     }
-    while (session->state == THUMBULATOR_SESSION_READY &&
+    while (session->state == TETRACHEILOSTOMA_SESSION_READY &&
            !atomic_load_explicit(&session->stop, memory_order_acquire)) {
         if (pthread_cond_wait(&session->changed, &session->mutex) != 0) {
             success = false;
@@ -144,10 +144,10 @@ static void *session_worker(void *context)
         return NULL;
     }
     if (success && !atomic_load_explicit(&session->stop, memory_order_acquire)) {
-        result = thumbulator_native_run_source(&config, session->name, session->source, session->length);
-        if (result == THUMBULATOR_NATIVE_OK &&
+        result = tetracheilostoma_run_source(&config, session->name, session->source, session->length);
+        if (result == TETRACHEILOSTOMA_OK &&
             atomic_load_explicit(&session->stop, memory_order_acquire))
-            result = THUMBULATOR_NATIVE_INTERRUPTED;
+            result = TETRACHEILOSTOMA_INTERRUPTED;
     }
     if (pthread_mutex_lock(&session->mutex) != 0) {
         session_error(session);
@@ -155,30 +155,30 @@ static void *session_worker(void *context)
         return NULL;
     }
     session->result = result;
-    session->state = THUMBULATOR_SESSION_FINISHED;
+    session->state = TETRACHEILOSTOMA_SESSION_FINISHED;
     if (pthread_mutex_unlock(&session->mutex) != 0) session_error(session);
     atomic_store_explicit(&session->worker_done, true, memory_order_release);
     return NULL;
 }
 
-thumbulator_session_status thumbulator_session_create_with_fonts(const char *name, const char *source, size_t length,
+tetracheilostoma_session_status tetracheilostoma_session_create_with_fonts(const char *name, const char *source, size_t length,
                                                                  const uint8_t *font, size_t font_length,
-                                                                 const thumbulator_native_font *fonts,
-                                                                 size_t font_count, thumbulator_native_session **out)
+                                                                 const tetracheilostoma_font *fonts,
+                                                                 size_t font_count, tetracheilostoma_session **out)
 {
-    thumbulator_native_session *session;
+    tetracheilostoma_session *session;
     size_t name_length, fonts_size;
-    if (out == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    if (out == NULL) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     *out = NULL;
     if (name == NULL || name[0] == '\0' || source == NULL ||
         memchr(source, '\0', length) != NULL ||
         (font == NULL ? font_length != 0 : font_length == 0 || font_length % 5 != 0) ||
-        !thumbulator_native_fonts_size(fonts, font_count, &fonts_size))
-        return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+        !tetracheilostoma_fonts_size(fonts, font_count, &fonts_size))
+        return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     name_length = strlen(name);
-    if (name_length == SIZE_MAX) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    if (name_length == SIZE_MAX) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     session = calloc(1, sizeof(*session));
-    if (session == NULL) return THUMBULATOR_SESSION_OUT_OF_MEMORY;
+    if (session == NULL) return TETRACHEILOSTOMA_SESSION_OUT_OF_MEMORY;
     session->name = malloc(name_length + 1);
     session->source = malloc(length == 0 ? 1 : length);
     session->font = font == NULL ? NULL : malloc(font_length);
@@ -190,16 +190,16 @@ thumbulator_session_status thumbulator_session_create_with_fonts(const char *nam
         free(session->font);
         free(session->fonts);
         free(session);
-        return THUMBULATOR_SESSION_OUT_OF_MEMORY;
+        return TETRACHEILOSTOMA_SESSION_OUT_OF_MEMORY;
     }
     memcpy(session->name, name, name_length + 1);
     memcpy(session->source, source, length);
     session->length = length;
     if (font != NULL) memcpy(session->font, font, font_length);
     session->font_length = font_length;
-    if (font_count != 0) thumbulator_native_fonts_copy(session->fonts, fonts, font_count);
+    if (font_count != 0) tetracheilostoma_fonts_copy(session->fonts, fonts, font_count);
     session->font_count = font_count;
-    session->state = THUMBULATOR_SESSION_READY;
+    session->state = TETRACHEILOSTOMA_SESSION_READY;
     atomic_init(&session->stop, false);
     atomic_init(&session->system_error, false);
     atomic_init(&session->worker_done, false);
@@ -209,7 +209,7 @@ thumbulator_session_status thumbulator_session_create_with_fonts(const char *nam
         free(session->font);
         free(session->fonts);
         free(session);
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     }
     if (pthread_cond_init(&session->changed, NULL) != 0) {
         pthread_mutex_destroy(&session->mutex);
@@ -218,7 +218,7 @@ thumbulator_session_status thumbulator_session_create_with_fonts(const char *nam
         free(session->font);
         free(session->fonts);
         free(session);
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     }
     if (pthread_create(&session->thread, NULL, session_worker, session) != 0) {
         pthread_cond_destroy(&session->changed);
@@ -228,130 +228,130 @@ thumbulator_session_status thumbulator_session_create_with_fonts(const char *nam
         free(session->font);
         free(session->fonts);
         free(session);
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     }
     *out = session;
-    return THUMBULATOR_SESSION_OK;
+    return TETRACHEILOSTOMA_SESSION_OK;
 }
 
-thumbulator_session_status thumbulator_session_create_with_font(const char *name, const char *source, size_t length,
+tetracheilostoma_session_status tetracheilostoma_session_create_with_font(const char *name, const char *source, size_t length,
                                                                 const uint8_t *font, size_t font_length,
-                                                                thumbulator_native_session **out)
+                                                                tetracheilostoma_session **out)
 {
-    return thumbulator_session_create_with_fonts(name, source, length, font, font_length, NULL, 0, out);
+    return tetracheilostoma_session_create_with_fonts(name, source, length, font, font_length, NULL, 0, out);
 }
 
-thumbulator_session_status thumbulator_session_create(const char *name, const char *source, size_t length,
-                                                      thumbulator_native_session **out)
+tetracheilostoma_session_status tetracheilostoma_session_create(const char *name, const char *source, size_t length,
+                                                      tetracheilostoma_session **out)
 {
-    return thumbulator_session_create_with_font(name, source, length, NULL, 0, out);
+    return tetracheilostoma_session_create_with_font(name, source, length, NULL, 0, out);
 }
 
-thumbulator_session_status thumbulator_session_state_get(thumbulator_native_session *session,
-                                                         thumbulator_session_state *state,
-                                                         thumbulator_native_status *result)
+tetracheilostoma_session_status tetracheilostoma_session_state_get(tetracheilostoma_session *session,
+                                                         tetracheilostoma_session_state *state,
+                                                         tetracheilostoma_status *result)
 {
-    if (session == NULL || state == NULL || result == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    if (session == NULL || state == NULL || result == NULL) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     if (atomic_load_explicit(&session->system_error, memory_order_acquire))
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_lock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     *state = session->state;
     *result = session->result;
     if (pthread_mutex_unlock(&session->mutex) != 0 ||
         atomic_load_explicit(&session->system_error, memory_order_acquire))
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    return THUMBULATOR_SESSION_OK;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    return TETRACHEILOSTOMA_SESSION_OK;
 }
 
-thumbulator_session_status thumbulator_session_resume(thumbulator_native_session *session, uint32_t buttons)
+tetracheilostoma_session_status tetracheilostoma_session_resume(tetracheilostoma_session *session, uint32_t buttons)
 {
-    thumbulator_session_status result = THUMBULATOR_SESSION_OK;
+    tetracheilostoma_session_status result = TETRACHEILOSTOMA_SESSION_OK;
     if (session == NULL || (buttons & ~THUMBULATOR_BUTTON_ALL) != 0)
-        return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+        return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     if (atomic_load_explicit(&session->system_error, memory_order_acquire))
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    if (session->state != THUMBULATOR_SESSION_READY || atomic_load(&session->stop)) {
-        result = THUMBULATOR_SESSION_WRONG_STATE;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_lock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    if (session->state != TETRACHEILOSTOMA_SESSION_READY || atomic_load(&session->stop)) {
+        result = TETRACHEILOSTOMA_SESSION_WRONG_STATE;
     } else {
         session->buttons = buttons;
-        session->state = THUMBULATOR_SESSION_RUNNING;
+        session->state = TETRACHEILOSTOMA_SESSION_RUNNING;
         if (pthread_cond_signal(&session->changed) != 0) {
             session_error(session);
-            result = THUMBULATOR_SESSION_SYSTEM_ERROR;
+            result = TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
         }
     }
-    if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_unlock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     return result;
 }
 
-thumbulator_session_status thumbulator_session_take_frame(thumbulator_native_session *session,
+tetracheilostoma_session_status tetracheilostoma_session_take_frame(tetracheilostoma_session *session,
                                                           thumby_framebuffer *frame)
 {
-    thumbulator_session_status result = THUMBULATOR_SESSION_OK;
-    if (session == NULL || frame == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    tetracheilostoma_session_status result = TETRACHEILOSTOMA_SESSION_OK;
+    if (session == NULL || frame == NULL) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     if (atomic_load_explicit(&session->system_error, memory_order_acquire))
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    if (session->state != THUMBULATOR_SESSION_FRAME || atomic_load(&session->stop)) {
-        result = THUMBULATOR_SESSION_WRONG_STATE;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_lock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    if (session->state != TETRACHEILOSTOMA_SESSION_FRAME || atomic_load(&session->stop)) {
+        result = TETRACHEILOSTOMA_SESSION_WRONG_STATE;
     } else {
         *frame = session->frame;
-        session->state = THUMBULATOR_SESSION_READY;
+        session->state = TETRACHEILOSTOMA_SESSION_READY;
     }
-    if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_unlock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     return result;
 }
 
-thumbulator_session_status thumbulator_session_take_tone(thumbulator_native_session *session,
-                                                         thumbulator_session_tone *tone, bool *available)
+tetracheilostoma_session_status tetracheilostoma_session_take_tone(tetracheilostoma_session *session,
+                                                         tetracheilostoma_session_tone *tone, bool *available)
 {
-    if (session == NULL || tone == NULL || available == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    if (session == NULL || tone == NULL || available == NULL) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     if (atomic_load_explicit(&session->system_error, memory_order_acquire))
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    if (pthread_mutex_lock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     *available = session->tone_count != 0;
     if (*available) {
         *tone = session->tones[session->tone_head];
         session->tone_head = (session->tone_head + 1) % SESSION_TONE_CAPACITY;
         --session->tone_count;
     }
-    if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    return THUMBULATOR_SESSION_OK;
+    if (pthread_mutex_unlock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    return TETRACHEILOSTOMA_SESSION_OK;
 }
 
-thumbulator_session_status thumbulator_session_stop(thumbulator_native_session *session)
+tetracheilostoma_session_status tetracheilostoma_session_stop(tetracheilostoma_session *session)
 {
-    if (session == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
-    if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    if (session == NULL) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
+    if (pthread_mutex_lock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     atomic_store_explicit(&session->stop, true, memory_order_release);
     if (pthread_cond_broadcast(&session->changed) != 0) {
         session_error(session);
         pthread_mutex_unlock(&session->mutex);
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     }
-    if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
-    return THUMBULATOR_SESSION_OK;
+    if (pthread_mutex_unlock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+    return TETRACHEILOSTOMA_SESSION_OK;
 }
 
-thumbulator_session_status thumbulator_session_destroy(thumbulator_native_session *session)
+tetracheilostoma_session_status tetracheilostoma_session_destroy(tetracheilostoma_session *session)
 {
-    if (session == NULL) return THUMBULATOR_SESSION_INVALID_ARGUMENT;
+    if (session == NULL) return TETRACHEILOSTOMA_SESSION_INVALID_ARGUMENT;
     if (!atomic_load_explicit(&session->worker_done, memory_order_acquire)) {
-        if (pthread_mutex_lock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
-        if (session->state != THUMBULATOR_SESSION_FINISHED) {
+        if (pthread_mutex_lock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
+        if (session->state != TETRACHEILOSTOMA_SESSION_FINISHED) {
             pthread_mutex_unlock(&session->mutex);
-            return THUMBULATOR_SESSION_WRONG_STATE;
+            return TETRACHEILOSTOMA_SESSION_WRONG_STATE;
         }
-        if (pthread_mutex_unlock(&session->mutex) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        if (pthread_mutex_unlock(&session->mutex) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     }
-    if (pthread_join(session->thread, NULL) != 0) return THUMBULATOR_SESSION_SYSTEM_ERROR;
+    if (pthread_join(session->thread, NULL) != 0) return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     if (pthread_cond_destroy(&session->changed) != 0 || pthread_mutex_destroy(&session->mutex) != 0)
-        return THUMBULATOR_SESSION_SYSTEM_ERROR;
+        return TETRACHEILOSTOMA_SESSION_SYSTEM_ERROR;
     free(session->name);
     free(session->source);
     free(session->font);
     free(session->fonts);
     free(session);
-    return THUMBULATOR_SESSION_OK;
+    return TETRACHEILOSTOMA_SESSION_OK;
 }

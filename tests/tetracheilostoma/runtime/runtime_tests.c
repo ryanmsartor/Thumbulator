@@ -22,8 +22,8 @@ typedef struct {
     const uint32_t *button_sequence;
     size_t button_sequence_size;
     size_t button_sequence_index;
-    const thumbulator_native_config *nested_config;
-    thumbulator_native_status nested_status;
+    const tetracheilostoma_config *nested_config;
+    tetracheilostoma_status nested_status;
 } present_state;
 
 static bool present(void *context, const thumby_framebuffer *buffer)
@@ -34,7 +34,7 @@ static bool present(void *context, const thumby_framebuffer *buffer)
     if (state->button_sequence_index < state->button_sequence_size)
         state->buttons = state->button_sequence[state->button_sequence_index++];
     if (state->nested_config != NULL)
-        state->nested_status = thumbulator_native_run(state->nested_config, "raise Exception()");
+        state->nested_status = tetracheilostoma_run(state->nested_config, "raise Exception()");
     return state->succeed;
 }
 
@@ -119,16 +119,16 @@ static int test_audio(void)
 {
     thumby_framebuffer buffer;
     unsigned calls = 0;
-    thumbulator_native_config config = { .framebuffer = &buffer, .context = &calls };
-    CHECK(thumbulator_native_run(&config,
+    tetracheilostoma_config config = { .framebuffer = &buffer, .context = &calls };
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "try:\n"
           "    thumby.audio.play(1000, 50)\n"
           "    assert False\n"
           "except NotImplementedError:\n"
-          "    pass\n") == THUMBULATOR_NATIVE_OK);
+          "    pass\n") == TETRACHEILOSTOMA_OK);
     config.play_tone = record_tone;
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "from thumbyAudio import audio\n"
           "assert audio is thumby.audio\n"
@@ -142,7 +142,7 @@ static int test_audio(void)
           "    audio.play(1000, 51)\n"
           "    assert False\n"
           "except RuntimeError:\n"
-          "    pass\n") == THUMBULATOR_NATIVE_OK);
+          "    pass\n") == TETRACHEILOSTOMA_OK);
     CHECK(calls == 1);
     return 0;
 }
@@ -152,10 +152,10 @@ static int test_fps(void)
     thumby_framebuffer buffer;
     unsigned reads = 0;
     struct timespec start, end;
-    thumbulator_native_config config = { .framebuffer = &buffer, .present = fps_present,
+    tetracheilostoma_config config = { .framebuffer = &buffer, .present = fps_present,
                                          .buttons = fps_buttons, .context = &reads };
     CHECK(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "d = thumby.display\n"
           "d.setFPS(20)\n"
@@ -167,7 +167,7 @@ static int test_fps(void)
           "    assert False\n"
           "except ValueError:\n"
           "    pass\n"
-          "d.setFPS(0)\n") == THUMBULATOR_NATIVE_OK);
+          "d.setFPS(0)\n") == TETRACHEILOSTOMA_OK);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
     CHECK((end.tv_sec - start.tv_sec) * 1000000000LL + end.tv_nsec - start.tv_nsec >= 45000000LL);
     CHECK(reads > 6);
@@ -178,17 +178,17 @@ static int test_interrupt(void)
 {
     thumby_framebuffer buffer;
     unsigned remaining = 20;
-    thumbulator_native_config config = { .framebuffer = &buffer, .context = &remaining,
+    tetracheilostoma_config config = { .framebuffer = &buffer, .context = &remaining,
                                          .poll = interrupt_after_jumps };
-    CHECK(thumbulator_native_run(&config, "while True:\n    pass\n") == THUMBULATOR_NATIVE_INTERRUPTED);
+    CHECK(tetracheilostoma_run(&config, "while True:\n    pass\n") == TETRACHEILOSTOMA_INTERRUPTED);
     CHECK(remaining == 0);
     config.poll = interrupt_once;
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "try:\n    while True:\n        pass\n"
           "except KeyboardInterrupt:\n    raise ValueError('not an interruption')\n") ==
-          THUMBULATOR_NATIVE_EXCEPTION);
+          TETRACHEILOSTOMA_EXCEPTION);
     config.poll = NULL;
-    CHECK(thumbulator_native_run(&config, "assert 1 + 1 == 2") == THUMBULATOR_NATIVE_OK);
+    CHECK(tetracheilostoma_run(&config, "assert 1 + 1 == 2") == TETRACHEILOSTOMA_OK);
     return 0;
 }
 
@@ -205,10 +205,10 @@ static int test_game_loop(void)
         "        x += 1\n";
     thumby_framebuffer buffer;
     game_state state = { 0, true };
-    thumbulator_native_config config = { &buffer, game_present, game_buttons, &state };
+    tetracheilostoma_config config = { &buffer, game_present, game_buttons, &state };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
-    CHECK(thumbulator_native_run_source(&config, "game.py", script, sizeof(script) - 1) ==
-          THUMBULATOR_NATIVE_OK);
+    CHECK(tetracheilostoma_run_source(&config, "game.py", script, sizeof(script) - 1) ==
+          TETRACHEILOSTOMA_OK);
     CHECK(state.frames == 3 && state.valid);
     return 0;
 }
@@ -216,9 +216,9 @@ static int test_game_loop(void)
 static int test_sprite(void)
 {
     thumby_framebuffer buffer;
-    thumbulator_native_config config = { .framebuffer = &buffer };
+    tetracheilostoma_config config = { .framebuffer = &buffer };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "from thumbySprite import Sprite\n"
           "assert thumby.Sprite is Sprite\n"
@@ -235,7 +235,7 @@ static int test_sprite(void)
           "assert s.getFrame() == 1\n"
           "data[3] = 1\n"
           "assert s.bitmap[1] == 1\n"
-    ) == THUMBULATOR_NATIVE_OK);
+    ) == TETRACHEILOSTOMA_OK);
     return 0;
 }
 
@@ -243,30 +243,30 @@ static int test_text(void)
 {
     static const uint8_t font[] = { 0, 0, 0, 0, 0, 3, 2, 0, 0, 0 };
     static const uint8_t custom[] = { 0, 0, 1, 2 };
-    static const thumbulator_native_font fonts[] = { { "/lib/custom.bin", custom, sizeof(custom) } };
+    static const tetracheilostoma_font fonts[] = { { "/lib/custom.bin", custom, sizeof(custom) } };
     thumby_framebuffer buffer;
-    thumbulator_native_config config = { .framebuffer = &buffer };
+    tetracheilostoma_config config = { .framebuffer = &buffer };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "try:\n"
           "    thumby.display.drawText('!', 0, 0, 1)\n"
           "    assert False\n"
           "except NotImplementedError:\n"
-          "    pass\n") == THUMBULATOR_NATIVE_OK);
+          "    pass\n") == TETRACHEILOSTOMA_OK);
     config.default_font = font;
     config.default_font_length = sizeof(font) - 1;
-    CHECK(thumbulator_native_run(&config, "") == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
+    CHECK(tetracheilostoma_run(&config, "") == TETRACHEILOSTOMA_INVALID_ARGUMENT);
     config.default_font_length = sizeof(font);
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "d = thumby.display\n"
           "d.drawText('!', -1, 0, 1)\n"
           "assert d.getPixel(0, 1) and not d.getPixel(0, 0)\n"
           "d.drawText('!', 0, 0, 1)\n"
           "d.drawText('!', 0, 0, 0)\n"
-          "assert not d.getPixel(0, 0) and not d.getPixel(0, 1)\n") == THUMBULATOR_NATIVE_OK);
-    CHECK(thumbulator_native_run(&config,
+          "assert not d.getPixel(0, 0) and not d.getPixel(0, 1)\n") == TETRACHEILOSTOMA_OK);
+    CHECK(tetracheilostoma_run(&config,
           "import thumby, io, gc\n"
           "d = thumby.display\n"
           "d.textBitmapFile = io.BytesIO(bytes([0, 0, 1, 2]))\n"
@@ -286,10 +286,10 @@ static int test_text(void)
           "    d.drawText('\"', 0, 0, 1)\n"
           "    assert False\n"
           "except ValueError:\n"
-          "    pass\n") == THUMBULATOR_NATIVE_OK);
+          "    pass\n") == TETRACHEILOSTOMA_OK);
     config.fonts = fonts;
     config.font_count = 1;
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby, gc\n"
           "d = thumby.display\n"
           "d.setFont('/lib/custom.bin', 2, 2, 1)\n"
@@ -311,14 +311,14 @@ static int test_text(void)
           "    pass\n"
           "assert d.textWidth == 2\n"
           "d.setFont('/lib/font5x7.bin', 5, 7, 1)\n"
-          "assert d.textWidth == 5\n") == THUMBULATOR_NATIVE_OK);
+          "assert d.textWidth == 5\n") == TETRACHEILOSTOMA_OK);
     {
         size_t length = 1100000;
         uint8_t *large = calloc(length, 1);
-        thumbulator_native_font large_font = { "/lib/large.bin", large, length };
+        tetracheilostoma_font large_font = { "/lib/large.bin", large, length };
         CHECK(large != NULL);
         config.fonts = &large_font;
-        CHECK(thumbulator_native_run(&config,
+        CHECK(tetracheilostoma_run(&config,
               "import thumby\n"
               "d = thumby.display\n"
               "try:\n"
@@ -327,7 +327,7 @@ static int test_text(void)
               "except MemoryError:\n"
               "    pass\n"
               "assert d.textWidth == 5 and d.textBitmapFile is None\n"
-              "d.drawText('!', 0, 0, 1)\n") == THUMBULATOR_NATIVE_OK);
+              "d.drawText('!', 0, 0, 1)\n") == TETRACHEILOSTOMA_OK);
         free(large);
     }
     return 0;
@@ -337,18 +337,18 @@ int main(void)
 {
     thumby_framebuffer buffer;
     present_state state = { .succeed = true };
-    thumbulator_native_config config = { &buffer, present, buttons, &state };
+    tetracheilostoma_config config = { &buffer, present, buttons, &state };
     CHECK(thumby_framebuffer_fill(&buffer, 0));
-    CHECK(thumbulator_native_run(NULL, "") == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
-    CHECK(thumbulator_native_run(&config, NULL) == THUMBULATOR_NATIVE_INVALID_ARGUMENT);
-    CHECK(thumbulator_native_run(&config, "assert sum(range(10)) == 45") == THUMBULATOR_NATIVE_OK);
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(NULL, "") == TETRACHEILOSTOMA_INVALID_ARGUMENT);
+    CHECK(tetracheilostoma_run(&config, NULL) == TETRACHEILOSTOMA_INVALID_ARGUMENT);
+    CHECK(tetracheilostoma_run(&config, "assert sum(range(10)) == 45") == TETRACHEILOSTOMA_OK);
+    CHECK(tetracheilostoma_run(&config,
           "try:\n"
           "    import framebuf\n"
           "    assert False\n"
           "except ImportError:\n"
-          "    pass\n") == THUMBULATOR_NATIVE_OK);
-    CHECK(thumbulator_native_run(&config,
+          "    pass\n") == TETRACHEILOSTOMA_OK);
+    CHECK(tetracheilostoma_run(&config,
           "import random\n"
           "assert random.choice([42]) == 42\n"
           "assert random.randint(3, 3) == 3\n"
@@ -356,30 +356,30 @@ int main(void)
           "    random.choice([])\n"
           "    assert False\n"
           "except IndexError:\n"
-          "    pass\n") == THUMBULATOR_NATIVE_OK);
-    CHECK(thumbulator_native_run(&config,
+          "    pass\n") == TETRACHEILOSTOMA_OK);
+    CHECK(tetracheilostoma_run(&config,
           "import errno\n"
           "try:\n"
           "    open('/definitely-not-a-thumbulator-file', 'rb')\n"
           "    assert False\n"
           "except OSError as e:\n"
-          "    assert e.errno == errno.ENODEV\n") == THUMBULATOR_NATIVE_OK);
-    CHECK(thumbulator_native_run(&config, "raise ValueError('expected')") == THUMBULATOR_NATIVE_EXCEPTION);
+          "    assert e.errno == errno.ENODEV\n") == TETRACHEILOSTOMA_OK);
+    CHECK(tetracheilostoma_run(&config, "raise ValueError('expected')") == TETRACHEILOSTOMA_EXCEPTION);
     {
         static const char source[] = "x=1\nassert False";
         static const char nul_source[] = { 'x', '=', '1', '\0', 'x', '=', '2' };
-        CHECK(thumbulator_native_run_source(&config, "game.py", source, 4) == THUMBULATOR_NATIVE_OK);
-        CHECK(thumbulator_native_run_source(&config, "game.py", source, sizeof(source) - 1) ==
-              THUMBULATOR_NATIVE_EXCEPTION);
-        CHECK(thumbulator_native_run_source(&config, "game.py", nul_source, sizeof(nul_source)) ==
-              THUMBULATOR_NATIVE_INVALID_ARGUMENT);
-        CHECK(thumbulator_native_run_source(&config, "", source, sizeof(source)) ==
-              THUMBULATOR_NATIVE_INVALID_ARGUMENT);
-        CHECK(thumbulator_native_run_source(&config, "bad.py", "if", 2) ==
-              THUMBULATOR_NATIVE_EXCEPTION);
+        CHECK(tetracheilostoma_run_source(&config, "game.py", source, 4) == TETRACHEILOSTOMA_OK);
+        CHECK(tetracheilostoma_run_source(&config, "game.py", source, sizeof(source) - 1) ==
+              TETRACHEILOSTOMA_EXCEPTION);
+        CHECK(tetracheilostoma_run_source(&config, "game.py", nul_source, sizeof(nul_source)) ==
+              TETRACHEILOSTOMA_INVALID_ARGUMENT);
+        CHECK(tetracheilostoma_run_source(&config, "", source, sizeof(source)) ==
+              TETRACHEILOSTOMA_INVALID_ARGUMENT);
+        CHECK(tetracheilostoma_run_source(&config, "bad.py", "if", 2) ==
+              TETRACHEILOSTOMA_EXCEPTION);
     }
     state.nested_config = &config;
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "d = thumby.display\n"
           "assert d.width == 72 and d.height == 40\n"
@@ -415,12 +415,12 @@ int main(void)
           "assert not d.getPixel(41, 0) and d.getPixel(40, 1)\n"
           "assert d.getPixel(71, 39) == 1 and d.getPixel(-1, 0) == 0\n"
           "d.update()\n"
-    ) == THUMBULATOR_NATIVE_OK);
+    ) == TETRACHEILOSTOMA_OK);
     CHECK(state.frames == 1 && state.last_pixel == 0x80);
-    CHECK(state.nested_status == THUMBULATOR_NATIVE_BUSY);
+    CHECK(state.nested_status == TETRACHEILOSTOMA_BUSY);
     state.nested_config = NULL;
     state.buttons = THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_LEFT;
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "from thumbyGraphics import display\n"
           "import thumbyButton as buttons\n"
@@ -429,19 +429,19 @@ int main(void)
           "assert thumby.buttonA.pressed() and not thumby.buttonB.pressed()\n"
           "assert thumby.buttonL.pressed() and not thumby.buttonR.pressed()\n"
           "assert thumby.inputPressed() and thumby.actionPressed() and thumby.dpadPressed()\n"
-    ) == THUMBULATOR_NATIVE_OK);
+    ) == TETRACHEILOSTOMA_OK);
     state.buttons = 1u << 8;
-    CHECK(thumbulator_native_run(&config, "import thumby\nthumby.buttonA.pressed()") ==
-          THUMBULATOR_NATIVE_EXCEPTION);
+    CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.buttonA.pressed()") ==
+          TETRACHEILOSTOMA_EXCEPTION);
     state.buttons = 0;
-    CHECK(thumbulator_native_run(&config, "import thumby\nassert not thumby.inputPressed()") ==
-          THUMBULATOR_NATIVE_OK);
+    CHECK(tetracheilostoma_run(&config, "import thumby\nassert not thumby.inputPressed()") ==
+          TETRACHEILOSTOMA_OK);
     {
         static const uint32_t sequence[] = { THUMBULATOR_BUTTON_A, 0, THUMBULATOR_BUTTON_A, 0,
                                              THUMBULATOR_BUTTON_UP };
         state.button_sequence = sequence;
         state.button_sequence_size = sizeof(sequence) / sizeof(sequence[0]);
-        CHECK(thumbulator_native_run(&config,
+        CHECK(tetracheilostoma_run(&config,
               "import thumby\n"
               "assert not thumby.buttonA.justPressed()\n"
               "thumby.display.update()\n"
@@ -456,29 +456,29 @@ int main(void)
               "assert not thumby.buttonA.justPressed()\n"
               "thumby.display.update()\n"
               "assert thumby.dpadJustPressed()\n"
-        ) == THUMBULATOR_NATIVE_OK);
+        ) == TETRACHEILOSTOMA_OK);
         state.button_sequence = NULL;
         state.button_sequence_size = state.button_sequence_index = 0;
         state.buttons = 0;
     }
     state.buttons = THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_B;
-    CHECK(thumbulator_native_run(&config,
+    CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "assert thumby.inputJustPressed()\n"
           "assert thumby.actionJustPressed()\n"
           "assert not thumby.actionJustPressed()\n"
-    ) == THUMBULATOR_NATIVE_OK);
+    ) == TETRACHEILOSTOMA_OK);
     state.buttons = 0;
     config.buttons = NULL;
-    CHECK(thumbulator_native_run(&config, "import thumby\nthumby.buttonA.pressed()") ==
-          THUMBULATOR_NATIVE_EXCEPTION);
+    CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.buttonA.pressed()") ==
+          TETRACHEILOSTOMA_EXCEPTION);
     config.buttons = buttons;
     state.succeed = false;
-    CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
-          THUMBULATOR_NATIVE_EXCEPTION);
+    CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
+          TETRACHEILOSTOMA_EXCEPTION);
     CHECK(state.frames == 7);
     config.present = NULL;
-    CHECK(thumbulator_native_run(&config, "import thumby\nthumby.display.update()") ==
-          THUMBULATOR_NATIVE_EXCEPTION);
+    CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
+          TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() || test_interrupt();
 }

@@ -8,19 +8,19 @@
 #include "session.h"
 
 typedef struct {
-    thumbulator_native_session *session;
+    tetracheilostoma_session *session;
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
 } thumbulator_libretro_bridge;
 
 /* The caller owns the session and must serialize all calls on it. */
-bool thumbulator_libretro_bridge_init(thumbulator_libretro_bridge *bridge, thumbulator_native_session *session);
+bool thumbulator_libretro_bridge_init(thumbulator_libretro_bridge *bridge, tetracheilostoma_session *session);
 /* Nonblocking; returns the observed state before any resume. Video is XRGB8888.
  * The host must negotiate that pixel format before calling this function. */
-thumbulator_session_status thumbulator_libretro_bridge_step(thumbulator_libretro_bridge *bridge,
+tetracheilostoma_session_status thumbulator_libretro_bridge_step(thumbulator_libretro_bridge *bridge,
                                                             retro_input_poll_t input_poll,
                                                             retro_input_state_t input_state,
                                                             retro_video_refresh_t video,
-                                                            thumbulator_session_state *state,
-                                                            thumbulator_native_status *result);
+                                                            tetracheilostoma_session_state *state,
+                                                            tetracheilostoma_status *result);
 
 #endif

@@ -51,16 +51,16 @@ int main(int argc, char **argv)
         "assert thumby.buttonA.pressed()\n";
     static const char event_source[] = "X = 1\n";
     static const uint8_t asset_data[] = { 0, 255 };
-    const thumbulator_process_file files[] = {
+    const tetracheilostoma_process_file files[] = {
         { "Games/TimePlanner/events.py", (const uint8_t *)event_source, sizeof(event_source) - 1 },
         { "Games/TimePlanner/asset.bin", asset_data, sizeof(asset_data) }
     };
-    thumbulator_process_start start = {
+    tetracheilostoma_process_start start = {
         .name = "test.py", .source = source, .source_length = sizeof(source) - 1,
         .files = files, .file_count = sizeof(files) / sizeof(files[0])
     };
-    thumbulator_process_child child;
-    thumbulator_process_message type;
+    tetracheilostoma_process_child child;
+    tetracheilostoma_process_message type;
     uint8_t header[8], payload[512], button[4];
     uint32_t length;
     size_t size;
@@ -70,33 +70,33 @@ int main(int argc, char **argv)
     unsigned i;
     CHECK(argc == 2);
     args[0] = argv[1];
-    CHECK(thumbulator_process_start_size(&start, &size) && size <= sizeof(payload));
-    CHECK(thumbulator_process_start_write(&start, payload, size));
-    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
-    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_START, (uint32_t)size));
+    CHECK(tetracheilostoma_process_start_size(&start, &size) && size <= sizeof(payload));
+    CHECK(tetracheilostoma_process_start_write(&start, payload, size));
+    CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, (uint32_t)size));
     CHECK(transfer(child.socket_fd, header, sizeof(header), true));
     CHECK(transfer(child.socket_fd, payload, size, true));
-    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_RESUME, 4));
-    thumbulator_process_put_u32(button, 0);
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_RESUME, 4));
+    tetracheilostoma_process_put_u32(button, 0);
     CHECK(transfer(child.socket_fd, header, sizeof(header), true));
     CHECK(transfer(child.socket_fd, button, sizeof(button), true));
     CHECK(transfer(child.socket_fd, header, sizeof(header), false));
-    CHECK(thumbulator_process_header_read(header, &type, &length) && type == THUMBULATOR_PROCESS_FRAME);
+    CHECK(tetracheilostoma_process_header_read(header, &type, &length) && type == TETRACHEILOSTOMA_PROCESS_FRAME);
     CHECK(transfer(child.socket_fd, payload, length, false));
     CHECK((payload[1] & (1u << 2)) != 0);
-    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_RESUME, 4));
-    thumbulator_process_put_u32(button, THUMBULATOR_BUTTON_A);
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_RESUME, 4));
+    tetracheilostoma_process_put_u32(button, THUMBULATOR_BUTTON_A);
     CHECK(transfer(child.socket_fd, header, sizeof(header), true));
     CHECK(transfer(child.socket_fd, button, sizeof(button), true));
     CHECK(transfer(child.socket_fd, header, sizeof(header), false));
-    CHECK(thumbulator_process_header_read(header, &type, &length) && type == THUMBULATOR_PROCESS_FINISH);
+    CHECK(tetracheilostoma_process_header_read(header, &type, &length) && type == TETRACHEILOSTOMA_PROCESS_FINISH);
     CHECK(transfer(child.socket_fd, payload, length, false));
-    CHECK(thumbulator_process_get_u32(payload) == THUMBULATOR_NATIVE_OK);
+    CHECK(tetracheilostoma_process_get_u32(payload) == TETRACHEILOSTOMA_OK);
     for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(thumbulator_process_child_poll(&child, &done) == 0);
+        CHECK(tetracheilostoma_process_child_poll(&child, &done) == 0);
         if (!done) nanosleep(&delay, NULL);
     }
-    CHECK(done && thumbulator_process_child_close(&child) == 0);
+    CHECK(done && tetracheilostoma_process_child_close(&child) == 0);
     {
         static const char busy[] =
             "import thumby\n"
@@ -105,41 +105,41 @@ int main(int argc, char **argv)
             "    try:\n"
             "        while True: pass\n"
             "    except KeyboardInterrupt: pass\n";
-        thumbulator_process_start busy_start = { "busy.py", busy, sizeof(busy) - 1, NULL, 0 };
-        CHECK(thumbulator_process_start_size(&busy_start, &size) && size <= sizeof(payload));
-        CHECK(thumbulator_process_start_write(&busy_start, payload, size));
-        CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
-        CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_START, (uint32_t)size));
+        tetracheilostoma_process_start busy_start = { "busy.py", busy, sizeof(busy) - 1, NULL, 0 };
+        CHECK(tetracheilostoma_process_start_size(&busy_start, &size) && size <= sizeof(payload));
+        CHECK(tetracheilostoma_process_start_write(&busy_start, payload, size));
+        CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
+        CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, (uint32_t)size));
         CHECK(transfer(child.socket_fd, header, sizeof(header), true));
         CHECK(transfer(child.socket_fd, payload, size, true));
-        CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_RESUME, 4));
+        CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_RESUME, 4));
         CHECK(transfer(child.socket_fd, header, sizeof(header), true));
         CHECK(transfer(child.socket_fd, button, sizeof(button), true));
         CHECK(transfer(child.socket_fd, header, sizeof(header), false));
-        CHECK(thumbulator_process_header_read(header, &type, &length) && type == THUMBULATOR_PROCESS_TONE);
+        CHECK(tetracheilostoma_process_header_read(header, &type, &length) && type == TETRACHEILOSTOMA_PROCESS_TONE);
         CHECK(transfer(child.socket_fd, payload, length, false));
         CHECK(shutdown(child.socket_fd, SHUT_RDWR) == 0);
         done = false;
         for (i = 0; i < 3000 && !done; ++i) {
-            CHECK(thumbulator_process_child_poll(&child, &done) == 0);
+            CHECK(tetracheilostoma_process_child_poll(&child, &done) == 0);
             if (!done) nanosleep(&delay, NULL);
         }
         CHECK(done && WIFEXITED(child.wait_status) && WEXITSTATUS(child.wait_status) != 0);
-        CHECK(thumbulator_process_child_close(&child) == 0);
+        CHECK(tetracheilostoma_process_child_close(&child) == 0);
     }
-    CHECK(thumbulator_process_start_size(&start, &size) && size <= sizeof(payload));
-    CHECK(thumbulator_process_start_write(&start, payload, size));
-    thumbulator_process_put_u32(payload + 4, THUMBULATOR_PROCESS_PROTOCOL_VERSION + 1);
-    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
-    CHECK(thumbulator_process_header_write(header, THUMBULATOR_PROCESS_START, (uint32_t)size));
+    CHECK(tetracheilostoma_process_start_size(&start, &size) && size <= sizeof(payload));
+    CHECK(tetracheilostoma_process_start_write(&start, payload, size));
+    tetracheilostoma_process_put_u32(payload + 4, TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION + 1);
+    CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, (uint32_t)size));
     CHECK(transfer(child.socket_fd, header, sizeof(header), true));
     CHECK(transfer(child.socket_fd, payload, size, true));
     done = false;
     for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(thumbulator_process_child_poll(&child, &done) == 0);
+        CHECK(tetracheilostoma_process_child_poll(&child, &done) == 0);
         if (!done) nanosleep(&delay, NULL);
     }
     CHECK(done && WIFEXITED(child.wait_status) && WEXITSTATUS(child.wait_status) != 0);
-    CHECK(thumbulator_process_child_close(&child) == 0);
+    CHECK(tetracheilostoma_process_child_close(&child) == 0);
     return 0;
 }

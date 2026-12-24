@@ -35,7 +35,7 @@ int main(int argc, char **argv)
     for (i = 0; i < sizeof(symbols) / sizeof(symbols[0]); ++i)
         CHECK(dlsym(handle, symbols[i]) != NULL);
     CHECK(dlsym(handle, "mp_init") == NULL);
-    CHECK(dlsym(handle, "thumbulator_process_session_create") == NULL);
+    CHECK(dlsym(handle, "tetracheilostoma_process_session_create") == NULL);
     CHECK(sizeof(symbol) == sizeof(version) && sizeof(symbol) == sizeof(get_info));
     symbol = dlsym(handle, "retro_api_version");
     memcpy(&version, &symbol, sizeof(version));

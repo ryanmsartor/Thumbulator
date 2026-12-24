@@ -60,7 +60,7 @@ static int write_file_at(int directory_fd, const char *path, const uint8_t *data
     return error;
 }
 
-int thumbulator_worker_files_stage(const thumbulator_process_start *start, char *directory, size_t capacity)
+int tetracheilostoma_worker_files_stage(const tetracheilostoma_process_start *start, char *directory, size_t capacity)
 {
     size_t i;
     int directory_fd, error = 0, written;
@@ -84,10 +84,10 @@ int thumbulator_worker_files_stage(const thumbulator_process_start *start, char 
         return error;
     }
     for (i = 0; i < start->file_count; ++i) {
-        thumbulator_process_file file;
+        tetracheilostoma_process_file file;
         const char *basename;
         if (start->files != NULL) file = start->files[i];
-        else if (!thumbulator_process_start_file(start, i, &file)) {
+        else if (!tetracheilostoma_process_start_file(start, i, &file)) {
             error = EPROTO;
             break;
         }
@@ -98,14 +98,14 @@ int thumbulator_worker_files_stage(const thumbulator_process_start *start, char 
         if (error != 0) break;
     }
     if (close(directory_fd) != 0 && error == 0) error = errno;
-    if (error != 0) thumbulator_worker_files_remove(start, directory);
+    if (error != 0) tetracheilostoma_worker_files_remove(start, directory);
     return error;
 }
 
-void thumbulator_worker_files_remove(const thumbulator_process_start *start, const char *directory)
+void tetracheilostoma_worker_files_remove(const tetracheilostoma_process_start *start, const char *directory)
 {
     (void)start;
-    thumbulator_worker_files_remove_directory(directory);
+    tetracheilostoma_worker_files_remove_directory(directory);
 }
 
 static void remove_entries(int directory_fd)
@@ -131,7 +131,7 @@ static void remove_entries(int directory_fd)
     closedir(stream);
 }
 
-void thumbulator_worker_files_remove_directory(const char *directory)
+void tetracheilostoma_worker_files_remove_directory(const char *directory)
 {
     int fd;
     if (directory == NULL || directory[0] == '\0') return;

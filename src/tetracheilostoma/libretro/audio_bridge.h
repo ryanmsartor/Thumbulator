@@ -19,7 +19,7 @@ typedef enum {
 } thumbulator_libretro_audio_status;
 
 typedef struct {
-    thumbulator_native_mixer mixer;
+    tetracheilostoma_mixer mixer;
     int16_t samples[THUMBULATOR_LIBRETRO_AUDIO_CAPACITY * 2];
     size_t offset;
     size_t count;
@@ -41,9 +41,9 @@ thumbulator_libretro_audio_status thumbulator_libretro_audio_flush(thumbulator_l
  * INVALID_RESPONSE after generation also leaves the block pending.
  * On SESSION_ERROR, detail contains the session status. */
 thumbulator_libretro_audio_status thumbulator_libretro_audio_push(thumbulator_libretro_audio *audio,
-                                                                 thumbulator_native_session *session,
+                                                                 tetracheilostoma_session *session,
                                                                  retro_audio_sample_batch_t output,
                                                                  size_t frames,
-                                                                 thumbulator_session_status *detail);
+                                                                 tetracheilostoma_session_status *detail);
 
 #endif

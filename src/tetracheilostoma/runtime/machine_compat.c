@@ -15,12 +15,12 @@ typedef struct {
     mp_obj_t mode;
     mp_obj_t pull;
     bool value;
-} native_pin;
+} tetracheilostoma_pin;
 
 typedef struct {
     mp_obj_base_t base;
     mp_int_t id;
-} native_spi;
+} tetracheilostoma_spi;
 
 static mp_obj_type_t pin_type = { { &mp_type_type } };
 static mp_obj_type_t spi_type = { { &mp_type_type } };
@@ -35,7 +35,7 @@ static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_
     };
     mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
     mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
-    native_pin *pin = mp_obj_malloc(native_pin, type);
+    tetracheilostoma_pin *pin = mp_obj_malloc(tetracheilostoma_pin, type);
     pin->id = values[0].u_obj;
     pin->mode = values[1].u_obj;
     pin->pull = values[2].u_obj;
@@ -51,7 +51,7 @@ static mp_obj_t pin_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
         { qstr_from_str("value"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
     };
     mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
-    native_pin *pin = MP_OBJ_TO_PTR(args[0]);
+    tetracheilostoma_pin *pin = MP_OBJ_TO_PTR(args[0]);
     mp_arg_parse_all(n_args - 1, args + 1, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
     if (values[0].u_obj != mp_const_none) pin->mode = values[0].u_obj;
     if (values[1].u_obj != mp_const_none) pin->pull = values[1].u_obj;
@@ -62,7 +62,7 @@ static MP_DEFINE_CONST_FUN_OBJ_KW(pin_init_obj, 1, pin_init);
 
 static mp_obj_t pin_value(size_t n_args, const mp_obj_t *args)
 {
-    native_pin *pin = MP_OBJ_TO_PTR(args[0]);
+    tetracheilostoma_pin *pin = MP_OBJ_TO_PTR(args[0]);
     if (n_args == 2 && args[1] != mp_const_none) pin->value = mp_obj_is_true(args[1]);
     return MP_OBJ_NEW_SMALL_INT(pin->value);
 }
@@ -70,21 +70,21 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pin_value_obj, 1, 2, pin_value);
 
 static mp_obj_t pin_on(mp_obj_t self)
 {
-    ((native_pin *)MP_OBJ_TO_PTR(self))->value = true;
+    ((tetracheilostoma_pin *)MP_OBJ_TO_PTR(self))->value = true;
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(pin_on_obj, pin_on);
 
 static mp_obj_t pin_off(mp_obj_t self)
 {
-    ((native_pin *)MP_OBJ_TO_PTR(self))->value = false;
+    ((tetracheilostoma_pin *)MP_OBJ_TO_PTR(self))->value = false;
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(pin_off_obj, pin_off);
 
 static mp_obj_t pin_toggle(mp_obj_t self)
 {
-    native_pin *pin = MP_OBJ_TO_PTR(self);
+    tetracheilostoma_pin *pin = MP_OBJ_TO_PTR(self);
     pin->value = !pin->value;
     return mp_const_none;
 }
@@ -105,7 +105,7 @@ static mp_obj_t spi_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_
     };
     mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
     mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
-    native_spi *spi = mp_obj_malloc(native_spi, type);
+    tetracheilostoma_spi *spi = mp_obj_malloc(tetracheilostoma_spi, type);
     spi->id = mp_obj_get_int(values[0].u_obj);
     return MP_OBJ_FROM_PTR(spi);
 }
@@ -202,7 +202,7 @@ static void dict_set(mp_obj_t dict, const char *key, mp_obj_t value)
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(qstr_from_str(key)), value);
 }
 
-void thumbulator_native_machine_compat_register(void)
+void tetracheilostoma_machine_compat_register(void)
 {
     machine_frequency_hz = 125000000;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
@@ -238,13 +238,13 @@ void thumbulator_native_machine_compat_register(void)
     spi_type.make_new = spi_make_new;
     spi_type.locals_dict = MP_OBJ_TO_PTR(spi_locals);
 
-    thumbulator_native_add_attribute(machine, "mem8", mp_load_attr(platform, qstr_from_str("mem8")));
-    thumbulator_native_add_attribute(machine, "mem16", mp_load_attr(platform, qstr_from_str("mem16")));
-    thumbulator_native_add_attribute(machine, "mem32", mp_load_attr(platform, qstr_from_str("mem32")));
-    thumbulator_native_add_attribute(machine, "idle", mp_load_attr(platform, qstr_from_str("idle")));
-    thumbulator_native_add_attribute(machine, "PinBase", mp_load_attr(platform, qstr_from_str("PinBase")));
-    thumbulator_native_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
-    thumbulator_native_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
-    thumbulator_native_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
-    thumbulator_native_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
+    tetracheilostoma_add_attribute(machine, "mem8", mp_load_attr(platform, qstr_from_str("mem8")));
+    tetracheilostoma_add_attribute(machine, "mem16", mp_load_attr(platform, qstr_from_str("mem16")));
+    tetracheilostoma_add_attribute(machine, "mem32", mp_load_attr(platform, qstr_from_str("mem32")));
+    tetracheilostoma_add_attribute(machine, "idle", mp_load_attr(platform, qstr_from_str("idle")));
+    tetracheilostoma_add_attribute(machine, "PinBase", mp_load_attr(platform, qstr_from_str("PinBase")));
+    tetracheilostoma_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
+    tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
+    tetracheilostoma_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
+    tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
 }

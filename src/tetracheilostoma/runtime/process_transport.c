@@ -9,7 +9,7 @@
 #include <string.h>
 #include <sys/socket.h>
 
-int thumbulator_process_transport_init(thumbulator_process_transport *transport, int fd)
+int tetracheilostoma_process_transport_init(tetracheilostoma_process_transport *transport, int fd)
 {
     int flags;
     if (transport == NULL || fd < 0) return EINVAL;
@@ -29,7 +29,7 @@ int thumbulator_process_transport_init(thumbulator_process_transport *transport,
     return 0;
 }
 
-void thumbulator_process_transport_deinit(thumbulator_process_transport *transport)
+void tetracheilostoma_process_transport_deinit(tetracheilostoma_process_transport *transport)
 {
     if (transport == NULL) return;
     free(transport->out);
@@ -39,13 +39,13 @@ void thumbulator_process_transport_deinit(thumbulator_process_transport *transpo
     transport->fd = -1;
 }
 
-int thumbulator_process_transport_queue(thumbulator_process_transport *transport,
-                                        thumbulator_process_message type, const void *payload, uint32_t length)
+int tetracheilostoma_process_transport_queue(tetracheilostoma_process_transport *transport,
+                                        tetracheilostoma_process_message type, const void *payload, uint32_t length)
 {
-    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE];
+    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE];
     if (transport == NULL || transport->fd < 0 || payload == NULL ||
-        (type != THUMBULATOR_PROCESS_START && type != THUMBULATOR_PROCESS_RESUME) ||
-        !thumbulator_process_header_write(header, type, length)) return EINVAL;
+        (type != TETRACHEILOSTOMA_PROCESS_START && type != TETRACHEILOSTOMA_PROCESS_RESUME) ||
+        !tetracheilostoma_process_header_write(header, type, length)) return EINVAL;
     if (transport->out != NULL) return EBUSY;
     transport->out_length = sizeof(header) + (size_t)length;
     transport->out = malloc(transport->out_length);
@@ -59,7 +59,7 @@ int thumbulator_process_transport_queue(thumbulator_process_transport *transport
     return 0;
 }
 
-int thumbulator_process_transport_flush(thumbulator_process_transport *transport, bool *complete)
+int tetracheilostoma_process_transport_flush(tetracheilostoma_process_transport *transport, bool *complete)
 {
     if (transport == NULL || transport->fd < 0 || complete == NULL) return EINVAL;
     while (transport->out != NULL) {
@@ -89,19 +89,19 @@ int thumbulator_process_transport_flush(thumbulator_process_transport *transport
     return 0;
 }
 
-int thumbulator_process_transport_receive(thumbulator_process_transport *transport,
-                                          thumbulator_process_event *event, bool *available)
+int tetracheilostoma_process_transport_receive(tetracheilostoma_process_transport *transport,
+                                          tetracheilostoma_process_event *event, bool *available)
 {
     uint8_t buffer[THUMBY_FRAMEBUFFER_2BPP_SIZE];
     if (transport == NULL || transport->fd < 0 || event == NULL || available == NULL) return EINVAL;
     *available = false;
     for (;;) {
-        thumbulator_process_reader *reader = &transport->reader;
+        tetracheilostoma_process_reader *reader = &transport->reader;
         size_t remaining, consumed;
         ssize_t n;
-        thumbulator_process_read_status status;
-        if (reader->header_used < THUMBULATOR_PROCESS_HEADER_SIZE)
-            remaining = THUMBULATOR_PROCESS_HEADER_SIZE - reader->header_used;
+        tetracheilostoma_process_read_status status;
+        if (reader->header_used < TETRACHEILOSTOMA_PROCESS_HEADER_SIZE)
+            remaining = TETRACHEILOSTOMA_PROCESS_HEADER_SIZE - reader->header_used;
         else
             remaining = reader->length - reader->payload_used;
         if (remaining > sizeof(buffer)) return EPROTO;
@@ -110,16 +110,16 @@ int thumbulator_process_transport_receive(thumbulator_process_transport *transpo
         if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return 0;
         if (n < 0) return errno;
         if (n == 0) return ECONNRESET;
-        status = thumbulator_process_reader_feed(reader, transport->payload, sizeof(transport->payload),
+        status = tetracheilostoma_process_reader_feed(reader, transport->payload, sizeof(transport->payload),
                                                   buffer, (size_t)n, &consumed);
-        if (status == THUMBULATOR_PROCESS_BAD_MESSAGE || consumed != (size_t)n) return EPROTO;
-        if (status == THUMBULATOR_PROCESS_MESSAGE_READY) {
-            if (reader->type != THUMBULATOR_PROCESS_FRAME && reader->type != THUMBULATOR_PROCESS_TONE &&
-                reader->type != THUMBULATOR_PROCESS_FINISH) return EPROTO;
+        if (status == TETRACHEILOSTOMA_PROCESS_BAD_MESSAGE || consumed != (size_t)n) return EPROTO;
+        if (status == TETRACHEILOSTOMA_PROCESS_MESSAGE_READY) {
+            if (reader->type != TETRACHEILOSTOMA_PROCESS_FRAME && reader->type != TETRACHEILOSTOMA_PROCESS_TONE &&
+                reader->type != TETRACHEILOSTOMA_PROCESS_FINISH) return EPROTO;
             event->type = reader->type;
             event->length = reader->length;
             memcpy(event->payload, transport->payload, reader->length);
-            thumbulator_process_reader_reset(reader);
+            tetracheilostoma_process_reader_reset(reader);
             *available = true;
             return 0;
         }

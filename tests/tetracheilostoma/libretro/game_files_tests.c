@@ -36,7 +36,7 @@ static int write_file(const char *path, const void *data, size_t length)
     return close(fd) == 0 ? 0 : errno;
 }
 
-static const thumbulator_process_file *find_file(const thumbulator_game_files *files, const char *name)
+static const tetracheilostoma_process_file *find_file(const tetracheilostoma_game_files *files, const char *name)
 {
     size_t i;
     size_t length = strlen(name);
@@ -58,8 +58,8 @@ int main(void)
     char directory[] = "/tmp/thumbulator-game-files-XXXXXX";
     char path[256], target[256];
     uint8_t *large;
-    thumbulator_game_files files;
-    const thumbulator_process_file *file;
+    tetracheilostoma_game_files files;
+    const tetracheilostoma_process_file *file;
     CHECK(mkdtemp(directory) != NULL);
     CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
     CHECK(write_file(path, main_source, sizeof(main_source) - 1) == 0);
@@ -75,7 +75,7 @@ int main(void)
     CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));
     CHECK(symlink(path, target) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
-    CHECK(thumbulator_game_files_load(path, &files) == 0 && files.count == 3);
+    CHECK(tetracheilostoma_game_files_load(path, &files) == 0 && files.count == 3);
     file = find_file(&files, "events.py");
     CHECK(file != NULL && file->length == sizeof(event_source) - 1 &&
           memcmp(file->data, event_source, file->length) == 0);
@@ -85,9 +85,9 @@ int main(void)
     CHECK(file != NULL && file->length == 0);
     CHECK(find_file(&files, "ignored.md") == NULL && find_file(&files, "linked.py") == NULL &&
           find_file(&files, "main.py") == NULL);
-    thumbulator_game_files_free(&files);
-    CHECK(thumbulator_game_files_load(NULL, &files) == 0 && files.count == 0);
-    thumbulator_game_files_free(&files);
+    tetracheilostoma_game_files_free(&files);
+    CHECK(tetracheilostoma_game_files_load(NULL, &files) == 0 && files.count == 0);
+    tetracheilostoma_game_files_free(&files);
     large = malloc(256 * 1024 + 1);
     CHECK(large != NULL);
     memset(large, 'x', 256 * 1024 + 1);
@@ -95,7 +95,7 @@ int main(void)
     CHECK(write_file(path, large, 256 * 1024 + 1) == 0);
     free(large);
     CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
-    CHECK(thumbulator_game_files_load(path, &files) == EFBIG && files.count == 0);
+    CHECK(tetracheilostoma_game_files_load(path, &files) == EFBIG && files.count == 0);
     CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
     CHECK(unlink(path) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));

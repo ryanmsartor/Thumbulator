@@ -16,7 +16,7 @@
 
 extern char **environ;
 
-int thumbulator_process_child_spawn(thumbulator_process_child *child, const char *path, char *const argv[])
+int tetracheilostoma_process_child_spawn(tetracheilostoma_process_child *child, const char *path, char *const argv[])
 {
     posix_spawn_file_actions_t actions;
     int sockets[2], error, flags, i;
@@ -68,11 +68,11 @@ int thumbulator_process_child_spawn(thumbulator_process_child *child, const char
         close(sockets[0]);
         return error;
     }
-    *child = (thumbulator_process_child){ .pid = pid, .socket_fd = sockets[0] };
+    *child = (tetracheilostoma_process_child){ .pid = pid, .socket_fd = sockets[0] };
     return 0;
 }
 
-int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done)
+int tetracheilostoma_process_child_poll(tetracheilostoma_process_child *child, bool *done)
 {
     pid_t result;
     if (child == NULL || done == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
@@ -94,7 +94,7 @@ int thumbulator_process_child_poll(thumbulator_process_child *child, bool *done)
     return 0;
 }
 
-int thumbulator_process_child_wait(thumbulator_process_child *child)
+int tetracheilostoma_process_child_wait(tetracheilostoma_process_child *child)
 {
     pid_t result;
     if (child == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
@@ -111,7 +111,7 @@ int thumbulator_process_child_wait(thumbulator_process_child *child)
     return 0;
 }
 
-int thumbulator_process_child_wait_timeout(thumbulator_process_child *child, unsigned timeout_ms)
+int tetracheilostoma_process_child_wait_timeout(tetracheilostoma_process_child *child, unsigned timeout_ms)
 {
     const struct timespec delay = { 0, 1000000L };
     struct timespec deadline, now;
@@ -126,7 +126,7 @@ int thumbulator_process_child_wait_timeout(thumbulator_process_child *child, uns
         deadline.tv_nsec -= 1000000000L;
     }
     for (;;) {
-        error = thumbulator_process_child_poll(child, &done);
+        error = tetracheilostoma_process_child_poll(child, &done);
         if (error != 0) return error;
         if (done) return 0;
         if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return errno;
@@ -136,16 +136,16 @@ int thumbulator_process_child_wait_timeout(thumbulator_process_child *child, uns
     }
 }
 
-int thumbulator_process_child_terminate(thumbulator_process_child *child)
+int tetracheilostoma_process_child_terminate(tetracheilostoma_process_child *child)
 {
     bool done;
-    int error = thumbulator_process_child_poll(child, &done);
+    int error = tetracheilostoma_process_child_poll(child, &done);
     if (error != 0 || done) return error;
     if (kill(child->pid, SIGKILL) != 0) return errno;
     return 0;
 }
 
-int thumbulator_process_child_close(thumbulator_process_child *child)
+int tetracheilostoma_process_child_close(tetracheilostoma_process_child *child)
 {
     if (child == NULL || child->socket_fd < 0 || !child->reaped) return EINVAL;
     if (close(child->socket_fd) != 0) return errno;

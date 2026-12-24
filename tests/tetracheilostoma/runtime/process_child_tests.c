@@ -27,7 +27,7 @@ static unsigned long long elapsed_ms(struct timespec start, struct timespec end)
 
 int main(int argc, char **argv)
 {
-    thumbulator_process_child child;
+    tetracheilostoma_process_child child;
     char *args[] = { NULL, NULL };
     const struct timespec delay = { 0, 1000000 };
     unsigned i;
@@ -36,32 +36,32 @@ int main(int argc, char **argv)
     struct timespec start, end;
     CHECK(argc == 2);
     args[0] = argv[1];
-    CHECK(thumbulator_process_child_spawn(&child, "/no/such/thumbulator-helper", args) == ENOENT);
-    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(tetracheilostoma_process_child_spawn(&child, "/no/such/thumbulator-helper", args) == ENOENT);
+    CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
     for (i = 0; i < 3000 && ready != 'R'; ++i) {
         ssize_t n = read(child.socket_fd, &ready, 1);
         CHECK(n == 1 || (n < 0 && (errno == EAGAIN || errno == EINTR)));
         if (n < 0) nanosleep(&delay, NULL);
     }
     CHECK(ready == 'R');
-    CHECK(thumbulator_process_child_close(&child) == EINVAL);
+    CHECK(tetracheilostoma_process_child_close(&child) == EINVAL);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
-    CHECK(thumbulator_process_child_wait_timeout(&child, 10) == ETIMEDOUT);
+    CHECK(tetracheilostoma_process_child_wait_timeout(&child, 10) == ETIMEDOUT);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
     fprintf(stderr, "child wait timeout: elapsed=%llums result=ETIMEDOUT\n", elapsed_ms(start, end));
-    CHECK(thumbulator_process_child_terminate(&child) == 0);
+    CHECK(tetracheilostoma_process_child_terminate(&child) == 0);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
-    CHECK(thumbulator_process_child_wait_timeout(&child, 3000) == 0);
+    CHECK(tetracheilostoma_process_child_wait_timeout(&child, 3000) == 0);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
     fprintf(stderr, "SIGKILL-to-reap: elapsed=%llums result=reaped\n", elapsed_ms(start, end));
     CHECK(child.reaped && WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
-    CHECK(thumbulator_process_child_close(&child) == 0);
-    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
-    CHECK(thumbulator_process_child_terminate(&child) == 0);
-    CHECK(thumbulator_process_child_wait(&child) == 0);
-    CHECK(thumbulator_process_child_poll(&child, &done) == 0 && done);
+    CHECK(tetracheilostoma_process_child_close(&child) == 0);
+    CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(tetracheilostoma_process_child_terminate(&child) == 0);
+    CHECK(tetracheilostoma_process_child_wait(&child) == 0);
+    CHECK(tetracheilostoma_process_child_poll(&child, &done) == 0 && done);
     CHECK(WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
-    CHECK(thumbulator_process_child_close(&child) == 0);
+    CHECK(tetracheilostoma_process_child_close(&child) == 0);
     {
         struct sigaction previous, ignored;
         memset(&ignored, 0, sizeof(ignored));
@@ -69,7 +69,7 @@ int main(int argc, char **argv)
         sigemptyset(&ignored.sa_mask);
         CHECK(sigaction(SIGCHLD, NULL, &previous) == 0);
         CHECK(sigaction(SIGCHLD, &ignored, NULL) == 0);
-        CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+        CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
         ready = 0;
         for (i = 0; i < 3000 && ready != 'R'; ++i) {
             ssize_t n = read(child.socket_fd, &ready, 1);
@@ -77,22 +77,22 @@ int main(int argc, char **argv)
             if (n < 0) nanosleep(&delay, NULL);
         }
         CHECK(ready == 'R');
-        CHECK(thumbulator_process_child_terminate(&child) == 0);
-        CHECK(thumbulator_process_child_wait_timeout(&child, 3000) == ECHILD);
+        CHECK(tetracheilostoma_process_child_terminate(&child) == 0);
+        CHECK(tetracheilostoma_process_child_wait_timeout(&child, 3000) == ECHILD);
         fprintf(stderr, "SIGCHLD auto-reap: status=unavailable result=ECHILD\n");
         CHECK(child.reaped && child.reaped_elsewhere);
-        CHECK(thumbulator_process_child_close(&child) == 0);
+        CHECK(tetracheilostoma_process_child_close(&child) == 0);
         CHECK(sigaction(SIGCHLD, &previous, NULL) == 0);
     }
-    CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
-    CHECK(thumbulator_process_child_terminate(&child) == 0);
+    CHECK(tetracheilostoma_process_child_spawn(&child, argv[1], args) == 0);
+    CHECK(tetracheilostoma_process_child_terminate(&child) == 0);
     {
         int status;
         CHECK(waitpid(child.pid, &status, 0) == child.pid);
         done = false;
-        CHECK(thumbulator_process_child_poll(&child, &done) == ECHILD && done);
-        CHECK(thumbulator_process_child_wait(&child) == ECHILD);
-        CHECK(thumbulator_process_child_close(&child) == 0);
+        CHECK(tetracheilostoma_process_child_poll(&child, &done) == ECHILD && done);
+        CHECK(tetracheilostoma_process_child_wait(&child) == ECHILD);
+        CHECK(tetracheilostoma_process_child_close(&child) == 0);
     }
     return 0;
 }

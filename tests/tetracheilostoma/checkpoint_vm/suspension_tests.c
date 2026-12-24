@@ -97,11 +97,11 @@ static int run_display_probe(void)
         "result = stage + 38\n";
     thumby_framebuffer framebuffer = { 0 };
     unsigned frames = 0;
-    thumbulator_native_config config = { .framebuffer = &framebuffer, .present = request_at_display,
+    tetracheilostoma_config config = { .framebuffer = &framebuffer, .present = request_at_display,
                                          .context = &frames };
     mp_code_state_t *volatile state;
     mp_vm_return_kind_t result;
-    thumbulator_native_display_register(&config);
+    tetracheilostoma_display_register(&config);
     state = compile_source(source);
     CHECK(state != NULL);
     result = mp_execute_bytecode(state, MP_OBJ_NULL);
@@ -114,7 +114,7 @@ static int run_display_probe(void)
     CHECK(result == MP_VM_RETURN_NORMAL && frames == 1);
     CHECK(mp_obj_get_int(mp_load_global(qstr_from_str("result"))) == 42);
     checkpoint_probe_clear();
-    thumbulator_native_display_detach();
+    tetracheilostoma_display_detach();
     return 0;
 }
 

@@ -1,8 +1,8 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef THUMBULATOR_NATIVE_TEST_FILE_H
-#define THUMBULATOR_NATIVE_TEST_FILE_H
+#ifndef TETRACHEILOSTOMA_TEST_FILE_H
+#define TETRACHEILOSTOMA_TEST_FILE_H
 
 #include <stdio.h>
 #include <stdlib.h>

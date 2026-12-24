@@ -6,8 +6,8 @@
 #include <errno.h>
 #include <string.h>
 
-bool thumbulator_libretro_process_bridge_init(thumbulator_libretro_process_bridge *bridge,
-                                               thumbulator_process_session *session, uint32_t sample_rate)
+bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_process_bridge *bridge,
+                                               tetracheilostoma_process_session *session, uint32_t sample_rate)
 {
     if (bridge == NULL || session == NULL || sample_rate == 0) return false;
     memset(bridge, 0, sizeof(*bridge));
@@ -16,11 +16,11 @@ bool thumbulator_libretro_process_bridge_init(thumbulator_libretro_process_bridg
            thumbulator_libretro_audio_init(&bridge->audio, sample_rate);
 }
 
-int thumbulator_libretro_process_bridge_step(thumbulator_libretro_process_bridge *bridge,
+int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_process_bridge *bridge,
                                              retro_input_poll_t input_poll, retro_input_state_t input_state,
                                              retro_video_refresh_t video)
 {
-    thumbulator_process_state state;
+    tetracheilostoma_process_state state;
     uint32_t buttons;
     unsigned i;
     if (bridge == NULL || bridge->session == NULL || input_poll == NULL || input_state == NULL || video == NULL)
@@ -28,42 +28,42 @@ int thumbulator_libretro_process_bridge_step(thumbulator_libretro_process_bridge
     input_poll();
     if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
     for (i = 0; i < 256; ++i) {
-        thumbulator_process_event event;
+        tetracheilostoma_process_event event;
         bool available;
-        int error = thumbulator_process_session_pump(bridge->session, &event, &available);
+        int error = tetracheilostoma_process_session_pump(bridge->session, &event, &available);
         if (error != 0) return error;
         if (!available) break;
-        if (event.type == THUMBULATOR_PROCESS_TONE) {
+        if (event.type == TETRACHEILOSTOMA_PROCESS_TONE) {
             bool success = event.payload[0] ?
                 thumby_tone_stop(&bridge->tone) :
-                thumby_tone_play(&bridge->tone, thumbulator_process_get_u32(event.payload + 1),
-                                 thumbulator_process_get_u32(event.payload + 5));
+                thumby_tone_play(&bridge->tone, tetracheilostoma_process_get_u32(event.payload + 1),
+                                 tetracheilostoma_process_get_u32(event.payload + 5));
             if (!success) return EPROTO;
-        } else if (event.type == THUMBULATOR_PROCESS_FRAME) {
+        } else if (event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
             thumby_framebuffer frame;
             memcpy(frame.pixels, event.payload, THUMBY_FRAMEBUFFER_SIZE);
             memcpy(frame.shading, event.payload + THUMBY_FRAMEBUFFER_SIZE, THUMBY_FRAMEBUFFER_SIZE);
             if (!thumby_framebuffer_xrgb8888(&frame, bridge->pixels, THUMBY_WIDTH,
                                              THUMBY_WIDTH * THUMBY_HEIGHT)) return EPROTO;
             break;
-        } else if (event.type == THUMBULATOR_PROCESS_FINISH) {
-            bridge->result = (thumbulator_native_status)thumbulator_process_get_u32(event.payload);
+        } else if (event.type == TETRACHEILOSTOMA_PROCESS_FINISH) {
+            bridge->result = (tetracheilostoma_status)tetracheilostoma_process_get_u32(event.payload);
             bridge->has_result = true;
             break;
         }
     }
     video(bridge->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge->pixels[0]));
-    state = thumbulator_process_session_state(bridge->session);
-    if (state == THUMBULATOR_PROCESS_READY || state == THUMBULATOR_PROCESS_FRAME_READY)
-        return thumbulator_process_session_resume(bridge->session, buttons);
+    state = tetracheilostoma_process_session_state(bridge->session);
+    if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
+        return tetracheilostoma_process_session_resume(bridge->session, buttons);
     return 0;
 }
 
-int thumbulator_libretro_process_bridge_stop(thumbulator_libretro_process_bridge *bridge)
+int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge)
 {
     int error;
     if (bridge == NULL || bridge->session == NULL) return EINVAL;
-    error = thumbulator_process_session_stop(bridge->session);
+    error = tetracheilostoma_process_session_stop(bridge->session);
     if (error != 0) return error;
     if (!thumby_tone_stop(&bridge->tone)) return EINVAL;
     bridge->audio.count = 0;
@@ -71,8 +71,8 @@ int thumbulator_libretro_process_bridge_stop(thumbulator_libretro_process_bridge
     return 0;
 }
 
-thumbulator_libretro_audio_status thumbulator_libretro_process_bridge_audio(
-    thumbulator_libretro_process_bridge *bridge, retro_audio_sample_batch_t output, size_t frames)
+thumbulator_libretro_audio_status tetracheilostoma_libretro_process_bridge_audio(
+    tetracheilostoma_libretro_process_bridge *bridge, retro_audio_sample_batch_t output, size_t frames)
 {
     int16_t samples[THUMBULATOR_LIBRETRO_AUDIO_CAPACITY * 2];
     if (bridge == NULL || bridge->session == NULL || bridge->tone.sample_rate == 0 || output == NULL ||

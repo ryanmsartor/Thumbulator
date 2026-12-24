@@ -59,16 +59,16 @@ static int check_audio_state_edges(void)
     audio.count = THUMBULATOR_LIBRETRO_AUDIO_CAPACITY - 1;
     for (i = 0; i < audio.count * 2; ++i)
         audio.samples[2 + i] = i % 2 == 0 ? INT16_MIN : INT16_MAX;
-    CHECK(thumbulator_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
+    CHECK(tetracheilostoma_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
     CHECK(thumby_tone_init(&restored_tone, 48000) && thumbulator_libretro_audio_init(&restored, 48000));
-    CHECK(thumbulator_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
+    CHECK(tetracheilostoma_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
     CHECK(restored_tone.phase == tone.phase && restored_tone.remaining == tone.remaining &&
           restored_tone.frequency == tone.frequency && restored.mixer.tone.frequency == 123 &&
           restored.offset == 0 && restored.count == audio.count);
     for (i = 0; i < restored.count * 2; ++i)
         CHECK(restored.samples[i] == audio.samples[2 + i]);
     CHECK(thumby_tone_init(&restored_tone, 44100));
-    CHECK(!thumbulator_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
+    CHECK(!tetracheilostoma_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
     CHECK(restored_tone.sample_rate == 44100 && restored.count == audio.count &&
           restored.samples[0] == INT16_MIN);
     state[16] = 0xff;
@@ -76,23 +76,23 @@ static int check_audio_state_edges(void)
     state[18] = 0xff;
     state[19] = 0xff;
     CHECK(thumby_tone_init(&restored_tone, 48000));
-    CHECK(!thumbulator_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
+    CHECK(!tetracheilostoma_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
     CHECK(restored_tone.frequency == 0 && restored.count == audio.count && restored.samples[0] == INT16_MIN);
     audio.offset = 0;
     audio.count = THUMBULATOR_LIBRETRO_AUDIO_CAPACITY;
     audio.samples[0] = INT16_MAX;
     audio.samples[1] = INT16_MIN;
-    CHECK(thumbulator_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
-    CHECK(thumbulator_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
+    CHECK(tetracheilostoma_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
+    CHECK(tetracheilostoma_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
     CHECK(restored.count == THUMBULATOR_LIBRETRO_AUDIO_CAPACITY && restored.samples[0] == INT16_MAX &&
           restored.samples[1] == INT16_MIN && restored.samples[restored.count * 2 - 1] == INT16_MAX);
     audio.count = 0;
-    CHECK(thumbulator_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
-    CHECK(thumbulator_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
+    CHECK(tetracheilostoma_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
+    CHECK(tetracheilostoma_libretro_audio_state_load(&restored_tone, &restored, state, sizeof(state)));
     CHECK(restored.count == 0 && restored.offset == 0);
     audio.offset = THUMBULATOR_LIBRETRO_AUDIO_CAPACITY;
     audio.count = 1;
-    CHECK(!thumbulator_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
+    CHECK(!tetracheilostoma_libretro_audio_state_save(&tone, &audio, state, sizeof(state)));
     CHECK(state[0] == 'T' && state[56] == 0);
     return 0;
 }
@@ -108,9 +108,9 @@ int main(int argc, char **argv)
         "    thumby.display.setPixel(0, 0, 0)\n"
         "    thumby.display.setPixel(1, 0, 1)\n"
         "    thumby.display.update()\n";
-    thumbulator_process_start start = { "bridge.py", source, sizeof(source) - 1, NULL, 0 };
-    thumbulator_process_session *session;
-    thumbulator_libretro_process_bridge bridge;
+    tetracheilostoma_process_start start = { "bridge.py", source, sizeof(source) - 1, NULL, 0 };
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_libretro_process_bridge bridge;
     uint8_t audio_state[THUMBULATOR_LIBRETRO_AUDIO_STATE_SIZE];
     const struct timespec delay = { 0, 1000000 };
     bool done = false;
@@ -118,45 +118,45 @@ int main(int argc, char **argv)
     unsigned i;
     CHECK(argc == 2);
     CHECK(check_audio_state_edges() == 0);
-    CHECK(thumbulator_process_session_create(argv[1], &start, &session) == 0);
-    CHECK(thumbulator_libretro_process_bridge_init(&bridge, session, 1000));
+    CHECK(tetracheilostoma_process_session_create(argv[1], &start, &session) == 0);
+    CHECK(tetracheilostoma_libretro_process_bridge_init(&bridge, session, 1000));
     for (i = 0; i < 3000 && !first; ++i) {
-        CHECK(thumbulator_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
         if (!first) nanosleep(&delay, NULL);
     }
     CHECK(first);
-    CHECK(thumbulator_libretro_process_bridge_audio(&bridge, partial, 4) ==
+    CHECK(tetracheilostoma_libretro_process_bridge_audio(&bridge, partial, 4) ==
           THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE && sound);
-    CHECK(thumbulator_libretro_process_bridge_audio(&bridge, output, 4) == THUMBULATOR_LIBRETRO_AUDIO_PENDING);
-    CHECK(thumbulator_libretro_audio_state_save(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
-    CHECK(!thumbulator_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state) - 1));
+    CHECK(tetracheilostoma_libretro_process_bridge_audio(&bridge, output, 4) == THUMBULATOR_LIBRETRO_AUDIO_PENDING);
+    CHECK(tetracheilostoma_libretro_audio_state_save(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
+    CHECK(!tetracheilostoma_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state) - 1));
     audio_state[4] = 2;
-    CHECK(!thumbulator_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
+    CHECK(!tetracheilostoma_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
     CHECK(bridge.audio.offset == 2 && bridge.audio.count == 2 && bridge.tone.remaining == 8);
     audio_state[4] = 1;
     audio_state[56] = 0xff;
     audio_state[57] = 0xff;
-    CHECK(!thumbulator_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
+    CHECK(!tetracheilostoma_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
     CHECK(bridge.audio.offset == 2 && bridge.audio.count == 2 && bridge.tone.remaining == 8);
     audio_state[56] = 2;
     audio_state[57] = 0;
     CHECK(thumbulator_libretro_audio_flush(&bridge.audio, accept_remaining) == THUMBULATOR_LIBRETRO_AUDIO_OK && sound);
-    CHECK(thumbulator_libretro_process_bridge_audio(&bridge, output, 4) == THUMBULATOR_LIBRETRO_AUDIO_OK && sound);
+    CHECK(tetracheilostoma_libretro_process_bridge_audio(&bridge, output, 4) == THUMBULATOR_LIBRETRO_AUDIO_OK && sound);
     CHECK(bridge.tone.remaining == 4);
-    CHECK(thumbulator_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
+    CHECK(tetracheilostoma_libretro_audio_state_load(&bridge.tone, &bridge.audio, audio_state, sizeof(audio_state)));
     CHECK(bridge.audio.offset == 0 && bridge.audio.count == 2 && bridge.tone.remaining == 8);
     CHECK(thumbulator_libretro_audio_flush(&bridge.audio, accept_remaining) == THUMBULATOR_LIBRETRO_AUDIO_OK && sound);
-    CHECK(thumbulator_libretro_process_bridge_audio(&bridge, output, 4) == THUMBULATOR_LIBRETRO_AUDIO_OK && sound);
+    CHECK(tetracheilostoma_libretro_process_bridge_audio(&bridge, output, 4) == THUMBULATOR_LIBRETRO_AUDIO_OK && sound);
     for (i = 0; i < 3000 && !second; ++i) {
-        CHECK(thumbulator_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
         if (!second) nanosleep(&delay, NULL);
     }
     CHECK(second);
-    CHECK(thumbulator_libretro_process_bridge_stop(&bridge) == 0);
+    CHECK(tetracheilostoma_libretro_process_bridge_stop(&bridge) == 0);
     for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(thumbulator_process_session_reap(session, &done, &status) == 0);
+        CHECK(tetracheilostoma_process_session_reap(session, &done, &status) == 0);
         if (!done) nanosleep(&delay, NULL);
     }
-    CHECK(done && thumbulator_process_session_close(session) == 0);
+    CHECK(done && tetracheilostoma_process_session_close(session) == 0);
     return 0;
 }

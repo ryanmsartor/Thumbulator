@@ -18,37 +18,37 @@
 int main(void)
 {
     static uint8_t large[65536];
-    thumbulator_process_transport transport;
-    thumbulator_process_event event;
+    tetracheilostoma_process_transport transport;
+    tetracheilostoma_process_event event;
     int sockets[2];
     uint8_t wire[12], button[4] = { 1, 0, 0, 0 };
     int buffer_size = 1024;
     bool available, complete;
     CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
     CHECK(fcntl(sockets[0], F_SETFL, O_NONBLOCK) == 0);
-    CHECK(thumbulator_process_transport_init(&transport, sockets[0]) == 0);
-    CHECK(thumbulator_process_header_write(wire, THUMBULATOR_PROCESS_FINISH, 4));
-    thumbulator_process_put_u32(wire + 8, 3);
+    CHECK(tetracheilostoma_process_transport_init(&transport, sockets[0]) == 0);
+    CHECK(tetracheilostoma_process_header_write(wire, TETRACHEILOSTOMA_PROCESS_FINISH, 4));
+    tetracheilostoma_process_put_u32(wire + 8, 3);
     CHECK(write(sockets[1], wire, 3) == 3);
-    CHECK(thumbulator_process_transport_receive(&transport, &event, &available) == 0 && !available);
+    CHECK(tetracheilostoma_process_transport_receive(&transport, &event, &available) == 0 && !available);
     CHECK(write(sockets[1], wire + 3, 9) == 9);
-    CHECK(thumbulator_process_transport_receive(&transport, &event, &available) == 0 && available);
-    CHECK(event.type == THUMBULATOR_PROCESS_FINISH && thumbulator_process_get_u32(event.payload) == 3);
-    CHECK(thumbulator_process_transport_queue(&transport, THUMBULATOR_PROCESS_RESUME, button, 4) == 0);
-    CHECK(thumbulator_process_transport_queue(&transport, THUMBULATOR_PROCESS_RESUME, button, 4) == EBUSY);
-    CHECK(thumbulator_process_transport_flush(&transport, &complete) == 0 && complete);
+    CHECK(tetracheilostoma_process_transport_receive(&transport, &event, &available) == 0 && available);
+    CHECK(event.type == TETRACHEILOSTOMA_PROCESS_FINISH && tetracheilostoma_process_get_u32(event.payload) == 3);
+    CHECK(tetracheilostoma_process_transport_queue(&transport, TETRACHEILOSTOMA_PROCESS_RESUME, button, 4) == 0);
+    CHECK(tetracheilostoma_process_transport_queue(&transport, TETRACHEILOSTOMA_PROCESS_RESUME, button, 4) == EBUSY);
+    CHECK(tetracheilostoma_process_transport_flush(&transport, &complete) == 0 && complete);
     CHECK(read(sockets[1], wire, sizeof(wire)) == sizeof(wire));
-    CHECK(thumbulator_process_get_u32(wire) == THUMBULATOR_PROCESS_RESUME &&
-          thumbulator_process_get_u32(wire + 8) == 1);
+    CHECK(tetracheilostoma_process_get_u32(wire) == TETRACHEILOSTOMA_PROCESS_RESUME &&
+          tetracheilostoma_process_get_u32(wire + 8) == 1);
     CHECK(setsockopt(sockets[0], SOL_SOCKET, SO_SNDBUF, &buffer_size, sizeof(buffer_size)) == 0);
-    CHECK(thumbulator_process_transport_queue(&transport, THUMBULATOR_PROCESS_START, large, sizeof(large)) == 0);
-    CHECK(thumbulator_process_transport_flush(&transport, &complete) == 0 && !complete);
+    CHECK(tetracheilostoma_process_transport_queue(&transport, TETRACHEILOSTOMA_PROCESS_START, large, sizeof(large)) == 0);
+    CHECK(tetracheilostoma_process_transport_flush(&transport, &complete) == 0 && !complete);
     CHECK(close(sockets[1]) == 0);
     {
-        int error = thumbulator_process_transport_flush(&transport, &complete);
+        int error = tetracheilostoma_process_transport_flush(&transport, &complete);
         CHECK(error == EPIPE || error == ECONNRESET);
     }
-    thumbulator_process_transport_deinit(&transport);
+    tetracheilostoma_process_transport_deinit(&transport);
     CHECK(close(sockets[0]) == 0);
     return 0;
 }

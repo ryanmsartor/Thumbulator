@@ -10,13 +10,13 @@ enum { TONE_SIZE = 24, TONES_OFFSET = 8, COUNT_OFFSET = 56, SAMPLES_OFFSET = 60 
 
 static void put_u64(uint8_t *data, uint64_t value)
 {
-    thumbulator_process_put_u32(data, (uint32_t)value);
-    thumbulator_process_put_u32(data + 4, (uint32_t)(value >> 32));
+    tetracheilostoma_process_put_u32(data, (uint32_t)value);
+    tetracheilostoma_process_put_u32(data + 4, (uint32_t)(value >> 32));
 }
 
 static uint64_t get_u64(const uint8_t *data)
 {
-    return thumbulator_process_get_u32(data) | (uint64_t)thumbulator_process_get_u32(data + 4) << 32;
+    return tetracheilostoma_process_get_u32(data) | (uint64_t)tetracheilostoma_process_get_u32(data + 4) << 32;
 }
 
 static bool valid_tone(const thumby_tone *tone)
@@ -31,19 +31,19 @@ static bool valid_tone(const thumby_tone *tone)
 
 static void write_tone(uint8_t *data, const thumby_tone *tone)
 {
-    thumbulator_process_put_u32(data, tone->sample_rate);
-    thumbulator_process_put_u32(data + 4, tone->frequency);
+    tetracheilostoma_process_put_u32(data, tone->sample_rate);
+    tetracheilostoma_process_put_u32(data + 4, tone->frequency);
     put_u64(data + 8, tone->phase);
     put_u64(data + 16, tone->remaining);
 }
 
 static thumby_tone read_tone(const uint8_t *data)
 {
-    return (thumby_tone){ thumbulator_process_get_u32(data), thumbulator_process_get_u32(data + 4),
+    return (thumby_tone){ tetracheilostoma_process_get_u32(data), tetracheilostoma_process_get_u32(data + 4),
                           get_u64(data + 8), get_u64(data + 16) };
 }
 
-bool thumbulator_libretro_audio_state_save(const thumby_tone *tone, const thumbulator_libretro_audio *audio,
+bool tetracheilostoma_libretro_audio_state_save(const thumby_tone *tone, const thumbulator_libretro_audio *audio,
                                           uint8_t *data, size_t size)
 {
     size_t i;
@@ -55,10 +55,10 @@ bool thumbulator_libretro_audio_state_save(const thumby_tone *tone, const thumbu
         return false;
     memset(data, 0, THUMBULATOR_LIBRETRO_AUDIO_STATE_SIZE);
     memcpy(data, "TAS1", 4);
-    thumbulator_process_put_u32(data + 4, 1);
+    tetracheilostoma_process_put_u32(data + 4, 1);
     write_tone(data + TONES_OFFSET, tone);
     write_tone(data + TONES_OFFSET + TONE_SIZE, &audio->mixer.tone);
-    thumbulator_process_put_u32(data + COUNT_OFFSET, (uint32_t)audio->count);
+    tetracheilostoma_process_put_u32(data + COUNT_OFFSET, (uint32_t)audio->count);
     for (i = 0; i < audio->count * 2; ++i) {
         uint16_t sample = (uint16_t)audio->samples[audio->offset * 2 + i];
         data[SAMPLES_OFFSET + i * 2] = (uint8_t)sample;
@@ -67,7 +67,7 @@ bool thumbulator_libretro_audio_state_save(const thumby_tone *tone, const thumbu
     return true;
 }
 
-bool thumbulator_libretro_audio_state_load(thumby_tone *tone, thumbulator_libretro_audio *audio,
+bool tetracheilostoma_libretro_audio_state_load(thumby_tone *tone, thumbulator_libretro_audio *audio,
                                           const uint8_t *data, size_t size)
 {
     thumby_tone saved_tone, saved_mixer;
@@ -75,11 +75,11 @@ bool thumbulator_libretro_audio_state_load(thumby_tone *tone, thumbulator_libret
     uint32_t count;
     size_t i;
     if (tone == NULL || audio == NULL || data == NULL || size < THUMBULATOR_LIBRETRO_AUDIO_STATE_SIZE ||
-        memcmp(data, "TAS1", 4) != 0 || thumbulator_process_get_u32(data + 4) != 1)
+        memcmp(data, "TAS1", 4) != 0 || tetracheilostoma_process_get_u32(data + 4) != 1)
         return false;
     saved_tone = read_tone(data + TONES_OFFSET);
     saved_mixer = read_tone(data + TONES_OFFSET + TONE_SIZE);
-    count = thumbulator_process_get_u32(data + COUNT_OFFSET);
+    count = tetracheilostoma_process_get_u32(data + COUNT_OFFSET);
     if (!valid_tone(&saved_tone) || !valid_tone(&saved_mixer) ||
         saved_tone.sample_rate != saved_mixer.sample_rate ||
         tone->sample_rate != saved_tone.sample_rate ||

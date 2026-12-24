@@ -13,7 +13,7 @@
 #include <string.h>
 #include <time.h>
 
-static const thumbulator_native_config *active_config;
+static const tetracheilostoma_config *active_config;
 static uint64_t frame_period_ms;
 static uint64_t last_update_ms;
 static bool has_last_update;
@@ -54,10 +54,10 @@ static MP_DEFINE_CONST_FUN_OBJ_2(display_get_pixel_obj, display_get_pixel);
 
 static mp_obj_t display_fill_rect(size_t count, const mp_obj_t *args)
 {
-    int x = thumbulator_native_int(args[0]);
-    int y = thumbulator_native_int(args[1]);
-    int width = thumbulator_native_int(args[2]);
-    int height = thumbulator_native_int(args[3]);
+    int x = tetracheilostoma_int(args[0]);
+    int y = tetracheilostoma_int(args[1]);
+    int width = tetracheilostoma_int(args[2]);
+    int height = tetracheilostoma_int(args[3]);
     mp_int_t color = mp_obj_get_int(args[4]);
     (void)count;
     if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
@@ -68,8 +68,8 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_fill_rect_obj, 5, 5, display_
 
 static mp_obj_t display_line(size_t count, const mp_obj_t *args)
 {
-    int x1 = thumbulator_native_int(args[0]), y1 = thumbulator_native_int(args[1]);
-    int x2 = thumbulator_native_int(args[2]), y2 = thumbulator_native_int(args[3]);
+    int x1 = tetracheilostoma_int(args[0]), y1 = tetracheilostoma_int(args[1]);
+    int x2 = tetracheilostoma_int(args[2]), y2 = tetracheilostoma_int(args[3]);
     mp_int_t color = mp_obj_get_int(args[4]);
     (void)count;
     if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
@@ -80,8 +80,8 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_line_obj, 5, 5, display_line)
 
 static mp_obj_t display_rect(size_t count, const mp_obj_t *args)
 {
-    int x = thumbulator_native_int(args[0]), y = thumbulator_native_int(args[1]);
-    int width = thumbulator_native_int(args[2]), height = thumbulator_native_int(args[3]);
+    int x = tetracheilostoma_int(args[0]), y = tetracheilostoma_int(args[1]);
+    int width = tetracheilostoma_int(args[2]), height = tetracheilostoma_int(args[3]);
     mp_int_t color = mp_obj_get_int(args[4]);
     (void)count;
     if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
@@ -129,8 +129,8 @@ static bool display_blit_2bpp(mp_obj_t bitmap, int x, int y, int width, int heig
 
 static mp_obj_t display_blit(size_t count, const mp_obj_t *args)
 {
-    int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
-    int width = thumbulator_native_int(args[3]), height = thumbulator_native_int(args[4]);
+    int x = tetracheilostoma_int(args[1]), y = tetracheilostoma_int(args[2]);
+    int width = tetracheilostoma_int(args[3]), height = tetracheilostoma_int(args[4]);
     mp_int_t key = mp_obj_get_int(args[5]);
     bool mirror_x = mp_obj_get_int(args[6]) == 1;
     bool mirror_y = mp_obj_get_int(args[7]) == 1;
@@ -153,8 +153,8 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_blit_obj, 8, 8, display_blit)
 static mp_obj_t display_blit_mask(size_t count, const mp_obj_t *args)
 {
     mp_buffer_info_t bitmap, mask;
-    int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
-    int width = thumbulator_native_int(args[3]), height = thumbulator_native_int(args[4]);
+    int x = tetracheilostoma_int(args[1]), y = tetracheilostoma_int(args[2]);
+    int width = tetracheilostoma_int(args[3]), height = tetracheilostoma_int(args[4]);
     bool mirror_x = mp_obj_get_int(args[6]) == 1;
     bool mirror_y = mp_obj_get_int(args[7]) == 1;
     (void)count;
@@ -232,11 +232,11 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
     mp_obj_t stream = mp_load_attr(display, qstr_from_str("textBitmapFile"));
     const uint8_t *font = active_config->default_font;
     size_t font_length = active_config->default_font_length;
-    int width = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textWidth")));
-    int height = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textHeight")));
-    int spacing = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textSpaceWidth")));
-    int glyph_count = thumbulator_native_int(mp_load_attr(display, qstr_from_str("textCharCount")));
-    int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
+    int width = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textWidth")));
+    int height = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textHeight")));
+    int spacing = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textSpaceWidth")));
+    int glyph_count = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textCharCount")));
+    int x = tetracheilostoma_int(args[1]), y = tetracheilostoma_int(args[2]);
     mp_int_t color = mp_obj_get_int(args[3]);
     (void)count;
     if (color < THUMBY_COLOR_BLACK || color > THUMBY_COLOR_LIGHTGRAY)
@@ -265,13 +265,13 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
     size_t path_length, i, font_length = 0;
     const byte *path = mp_obj_str_get_data(args[0], &path_length);
     const uint8_t *font = NULL;
-    int width = thumbulator_native_int(args[1]);
-    int height = thumbulator_native_int(args[2]);
-    int spacing = thumbulator_native_int(args[3]);
+    int width = tetracheilostoma_int(args[1]);
+    int height = tetracheilostoma_int(args[2]);
+    int spacing = tetracheilostoma_int(args[3]);
     mp_obj_t io, stream, font_bytes, bitmap, width_obj, height_obj, spacing_obj, count_obj;
     (void)count;
     for (i = 0; i < active_config->font_count; ++i) {
-        const thumbulator_native_font *candidate = &active_config->fonts[i];
+        const tetracheilostoma_font *candidate = &active_config->fonts[i];
         if (strlen(candidate->path) == path_length && memcmp(candidate->path, path, path_length) == 0) {
             font = candidate->data;
             font_length = candidate->length;
@@ -295,13 +295,13 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
     spacing_obj = mp_obj_new_int(spacing);
     count_obj = mp_obj_new_int_from_uint(font_length / (size_t)width);
     bitmap = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_bytearray), width_obj);
-    thumbulator_native_add_attribute(display, "textBitmapSource", args[0]);
-    thumbulator_native_add_attribute(display, "textBitmapFile", stream);
-    thumbulator_native_add_attribute(display, "textWidth", width_obj);
-    thumbulator_native_add_attribute(display, "textHeight", height_obj);
-    thumbulator_native_add_attribute(display, "textSpaceWidth", spacing_obj);
-    thumbulator_native_add_attribute(display, "textCharCount", count_obj);
-    thumbulator_native_add_attribute(display, "textBitmap", bitmap);
+    tetracheilostoma_add_attribute(display, "textBitmapSource", args[0]);
+    tetracheilostoma_add_attribute(display, "textBitmapFile", stream);
+    tetracheilostoma_add_attribute(display, "textWidth", width_obj);
+    tetracheilostoma_add_attribute(display, "textHeight", height_obj);
+    tetracheilostoma_add_attribute(display, "textSpaceWidth", spacing_obj);
+    tetracheilostoma_add_attribute(display, "textCharCount", count_obj);
+    tetracheilostoma_add_attribute(display, "textBitmap", bitmap);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_set_font_obj, 4, 4, display_set_font);
@@ -353,7 +353,7 @@ static mp_obj_t display_update(void)
         thumbulator_vm_poll();
         mp_handle_pending(true);
         if (frame_period_ms - (now - last_update_ms) > 1)
-            thumbulator_native_buttons_update_all();
+            tetracheilostoma_buttons_update_all();
         if (nanosleep(&sleep_time, NULL) != 0 && errno != EINTR) mp_raise_OSError(errno);
         now = monotonic_ms();
     }
@@ -363,7 +363,7 @@ static mp_obj_t display_update(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(display_update_obj, display_update);
 
-void thumbulator_native_display_register(const thumbulator_native_config *config)
+void tetracheilostoma_display_register(const tetracheilostoma_config *config)
 {
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
@@ -372,46 +372,46 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     active_config = config;
     frame_period_ms = 0;
     has_last_update = false;
-    thumbulator_native_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
-    thumbulator_native_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
-    thumbulator_native_add_attribute(display, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));
-    thumbulator_native_add_attribute(display, "WHITE", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_WHITE));
-    thumbulator_native_add_attribute(display, "DARKGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_DARKGRAY));
-    thumbulator_native_add_attribute(display, "LIGHTGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_LIGHTGRAY));
-    thumbulator_native_add_attribute(display, "textWidth", MP_OBJ_NEW_SMALL_INT(5));
-    thumbulator_native_add_attribute(display, "textHeight", MP_OBJ_NEW_SMALL_INT(7));
-    thumbulator_native_add_attribute(display, "textSpaceWidth", MP_OBJ_NEW_SMALL_INT(1));
-    thumbulator_native_add_attribute(display, "textCharCount", mp_obj_new_int_from_uint(config->default_font_length / 5));
-    thumbulator_native_add_attribute(display, "textBitmapFile", mp_const_none);
-    thumbulator_native_add_attribute(display, "textBitmap",
+    tetracheilostoma_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
+    tetracheilostoma_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
+    tetracheilostoma_add_attribute(display, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));
+    tetracheilostoma_add_attribute(display, "WHITE", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_WHITE));
+    tetracheilostoma_add_attribute(display, "DARKGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_DARKGRAY));
+    tetracheilostoma_add_attribute(display, "LIGHTGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_LIGHTGRAY));
+    tetracheilostoma_add_attribute(display, "textWidth", MP_OBJ_NEW_SMALL_INT(5));
+    tetracheilostoma_add_attribute(display, "textHeight", MP_OBJ_NEW_SMALL_INT(7));
+    tetracheilostoma_add_attribute(display, "textSpaceWidth", MP_OBJ_NEW_SMALL_INT(1));
+    tetracheilostoma_add_attribute(display, "textCharCount", mp_obj_new_int_from_uint(config->default_font_length / 5));
+    tetracheilostoma_add_attribute(display, "textBitmapFile", mp_const_none);
+    tetracheilostoma_add_attribute(display, "textBitmap",
                                      mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_bytearray), MP_OBJ_NEW_SMALL_INT(5)));
-    thumbulator_native_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
-    thumbulator_native_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
-    thumbulator_native_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
-    thumbulator_native_add_attribute(display, "drawFilledRectangle", MP_OBJ_FROM_PTR(&display_fill_rect_obj));
-    thumbulator_native_add_attribute(display, "drawLine", MP_OBJ_FROM_PTR(&display_line_obj));
-    thumbulator_native_add_attribute(display, "drawRectangle", MP_OBJ_FROM_PTR(&display_rect_obj));
-    thumbulator_native_add_attribute(display, "blit", MP_OBJ_FROM_PTR(&display_blit_obj));
-    thumbulator_native_add_attribute(display, "blitWithMask", MP_OBJ_FROM_PTR(&display_blit_mask_obj));
-    thumbulator_native_add_attribute(display, "drawSprite", MP_OBJ_FROM_PTR(&display_draw_sprite_obj));
-    thumbulator_native_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
-    thumbulator_native_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
-    thumbulator_native_add_attribute(display, "setFont", MP_OBJ_FROM_PTR(&display_set_font_obj));
-    thumbulator_native_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
-    thumbulator_native_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
-    thumbulator_native_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
-    thumbulator_native_add_attribute(panel, "buffer",
+    tetracheilostoma_add_attribute(display, "fill", MP_OBJ_FROM_PTR(&display_fill_obj));
+    tetracheilostoma_add_attribute(display, "setPixel", MP_OBJ_FROM_PTR(&display_set_pixel_obj));
+    tetracheilostoma_add_attribute(display, "getPixel", MP_OBJ_FROM_PTR(&display_get_pixel_obj));
+    tetracheilostoma_add_attribute(display, "drawFilledRectangle", MP_OBJ_FROM_PTR(&display_fill_rect_obj));
+    tetracheilostoma_add_attribute(display, "drawLine", MP_OBJ_FROM_PTR(&display_line_obj));
+    tetracheilostoma_add_attribute(display, "drawRectangle", MP_OBJ_FROM_PTR(&display_rect_obj));
+    tetracheilostoma_add_attribute(display, "blit", MP_OBJ_FROM_PTR(&display_blit_obj));
+    tetracheilostoma_add_attribute(display, "blitWithMask", MP_OBJ_FROM_PTR(&display_blit_mask_obj));
+    tetracheilostoma_add_attribute(display, "drawSprite", MP_OBJ_FROM_PTR(&display_draw_sprite_obj));
+    tetracheilostoma_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
+    tetracheilostoma_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
+    tetracheilostoma_add_attribute(display, "setFont", MP_OBJ_FROM_PTR(&display_set_font_obj));
+    tetracheilostoma_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
+    tetracheilostoma_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
+    tetracheilostoma_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
+    tetracheilostoma_add_attribute(panel, "buffer",
                                      mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
                                                                  config->framebuffer->pixels));
-    thumbulator_native_add_attribute(panel, "shading",
+    tetracheilostoma_add_attribute(panel, "shading",
                                      mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
                                                                  config->framebuffer->shading));
-    thumbulator_native_add_attribute(display, "display", panel);
-    thumbulator_native_add_attribute(thumby, "display", display);
-    thumbulator_native_add_attribute(graphics, "display", display);
+    tetracheilostoma_add_attribute(display, "display", panel);
+    tetracheilostoma_add_attribute(thumby, "display", display);
+    tetracheilostoma_add_attribute(graphics, "display", display);
 }
 
-void thumbulator_native_display_detach(void)
+void tetracheilostoma_display_detach(void)
 {
     active_config = NULL;
 }

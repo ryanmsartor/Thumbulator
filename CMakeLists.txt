@@ -15,12 +15,12 @@ if(THUMBULATOR_BUILD_HARDWARE)
     set_target_properties(thumbulator_core PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 endif()
 
-option(THUMBULATOR_NATIVE_DEV "Build the experimental host MicroPython development runtime" OFF)
-option(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL "Build the experimental Tetracheilostoma libretro core" OFF)
-if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL AND NOT THUMBULATOR_NATIVE_DEV)
-    message(FATAL_ERROR "The experimental core requires THUMBULATOR_NATIVE_DEV")
+option(TETRACHEILOSTOMA_BUILD_RUNTIME "Build the experimental host MicroPython development runtime" OFF)
+option(TETRACHEILOSTOMA_BUILD_LIBRETRO "Build the experimental Tetracheilostoma libretro core" OFF)
+if(TETRACHEILOSTOMA_BUILD_LIBRETRO AND NOT TETRACHEILOSTOMA_BUILD_RUNTIME)
+    message(FATAL_ERROR "The experimental core requires TETRACHEILOSTOMA_BUILD_RUNTIME")
 endif()
-if(THUMBULATOR_NATIVE_DEV)
+if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     if(NOT UNIX OR CMAKE_CROSSCOMPILING)
         message(FATAL_ERROR "The experimental MicroPython development runtime requires a native Unix build")
     endif()
@@ -29,36 +29,36 @@ if(THUMBULATOR_NATIVE_DEV)
         message(FATAL_ERROR "GNU Make is required for the MicroPython development runtime")
     endif()
     find_package(Threads REQUIRED)
-    option(THUMBULATOR_NATIVE_STATIC_WORKER "Statically link the Linux native worker" OFF)
-    if(THUMBULATOR_NATIVE_STATIC_WORKER AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    option(TETRACHEILOSTOMA_STATIC_WORKER "Statically link the Linux native worker" OFF)
+    if(TETRACHEILOSTOMA_STATIC_WORKER AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
         message(FATAL_ERROR "Static native worker linking is supported only on Linux")
     endif()
-    set(THUMBULATOR_SPRITE_SOURCE "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${THUMBULATOR_SPRITE_SOURCE}")
-    file(READ "${THUMBULATOR_SPRITE_SOURCE}" THUMBULATOR_SPRITE_CODE)
-    string(REPLACE "    @micropython.native\n" "" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
-    string(REPLACE "\\" "\\\\" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
-    string(REPLACE "\"" "\\\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
-    string(REPLACE "\n" "\\n\"\n\"" THUMBULATOR_SPRITE_CODE "${THUMBULATOR_SPRITE_CODE}")
+    set(TETRACHEILOSTOMA_SPRITE_SOURCE "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${TETRACHEILOSTOMA_SPRITE_SOURCE}")
+    file(READ "${TETRACHEILOSTOMA_SPRITE_SOURCE}" TETRACHEILOSTOMA_SPRITE_CODE)
+    string(REPLACE "    @micropython.native\n" "" TETRACHEILOSTOMA_SPRITE_CODE "${TETRACHEILOSTOMA_SPRITE_CODE}")
+    string(REPLACE "\\" "\\\\" TETRACHEILOSTOMA_SPRITE_CODE "${TETRACHEILOSTOMA_SPRITE_CODE}")
+    string(REPLACE "\"" "\\\"" TETRACHEILOSTOMA_SPRITE_CODE "${TETRACHEILOSTOMA_SPRITE_CODE}")
+    string(REPLACE "\n" "\\n\"\n\"" TETRACHEILOSTOMA_SPRITE_CODE "${TETRACHEILOSTOMA_SPRITE_CODE}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_sprite_source.h.in"
-         "static const char thumbulator_sprite_source[] =\n\"${THUMBULATOR_SPRITE_CODE}\";\n")
+         "static const char tetracheilostoma_sprite_source[] =\n\"${TETRACHEILOSTOMA_SPRITE_CODE}\";\n")
     configure_file("${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_sprite_source.h.in"
                    "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_sprite_source.h" COPYONLY)
-    set(THUMBULATOR_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
-    set(THUMBULATOR_MP_EXE "${THUMBULATOR_MP_BUILD}/micropython")
-    set(THUMBULATOR_MP_LIB "${THUMBULATOR_MP_BUILD}/libmicropython.a")
+    set(TETRACHEILOSTOMA_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
+    set(TETRACHEILOSTOMA_MP_EXE "${TETRACHEILOSTOMA_MP_BUILD}/micropython")
+    set(TETRACHEILOSTOMA_MP_LIB "${TETRACHEILOSTOMA_MP_BUILD}/libmicropython.a")
     add_custom_target(tetracheilostoma_micropython ALL
         COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
                 VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/variant"
-                "BUILD=${THUMBULATOR_MP_BUILD}" "PROG=${THUMBULATOR_MP_EXE}"
+                "BUILD=${TETRACHEILOSTOMA_MP_BUILD}" "PROG=${TETRACHEILOSTOMA_MP_EXE}"
                 "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                 MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
                 MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods"
                 "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -include ${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods/vm_hook/vm_hook.h"
                 "CWARN=-Wall -Wextra -Wno-unused-parameter"
-                "LIBMICROPYTHON=${THUMBULATOR_MP_LIB}" all "${THUMBULATOR_MP_LIB}"
-        BYPRODUCTS "${THUMBULATOR_MP_EXE}" "${THUMBULATOR_MP_LIB}"
+                "LIBMICROPYTHON=${TETRACHEILOSTOMA_MP_LIB}" all "${TETRACHEILOSTOMA_MP_LIB}"
+        BYPRODUCTS "${TETRACHEILOSTOMA_MP_EXE}" "${TETRACHEILOSTOMA_MP_LIB}"
         VERBATIM)
     add_library(tetracheilostoma_frontend STATIC src/tetracheilostoma/runtime/process_protocol.c src/tetracheilostoma/runtime/process_child.c
                 src/tetracheilostoma/runtime/process_transport.c src/tetracheilostoma/runtime/process_session.c src/shared/libretro/input.c
@@ -77,16 +77,16 @@ if(THUMBULATOR_NATIVE_DEV)
     target_include_directories(tetracheilostoma_runtime PUBLIC src/tetracheilostoma/runtime
         src/tetracheilostoma/libretro src/shared/libretro PRIVATE
         deps/micropython deps/micropython/ports/unix
-        src/tetracheilostoma/runtime/variant "${THUMBULATOR_MP_BUILD}" "${CMAKE_CURRENT_BINARY_DIR}")
+        src/tetracheilostoma/runtime/variant "${TETRACHEILOSTOMA_MP_BUILD}" "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(tetracheilostoma_runtime PRIVATE UNIX MICROPY_NLR_SETJMP=1)
     target_compile_features(tetracheilostoma_runtime PUBLIC c_std_11)
-    target_link_libraries(tetracheilostoma_runtime PUBLIC tetracheilostoma_frontend "${THUMBULATOR_MP_LIB}" Threads::Threads m)
+    target_link_libraries(tetracheilostoma_runtime PUBLIC tetracheilostoma_frontend "${TETRACHEILOSTOMA_MP_LIB}" Threads::Threads m)
     add_executable(tetracheilostoma_worker src/tetracheilostoma/runtime/worker_main.c)
     target_link_libraries(tetracheilostoma_worker PRIVATE tetracheilostoma_runtime)
-    if(THUMBULATOR_NATIVE_STATIC_WORKER)
+    if(TETRACHEILOSTOMA_STATIC_WORKER)
         target_link_options(tetracheilostoma_worker PRIVATE -static)
     endif()
-    if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
+    if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
         add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c src/shared/libretro/options.c)
         add_custom_target(tetracheilostoma_libretro_custom DEPENDS tetracheilostoma_libretro)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -277,24 +277,24 @@ if(BUILD_TESTING)
             set_tests_properties(firmware_tinyblocks_game PROPERTIES TIMEOUT 300)
         endif()
     endif()
-    if(THUMBULATOR_NATIVE_DEV)
-        option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
-        if(THUMBULATOR_CHECKPOINT_PROTOTYPE)
-            set(THUMBULATOR_PROBE_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-checkpoint-probe")
-            set(THUMBULATOR_PROBE_LIB "${THUMBULATOR_PROBE_BUILD}/libmicropython.a")
-            set(THUMBULATOR_PROBE_HOOK "${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h")
+    if(TETRACHEILOSTOMA_BUILD_RUNTIME)
+        option(TETRACHEILOSTOMA_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
+        if(TETRACHEILOSTOMA_CHECKPOINT_PROTOTYPE)
+            set(TETRACHEILOSTOMA_PROBE_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-checkpoint-probe")
+            set(TETRACHEILOSTOMA_PROBE_LIB "${TETRACHEILOSTOMA_PROBE_BUILD}/libmicropython.a")
+            set(TETRACHEILOSTOMA_PROBE_HOOK "${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h")
             add_custom_target(micropython_checkpoint_probe
                 COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
                         VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/variant"
-                        "BUILD=${THUMBULATOR_PROBE_BUILD}" "PROG=${THUMBULATOR_PROBE_BUILD}/micropython"
+                        "BUILD=${TETRACHEILOSTOMA_PROBE_BUILD}" "PROG=${TETRACHEILOSTOMA_PROBE_BUILD}/micropython"
                         "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                         MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                         MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
                         MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/checkpoint_vm/usermods"
-                        "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -DMICROPY_STACKLESS=1 -DMICROPY_STACKLESS_STRICT=1 -include ${THUMBULATOR_PROBE_HOOK}"
+                        "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -DMICROPY_STACKLESS=1 -DMICROPY_STACKLESS_STRICT=1 -include ${TETRACHEILOSTOMA_PROBE_HOOK}"
                         "CWARN=-Wall -Wextra -Wno-unused-parameter"
-                        "LIBMICROPYTHON=${THUMBULATOR_PROBE_LIB}" "${THUMBULATOR_PROBE_LIB}"
-                BYPRODUCTS "${THUMBULATOR_PROBE_LIB}"
+                        "LIBMICROPYTHON=${TETRACHEILOSTOMA_PROBE_LIB}" "${TETRACHEILOSTOMA_PROBE_LIB}"
+                BYPRODUCTS "${TETRACHEILOSTOMA_PROBE_LIB}"
                 VERBATIM)
             add_executable(checkpoint_suspension_tests tests/tetracheilostoma/checkpoint_vm/suspension_tests.c
                            src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/usermods/vm_hook/vm_hook.c)
@@ -302,16 +302,16 @@ if(BUILD_TESTING)
             target_include_directories(checkpoint_suspension_tests PRIVATE
                 tests/tetracheilostoma/checkpoint_vm/usermods/probe src/tetracheilostoma/runtime
                 deps/micropython deps/micropython/ports/unix
-                src/tetracheilostoma/runtime/variant "${THUMBULATOR_PROBE_BUILD}")
+                src/tetracheilostoma/runtime/variant "${TETRACHEILOSTOMA_PROBE_BUILD}")
             target_compile_definitions(checkpoint_suspension_tests PRIVATE UNIX MICROPY_NLR_SETJMP=1
                                        MICROPY_STACKLESS=1 MICROPY_STACKLESS_STRICT=1)
             target_compile_features(checkpoint_suspension_tests PRIVATE c_std_11)
             target_link_libraries(checkpoint_suspension_tests PRIVATE thumby_shared
-                                  "${THUMBULATOR_PROBE_LIB}" Threads::Threads m)
+                                  "${TETRACHEILOSTOMA_PROBE_LIB}" Threads::Threads m)
             add_test(NAME checkpoint_suspension COMMAND checkpoint_suspension_tests)
             set_tests_properties(checkpoint_suspension PROPERTIES TIMEOUT 10)
         endif()
-        if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
+        if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
             add_executable(tetracheilostoma_libretro_tests tests/tetracheilostoma/libretro/core_tests.c)
             target_link_libraries(tetracheilostoma_libretro_tests PRIVATE tetracheilostoma_libretro)
             target_include_directories(tetracheilostoma_libretro_tests PRIVATE src/shared/libretro)
@@ -350,7 +350,7 @@ if(BUILD_TESTING)
                          $<TARGET_FILE:tetracheilostoma_libretro> $<TARGET_FILE:tetracheilostoma_worker>)
             endif()
         endif()
-        add_test(NAME tetracheilostoma_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c
+        add_test(NAME tetracheilostoma_runtime_smoke COMMAND "${TETRACHEILOSTOMA_MP_EXE}" -c
                  "print('Tetracheilostoma MicroPython')")
         set_tests_properties(tetracheilostoma_runtime_smoke PROPERTIES
                              PASS_REGULAR_EXPRESSION "Tetracheilostoma MicroPython")
@@ -381,7 +381,7 @@ if(BUILD_TESTING)
         add_test(NAME tetracheilostoma_process_session COMMAND tetracheilostoma_process_session_tests $<TARGET_FILE:tetracheilostoma_worker>)
         set_tests_properties(tetracheilostoma_process_session PROPERTIES TIMEOUT 10)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-            if(THUMBULATOR_NATIVE_STATIC_WORKER AND CMAKE_READELF)
+            if(TETRACHEILOSTOMA_STATIC_WORKER AND CMAKE_READELF)
                 add_test(NAME tetracheilostoma_static_worker_dependencies
                          COMMAND "${CMAKE_COMMAND}" "-DREADELF=${CMAKE_READELF}"
                                  "-DWORKER=$<TARGET_FILE:tetracheilostoma_worker>"
@@ -438,7 +438,7 @@ if(BUILD_TESTING)
             add_test(NAME tetracheilostoma_1nvader_game COMMAND tetracheilostoma_1nvader_tests
                      "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}")
             set_tests_properties(tetracheilostoma_1nvader_game PROPERTIES TIMEOUT 10)
-            if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
+            if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
                 add_test(NAME tetracheilostoma_libretro_1nvader_game COMMAND tetracheilostoma_libretro_tests
                          $<TARGET_FILE:tetracheilostoma_worker>
                          "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}" 1nvader)
@@ -477,7 +477,7 @@ if(BUILD_TESTING)
         target_link_libraries(tetracheilostoma_fifteen_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_FIFTEEN_SOURCE "" CACHE FILEPATH "Optional local Fifteen game source for compatibility testing")
         if(THUMBULATOR_FIFTEEN_SOURCE AND THUMBULATOR_FONT_FILE)
-            if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
+            if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
                 add_test(NAME tetracheilostoma_libretro_fifteen_game COMMAND tetracheilostoma_libretro_tests
                          $<TARGET_FILE:tetracheilostoma_worker>
                          "${THUMBULATOR_FIFTEEN_SOURCE}" "${THUMBULATOR_FONT_FILE}")

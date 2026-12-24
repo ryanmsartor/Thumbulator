@@ -40,7 +40,7 @@ int main(void)
     const char *path = getenv("THUMBULATOR_COIN_FILE");
     unsigned char data[3200];
     thumby_framebuffer framebuffer;
-    thumbulator_native_config config = { .framebuffer = &framebuffer, .allow_host_filesystem = true };
+    tetracheilostoma_config config = { .framebuffer = &framebuffer, .allow_host_filesystem = true };
     FILE *file;
     size_t read_count;
     int x, y;
@@ -53,16 +53,16 @@ int main(void)
         fprintf(stderr, "Unable to read complete Coinflip asset\n");
         return 1;
     }
-    if (thumbulator_native_run(&config, script) != THUMBULATOR_NATIVE_OK)
+    if (tetracheilostoma_run(&config, script) != TETRACHEILOSTOMA_OK)
         return 1;
     config.allow_host_filesystem = false;
-    if (thumbulator_native_run(&config,
+    if (tetracheilostoma_run(&config,
         "import errno, os\n"
         "try:\n"
         "    open(os.getenv('THUMBULATOR_COIN_FILE'), 'rb')\n"
         "    assert False\n"
         "except OSError as e:\n"
-        "    assert e.errno == errno.ENODEV\n") != THUMBULATOR_NATIVE_OK)
+        "    assert e.errno == errno.ENODEV\n") != TETRACHEILOSTOMA_OK)
         return 1;
     for (y = 0; y < 40; ++y) {
         for (x = 0; x < 40; ++x) {

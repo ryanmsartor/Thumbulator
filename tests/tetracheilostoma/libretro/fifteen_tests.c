@@ -40,10 +40,10 @@ static size_t RETRO_CALLCONV audio_output(const int16_t *samples, size_t frames)
 
 int main(int argc, char **argv)
 {
-    thumbulator_native_session *session;
-    thumbulator_native_status result;
-    thumbulator_session_status detail;
-    thumbulator_session_state state;
+    tetracheilostoma_session *session;
+    tetracheilostoma_status result;
+    tetracheilostoma_session_status detail;
+    tetracheilostoma_session_state state;
     thumbulator_libretro_bridge bridge;
     thumbulator_libretro_audio audio;
     unsigned char *source, *font;
@@ -52,28 +52,28 @@ int main(int argc, char **argv)
     source = read_file(argv[1], &length);
     font = read_file(argv[2], &font_length);
     CHECK(source != NULL && font != NULL);
-    CHECK(thumbulator_session_create_with_font(argv[1], (const char *)source, length, font, font_length,
-                                              &session) == THUMBULATOR_SESSION_OK);
+    CHECK(tetracheilostoma_session_create_with_font(argv[1], (const char *)source, length, font, font_length,
+                                              &session) == TETRACHEILOSTOMA_SESSION_OK);
     free(source);
     free(font);
     CHECK(thumbulator_libretro_bridge_init(&bridge, session));
     CHECK(thumbulator_libretro_audio_init(&audio, 48000));
     CHECK(thumbulator_libretro_bridge_step(&bridge, poll_input, input_state, video, &state, &result) ==
-          THUMBULATOR_SESSION_OK && state == THUMBULATOR_SESSION_READY);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+          TETRACHEILOSTOMA_SESSION_OK && state == TETRACHEILOSTOMA_SESSION_READY);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FRAME, &result) == 0);
     pressed = true;
     CHECK(thumbulator_libretro_bridge_step(&bridge, poll_input, input_state, video, &state, &result) ==
-          THUMBULATOR_SESSION_OK && state == THUMBULATOR_SESSION_FRAME);
+          TETRACHEILOSTOMA_SESSION_OK && state == TETRACHEILOSTOMA_SESSION_FRAME);
     CHECK(video_valid && title_pixel == 0x00ffffff);
     CHECK(thumbulator_libretro_audio_push(&audio, session, audio_output, 800, &detail) ==
           THUMBULATOR_LIBRETRO_AUDIO_OK && audio_valid);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FRAME, &result) == 0);
     CHECK(thumbulator_libretro_bridge_step(&bridge, poll_input, input_state, video, &state, &result) ==
-          THUMBULATOR_SESSION_OK && state == THUMBULATOR_SESSION_FRAME);
+          TETRACHEILOSTOMA_SESSION_OK && state == TETRACHEILOSTOMA_SESSION_FRAME);
     CHECK(video_valid && first_pixel == 0x00ffffff);
-    CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
-    CHECK(result == THUMBULATOR_NATIVE_INTERRUPTED);
-    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(tetracheilostoma_session_stop(session) == TETRACHEILOSTOMA_SESSION_OK);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FINISHED, &result) == 0);
+    CHECK(result == TETRACHEILOSTOMA_INTERRUPTED);
+    CHECK(tetracheilostoma_session_destroy(session) == TETRACHEILOSTOMA_SESSION_OK);
     return 0;
 }

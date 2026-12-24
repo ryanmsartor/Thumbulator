@@ -385,15 +385,15 @@ core remains experimental and is not ready for general distribution.
 
 ### Frontend behavior and limitations
 
-The opt-in `THUMBULATOR_NATIVE_DEV` and
-`THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL` build produces
+The opt-in `TETRACHEILOSTOMA_BUILD_RUNTIME` and
+`TETRACHEILOSTOMA_BUILD_LIBRETRO` build produces
 `tetracheilostoma_libretro`. `THUMBULATOR_BUILD_HARDWARE=OFF` excludes the
 hardware model from a native-only build.
 
 - On Linux the core embeds its worker and launches it from a sealed anonymous
   file via `/proc/self/fd`. This requires executable `memfd` and procfs
   support and, by default, the worker's dynamic loader and libraries. The
-  optional `THUMBULATOR_NATIVE_STATIC_WORKER=ON` links the worker statically;
+  optional `TETRACHEILOSTOMA_STATIC_WORKER=ON` links the worker statically;
   toolchain libraries and their distribution obligations still apply.
 - On other supported Unix hosts, put the matching executable
   `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
@@ -467,7 +467,7 @@ The candidate direction is a semantic checkpoint, contingent on feasibility:
    versioned, backend- and content-specific records. Establish a fixed
    maximum serialized size before advertising libretro support.
 
-The opt-in `THUMBULATOR_CHECKPOINT_PROTOTYPE` tests same-process suspension
+The opt-in `TETRACHEILOSTOMA_CHECKPOINT_PROTOTYPE` tests same-process suspension
 and resumption of selected nested bytecode calls and exception handling. It
 does not serialize state, survive process exit, suspend blocked native code,
 or guarantee an exact display boundary. It relies on live pointers and a
@@ -477,8 +477,8 @@ settings but segfaults in a Release build; this also occurs before the source
 reorganization. Production save-state support remains disabled.
 
 ```sh
-cmake -S . -B build/checkpoint-prototype -DTHUMBULATOR_NATIVE_DEV=ON \
-  -DTHUMBULATOR_CHECKPOINT_PROTOTYPE=ON -DBUILD_TESTING=ON
+cmake -S . -B build/checkpoint-prototype -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON \
+  -DTETRACHEILOSTOMA_CHECKPOINT_PROTOTYPE=ON -DBUILD_TESTING=ON
 cmake --build build/checkpoint-prototype --target checkpoint_suspension_tests
 ctest --test-dir build/checkpoint-prototype -R '^checkpoint_suspension$' --output-on-failure
 ```

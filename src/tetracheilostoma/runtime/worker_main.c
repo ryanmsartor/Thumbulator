@@ -30,11 +30,11 @@ static bool parent_connected(void *context)
     worker->poll_count = 0;
     result = poll(&fd, 1, 0);
     if (result < 0 && errno != EINTR) {
-        perror("thumbulator worker: poll protocol socket");
+        perror("tetracheilostoma worker: poll protocol socket");
         _exit(1);
     }
     if (result > 0 && (fd.revents & (POLLHUP | POLLERR | POLLNVAL)) != 0) {
-        fputs("thumbulator worker: frontend disconnected\n", stderr);
+        fputs("tetracheilostoma worker: frontend disconnected\n", stderr);
         _exit(1);
     }
     return true;
@@ -66,24 +66,24 @@ static bool write_exact(const void *data, size_t length)
     return true;
 }
 
-static bool send_message(thumbulator_process_message type, const void *payload, uint32_t length)
+static bool send_message(tetracheilostoma_process_message type, const void *payload, uint32_t length)
 {
-    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE];
-    if (!thumbulator_process_header_write(header, type, length) ||
+    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE];
+    if (!tetracheilostoma_process_header_write(header, type, length) ||
         !write_exact(header, sizeof(header))) return false;
     return write_exact(payload, length);
 }
 
 static bool receive_resume(worker_context *context)
 {
-    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE], payload[4];
-    thumbulator_process_message type;
+    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE], payload[4];
+    tetracheilostoma_process_message type;
     uint32_t length;
     if (!read_exact(header, sizeof(header)) ||
-        !thumbulator_process_header_read(header, &type, &length) ||
-        type != THUMBULATOR_PROCESS_RESUME ||
+        !tetracheilostoma_process_header_read(header, &type, &length) ||
+        type != TETRACHEILOSTOMA_PROCESS_RESUME ||
         !read_exact(payload, sizeof(payload))) return false;
-    context->buttons = thumbulator_process_get_u32(payload);
+    context->buttons = tetracheilostoma_process_get_u32(payload);
     return (context->buttons & ~THUMBULATOR_BUTTON_ALL) == 0;
 }
 
@@ -92,7 +92,7 @@ static bool present(void *context, const thumby_framebuffer *buffer)
     uint8_t payload[THUMBY_FRAMEBUFFER_2BPP_SIZE];
     memcpy(payload, buffer->pixels, THUMBY_FRAMEBUFFER_SIZE);
     memcpy(payload + THUMBY_FRAMEBUFFER_SIZE, buffer->shading, THUMBY_FRAMEBUFFER_SIZE);
-    return send_message(THUMBULATOR_PROCESS_FRAME, payload, sizeof(payload)) && receive_resume(context);
+    return send_message(TETRACHEILOSTOMA_PROCESS_FRAME, payload, sizeof(payload)) && receive_resume(context);
 }
 
 static bool buttons(void *context, uint32_t *value)
@@ -105,9 +105,9 @@ static bool send_tone(bool stop, uint32_t frequency, uint32_t duration)
 {
     uint8_t payload[9] = { 0 };
     payload[0] = stop;
-    thumbulator_process_put_u32(payload + 1, frequency);
-    thumbulator_process_put_u32(payload + 5, duration);
-    return send_message(THUMBULATOR_PROCESS_TONE, payload, sizeof(payload));
+    tetracheilostoma_process_put_u32(payload + 1, frequency);
+    tetracheilostoma_process_put_u32(payload + 5, duration);
+    return send_message(TETRACHEILOSTOMA_PROCESS_TONE, payload, sizeof(payload));
 }
 
 static bool play_tone(void *context, uint32_t frequency, uint32_t duration)
@@ -124,12 +124,12 @@ static bool stop_tone(void *context)
 
 int main(void)
 {
-    uint8_t header[THUMBULATOR_PROCESS_HEADER_SIZE], result_bytes[4], *payload;
-    thumbulator_process_message type;
-    thumbulator_process_start start;
-    thumbulator_native_status result;
-    thumbulator_native_config config;
-    thumbulator_native_font font_mappings[2];
+    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE], result_bytes[4], *payload;
+    tetracheilostoma_process_message type;
+    tetracheilostoma_process_start start;
+    tetracheilostoma_status result;
+    tetracheilostoma_config config;
+    tetracheilostoma_font font_mappings[2];
     size_t font_mapping_count = 0;
     thumby_framebuffer framebuffer = { 0 };
     worker_context context = { 0 };
@@ -140,22 +140,22 @@ int main(void)
     int input;
     protocol_fd = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 3);
     if (protocol_fd < 0) {
-        perror("thumbulator worker: duplicate protocol socket");
+        perror("tetracheilostoma worker: duplicate protocol socket");
         return 1;
     }
     input = open("/dev/null", O_RDONLY);
     if (input < 0) {
-        perror("thumbulator worker: open /dev/null");
+        perror("tetracheilostoma worker: open /dev/null");
         return 1;
     }
     if (dup2(input, STDIN_FILENO) < 0) {
-        perror("thumbulator worker: redirect stdin");
+        perror("tetracheilostoma worker: redirect stdin");
         close(input);
         return 1;
     }
     close(input);
     if (!read_exact(header, sizeof(header)) ||
-        !thumbulator_process_header_read(header, &type, &length) || type != THUMBULATOR_PROCESS_START)
+        !tetracheilostoma_process_header_read(header, &type, &length) || type != TETRACHEILOSTOMA_PROCESS_START)
         return 1;
     payload = malloc(length);
     if (payload == NULL) return 1;
@@ -163,8 +163,8 @@ int main(void)
         free(payload);
         return 1;
     }
-    if (!thumbulator_process_start_read(payload, length, &start)) {
-        fputs("thumbulator worker: invalid or incompatible startup payload\n", stderr);
+    if (!tetracheilostoma_process_start_read(payload, length, &start)) {
+        fputs("tetracheilostoma worker: invalid or incompatible startup payload\n", stderr);
         free(payload);
         return 1;
     }
@@ -173,18 +173,18 @@ int main(void)
         return 1;
     }
     if (start.filesystem_root == NULL) {
-        stage_error = thumbulator_worker_files_stage(&start, game_directory, sizeof(game_directory));
+        stage_error = tetracheilostoma_worker_files_stage(&start, game_directory, sizeof(game_directory));
         if (stage_error != 0) {
-            fprintf(stderr, "thumbulator worker: could not stage game files: %s\n", strerror(stage_error));
-            result = THUMBULATOR_NATIVE_EXCEPTION;
+            fprintf(stderr, "tetracheilostoma worker: could not stage game files: %s\n", strerror(stage_error));
+            result = TETRACHEILOSTOMA_EXCEPTION;
             goto send_result;
         }
     }
     if (start.file_count != 0) {
-        thumbulator_process_file file;
-        if (!thumbulator_process_start_file(&start, 0, &file)) {
-            thumbulator_worker_files_remove(&start, game_directory);
-            result = THUMBULATOR_NATIVE_EXCEPTION;
+        tetracheilostoma_process_file file;
+        if (!tetracheilostoma_process_start_file(&start, 0, &file)) {
+            tetracheilostoma_worker_files_remove(&start, game_directory);
+            result = TETRACHEILOSTOMA_EXCEPTION;
             goto send_result;
         }
         {
@@ -192,8 +192,8 @@ int main(void)
             if (slash != NULL) {
                 size_t directory_length = (size_t)(slash - file.name);
                 if (directory_length + 2 > sizeof(import_path)) {
-                    thumbulator_worker_files_remove(&start, game_directory);
-                    result = THUMBULATOR_NATIVE_EXCEPTION;
+                    tetracheilostoma_worker_files_remove(&start, game_directory);
+                    result = TETRACHEILOSTOMA_EXCEPTION;
                     goto send_result;
                 }
                 import_path[0] = '/';
@@ -203,22 +203,22 @@ int main(void)
         }
     }
     for (size_t i = 0; i < start.file_count; ++i) {
-        thumbulator_process_file file;
-        if (!thumbulator_process_start_file(&start, i, &file)) {
-            thumbulator_worker_files_remove(&start, game_directory);
-            result = THUMBULATOR_NATIVE_EXCEPTION;
+        tetracheilostoma_process_file file;
+        if (!tetracheilostoma_process_start_file(&start, i, &file)) {
+            tetracheilostoma_worker_files_remove(&start, game_directory);
+            result = TETRACHEILOSTOMA_EXCEPTION;
             goto send_result;
         }
         if (strcmp(file.name, "lib/font3x5.bin") == 0 || strcmp(file.name, "lib/font8x8.bin") == 0) {
             const char *path = strcmp(file.name, "lib/font3x5.bin") == 0 ?
                                "/lib/font3x5.bin" : "/lib/font8x8.bin";
-            font_mappings[font_mapping_count++] = (thumbulator_native_font){
+            font_mappings[font_mapping_count++] = (tetracheilostoma_font){
                 .path = path, .data = file.data, .length = file.length
             };
             if (font_mapping_count == sizeof(font_mappings) / sizeof(font_mappings[0])) break;
         }
     }
-    config = (thumbulator_native_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
+    config = (tetracheilostoma_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
                                          .default_font_length = start.font_length,
                                          .fonts = font_mappings, .font_count = font_mapping_count,
@@ -229,10 +229,10 @@ int main(void)
                                          .filesystem_import_path = start.filesystem_import_path != NULL ?
                                                                    start.filesystem_import_path :
                                                                    import_path[0] == '\0' ? NULL : import_path };
-    result = thumbulator_native_run_source(&config, start.name, start.source, start.source_length);
-    thumbulator_worker_files_remove(&start, game_directory);
+    result = tetracheilostoma_run_source(&config, start.name, start.source, start.source_length);
+    tetracheilostoma_worker_files_remove(&start, game_directory);
 send_result:
     free(payload);
-    thumbulator_process_put_u32(result_bytes, (uint32_t)result);
-    return send_message(THUMBULATOR_PROCESS_FINISH, result_bytes, sizeof(result_bytes)) ? 0 : 1;
+    tetracheilostoma_process_put_u32(result_bytes, (uint32_t)result);
+    return send_message(TETRACHEILOSTOMA_PROCESS_FINISH, result_bytes, sizeof(result_bytes)) ? 0 : 1;
 }

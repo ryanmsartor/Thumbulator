@@ -4,7 +4,7 @@
 #include "buttons.h"
 #include "module.h"
 
-static const thumbulator_native_config *active_config;
+static const tetracheilostoma_config *active_config;
 static uint32_t previous_buttons;
 static uint32_t latched_buttons;
 
@@ -65,7 +65,7 @@ BUTTON_FUNCTION(action_pressed, THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_B);
 BUTTON_FUNCTION(dpad_pressed, THUMBULATOR_BUTTON_UP | THUMBULATOR_BUTTON_DOWN |
                               THUMBULATOR_BUTTON_LEFT | THUMBULATOR_BUTTON_RIGHT);
 
-void thumbulator_native_buttons_update_all(void)
+void tetracheilostoma_buttons_update_all(void)
 {
     update_button(THUMBULATOR_BUTTON_A);
     update_button(THUMBULATOR_BUTTON_B);
@@ -105,17 +105,17 @@ static void add_button(mp_obj_t thumby, const char *name, const char *module_nam
                        mp_obj_t pressed_fn, mp_obj_t just_fn, mp_obj_t update_fn)
 {
     mp_obj_t button = mp_obj_new_module(qstr_from_str(module_name));
-    thumbulator_native_add_attribute(button, "pressed", pressed_fn);
-    thumbulator_native_add_attribute(button, "justPressed", just_fn);
-    thumbulator_native_add_attribute(button, "update", update_fn);
-    thumbulator_native_add_attribute(thumby, name, button);
+    tetracheilostoma_add_attribute(button, "pressed", pressed_fn);
+    tetracheilostoma_add_attribute(button, "justPressed", just_fn);
+    tetracheilostoma_add_attribute(button, "update", update_fn);
+    tetracheilostoma_add_attribute(thumby, name, button);
 }
 
 #define ADD_BUTTON(thumby, name, module, function) \
     add_button(thumby, name, module, MP_OBJ_FROM_PTR(&function##_obj), \
                MP_OBJ_FROM_PTR(&function##_just_obj), MP_OBJ_FROM_PTR(&function##_update_obj))
 
-void thumbulator_native_buttons_register(const thumbulator_native_config *config)
+void tetracheilostoma_buttons_register(const tetracheilostoma_config *config)
 {
     static const char *const names[] = { "buttonA", "buttonB", "buttonU", "buttonD", "buttonL", "buttonR",
                                          "inputPressed", "actionPressed", "dpadPressed",
@@ -132,17 +132,17 @@ void thumbulator_native_buttons_register(const thumbulator_native_config *config
     ADD_BUTTON(thumby, "buttonD", "_thumbulator_button_d", button_d);
     ADD_BUTTON(thumby, "buttonL", "_thumbulator_button_l", button_l);
     ADD_BUTTON(thumby, "buttonR", "_thumbulator_button_r", button_r);
-    thumbulator_native_add_attribute(thumby, "inputPressed", MP_OBJ_FROM_PTR(&input_pressed_obj));
-    thumbulator_native_add_attribute(thumby, "actionPressed", MP_OBJ_FROM_PTR(&action_pressed_obj));
-    thumbulator_native_add_attribute(thumby, "dpadPressed", MP_OBJ_FROM_PTR(&dpad_pressed_obj));
-    thumbulator_native_add_attribute(thumby, "inputJustPressed", MP_OBJ_FROM_PTR(&input_just_pressed_obj));
-    thumbulator_native_add_attribute(thumby, "actionJustPressed", MP_OBJ_FROM_PTR(&action_just_pressed_obj));
-    thumbulator_native_add_attribute(thumby, "dpadJustPressed", MP_OBJ_FROM_PTR(&dpad_just_pressed_obj));
+    tetracheilostoma_add_attribute(thumby, "inputPressed", MP_OBJ_FROM_PTR(&input_pressed_obj));
+    tetracheilostoma_add_attribute(thumby, "actionPressed", MP_OBJ_FROM_PTR(&action_pressed_obj));
+    tetracheilostoma_add_attribute(thumby, "dpadPressed", MP_OBJ_FROM_PTR(&dpad_pressed_obj));
+    tetracheilostoma_add_attribute(thumby, "inputJustPressed", MP_OBJ_FROM_PTR(&input_just_pressed_obj));
+    tetracheilostoma_add_attribute(thumby, "actionJustPressed", MP_OBJ_FROM_PTR(&action_just_pressed_obj));
+    tetracheilostoma_add_attribute(thumby, "dpadJustPressed", MP_OBJ_FROM_PTR(&dpad_just_pressed_obj));
     for (i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
-        thumbulator_native_add_attribute(buttons, names[i], mp_load_attr(thumby, qstr_from_str(names[i])));
+        tetracheilostoma_add_attribute(buttons, names[i], mp_load_attr(thumby, qstr_from_str(names[i])));
 }
 
-void thumbulator_native_buttons_detach(void)
+void tetracheilostoma_buttons_detach(void)
 {
     active_config = NULL;
 }

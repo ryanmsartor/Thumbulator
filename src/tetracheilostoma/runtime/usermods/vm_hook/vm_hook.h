@@ -1,8 +1,8 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef THUMBULATOR_NATIVE_VM_HOOK_H
-#define THUMBULATOR_NATIVE_VM_HOOK_H
+#ifndef TETRACHEILOSTOMA_VM_HOOK_H
+#define TETRACHEILOSTOMA_VM_HOOK_H
 
 #include <stdbool.h>
 

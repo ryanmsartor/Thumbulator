@@ -27,11 +27,11 @@ static retro_audio_sample_batch_t audio_batch;
 static retro_input_poll_t input_poll;
 static retro_input_state_t input_state;
 static retro_log_printf_t logger;
-static thumbulator_process_session *session;
-static thumbulator_libretro_process_bridge bridge;
+static tetracheilostoma_process_session *session;
+static tetracheilostoma_libretro_process_bridge bridge;
 static char *source_copy, *name_copy;
 static size_t source_length;
-static thumbulator_game_files game_files;
+static tetracheilostoma_game_files game_files;
 static uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE];
 static uint8_t large_font[THUMBULATOR_LARGE_FONT_SIZE];
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
@@ -88,7 +88,7 @@ static void report(enum retro_log_level level, const char *message, int error)
 
 static int stage_runtime_font(const char *name, const uint8_t *data, size_t length)
 {
-    thumbulator_process_file *items;
+    tetracheilostoma_process_file *items;
     char *name_copy;
     uint8_t *data_copy;
     size_t name_length;
@@ -107,7 +107,7 @@ static int stage_runtime_font(const char *name, const uint8_t *data, size_t leng
     }
     memcpy(name_copy, name, name_length + 1);
     memcpy(data_copy, data, length);
-    game_files.items[game_files.count++] = (thumbulator_process_file){
+    game_files.items[game_files.count++] = (tetracheilostoma_process_file){
         .name = name_copy, .data = data_copy, .length = length
     };
     return 0;
@@ -138,7 +138,7 @@ static void request_shutdown(const char *message, int error)
     update_fastforward(false);
     if (message != NULL) report(RETRO_LOG_ERROR, message, error);
     if (session != NULL) {
-        stop_error = thumbulator_process_session_stop(session);
+        stop_error = tetracheilostoma_process_session_stop(session);
         if (stop_error != 0 && stop_error != ESRCH && stop_error != ECHILD)
             report(RETRO_LOG_ERROR, "could not terminate native worker", stop_error);
     }
@@ -149,13 +149,13 @@ static bool close_session(void)
 {
     int error, status;
     if (session == NULL) return true;
-    error = thumbulator_process_session_stop(session);
+    error = tetracheilostoma_process_session_stop(session);
     if (error != 0 && error != ESRCH && error != ECHILD) {
         report(RETRO_LOG_ERROR, "could not terminate native worker", error);
         return false;
     }
     if (error != ECHILD)
-        error = thumbulator_process_session_wait_timeout(session, WORKER_SHUTDOWN_WAIT_MS, &status);
+        error = tetracheilostoma_process_session_wait_timeout(session, WORKER_SHUTDOWN_WAIT_MS, &status);
     if (error == ECHILD) {
         report(RETRO_LOG_ERROR, "native worker was reaped externally; exit status unavailable", error);
     } else if (error != 0) {
@@ -164,7 +164,7 @@ static bool close_session(void)
                "could not reap native worker", error);
         return false;
     }
-    error = thumbulator_process_session_close(session);
+    error = tetracheilostoma_process_session_close(session);
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not close native worker", error);
         return false;
@@ -179,9 +179,9 @@ static void reap_shutdown_session(void)
     bool done = false;
     int status, error;
     if (session == NULL) return;
-    error = thumbulator_process_session_reap(session, &done, &status);
+    error = tetracheilostoma_process_session_reap(session, &done, &status);
     if ((error == 0 || error == ECHILD) && done) {
-        error = thumbulator_process_session_close(session);
+        error = tetracheilostoma_process_session_close(session);
         if (error == 0) {
             session = NULL;
             memset(&bridge, 0, sizeof(bridge));
@@ -193,7 +193,7 @@ static void reap_shutdown_session(void)
 
 static bool start_session(void)
 {
-    thumbulator_process_start start = {
+    tetracheilostoma_process_start start = {
         .name = name_copy, .source = source_copy, .source_length = source_length,
         .font = font, .font_length = sizeof(font), .files = game_files.items,
         .file_count = game_files.count
@@ -217,23 +217,23 @@ static bool start_session(void)
     if (written < 0 || (size_t)written >= sizeof(image_path))
         error = ENAMETOOLONG;
     else
-        error = thumbulator_process_session_create(image_path, &start, &session);
+        error = tetracheilostoma_process_session_create(image_path, &start, &session);
     if (close(fd) != 0) report(RETRO_LOG_WARN, "could not close embedded worker descriptor", errno);
 #else
-    error = thumbulator_process_session_create(worker_path, &start, &session);
+    error = tetracheilostoma_process_session_create(worker_path, &start, &session);
 #endif
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not start native worker", error);
         return false;
     }
-    if (thumbulator_process_session_state(session) == THUMBULATOR_PROCESS_FAILED) {
-        thumbulator_process_event event;
+    if (tetracheilostoma_process_session_state(session) == TETRACHEILOSTOMA_PROCESS_FAILED) {
+        tetracheilostoma_process_event event;
         bool available;
-        error = thumbulator_process_session_pump(session, &event, &available);
+        error = tetracheilostoma_process_session_pump(session, &event, &available);
         report(RETRO_LOG_ERROR, "could not start native worker", error);
         return false;
     }
-    if (!thumbulator_libretro_process_bridge_init(&bridge, session, CORE_RATE)) {
+    if (!tetracheilostoma_libretro_process_bridge_init(&bridge, session, CORE_RATE)) {
         report(RETRO_LOG_ERROR, "could not initialize process bridge", 0);
         return false;
     }
@@ -273,7 +273,7 @@ RETRO_API void retro_unload_game(void)
         runtime_failed = true;
         return;
     }
-    thumbulator_game_files_free(&game_files);
+    tetracheilostoma_game_files_free(&game_files);
     free(source_copy);
     free(name_copy);
     source_copy = name_copy = NULL;
@@ -285,11 +285,11 @@ RETRO_API void retro_deinit(void)
 {
     retro_unload_game();
     if (session != NULL) {
-        int error = thumbulator_process_session_abandon(session);
+        int error = tetracheilostoma_process_session_abandon(session);
         if (error != 0) report(RETRO_LOG_ERROR, "could not release native worker resources", error);
         session = NULL;
         memset(&bridge, 0, sizeof(bridge));
-        thumbulator_game_files_free(&game_files);
+        tetracheilostoma_game_files_free(&game_files);
         free(source_copy);
         free(name_copy);
         source_copy = name_copy = NULL;
@@ -337,7 +337,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
     const char *system_dir = NULL, *name;
     char font_path[CORE_PATH_SIZE];
-    thumbulator_process_start start;
+    tetracheilostoma_process_start start;
     size_t name_length, start_size;
     int error;
     bool has_system_dir;
@@ -421,7 +421,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
-    error = thumbulator_game_files_load(name, &game_files);
+    error = tetracheilostoma_game_files_load(name, &game_files);
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not read game companion files", error);
         return false;
@@ -430,17 +430,17 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     if (error == 0) error = stage_runtime_font("lib/font8x8.bin", large_font, sizeof(large_font));
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not stage runtime fonts", error);
-        thumbulator_game_files_free(&game_files);
+        tetracheilostoma_game_files_free(&game_files);
         return false;
     }
-    start = (thumbulator_process_start){
+    start = (tetracheilostoma_process_start){
         .name = name, .source = game->data, .source_length = game->size,
         .font = font, .font_length = sizeof(font), .files = game_files.items,
         .file_count = game_files.count
     };
-    if (!thumbulator_process_start_size(&start, &start_size)) {
+    if (!tetracheilostoma_process_start_size(&start, &start_size)) {
         report(RETRO_LOG_ERROR, "invalid or oversized Python source", 0);
-        thumbulator_game_files_free(&game_files);
+        tetracheilostoma_game_files_free(&game_files);
         return false;
     }
     name_length = strlen(name);
@@ -495,13 +495,13 @@ RETRO_API void retro_run(void)
         request_shutdown("frontend callbacks unavailable", 0);
         return;
     }
-    error = thumbulator_libretro_process_bridge_step(&bridge, core_input_poll, core_input_state, core_video_refresh);
+    error = tetracheilostoma_libretro_process_bridge_step(&bridge, core_input_poll, core_input_state, core_video_refresh);
     if (error != 0) {
         request_shutdown("native worker communication failed", error);
         return;
     }
     if (bridge.has_result) {
-        if (bridge.result != THUMBULATOR_NATIVE_OK) request_shutdown("native game failed", 0);
+        if (bridge.result != TETRACHEILOSTOMA_OK) request_shutdown("native game failed", 0);
         else {
             runtime_failed = true;
             update_fastforward(false);
@@ -527,7 +527,7 @@ RETRO_API void retro_run(void)
             return;
         }
     }
-    audio_status = thumbulator_libretro_process_bridge_audio(&bridge, core_audio_output, CORE_AUDIO_FRAMES);
+    audio_status = tetracheilostoma_libretro_process_bridge_audio(&bridge, core_audio_output, CORE_AUDIO_FRAMES);
     if (audio_status == THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE) {
         if (!audio_backpressure) report(RETRO_LOG_WARN, "frontend audio is backpressured", 0);
         audio_backpressure = true;

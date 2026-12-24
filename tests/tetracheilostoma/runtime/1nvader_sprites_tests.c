@@ -20,12 +20,12 @@ int main(int argc, char **argv)
         "    for x in range(72):\n"
         "        assert thumby.display.getPixel(x, y) == ((menu_bitmap[(y // 8) * 72 + x] >> (y % 8)) & 1)\n";
     thumby_framebuffer framebuffer;
-    thumbulator_native_config config = { .framebuffer = &framebuffer };
+    tetracheilostoma_config config = { .framebuffer = &framebuffer };
     FILE *file;
     char *source, *cut;
     long length;
     size_t prefix;
-    thumbulator_native_status status;
+    tetracheilostoma_status status;
 
     if (argc != 2 || (file = fopen(argv[1], "rb")) == NULL) {
         fprintf(stderr, "Expected a readable 1nvader source path\n");
@@ -57,9 +57,9 @@ int main(int argc, char **argv)
     }
     prefix = (size_t)(cut - source);
     memcpy(source + prefix, checks, sizeof(checks));
-    status = thumbulator_native_run_source(&config, argv[1], source, prefix + sizeof(checks) - 1);
+    status = tetracheilostoma_run_source(&config, argv[1], source, prefix + sizeof(checks) - 1);
     free(source);
-    if (status != THUMBULATOR_NATIVE_OK) {
+    if (status != TETRACHEILOSTOMA_OK) {
         fprintf(stderr, "1nvader sprite initialization failed: status %d\n", (int)status);
         return 1;
     }

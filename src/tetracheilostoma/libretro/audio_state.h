@@ -10,9 +10,9 @@ enum { THUMBULATOR_LIBRETRO_AUDIO_STATE_SIZE = 60 + THUMBULATOR_LIBRETRO_AUDIO_C
 
 /* The buffer must not overlap tone or audio. A failed operation changes no output.
  * Loading requires both destination tones to be initialized at the saved rate. */
-bool thumbulator_libretro_audio_state_save(const thumby_tone *tone, const thumbulator_libretro_audio *audio,
+bool tetracheilostoma_libretro_audio_state_save(const thumby_tone *tone, const thumbulator_libretro_audio *audio,
                                           uint8_t *data, size_t size);
-bool thumbulator_libretro_audio_state_load(thumby_tone *tone, thumbulator_libretro_audio *audio,
+bool tetracheilostoma_libretro_audio_state_load(thumby_tone *tone, thumbulator_libretro_audio *audio,
                                           const uint8_t *data, size_t size);
 
 #endif

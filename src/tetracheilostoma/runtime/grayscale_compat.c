@@ -36,7 +36,7 @@ static mp_obj_t grayscale_mode_noop(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(grayscale_mode_noop_obj, grayscale_mode_noop);
 
-void thumbulator_native_grayscale_compat_register(void)
+void tetracheilostoma_grayscale_compat_register(void)
 {
     mp_obj_t thumby = mp_import_name(qstr_from_str("thumby"), mp_const_none,
                                      MP_OBJ_NEW_SMALL_INT(0));
@@ -44,15 +44,15 @@ void thumbulator_native_grayscale_compat_register(void)
     mp_obj_t panel = mp_load_attr(display, qstr_from_str("display"));
     mp_obj_t module = mp_obj_new_module(qstr_from_str("thumbyGrayscale"));
 
-    thumbulator_native_add_attribute(display, "buffer", mp_load_attr(panel, qstr_from_str("buffer")));
-    thumbulator_native_add_attribute(display, "shading", mp_load_attr(panel, qstr_from_str("shading")));
-    thumbulator_native_add_attribute(module, "display", display);
-    thumbulator_native_add_attribute(module, "Sprite", MP_OBJ_FROM_PTR(&grayscale_sprite_factory_obj));
-    thumbulator_native_add_attribute(module, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));
-    thumbulator_native_add_attribute(module, "WHITE", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_WHITE));
-    thumbulator_native_add_attribute(module, "DARKGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_DARKGRAY));
-    thumbulator_native_add_attribute(module, "LIGHTGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_LIGHTGRAY));
+    tetracheilostoma_add_attribute(display, "buffer", mp_load_attr(panel, qstr_from_str("buffer")));
+    tetracheilostoma_add_attribute(display, "shading", mp_load_attr(panel, qstr_from_str("shading")));
+    tetracheilostoma_add_attribute(module, "display", display);
+    tetracheilostoma_add_attribute(module, "Sprite", MP_OBJ_FROM_PTR(&grayscale_sprite_factory_obj));
+    tetracheilostoma_add_attribute(module, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));
+    tetracheilostoma_add_attribute(module, "WHITE", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_WHITE));
+    tetracheilostoma_add_attribute(module, "DARKGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_DARKGRAY));
+    tetracheilostoma_add_attribute(module, "LIGHTGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_LIGHTGRAY));
 
-    thumbulator_native_add_attribute(display, "enableGrayscale", MP_OBJ_FROM_PTR(&grayscale_mode_noop_obj));
-    thumbulator_native_add_attribute(display, "disableGrayscale", MP_OBJ_FROM_PTR(&grayscale_mode_noop_obj));
+    tetracheilostoma_add_attribute(display, "enableGrayscale", MP_OBJ_FROM_PTR(&grayscale_mode_noop_obj));
+    tetracheilostoma_add_attribute(display, "disableGrayscale", MP_OBJ_FROM_PTR(&grayscale_mode_noop_obj));
 }

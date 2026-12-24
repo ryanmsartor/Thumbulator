@@ -31,7 +31,7 @@ static bool supported_name(const char *name)
 }
 
 static int read_sibling(int directory_fd, const char *name, const char *staged_name,
-                        thumbulator_process_file *file)
+                        tetracheilostoma_process_file *file)
 {
     struct stat status;
     uint8_t *data;
@@ -75,7 +75,7 @@ static int read_sibling(int directory_fd, const char *name, const char *staged_n
     return 0;
 }
 
-void thumbulator_game_files_free(thumbulator_game_files *files)
+void tetracheilostoma_game_files_free(tetracheilostoma_game_files *files)
 {
     size_t i;
     if (files == NULL) return;
@@ -84,10 +84,10 @@ void thumbulator_game_files_free(thumbulator_game_files *files)
         free((void *)files->items[i].data);
     }
     free(files->items);
-    *files = (thumbulator_game_files){ 0 };
+    *files = (tetracheilostoma_game_files){ 0 };
 }
 
-int thumbulator_game_files_load(const char *game_path, thumbulator_game_files *files)
+int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_game_files *files)
 {
     char *directory = NULL, *base, *slash;
     char fallback_folder[256];
@@ -98,7 +98,7 @@ int thumbulator_game_files_load(const char *game_path, thumbulator_game_files *f
     size_t capacity = 0;
     int source_fd = -1, directory_fd = -1, error = 0;
     if (files == NULL) return EINVAL;
-    *files = (thumbulator_game_files){ 0 };
+    *files = (tetracheilostoma_game_files){ 0 };
     if (game_path == NULL || game_path[0] == '\0') return 0;
     source_fd = open(game_path, O_RDONLY | O_CLOEXEC);
     if (source_fd < 0) return errno == ENOENT ? 0 : errno;
@@ -146,8 +146,8 @@ int thumbulator_game_files_load(const char *game_path, thumbulator_game_files *f
     }
     while ((entry = readdir(stream)) != NULL) {
         struct stat item_status;
-        thumbulator_process_file file = { 0 };
-        thumbulator_process_file *items;
+        tetracheilostoma_process_file file = { 0 };
+        tetracheilostoma_process_file *items;
         char staged_name[1024];
         int written;
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0 ||
@@ -187,6 +187,6 @@ done:
     if (stream != NULL) closedir(stream);
     if (directory_fd >= 0) close(directory_fd);
     free(directory);
-    if (error != 0) thumbulator_game_files_free(files);
+    if (error != 0) tetracheilostoma_game_files_free(files);
     return error;
 }

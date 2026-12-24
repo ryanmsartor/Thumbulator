@@ -34,15 +34,15 @@ static size_t RETRO_CALLCONV invalid_output(const int16_t *samples, size_t frame
 int main(void)
 {
     static const char source[] = "import thumby\nthumby.audio.play(250, 4)\nthumby.display.update()\n";
-    thumbulator_native_session *session;
-    thumbulator_native_status result;
-    thumbulator_session_status detail;
+    tetracheilostoma_session *session;
+    tetracheilostoma_status result;
+    tetracheilostoma_session_status detail;
     thumbulator_libretro_audio audio;
     CHECK(thumbulator_libretro_audio_init(&audio, 1000));
-    CHECK(thumbulator_session_create("audio.py", source, sizeof(source) - 1, &session) ==
-          THUMBULATOR_SESSION_OK);
-    CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FRAME, &result) == 0);
+    CHECK(tetracheilostoma_session_create("audio.py", source, sizeof(source) - 1, &session) ==
+          TETRACHEILOSTOMA_SESSION_OK);
+    CHECK(tetracheilostoma_session_resume(session, 0) == TETRACHEILOSTOMA_SESSION_OK);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FRAME, &result) == 0);
     limit = 1;
     CHECK(thumbulator_libretro_audio_push(&audio, session, output, 4, &detail) ==
           THUMBULATOR_LIBRETRO_AUDIO_BACKPRESSURE);
@@ -56,8 +56,8 @@ int main(void)
     limit = 4;
     CHECK(thumbulator_libretro_audio_flush(&audio, output) == THUMBULATOR_LIBRETRO_AUDIO_OK);
     CHECK(total == 4 && received[2] == 8192 && received[4] == -8192 && received[6] == -8192);
-    CHECK(thumbulator_session_stop(session) == THUMBULATOR_SESSION_OK);
-    CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
-    CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    CHECK(tetracheilostoma_session_stop(session) == TETRACHEILOSTOMA_SESSION_OK);
+    CHECK(wait_for(session, TETRACHEILOSTOMA_SESSION_FINISHED, &result) == 0);
+    CHECK(tetracheilostoma_session_destroy(session) == TETRACHEILOSTOMA_SESSION_OK);
     return 0;
 }

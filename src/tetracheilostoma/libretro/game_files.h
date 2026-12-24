@@ -7,12 +7,12 @@
 #include "../runtime/process_protocol.h"
 
 typedef struct {
-    thumbulator_process_file *items;
+    tetracheilostoma_process_file *items;
     size_t count;
-} thumbulator_game_files;
+} tetracheilostoma_game_files;
 
 /* Read supported regular sibling files for an existing game path. */
-int thumbulator_game_files_load(const char *game_path, thumbulator_game_files *files);
-void thumbulator_game_files_free(thumbulator_game_files *files);
+int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_game_files *files);
+void tetracheilostoma_game_files_free(tetracheilostoma_game_files *files);
 
 #endif

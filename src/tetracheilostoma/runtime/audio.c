@@ -9,7 +9,7 @@
 #include <errno.h>
 #include <time.h>
 
-static const thumbulator_native_config *active_config;
+static const tetracheilostoma_config *active_config;
 
 static mp_obj_t audio_play(mp_obj_t frequency, mp_obj_t duration)
 {
@@ -62,20 +62,20 @@ static mp_obj_t audio_play_blocking(mp_obj_t frequency, mp_obj_t duration)
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(audio_play_blocking_obj, audio_play_blocking);
 
-void thumbulator_native_audio_register(const thumbulator_native_config *config)
+void tetracheilostoma_audio_register(const tetracheilostoma_config *config)
 {
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t module = mp_obj_new_module(qstr_from_str("thumbyAudio"));
     mp_obj_t audio = mp_obj_new_module(qstr_from_str("_thumbulator_audio"));
     active_config = config;
-    thumbulator_native_add_attribute(audio, "play", MP_OBJ_FROM_PTR(&audio_play_obj));
-    thumbulator_native_add_attribute(audio, "stop", MP_OBJ_FROM_PTR(&audio_stop_obj));
-    thumbulator_native_add_attribute(audio, "playBlocking", MP_OBJ_FROM_PTR(&audio_play_blocking_obj));
-    thumbulator_native_add_attribute(thumby, "audio", audio);
-    thumbulator_native_add_attribute(module, "audio", audio);
+    tetracheilostoma_add_attribute(audio, "play", MP_OBJ_FROM_PTR(&audio_play_obj));
+    tetracheilostoma_add_attribute(audio, "stop", MP_OBJ_FROM_PTR(&audio_stop_obj));
+    tetracheilostoma_add_attribute(audio, "playBlocking", MP_OBJ_FROM_PTR(&audio_play_blocking_obj));
+    tetracheilostoma_add_attribute(thumby, "audio", audio);
+    tetracheilostoma_add_attribute(module, "audio", audio);
 }
 
-void thumbulator_native_audio_detach(void)
+void tetracheilostoma_audio_detach(void)
 {
     active_config = NULL;
 }

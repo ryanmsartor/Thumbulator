@@ -24,8 +24,8 @@
     } \
 } while (0)
 
-static bool wait_state(thumbulator_process_session *session, thumbulator_process_state expected,
-                       thumbulator_process_event *event, bool *got)
+static bool wait_state(tetracheilostoma_process_session *session, tetracheilostoma_process_state expected,
+                       tetracheilostoma_process_event *event, bool *got)
 {
     const struct timespec delay = { 0, 1000000 };
     unsigned i;
@@ -33,15 +33,15 @@ static bool wait_state(thumbulator_process_session *session, thumbulator_process
     for (i = 0; i < 3000; ++i) {
         bool available;
         {
-            int error = thumbulator_process_session_pump(session, event, &available);
+            int error = tetracheilostoma_process_session_pump(session, event, &available);
             if (error != 0) {
                 fprintf(stderr, "process pump error=%d state=%d expected=%d\n", error,
-                        thumbulator_process_session_state(session), expected);
+                        tetracheilostoma_process_session_state(session), expected);
                 return false;
             }
         }
         if (available) *got = true;
-        if (thumbulator_process_session_state(session) == expected) return true;
+        if (tetracheilostoma_process_session_state(session) == expected) return true;
         if (available) return false;
         nanosleep(&delay, NULL);
     }
@@ -50,38 +50,38 @@ static bool wait_state(thumbulator_process_session *session, thumbulator_process
 
 static int forced_stop(const char *worker, const char *source)
 {
-    thumbulator_process_start start = { "stuck.py", source, strlen(source), NULL, 0 };
-    thumbulator_process_session *session;
-    thumbulator_process_event event;
+    tetracheilostoma_process_start start = { "stuck.py", source, strlen(source), NULL, 0 };
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_process_event event;
     const struct timespec delay = { 0, 1000000 };
     bool got, done = false;
     int status;
     unsigned i;
     struct timespec stop_start, stop_end;
-    CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
-    CHECK(wait_state(session, THUMBULATOR_PROCESS_READY, &event, &got));
-    CHECK(thumbulator_process_session_resume(session, 0) == 0);
+    CHECK(tetracheilostoma_process_session_create(worker, &start, &session) == 0);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_READY, &event, &got));
+    CHECK(tetracheilostoma_process_session_resume(session, 0) == 0);
     for (i = 0; i < 3000; ++i) {
-        CHECK(thumbulator_process_session_pump(session, &event, &got) == 0);
+        CHECK(tetracheilostoma_process_session_pump(session, &event, &got) == 0);
         if (got) break;
         nanosleep(&delay, NULL);
     }
-    CHECK(got && event.type == THUMBULATOR_PROCESS_TONE);
+    CHECK(got && event.type == TETRACHEILOSTOMA_PROCESS_TONE);
     {
         const struct timespec settle = { 0, 50000000 };
         nanosleep(&settle, NULL);
-        CHECK(thumbulator_process_session_reap(session, &done, &status) == 0 && !done);
+        CHECK(tetracheilostoma_process_session_reap(session, &done, &status) == 0 && !done);
     }
-    CHECK(thumbulator_process_session_wait_timeout(session, 10, &status) == ETIMEDOUT);
+    CHECK(tetracheilostoma_process_session_wait_timeout(session, 10, &status) == ETIMEDOUT);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &stop_start) == 0);
-    CHECK(thumbulator_process_session_stop(session) == 0);
-    CHECK(thumbulator_process_session_wait_timeout(session, 3000, &status) == 0);
+    CHECK(tetracheilostoma_process_session_stop(session) == 0);
+    CHECK(tetracheilostoma_process_session_wait_timeout(session, 3000, &status) == 0);
     CHECK(clock_gettime(CLOCK_MONOTONIC, &stop_end) == 0);
     fprintf(stderr, "stuck worker SIGKILL-to-reap: elapsed=%lldms\n",
             (long long)(stop_end.tv_sec - stop_start.tv_sec) * 1000LL +
             (stop_end.tv_nsec - stop_start.tv_nsec) / 1000000LL);
     CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
-    CHECK(thumbulator_process_session_close(session) == 0);
+    CHECK(tetracheilostoma_process_session_close(session) == 0);
     return 0;
 }
 
@@ -98,16 +98,16 @@ int main(int argc, char **argv)
         "assert thumby.buttonA.pressed()\n";
     static const char event_source[] = "X = 1\n";
     static const uint8_t asset_data[] = { 0, 255 };
-    const thumbulator_process_file files[] = {
+    const tetracheilostoma_process_file files[] = {
         { "Games/TimePlanner/events.py", (const uint8_t *)event_source, sizeof(event_source) - 1 },
         { "Games/TimePlanner/asset.bin", asset_data, sizeof(asset_data) }
     };
-    thumbulator_process_start start = {
+    tetracheilostoma_process_start start = {
         .name = "test.py", .source = source, .source_length = sizeof(source) - 1,
         .files = files, .file_count = sizeof(files) / sizeof(files[0])
     };
-    thumbulator_process_session *session;
-    thumbulator_process_event event;
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_process_event event;
     bool got, done = false;
     int wait_status;
     unsigned i;
@@ -148,7 +148,7 @@ int main(int argc, char **argv)
 #else
     CHECK(argc == 2);
 #endif
-    CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
+    CHECK(tetracheilostoma_process_session_create(worker, &start, &session) == 0);
 #ifdef __linux__
     if (argc == 3 && (strcmp(argv[2], "image-stdin") == 0 || strcmp(argv[2], "image-stdio") == 0))
         CHECK(fcntl(STDIN_FILENO, F_GETFD) == -1 && errno == EBADF);
@@ -158,30 +158,30 @@ int main(int argc, char **argv)
         CHECK(fcntl(STDERR_FILENO, F_GETFD) == -1 && errno == EBADF);
 #endif
     {
-        thumbulator_process_session *invalid = session;
-        CHECK(thumbulator_process_session_create(NULL, &start, &invalid) == EINVAL && invalid == NULL);
+        tetracheilostoma_process_session *invalid = session;
+        CHECK(tetracheilostoma_process_session_create(NULL, &start, &invalid) == EINVAL && invalid == NULL);
         invalid = session;
-        CHECK(thumbulator_process_session_create(worker, NULL, &invalid) == EINVAL && invalid == NULL);
+        CHECK(tetracheilostoma_process_session_create(worker, NULL, &invalid) == EINVAL && invalid == NULL);
     }
-    CHECK(wait_state(session, THUMBULATOR_PROCESS_READY, &event, &got) && !got);
-    CHECK(thumbulator_process_session_resume(session, 0) == 0);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_READY, &event, &got) && !got);
+    CHECK(tetracheilostoma_process_session_resume(session, 0) == 0);
     for (i = 0; i < 3000; ++i) {
-        CHECK(thumbulator_process_session_pump(session, &event, &got) == 0);
+        CHECK(tetracheilostoma_process_session_pump(session, &event, &got) == 0);
         if (got) break;
         nanosleep(&delay, NULL);
     }
-    CHECK(got && event.type == THUMBULATOR_PROCESS_TONE &&
-          thumbulator_process_get_u32(event.payload + 1) == 250);
-    CHECK(wait_state(session, THUMBULATOR_PROCESS_FRAME_READY, &event, &got) && got &&
-          event.type == THUMBULATOR_PROCESS_FRAME && (event.payload[1] & 4) != 0);
-    CHECK(thumbulator_process_session_resume(session, THUMBULATOR_BUTTON_A) == 0);
-    CHECK(wait_state(session, THUMBULATOR_PROCESS_FINISHED, &event, &got) && got &&
-          thumbulator_process_get_u32(event.payload) == THUMBULATOR_NATIVE_OK);
+    CHECK(got && event.type == TETRACHEILOSTOMA_PROCESS_TONE &&
+          tetracheilostoma_process_get_u32(event.payload + 1) == 250);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FRAME_READY, &event, &got) && got &&
+          event.type == TETRACHEILOSTOMA_PROCESS_FRAME && (event.payload[1] & 4) != 0);
+    CHECK(tetracheilostoma_process_session_resume(session, THUMBULATOR_BUTTON_A) == 0);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FINISHED, &event, &got) && got &&
+          tetracheilostoma_process_get_u32(event.payload) == TETRACHEILOSTOMA_OK);
     for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(thumbulator_process_session_reap(session, &done, &wait_status) == 0);
+        CHECK(tetracheilostoma_process_session_reap(session, &done, &wait_status) == 0);
         if (!done) nanosleep(&delay, NULL);
     }
-    CHECK(done && thumbulator_process_session_close(session) == 0);
+    CHECK(done && tetracheilostoma_process_session_close(session) == 0);
     CHECK(forced_stop(worker,
                       "import thumby\nthumby.audio.play(440, 5)\n"
                       "while True:\n"

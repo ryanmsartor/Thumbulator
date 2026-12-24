@@ -41,12 +41,12 @@ void nlr_jump_fail(void *value)
     abort();
 }
 
-thumbulator_native_status thumbulator_native_run_source(const thumbulator_native_config *config,
+tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_config *config,
                                                         const char *name, const char *source,
                                                         size_t length)
 {
     enum { HEAP_SIZE = 2 * 1024 * 1024 };
-    thumbulator_native_status status = THUMBULATOR_NATIVE_OK;
+    tetracheilostoma_status status = TETRACHEILOSTOMA_OK;
     void *heap;
     size_t fonts_size;
     nlr_buf_t nlr;
@@ -54,14 +54,14 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
         source == NULL || memchr(source, '\0', length) != NULL ||
         (config->default_font == NULL ? config->default_font_length != 0 :
          config->default_font_length == 0 || config->default_font_length % 5 != 0) ||
-        !thumbulator_native_fonts_size(config->fonts, config->font_count, &fonts_size))
-        return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
+        !tetracheilostoma_fonts_size(config->fonts, config->font_count, &fonts_size))
+        return TETRACHEILOSTOMA_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
-        return THUMBULATOR_NATIVE_BUSY;
+        return TETRACHEILOSTOMA_BUSY;
     heap = malloc(HEAP_SIZE);
     if (heap == NULL) {
         atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
-        return THUMBULATOR_NATIVE_OUT_OF_MEMORY;
+        return TETRACHEILOSTOMA_OUT_OF_MEMORY;
     }
     mp_stack_ctrl_init();
     mp_stack_set_limit(40000 * (sizeof(void *) / 4));
@@ -93,12 +93,12 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
             mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
                                                            strlen(config->filesystem_import_path)));
         }
-        thumbulator_native_machine_compat_register();
-        thumbulator_native_display_register(config);
-        thumbulator_native_buttons_register(config);
-        thumbulator_native_audio_register(config);
-        thumbulator_native_sprite_register();
-        thumbulator_native_grayscale_compat_register();
+        tetracheilostoma_machine_compat_register();
+        tetracheilostoma_display_register(config);
+        tetracheilostoma_buttons_register(config);
+        tetracheilostoma_audio_register(config);
+        tetracheilostoma_sprite_register();
+        tetracheilostoma_grayscale_compat_register();
         qstr source_name = qstr_from_str(name);
         mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
@@ -111,23 +111,23 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
             !mp_obj_is_subclass_fast(MP_OBJ_FROM_PTR(mp_obj_get_type(exception)),
                                      MP_OBJ_FROM_PTR(&mp_type_KeyboardInterrupt))) {
             mp_obj_print_exception(&mp_stderr_print, exception);
-            status = THUMBULATOR_NATIVE_EXCEPTION;
+            status = TETRACHEILOSTOMA_EXCEPTION;
         }
     }
-    if (status == THUMBULATOR_NATIVE_OK && thumbulator_vm_interrupted())
-        status = THUMBULATOR_NATIVE_INTERRUPTED;
+    if (status == TETRACHEILOSTOMA_OK && thumbulator_vm_interrupted())
+        status = TETRACHEILOSTOMA_INTERRUPTED;
     thumbulator_vm_set_poll(NULL, NULL);
-    thumbulator_native_display_detach();
-    thumbulator_native_buttons_detach();
-    thumbulator_native_audio_detach();
+    tetracheilostoma_display_detach();
+    tetracheilostoma_buttons_detach();
+    tetracheilostoma_audio_detach();
     mp_deinit();
     free(heap);
     atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
     return status;
 }
 
-thumbulator_native_status thumbulator_native_run(const thumbulator_native_config *config, const char *source)
+tetracheilostoma_status tetracheilostoma_run(const tetracheilostoma_config *config, const char *source)
 {
-    if (source == NULL) return THUMBULATOR_NATIVE_INVALID_ARGUMENT;
-    return thumbulator_native_run_source(config, "<thumbulator>", source, strlen(source));
+    if (source == NULL) return TETRACHEILOSTOMA_INVALID_ARGUMENT;
+    return tetracheilostoma_run_source(config, "<thumbulator>", source, strlen(source));
 }

@@ -81,7 +81,7 @@ hardware model:
 
 ```sh
 cmake -S . -B build/native -DTHUMBULATOR_BUILD_HARDWARE=OFF \
-  -DTHUMBULATOR_NATIVE_DEV=ON -DTHUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON
+  -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON
 cmake --build build/native --target tetracheilostoma_libretro
 ```
 
@@ -89,7 +89,7 @@ This builds the pinned MicroPython fork's Unix port and an experimental core
 and worker. Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
 the system folder itself is checked as a fallback. Non-Linux builds also need
 the worker executable in `<system>/thumby/`, with the system folder checked
-as a fallback. Set `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=OFF` to build only
+as a fallback. Set `TETRACHEILOSTOMA_BUILD_LIBRETRO=OFF` to build only
 the native development runtime. See
 [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for setup and limitations. Run only
 trusted code: the runtime is not sandboxed. The build requires GNU Make and

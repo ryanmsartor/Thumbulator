@@ -1,8 +1,8 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#ifndef THUMBULATOR_NATIVE_WORKER_IMAGE_H
-#define THUMBULATOR_NATIVE_WORKER_IMAGE_H
+#ifndef TETRACHEILOSTOMA_WORKER_IMAGE_H
+#define TETRACHEILOSTOMA_WORKER_IMAGE_H
 
 #include <stddef.h>
 #include <stdint.h>

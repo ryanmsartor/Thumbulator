@@ -4,7 +4,7 @@
 #include "font_assets.h"
 #include <string.h>
 
-bool thumbulator_native_fonts_size(const thumbulator_native_font *fonts, size_t count, size_t *size)
+bool tetracheilostoma_fonts_size(const tetracheilostoma_font *fonts, size_t count, size_t *size)
 {
     size_t i, j, total;
     if (size == NULL || (count != 0 && fonts == NULL) || count > SIZE_MAX / sizeof(*fonts)) return false;
@@ -25,8 +25,8 @@ bool thumbulator_native_fonts_size(const thumbulator_native_font *fonts, size_t 
     return true;
 }
 
-void thumbulator_native_fonts_copy(thumbulator_native_font *destination,
-                                  const thumbulator_native_font *fonts, size_t count)
+void tetracheilostoma_fonts_copy(tetracheilostoma_font *destination,
+                                  const tetracheilostoma_font *fonts, size_t count)
 {
     size_t i;
     unsigned char *next = (unsigned char *)(destination + count);
