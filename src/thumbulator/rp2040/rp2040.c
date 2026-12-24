@@ -161,6 +161,14 @@ static void reset_pll(rp2040_pll_state *pll)
     pll->lock_configured = true;
 }
 
+static void update_pll_lock(rp2040_pll_state *pll)
+{
+    bool powered = (pll->pwr & 0x21u) == 0;
+    bool valid_feedback = pll->fbdiv >= 16 && pll->fbdiv <= 320;
+    pll->locked = powered && valid_feedback;
+    pll->lock_configured = true;
+}
+
 static uint32_t peripheral_reset_bit(uint32_t address)
 {
     switch (address & ~UINT32_C(0x3fff)) {
@@ -1247,6 +1255,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
                                     RP2040_PLL_SYS : RP2040_PLL_USB;
             if (next != previous) {
                 chip->peripherals.pll[pll_index].lock_configured = false;
+                if (reg == &chip->peripherals.pll[pll_index].pwr)
+                    update_pll_lock(&chip->peripherals.pll[pll_index]);
             }
         }
         if (next != previous && ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE ||

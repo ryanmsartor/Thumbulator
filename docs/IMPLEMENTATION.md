@@ -178,8 +178,8 @@ Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
 It supplies:
 
 - Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status, disconnected USB,
-  PLL lock and clock selection. XOSC STABLE is derived from the canonical
-  enabled control value. ROSC random
+  PLL and XOSC lock/STABLE status are derived from canonical control writes.
+  Clock selection and ROSC random
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.

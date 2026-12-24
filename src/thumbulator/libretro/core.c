@@ -221,10 +221,6 @@ static bool resolve_boot_input(thumby_machine *machine)
             return false;
         return rp2040_set_rtc_active(&machine->chip, (control & 1u) != 0) == RP2040_OK;
     }
-    if (address == RP2040_PLL_SYS_BASE || address == RP2040_PLL_USB_BASE)
-        return rp2040_set_pll_locked(&machine->chip,
-                                     address == RP2040_PLL_SYS_BASE ? RP2040_PLL_SYS : RP2040_PLL_USB,
-                                     true) == RP2040_OK;
     if (address != RP2040_CLOCKS_BASE + 0x38 && address != RP2040_CLOCKS_BASE + 0x44)
         return false;
     clock = address == RP2040_CLOCKS_BASE + 0x38 ? RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
