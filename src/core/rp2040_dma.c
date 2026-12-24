@@ -142,6 +142,18 @@ rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t 
     return RP2040_OK;
 }
 
+rp2040_status rp2040_dma_abort(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    unsigned i;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    for (i = 0; i < 12; ++i) {
+        if ((value & (1u << i)) != 0)
+            chip->peripherals.dma[i].control &= ~UINT32_C(0x01000000);
+    }
+    return RP2040_OK;
+}
+
 void rp2040_dma_update_irq(rp2040 *chip)
 {
     unsigned irq;

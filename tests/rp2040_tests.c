@@ -2546,6 +2546,7 @@ static int test_dma_addresses(void)
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE, 0x1234) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x444, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE, 0x1234) == RP2040_OK);
@@ -2589,6 +2590,15 @@ static int test_dma_addresses(void)
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x1bc, 0x1234) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x180, &value) == RP2040_OK && value == 0x1234);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x188, &value) == RP2040_OK && value == 5);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x444, (1u << 3) | (1u << 6)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x444, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0xcc, &value) == RP2040_OK && (value & 0x01000000) == 0);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x18c, &value) == RP2040_OK && (value & 0x01000000) == 0);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x8c, &value) == RP2040_OK && (value & 0x01000000) != 0);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x188, &value) == RP2040_OK && value == 5);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x400, &value) == RP2040_OK && value == (1u << 5));
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 1u << 6) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x18c, &value) == RP2040_OK && (value & 0x01000000) != 0);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 12 * 0x40, 0) == RP2040_UNMAPPED_WRITE);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_DMA) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);

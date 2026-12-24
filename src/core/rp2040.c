@@ -375,6 +375,8 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return rp2040_dma_control_read(chip, address, value);
     if (address == RP2040_DMA_BASE + 0x430)
         return rp2040_dma_trigger_read(chip, address, value);
+    if (address == RP2040_DMA_BASE + 0x444)
+        return rp2040_dma_trigger_read(chip, address, value);
     if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
         address != RP2040_DMA_BASE + 0x410)
         return rp2040_dma_irq_read(chip, address, value);
@@ -721,6 +723,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         return rp2040_dma_control_write(chip, address, value);
     if (address == RP2040_DMA_BASE + 0x430)
         return rp2040_dma_trigger_write(chip, address, value);
+    if (address == RP2040_DMA_BASE + 0x444)
+        return rp2040_dma_abort(chip, address, value);
     if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
         address != RP2040_DMA_BASE + 0x410)
         return rp2040_dma_irq_write(chip, address, value);

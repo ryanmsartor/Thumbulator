@@ -44,6 +44,7 @@ rp2040_status rp2040_dma_control_read(rp2040 *chip, uint32_t address, uint32_t *
 rp2040_status rp2040_dma_control_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_dma_trigger_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t value);
+rp2040_status rp2040_dma_abort(rp2040 *chip, uint32_t address, uint32_t value);
 void rp2040_dma_update_irq(rp2040 *chip);
 rp2040_status rp2040_dma_irq_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_dma_irq_write(rp2040 *chip, uint32_t address, uint32_t value);
