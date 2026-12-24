@@ -1,0 +1,28 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#ifndef THUMBULATOR_FIRMWARE_SESSION_H
+#define THUMBULATOR_FIRMWARE_SESSION_H
+
+#include "machine.h"
+
+typedef enum {
+    THUMBULATOR_FIRMWARE_OK,
+    THUMBULATOR_FIRMWARE_INVALID_ARGUMENT,
+    THUMBULATOR_FIRMWARE_INVALID_IMAGE,
+    THUMBULATOR_FIRMWARE_MACHINE_ERROR,
+    THUMBULATOR_FIRMWARE_OUT_OF_MEMORY
+} thumbulator_firmware_status;
+
+typedef struct {
+    thumby_machine machine;
+    uint8_t flash[RP2040_FLASH_SIZE];
+} thumbulator_firmware_session;
+
+/* On failure, *result is unchanged. The session owns its decoded flash. */
+thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, size_t bootrom_size,
+                                                       const uint8_t *uf2, size_t uf2_size,
+                                                       thumbulator_firmware_session **result);
+void thumbulator_firmware_destroy(thumbulator_firmware_session *session);
+
+#endif

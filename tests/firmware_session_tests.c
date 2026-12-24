@@ -1,0 +1,47 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "firmware_files.h"
+#include "firmware_session.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static uint8_t rom[RP2040_BOOTROM_SIZE];
+static uint8_t uf2[RP2040_FLASH_SIZE * 2];
+
+int main(int argc, char **argv)
+{
+    thumbulator_firmware_session *session = NULL;
+    FILE *file;
+    size_t completed;
+    const thumby_machine_timing timing = { 1, 2, 0 };
+    CHECK(argc == 3 && thumbulator_read_bootrom(argv[1], rom) == 0);
+    file = fopen(argv[2], "rb");
+    CHECK(file != NULL && fread(uf2, 1, sizeof(uf2), file) == sizeof(uf2));
+    CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
+    CHECK(thumbulator_firmware_create(NULL, sizeof(rom), uf2, sizeof(uf2), &session) ==
+          THUMBULATOR_FIRMWARE_INVALID_ARGUMENT && session == NULL);
+    CHECK(thumbulator_firmware_create(rom, sizeof(rom), uf2, sizeof(uf2) - 1, &session) ==
+          THUMBULATOR_FIRMWARE_INVALID_IMAGE && session == NULL);
+    rom[4] &= 0xfe;
+    CHECK(thumbulator_firmware_create(rom, sizeof(rom), uf2, sizeof(uf2), &session) ==
+          THUMBULATOR_FIRMWARE_MACHINE_ERROR && session == NULL);
+    rom[4] |= 1;
+    CHECK(thumbulator_firmware_create(rom, sizeof(rom), uf2, sizeof(uf2), &session) ==
+          THUMBULATOR_FIRMWARE_OK && session != NULL);
+    CHECK(session->machine.chip.flash.image == session->flash);
+    CHECK(session->machine.chip.cpu.registers[15] == UINT32_C(0xea));
+    CHECK(thumby_machine_run(&session->machine, 19, 0, &timing, &completed) == THUMBY_MACHINE_OK);
+    CHECK(completed == 19 && session->machine.chip.cpu.registers[15] == UINT32_C(0xf8));
+    thumbulator_firmware_destroy(session);
+    return 0;
+}

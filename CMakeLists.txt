@@ -114,7 +114,8 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
     if(NOT THUMBULATOR_BUILD_HARDWARE)
         message(FATAL_ERROR "The Thumbulator libretro core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
-    add_library(thumbulator_libretro SHARED src/libretro/firmware_core.c src/libretro/firmware_files.c)
+    add_library(thumbulator_libretro SHARED src/libretro/firmware_core.c src/libretro/firmware_files.c
+                src/libretro/firmware_session.c)
     target_include_directories(thumbulator_libretro PRIVATE src/libretro)
     target_link_libraries(thumbulator_libretro PRIVATE thumbulator_core)
     set_target_properties(thumbulator_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
@@ -150,6 +151,13 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
                  "${PROJECT_SOURCE_DIR}/tests/rp2040_tests.c")
+        add_executable(firmware_session_tests tests/firmware_session_tests.c
+                       src/libretro/firmware_files.c src/libretro/firmware_session.c)
+        target_include_directories(firmware_session_tests PRIVATE src/libretro)
+        target_link_libraries(firmware_session_tests PRIVATE thumbulator_core)
+        add_test(NAME firmware_session COMMAND firmware_session_tests
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
     endif()
     if(THUMBULATOR_NATIVE_DEV)
         option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
