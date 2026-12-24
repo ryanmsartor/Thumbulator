@@ -235,6 +235,17 @@ static bool resolve_boot_input(thumby_machine *machine)
     return rp2040_set_clock_selected(&machine->chip, clock, 1u << source) == RP2040_OK;
 }
 
+static int system_file_path(const char *system_dir, const char *name, bool canonical,
+                            char *path, size_t capacity)
+{
+    int written;
+    if (system_dir == NULL || name == NULL || path == NULL || capacity == 0) return EINVAL;
+    written = canonical ? snprintf(path, capacity, "%s/thumby/%s", system_dir, name) :
+                          snprintf(path, capacity, "%s/%s", system_dir, name);
+    if (written < 0 || (size_t)written >= capacity) return ENAMETOOLONG;
+    return 0;
+}
+
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
@@ -248,7 +259,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     size_t firmware_size;
     uint8_t *firmware_file = NULL;
     bool python_content, use_parent = false;
-    int written, error;
+    int error;
     if (environment == NULL || session != NULL || game == NULL || game->data == NULL || game->size == 0) {
         report("invalid firmware content or core state");
         return false;
@@ -259,12 +270,16 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report("frontend did not provide a system directory");
         return false;
     }
-    written = snprintf(path, sizeof(path), "%s/bootrom.bin", system_dir);
-    if (written < 0 || (size_t)written >= sizeof(path)) {
+    error = system_file_path(system_dir, "bootrom.bin", true, path, sizeof(path));
+    if (error != 0) {
         report("boot ROM path is too long");
         return false;
     }
     error = thumbulator_read_bootrom(path, bootrom);
+    if (error == ENOENT) {
+        error = system_file_path(system_dir, "bootrom.bin", false, path, sizeof(path));
+        if (error == 0) error = thumbulator_read_bootrom(path, bootrom);
+    }
     if (error != 0) {
         snprintf(message, sizeof(message), "could not load boot ROM %s: %s", path, strerror(error));
         report(message);
@@ -285,8 +300,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     firmware = game->data;
     firmware_size = game->size;
     if (python_content) {
-        written = snprintf(path, sizeof(path), "%s/ThumbyFirmware.uf2", system_dir);
-        if (written < 0 || (size_t)written >= sizeof(path)) {
+        error = system_file_path(system_dir, "ThumbyFirmware.uf2", true, path, sizeof(path));
+        if (error != 0) {
             report("firmware path is too long");
             return false;
         }
@@ -296,6 +311,10 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
             return false;
         }
         error = thumbulator_read_uf2(path, firmware_file);
+        if (error == ENOENT) {
+            error = system_file_path(system_dir, "ThumbyFirmware.uf2", false, path, sizeof(path));
+            if (error == 0) error = thumbulator_read_uf2(path, firmware_file);
+        }
         if (error != 0) {
             snprintf(message, sizeof(message), "could not load firmware %s: %s", path, strerror(error));
             free(firmware_file);

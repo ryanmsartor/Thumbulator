@@ -91,11 +91,12 @@ explicitly identified and gated, with unsupported cases reported. There
 are not currently separate accurate and fast core modes.
 
 The opt-in `THUMBULATOR_LIBRETRO_EXPERIMENTAL` build produces
-`thumbulator_libretro`. It requires `bootrom.bin` of exactly 16 KiB in the
-frontend system directory and a complete `.uf2` as content. A single `.py`
-game can instead be selected as content if the pinned Code Editor image is
-available as `ThumbyFirmware.uf2` in the system directory. The decoder
-requires the complete 2 MiB flash image in 256-byte UF2 payload blocks; it
+`thumbulator_libretro`. It requires `bootrom.bin` of exactly 16 KiB in
+`<system directory>/thumby/` (with the system directory itself as fallback)
+and a complete `.uf2` as content. A single `.py` game can instead be selected
+as content if the pinned Code Editor image is available as
+`<system directory>/thumby/ThumbyFirmware.uf2` (again, with a root fallback).
+The decoder requires the complete 2 MiB flash image in 256-byte UF2 payload blocks; it
 accepts out-of-order blocks but rejects duplicates, missing blocks, other
 families and unsupported flags. Sparse and extended UF2 files are unsupported.
 The session owns the decoded flash in memory; there is no persistence to the
@@ -337,11 +338,13 @@ hardware model from a native-only build.
   optional `THUMBULATOR_NATIVE_STATIC_WORKER=ON` links the worker statically;
   toolchain libraries and their distribution obligations still apply.
 - On other supported Unix hosts, put the matching executable
-  `thumbulator_native_worker` under `<system directory>/thumbulator/`.
+  `thumbulator_native_worker` under `<system directory>/thumby/`. The system
+  directory itself is checked as a fallback.
 - The core embeds a public-domain 5x7 fallback font, which differs from the
-  original. An optional 480-byte `font5x7.bin` in the system directory
-  overrides it; the legacy `thumbulator/font5x7.bin` path is checked if the
-  root override is absent. Invalid or unreadable overrides fail loading.
+  original. Optional 480-byte `font5x7.bin`, 288-byte `font3x5.bin` and
+  768-byte `font8x8.bin` overrides are read from `<system directory>/thumby/`;
+  the system directory itself is checked as a fallback. Invalid or unreadable
+  overrides fail loading.
 - The startup payload, including source, filename, font and companion files, is
   limited to 1 MiB. When the content path names an existing regular file, the
   core reads supported regular sibling `.py`, `.mpy`, `.bin`, `.txt`, `.json`,

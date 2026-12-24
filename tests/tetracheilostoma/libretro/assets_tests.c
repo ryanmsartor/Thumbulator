@@ -22,7 +22,7 @@ int main(void)
     uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE], bytes[THUMBULATOR_DEFAULT_FONT_SIZE + 1] = { 0 };
     int fd;
     CHECK(thumbulator_libretro_asset_path("/system", "font5x7.bin", path, sizeof(path)) == 0);
-    CHECK(strcmp(path, "/system/thumbulator/font5x7.bin") == 0);
+    CHECK(strcmp(path, "/system/thumby/font5x7.bin") == 0);
     CHECK(thumbulator_libretro_asset_path("/system", "../font", path, sizeof(path)) == EINVAL);
     CHECK(thumbulator_libretro_asset_path("/system", "font", path, 4) == ENAMETOOLONG);
     fd = mkstemp(temporary);

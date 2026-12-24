@@ -42,11 +42,12 @@ ctest --test-dir build/firmware --output-on-failure
 ```
 
 The experimental core loads a complete UF2 flash image or a single `.py`
-game and requires a 16 KiB `bootrom.bin` in the frontend system directory.
-For `.py` content, also place the pinned Code Editor's complete
-`ThumbyFirmware.uf2` there. The core stages the game into an in-memory copy
-of its flash and launches it through the firmware. On Unix, supported game
-modules and assets are staged when the selected game lives in a same-named
+game and requires a 16 KiB `bootrom.bin` in `<system>/thumby/` (it checks the
+system folder itself as a fallback). For `.py` content, also place the pinned
+Code Editor's complete `ThumbyFirmware.uf2` in that directory. The core stages
+the game into an in-memory copy of its flash and launches it through the
+firmware. On Unix, supported game modules and assets are staged when the
+selected game lives in a same-named
 directory. The optional `Use Python content directory` setting supports
 entrypoints with different names; see [implementation notes](docs/IMPLEMENTATION.md)
 for formats and limitations.
@@ -84,7 +85,10 @@ cmake --build build/native --target tetracheilostoma_libretro
 ```
 
 This builds the pinned MicroPython fork's Unix port and an experimental core
-and worker. Set `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=OFF` to build only
+and worker. Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
+the system folder itself is checked as a fallback. Non-Linux builds also need
+the worker executable in `<system>/thumby/`, with the system folder checked
+as a fallback. Set `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=OFF` to build only
 the native development runtime. See
 [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for setup and limitations. Run only
 trusted code: the runtime is not sandboxed. The build requires GNU Make and

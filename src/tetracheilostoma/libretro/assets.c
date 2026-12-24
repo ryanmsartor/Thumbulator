@@ -191,7 +191,19 @@ int thumbulator_libretro_asset_path(const char *system_dir, const char *name, ch
         strchr(name, '/') != NULL || strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
         path == NULL || capacity == 0)
         return EINVAL;
-    written = snprintf(path, capacity, "%s/thumbulator/%s", system_dir, name);
+    written = snprintf(path, capacity, "%s/thumby/%s", system_dir, name);
+    if (written < 0 || (size_t)written >= capacity) return ENAMETOOLONG;
+    return 0;
+}
+
+int thumbulator_libretro_system_path(const char *system_dir, const char *name, char *path, size_t capacity)
+{
+    int written;
+    if (system_dir == NULL || system_dir[0] == '\0' || name == NULL || name[0] == '\0' ||
+        strchr(name, '/') != NULL || strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
+        path == NULL || capacity == 0)
+        return EINVAL;
+    written = snprintf(path, capacity, "%s/%s", system_dir, name);
     if (written < 0 || (size_t)written >= capacity) return ENAMETOOLONG;
     return 0;
 }
