@@ -1576,6 +1576,40 @@ rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32
     return RP2040_OK;
 }
 
+uint64_t rp2040_clock_frequency_hz(const rp2040 *chip, rp2040_clock clock)
+{
+    uint32_t div, source;
+    uint64_t frequency;
+    if (chip == NULL || (clock != RP2040_CLOCK_REF && clock != RP2040_CLOCK_SYS))
+        return 0;
+    if (!chip->peripherals.clock_selected_configured[clock])
+        return 0;
+    div = chip->peripherals.clock_div[clock];
+    if (div == 0) return 0;
+    if (clock == RP2040_CLOCK_REF) {
+        source = chip->peripherals.clock_selected[clock];
+        if (source == 1) frequency = UINT64_C(6500000);
+        else if (source == 2) frequency = UINT64_C(48000000);
+        else if (source == 4) frequency = UINT64_C(12000000);
+        else return 0;
+    } else {
+        source = chip->peripherals.clock_selected[clock];
+        if (source == 1) {
+            frequency = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_REF);
+        } else if (source == 2) {
+            uint32_t aux = (chip->peripherals.clock_ctrl[clock] >> 5) & 7u;
+            if (aux == 0 || aux == 1) frequency = UINT64_C(125000000);
+            else if (aux == 2) frequency = UINT64_C(48000000);
+            else if (aux == 3) frequency = UINT64_C(6500000);
+            else if (aux == 4) frequency = UINT64_C(12000000);
+            else return 0;
+        } else {
+            return 0;
+        }
+    }
+    return frequency * UINT64_C(256) / div;
+}
+
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status)
 {
     if (chip == NULL || (status & ~UINT32_C(0x81001000)) != 0) {
