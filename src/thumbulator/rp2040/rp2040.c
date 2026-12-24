@@ -392,7 +392,7 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
         return rp2040_gpio_irq_read(chip, address, value);
-    if (chip->experimental_pwm_silent && address >= RP2040_PWM_BASE &&
+    if (address >= RP2040_PWM_BASE &&
         address <= RP2040_PWM_BASE + 0xa0)
         return rp2040_pwm_read(chip, address, value);
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
@@ -789,7 +789,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
         return rp2040_gpio_irq_write(chip, address, value);
-    if (chip->experimental_pwm_silent && (address & ~UINT32_C(0x3fff)) == RP2040_PWM_BASE &&
+    if ((address & ~UINT32_C(0x3fff)) == RP2040_PWM_BASE &&
         (address & 0xfffu) <= 0xa0)
         return rp2040_pwm_write(chip, address, value);
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
@@ -1472,7 +1472,6 @@ rp2040_status rp2040_reset(rp2040 *chip)
     rp2040_spi_reset(chip, 1);
     rp2040_dma_reset(chip);
     rp2040_pwm_reset(chip);
-    chip->experimental_pwm_silent = true;
     reset_pll(&chip->peripherals.pll[RP2040_PLL_SYS]);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);

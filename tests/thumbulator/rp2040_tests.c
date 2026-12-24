@@ -4517,7 +4517,6 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
                 CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
                       machine.chip.fault_address == UINT32_C(0x4005007c));
-                CHECK(rp2040_set_experimental_pwm_silent(&machine.chip, true) == RP2040_OK);
                 status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
                 CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
                 CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);

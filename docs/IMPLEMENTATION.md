@@ -197,7 +197,7 @@ It supplies:
   averages only the samples after activation.
 - Flash writes use the modeled SPI flash erase and page-program transactions;
   the pinned editor ROM's old copy hook is no longer installed.
-- Approximate PWM configuration and buzzer audio. Phase correction, input gating
+- PWM configuration and buzzer audio use averaged phase timing. Phase correction, input gating
   and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.

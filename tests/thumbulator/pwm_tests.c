@@ -23,9 +23,7 @@ int main(void)
     uint32_t value;
     unsigned i;
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_pwm_silent(NULL, true) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x7c, 0x10) == RP2040_PERIPHERAL_IN_RESET);
-    CHECK(rp2040_set_experimental_pwm_silent(&chip, true) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
     for (i = 0; i < 8; ++i) {
@@ -88,12 +86,10 @@ int main(void)
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
-    CHECK(rp2040_set_experimental_pwm_silent(&chip, false) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_OK && value == 1);
     {
         const thumby_machine_timing timing = { 0, 5, 0 };
         CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
-        CHECK(rp2040_set_experimental_pwm_silent(&machine.chip, true) == RP2040_OK);
         CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
         CHECK(rp2040_write32(&machine.chip, RP2040_PWM_BASE + 16, 2) == RP2040_OK);
         CHECK(rp2040_write32(&machine.chip, RP2040_PWM_BASE, 1) == RP2040_OK);

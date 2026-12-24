@@ -18,13 +18,6 @@ void rp2040_pwm_reset(rp2040 *chip)
     }
 }
 
-rp2040_status rp2040_set_experimental_pwm_silent(rp2040 *chip, bool enabled)
-{
-    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
-    chip->experimental_pwm_silent = enabled;
-    return RP2040_OK;
-}
-
 static void set_control(rp2040 *chip, unsigned index, uint32_t value)
 {
     rp2040_pwm_slice *slice = &chip->peripherals.pwm[index];
@@ -41,7 +34,7 @@ rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
 {
     unsigned i;
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
-    if (!chip->experimental_pwm_silent || (chip->peripherals.reset_control & RP2040_RESET_PWM) != 0)
+    if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0)
         return RP2040_OK;
     for (i = 0; i < 8; ++i) {
         rp2040_pwm_slice *slice = &chip->peripherals.pwm[i];

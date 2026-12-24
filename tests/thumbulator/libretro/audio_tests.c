@@ -20,7 +20,6 @@ int main(void)
     rp2040_pwm_slice *slice = &chip.peripherals.pwm[6];
     int16_t previous = 0, sample;
     unsigned i, transitions = 0;
-    chip.experimental_pwm_silent = true;
     chip.peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = true;
     chip.peripherals.clock_selected[RP2040_CLOCK_SYS] = 2;
     chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] = 0x21;
@@ -75,7 +74,6 @@ int main(void)
     slice->counter_known = false;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
     slice->counter_known = true;
-    chip.experimental_pwm_silent = false;
-    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 8192);
     return 0;
 }

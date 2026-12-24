@@ -16,8 +16,7 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     bool high;
     int16_t sample = 0;
     uint64_t system_clock_hz = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_SYS);
-    if (!chip->experimental_pwm_silent ||
-        (chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||
+    if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||
         (slice->control & 1u) == 0 || (slice->divider >> 4) == 0 || !slice->counter_known)
         return 0;
     high = audio->phase < (double)compare / period;
