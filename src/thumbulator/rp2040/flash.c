@@ -34,8 +34,10 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     chip->flash.image = image;
     chip->flash.writable_image = NULL;
     chip->flash.editor_program_image = NULL;
-    chip->flash.status1_configured = false;
-    chip->flash.status2_configured = false;
+    chip->flash.status1 = 0;
+    chip->flash.status2 = 2;
+    chip->flash.status1_configured = true;
+    chip->flash.status2_configured = true;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
     chip->flash.phase = FLASH_COMMAND;

@@ -177,7 +177,7 @@ when content loads and retained over reset. It is restricted to the pinned
 Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
 It supplies:
 
-- Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status,
+- Synthetic QSPI levels and flash ID, quad-enable status,
   USB is modeled as disconnected by default,
   PLL and XOSC lock/STABLE status are derived from canonical control writes.
   Clock-selected status is derived from CLK_REF_CTRL and CLK_SYS_CTRL writes.

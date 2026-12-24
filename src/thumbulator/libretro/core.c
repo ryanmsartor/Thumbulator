@@ -189,9 +189,7 @@ static bool configure_boot_inputs(thumby_machine *machine)
 {
     static const uint8_t test_id[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
     return rp2040_set_experimental_multicore(&machine->chip, true) == RP2040_OK &&
-           (!approximate_boot ||
-           (rp2040_set_flash_status1(&machine->chip, 0) == RP2040_OK &&
-            rp2040_set_flash_status2(&machine->chip, 2) == RP2040_OK &&
+           (!approximate_boot || (
             rp2040_set_experimental_editor_flash_program(&machine->chip,
                                                          machine->chip.flash.writable_image,
                                                          RP2040_FLASH_SIZE) == RP2040_OK &&

@@ -3627,7 +3627,8 @@ static int test_ssi_quad_read(void)
     CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
     CHECK(!chip.flash.quad_continuous);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
-    CHECK(!chip.flash.quad_continuous && !chip.flash.status2_configured);
+    CHECK(!chip.flash.quad_continuous && chip.flash.status1_configured &&
+          chip.flash.status1 == 0 && chip.flash.status2_configured && chip.flash.status2 == 2);
     return 0;
 }
 
