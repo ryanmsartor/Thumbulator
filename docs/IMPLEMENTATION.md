@@ -125,6 +125,8 @@ It supplies:
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
+- Configuration-only PWM with silent output. Counter progression, PWM audio,
+  phase correction, input gating and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.
 
@@ -132,10 +134,9 @@ These are exploratory assumptions, not validated electrical or timing
 behavior. With this profile, the libretro frontend test observes the top 24
 rows of the pinned TinyCircuits startup logo, including after reset. A
 synthetic Python game also renders after loading and reset, and a local
-1nvader test reaches its title prompt and responds to the start button. A
-Fifteen trial stopped on an unimplemented PWM register. These are not evidence of general compatibility
-or verified gameplay. The strict profile does not silently apply these
-assumptions.
+1nvader test reaches its title prompt and responds to the start button. These
+are not evidence of general compatibility or verified gameplay. The strict
+profile does not silently apply these assumptions.
 
 If display RAM is temporarily unknown during initialization, the core logs a
 warning and repeats its last fully known frame (or black if none exists)
@@ -163,8 +164,8 @@ boot profile.
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
-- An opt-in configuration-only PWM register model is available to machine
-  callers but is not enabled by the libretro core. It does not generate
+- An opt-in configuration-only PWM register model is enabled by the
+  experimental libretro boot profile. It does not generate
   output or advance counters; counter reads after enabling a slice report
   unavailable until the counter is rewritten while disabled.
 - The display adapter models SPI transfers to an SSD1306-style controller and

@@ -96,6 +96,9 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 int main(int argc, char **argv)
 {
     static const char python[] = "import thumby\nthumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
+    static const char python_audio[] =
+        "import thumby\nthumby.audio.play(1200, 20)\n"
+        "thumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
     static const char invalid_python[] = "bad\0source";
     struct retro_system_info info;
     struct retro_system_av_info av;
@@ -168,6 +171,15 @@ int main(int argc, char **argv)
     retro_reset();
     white_frames = 0;
     for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == 1 && white_frames != 0);
+    retro_unload_game();
+    game.data = python_audio;
+    game.size = sizeof(python_audio) - 1;
+    CHECK(retro_load_game(&game));
+    white_frames = 0;
+    for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || white_frames == 0)
+        fprintf(stderr, "Python audio trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
     CHECK(shutdowns == 1 && white_frames != 0);
     retro_unload_game();
     retro_deinit();
