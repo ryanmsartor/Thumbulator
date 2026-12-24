@@ -304,6 +304,16 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
             report(message);
             return false;
         }
+        session->python_source = malloc(game->size);
+        if (session->python_source == NULL) {
+            thumbulator_firmware_destroy(session);
+            session = NULL;
+            report("could not retain Python game source");
+            return false;
+        }
+        memcpy(session->python_source, game->data, game->size);
+        session->python_source_size = game->size;
+        session->python_restage_pending = true;
     }
     runtime_failed = false;
     thumbulator_libretro_publish_controller_info(environment);
@@ -351,6 +361,17 @@ RETRO_API void retro_run(void)
     bool waiting = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
+    if (session->python_restage_pending) {
+        int error = thumbulator_firmware_stage_game(session, session->python_source,
+                                                   session->python_source_size);
+        if (error != 0) {
+            char message[128];
+            snprintf(message, sizeof(message), "could not restore Python game filesystem (status %d)", error);
+            fail_runtime(message);
+            return;
+        }
+        session->python_restage_pending = false;
+    }
     if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL) ||
         input_poll == NULL || input_state == NULL) {
         fail_runtime("frontend video, audio or input callback is unavailable");
@@ -452,5 +473,12 @@ RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_in
     (void)type; (void)info; (void)count; return false;
 }
 RETRO_API unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
-RETRO_API void *retro_get_memory_data(unsigned id) { (void)id; return NULL; }
-RETRO_API size_t retro_get_memory_size(unsigned id) { (void)id; return 0; }
+RETRO_API void *retro_get_memory_data(unsigned id)
+{
+    return session != NULL && session->python_source != NULL && id == RETRO_MEMORY_SAVE_RAM ?
+           session->flash + THUMBULATOR_STORAGE_OFFSET : NULL;
+}
+RETRO_API size_t retro_get_memory_size(unsigned id)
+{
+    return retro_get_memory_data(id) != NULL ? RP2040_FLASH_SIZE - THUMBULATOR_STORAGE_OFFSET : 0;
+}

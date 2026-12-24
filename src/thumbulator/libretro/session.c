@@ -17,6 +17,9 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
         return THUMBULATOR_FIRMWARE_INVALID_ARGUMENT;
     session = malloc(sizeof(*session));
     if (session == NULL) return THUMBULATOR_FIRMWARE_OUT_OF_MEMORY;
+    session->python_source = NULL;
+    session->python_source_size = 0;
+    session->python_restage_pending = false;
     session->display_wait_reported = false;
     session->audio_backpressure = false;
     session->audio = (thumbulator_firmware_audio){ 0 };
@@ -40,5 +43,6 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
 
 void thumbulator_firmware_destroy(thumbulator_firmware_session *session)
 {
+    if (session != NULL) free(session->python_source);
     free(session);
 }

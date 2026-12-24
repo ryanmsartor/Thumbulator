@@ -46,7 +46,9 @@ game and requires a 16 KiB `bootrom.bin` in the frontend system directory.
 For `.py` content, also place the pinned Code Editor's complete
 `ThumbyFirmware.uf2` there. The core stages the game into an in-memory copy
 of its flash and launches it through the firmware. Companion files are not
-loaded. No firmware or ROM fallback is embedded.
+loaded. Frontends can persist the Python game's filesystem using libretro save
+RAM; UF2 save persistence is not yet supported. No firmware or ROM fallback is
+embedded.
 
 By default the core stops on unavailable hardware inputs. Its disabled-by-default
 `Experimental boot inputs` option applies assumptions only to the pinned

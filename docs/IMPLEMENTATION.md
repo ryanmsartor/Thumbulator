@@ -106,7 +106,12 @@ in-memory copy of the pinned `main.py` to import that file after normal display
 initialization, instead of entering the menu. Reset repeats this direct launch
 using that staged image. This is a firmware-specific content-loading shortcut,
 not hardware flash programming, and the original UF2 is not modified.
-Companion assets, game-local modules and persistent saves are not supplied;
+The filesystem region is exposed as libretro save RAM for Python content;
+frontends that persist it can restore saves on the next load. The currently
+selected source is restaged before the first frame after frontend restoration.
+The snapshot includes the entire filesystem, not just `/Saves`; incompatible
+or corrupt snapshots can prevent loading. UF2 content has no save RAM yet.
+Companion assets and game-local modules are not supplied;
 code depending on its original path may not work. The core executes the game
 in the emulated firmware, not the native worker.
 

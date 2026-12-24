@@ -4,6 +4,7 @@
 #include "libretro.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CHECK(condition) do { \
@@ -14,7 +15,7 @@
 } while (0)
 
 static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
-static unsigned saved_frames;
+static unsigned saved_frames, restored_frames;
 static unsigned descriptor_updates;
 static bool controller_info_valid;
 static bool measure_audio, audio_stereo = true, press_a;
@@ -100,6 +101,14 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         }
         if (y == 40) ++saved_frames;
     }
+    if (pixels[0] == 0x00ffffffu && pixels[1] == 0) {
+        for (y = 0; y < 40; ++y) {
+            for (x = y == 0 ? 2 : 0; x < 72; ++x)
+                if (pixels[y * 72 + x] != 0x00ffffffu) break;
+            if (x != 72) break;
+        }
+        if (y == 40) ++restored_frames;
+    }
     for (y = 0; y < 24; ++y) {
         for (x = 0; x < 72; ++x) {
             uint32_t expected = (logo[(y / 8) * 72 + x] & (1u << (y % 8))) != 0 ? 0x00ffffffu : 0;
@@ -163,11 +172,22 @@ int main(int argc, char **argv)
         "thumby.display.fill(1)\n"
         "while not thumby.buttonA.pressed(): thumby.display.update()\n"
         "thumby.audio.stop()\nwhile True: pass\n";
+    static const char python_restored[] =
+        "import thumby\n"
+        "s = thumby.saveData\n"
+        "s.setName('ThumbulatorSaveTest')\n"
+        "if s.getItem('number') == 37:\n"
+        " thumby.display.fill(1)\n"
+        " thumby.display.setPixel(1, 0, 0)\n"
+        " thumby.display.update()\n"
+        "while True: pass\n";
     static const char invalid_python[] = "bad\0source";
     struct retro_system_info info;
     struct retro_system_av_info av;
     struct retro_game_info game = { NULL, uf2, sizeof(uf2), NULL };
     FILE *file;
+    uint8_t *save;
+    size_t save_size;
     unsigned i;
     CHECK(argc == 4);
     file = fopen(argv[3], "rb");
@@ -202,6 +222,8 @@ int main(int argc, char **argv)
     CHECK(!retro_load_game(&game) && errors == 3);
     game.size++;
     CHECK(retro_load_game(&game));
+    CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL &&
+          retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
     CHECK(controller_info_valid && descriptor_updates == 3);
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
@@ -257,6 +279,26 @@ int main(int argc, char **argv)
     if (shutdowns != 1 || saved_frames == 0)
         fprintf(stderr, "Python save reset trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
     CHECK(shutdowns == 1 && saved_frames != 0);
+    save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    CHECK(save_size > 0 && retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) != NULL &&
+          retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == NULL);
+    save = malloc(save_size);
+    CHECK(save != NULL);
+    memcpy(save, retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save_size);
+    retro_unload_game();
+    CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL &&
+          retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
+    game.data = python_restored;
+    game.size = sizeof(python_restored) - 1;
+    CHECK(retro_load_game(&game));
+    CHECK(retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == save_size);
+    memcpy(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save, save_size);
+    free(save);
+    restored_frames = 0;
+    for (i = 0; i < 5000 && shutdowns == 1 && restored_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || restored_frames == 0)
+        fprintf(stderr, "Python save restore trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && restored_frames != 0);
     retro_unload_game();
     game.data = python_audio;
     game.size = sizeof(python_audio) - 1;
@@ -294,6 +336,13 @@ int main(int argc, char **argv)
     retro_run();
     CHECK(audio_nonzero == 0);
     measure_audio = false;
+    retro_unload_game();
+    game.data = python;
+    game.size = sizeof(python) - 1;
+    CHECK(retro_load_game(&game));
+    memset(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), 0, retro_get_memory_size(RETRO_MEMORY_SAVE_RAM));
+    retro_run();
+    CHECK(shutdowns == 2 && strstr(last_message, "could not restore Python game filesystem") != NULL);
     retro_unload_game();
     retro_deinit();
     return 0;

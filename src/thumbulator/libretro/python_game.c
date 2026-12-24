@@ -6,8 +6,8 @@
 
 #include <string.h>
 
-enum { STORAGE_OFFSET = 0xa0000, BLOCK_SIZE = 4096,
-       BLOCK_COUNT = (RP2040_FLASH_SIZE - STORAGE_OFFSET) / BLOCK_SIZE,
+enum { BLOCK_SIZE = 4096,
+       BLOCK_COUNT = (RP2040_FLASH_SIZE - THUMBULATOR_STORAGE_OFFSET) / BLOCK_SIZE,
        MAIN_LIMIT = 4096 };
 
 static const char game_dir[] = "/Games/ThumbulatorContent";
@@ -19,7 +19,7 @@ static int read_block(const struct lfs2_config *config, lfs2_block_t block,
     const uint8_t *flash = config->context;
     if (block >= BLOCK_COUNT || offset > BLOCK_SIZE || size > BLOCK_SIZE - offset)
         return LFS2_ERR_INVAL;
-    memcpy(buffer, flash + STORAGE_OFFSET + block * BLOCK_SIZE + offset, size);
+    memcpy(buffer, flash + THUMBULATOR_STORAGE_OFFSET + block * BLOCK_SIZE + offset, size);
     return 0;
 }
 
@@ -31,7 +31,7 @@ static int program_block(const struct lfs2_config *config, lfs2_block_t block,
     size_t i;
     if (block >= BLOCK_COUNT || offset > BLOCK_SIZE || size > BLOCK_SIZE - offset)
         return LFS2_ERR_INVAL;
-    flash += STORAGE_OFFSET + block * BLOCK_SIZE + offset;
+    flash += THUMBULATOR_STORAGE_OFFSET + block * BLOCK_SIZE + offset;
     for (i = 0; i < size; ++i) {
         if ((flash[i] & bytes[i]) != bytes[i]) return LFS2_ERR_CORRUPT;
     }
@@ -43,7 +43,7 @@ static int erase_block(const struct lfs2_config *config, lfs2_block_t block)
 {
     uint8_t *flash = config->context;
     if (block >= BLOCK_COUNT) return LFS2_ERR_INVAL;
-    memset(flash + STORAGE_OFFSET + block * BLOCK_SIZE, 0xff, BLOCK_SIZE);
+    memset(flash + THUMBULATOR_STORAGE_OFFSET + block * BLOCK_SIZE, 0xff, BLOCK_SIZE);
     return 0;
 }
 

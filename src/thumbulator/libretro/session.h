@@ -18,6 +18,9 @@ typedef enum {
 typedef struct {
     thumby_machine machine;
     uint8_t flash[RP2040_FLASH_SIZE];
+    uint8_t *python_source;
+    size_t python_source_size;
+    bool python_restage_pending;
     bool display_wait_reported;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;
