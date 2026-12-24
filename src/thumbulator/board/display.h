@@ -29,7 +29,8 @@ thumby_display_status thumby_display_init(thumby_display *display);
 /* Opt in to the SSD1315 IREF command; the fitted controller is unverified.
  * The analog effect on brightness is not modeled. */
 thumby_display_status thumby_display_set_experimental_ssd1315_iref(thumby_display *display, bool enabled);
-/* Record undocumented multiplex values, without modeling their visual effect. */
+/* Allow undocumented multiplex values. Snapshot approximates offscreen
+ * parked COMs as black; other short-multiplex mappings remain unsupported. */
 thumby_display_status thumby_display_set_experimental_short_multiplex(thumby_display *display, bool enabled);
 /* Call after every CPU step, including while reset changes; complete at most
  * one queued SPI0 frame with caller-supplied, externally determined input. */

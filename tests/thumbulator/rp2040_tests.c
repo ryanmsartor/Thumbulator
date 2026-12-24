@@ -308,6 +308,20 @@ static int test_thumby_display_mapping(void)
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
     CHECK(frame.pixels[0] == 1 && frame.pixels[4 * THUMBY_WIDTH] == 0x80);
     CHECK(frame.pixels[THUMBY_WIDTH + 1] == 0 && frame.pixels[3 * THUMBY_WIDTH + 1] == 0x80);
+    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
+    display.controller.com_remap = true;
+    display.controller.multiplex = 1;
+    display.controller.display_offset = 47;
+    display.controller.ram_valid[0][28] = false;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0);
+    display.controller.display_offset = 40;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0);
+    display.controller.display_offset = 0;
+    memset(&frame, 0x55, sizeof(frame));
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(frame.pixels[0] == 0x55 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0x55);
     return 0;
 }
 

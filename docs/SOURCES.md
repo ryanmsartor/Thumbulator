@@ -372,8 +372,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   emulation will require multicore execution and appropriate display and timing
   behavior; a native compatibility approach remains to be determined. The
   library also uses out-of-specification short multiplex settings when parking
-  the display row counter; the experimental profile records those settings
-  without claiming to model their visual behavior. No code was copied. The
+  the display row counter; the experimental profile approximates an offscreen
+  parked display as black but does not model its scan timing. Other short
+  multiplex mappings remain unsupported. No code was copied. The
   library requires MicroPython 1.19.1 or later. Its README cautions that the
   flickering effect may be unsuitable for people with epilepsy.
   **License:** the library file states GPL-3.0-or-later; the repository

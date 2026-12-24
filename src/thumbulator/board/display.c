@@ -99,9 +99,21 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
     if (!controller->display_on) {
         thumby_framebuffer_fill(&result, 0);
     } else {
-        if (controller->multiplex < 15 || controller->com_pins != 0x12 ||
-            !controller->segment_remap)
+        if (controller->com_pins != 0x12 || !controller->segment_remap)
             return THUMBY_DISPLAY_UNSUPPORTED;
+        if (controller->multiplex < 15) {
+            unsigned y;
+            if (!controller->experimental_short_multiplex || !controller->com_remap)
+                return THUMBY_DISPLAY_UNSUPPORTED;
+            for (y = 0; y < THUMBY_HEIGHT; ++y) {
+                unsigned com = THUMBY_HEIGHT - 1 - y;
+                unsigned index = (com + 64u - controller->display_offset) & 63u;
+                if (index <= controller->multiplex) return THUMBY_DISPLAY_UNSUPPORTED;
+            }
+            thumby_framebuffer_fill(&result, 0);
+            *frame = result;
+            return THUMBY_DISPLAY_OK;
+        }
         if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||
             controller->display_offset != 0 || !controller->com_remap) {
             unsigned y;

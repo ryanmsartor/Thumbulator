@@ -174,8 +174,8 @@ It supplies:
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
 - Undocumented short display multiplex values are recorded for grayscale
-  initialization. Their visual effects are not modeled; a noncanonical
-  display-on snapshot remains unsupported.
+  initialization. An offscreen parked display is approximated as black;
+  other short-multiplex mappings and scan timing remain unsupported.
 - The pinned editor ROM's flash-program hook copies bytes into session flash
   rather than executing hardware page-program transactions.
 - Approximate PWM configuration and buzzer audio. Phase correction, input gating
@@ -236,7 +236,8 @@ libretro boot profile for the pinned editor image.
   Constant output levels are silent. Frontend audio backpressure can drop
   samples and is logged.
 - The display adapter models SPI transfers to an SSD1306-style controller and
-  extracts the 72x40 RAM window. Its SPI exchange is frame-level, not
+  maps a static 72x40 panel view with COM remapping, offset and start line.
+  Its SPI exchange is frame-level, not
   electrical or clock-accurate. The fitted controller and the optional IREF
   interpretation are unverified; I2C, analog brightness and scrolling are
   not fully modeled.
