@@ -101,7 +101,8 @@ verification of redistribution rights.
 
 For Python content, the core verifies the pinned ROM and decoded firmware,
 mounts the firmware's LittleFS in the session-owned flash, and stages the
-source as `/Games/ThumbulatorContent/ThumbulatorContent.py`. It changes the
+source as `/Games/<game>/<game>.py` using its filename, falling back to
+`ThumbulatorContent` when a safe name is unavailable. It changes the
 in-memory copy of the pinned `main.py` to import that file after normal display
 initialization, instead of entering the menu. Reset repeats this direct launch
 using that staged image. This is a firmware-specific content-loading shortcut,

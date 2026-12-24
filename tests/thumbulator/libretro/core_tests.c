@@ -152,7 +152,8 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 
 int main(int argc, char **argv)
 {
-    static const char python[] = "import thumby\nthumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
+    static const char python[] = "import os\nos.stat('/Games/test/test.py')\nimport thumby\n"
+                                 "thumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
     static const char python_save[] =
         "import thumby\n"
         "s = thumby.saveData\n"

@@ -45,6 +45,9 @@ int main(int argc, char **argv)
     CHECK(thumby_machine_run(&session->machine, 19, 0, &timing, &completed) == THUMBY_MACHINE_OK);
     CHECK(completed == 19 && session->machine.chip.cpu.registers[15] == UINT32_C(0xf8));
     CHECK(thumbulator_firmware_stage_game(session, "x = 1\n", 6) == 0);
+    CHECK(!thumbulator_firmware_set_game_path(session, "/Games/../'.py"));
+    CHECK(strcmp(session->python_name, "ThumbulatorContent") == 0);
+    CHECK(thumbulator_firmware_set_game_path(session, "C:\\Games\\Example\\Example.PY"));
     CHECK(thumbulator_firmware_stage_game(session, "x = 2\n", 6) == 0);
     thumbulator_firmware_destroy(session);
     return 0;

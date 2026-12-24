@@ -296,6 +296,10 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     if (python_content) {
+        if (!thumbulator_firmware_set_game_path(session, game->path)) {
+            if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: using generic game path for unsafe content name\n");
+            else fprintf(stderr, "Thumbulator: using generic game path for unsafe content name\n");
+        }
         error = thumbulator_firmware_stage_game(session, game->data, game->size);
         if (error != 0) {
             thumbulator_firmware_destroy(session);

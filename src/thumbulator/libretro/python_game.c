@@ -4,14 +4,38 @@
 #include "python_game.h"
 #include "lfs2.h"
 
+#include <stdio.h>
 #include <string.h>
 
 enum { BLOCK_SIZE = 4096,
        BLOCK_COUNT = (RP2040_FLASH_SIZE - THUMBULATOR_STORAGE_OFFSET) / BLOCK_SIZE,
-       MAIN_LIMIT = 4096 };
+       MAIN_LIMIT = 4096, GAME_PATH_SIZE = 2 * THUMBULATOR_GAME_NAME_MAX + 20 };
 
-static const char game_dir[] = "/Games/ThumbulatorContent";
-static const char game_path[] = "/Games/ThumbulatorContent/ThumbulatorContent.py";
+bool thumbulator_firmware_set_game_path(thumbulator_firmware_session *session, const char *path)
+{
+    const char *name;
+    size_t i, length;
+    if (session == NULL) return false;
+    if (path == NULL || path[0] == '\0') return true;
+    name = path;
+    for (i = 0; path[i] != '\0'; ++i)
+        if (path[i] == '/' || path[i] == '\\') name = path + i + 1;
+    length = strlen(name);
+    if (length < 4 || name[length - 3] != '.' ||
+        (name[length - 2] != 'p' && name[length - 2] != 'P') ||
+        (name[length - 1] != 'y' && name[length - 1] != 'Y')) return false;
+    length -= 3;
+    if (length > THUMBULATOR_GAME_NAME_MAX ||
+        (length == 1 && name[0] == '.') ||
+        (length == 2 && name[0] == '.' && name[1] == '.')) return false;
+    for (i = 0; i < length; ++i) {
+        unsigned char c = (unsigned char)name[i];
+        if (c < 32 || c == 127 || c == '\'' || c == '\\') return false;
+    }
+    memcpy(session->python_name, name, length);
+    session->python_name[length] = '\0';
+    return true;
+}
 
 static int read_block(const struct lfs2_config *config, lfs2_block_t block,
                       lfs2_off_t offset, void *buffer, lfs2_size_t size)
@@ -67,12 +91,15 @@ static int write_file(lfs2_t *fs, const char *path, const void *data, size_t siz
     return close_status;
 }
 
-static int update_main(lfs2_t *fs)
+static int update_main(lfs2_t *fs, const char *game_path)
 {
     static const char original[] = "import menu\n";
-    static const char replacement[] = "__import__('/Games/ThumbulatorContent/ThumbulatorContent.py')\n";
+    static const char prefix[] = "__import__('/Games/";
+    char replacement[GAME_PATH_SIZE + 20];
     char source[MAIN_LIMIT + sizeof(replacement)];
-    char *found, *staged;
+    char *found, *staged, *end;
+    size_t old_length, replacement_length;
+    int written;
     lfs2_file_t file;
     lfs2_ssize_t length, extra;
     int status;
@@ -86,19 +113,27 @@ static int update_main(lfs2_t *fs)
     if (extra != 0 || status < 0 || memchr(source, '\0', (size_t)length) != NULL)
         return status < 0 ? status : LFS2_ERR_INVAL;
     source[length] = '\0';
+    written = snprintf(replacement, sizeof(replacement), "__import__('%s')\n", game_path);
+    if (written < 0 || (size_t)written >= sizeof(replacement)) return LFS2_ERR_INVAL;
+    replacement_length = (size_t)written;
     found = strstr(source, original);
-    staged = strstr(source, replacement);
+    staged = strstr(source, prefix);
     if (staged != NULL) {
-        if (found != NULL || strstr(staged + sizeof(replacement) - 1, replacement) != NULL ||
+        end = strstr(staged + sizeof(prefix) - 1, "')\n");
+        if (found != NULL || end == NULL || strstr(staged + sizeof(prefix) - 1, prefix) != NULL ||
             (staged != source && staged[-1] != '\n')) return LFS2_ERR_INVAL;
-        return 0;
+        old_length = (size_t)(end + 3 - staged);
+        if (old_length == replacement_length && memcmp(staged, replacement, old_length) == 0) return 0;
+        found = staged;
+    } else {
+        if (found == NULL || strstr(found + sizeof(original) - 1, original) != NULL ||
+            (found != source && found[-1] != '\n')) return LFS2_ERR_INVAL;
+        old_length = sizeof(original) - 1;
     }
-    if (found == NULL || strstr(found + sizeof(original) - 1, original) != NULL ||
-        (found != source && found[-1] != '\n')) return LFS2_ERR_INVAL;
-    memmove(found + sizeof(replacement) - 1, found + sizeof(original) - 1,
-            (size_t)(source + length - (found + sizeof(original) - 1)));
-    memcpy(found, replacement, sizeof(replacement) - 1);
-    length += (lfs2_ssize_t)(sizeof(replacement) - sizeof(original));
+    memmove(found + replacement_length, found + old_length,
+            (size_t)(source + length - (found + old_length)));
+    memcpy(found, replacement, replacement_length);
+    length = length - (lfs2_ssize_t)old_length + (lfs2_ssize_t)replacement_length;
     return write_file(fs, "/main.py", source, (size_t)length);
 }
 
@@ -106,7 +141,8 @@ int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,
                                    const void *source, size_t size)
 {
     lfs2_t fs;
-    int status, unmount_status;
+    char game_dir[THUMBULATOR_GAME_NAME_MAX + 8], game_path[GAME_PATH_SIZE];
+    int status, unmount_status, written;
     struct lfs2_config config = {
         .read = read_block, .prog = program_block, .erase = erase_block, .sync = sync_blocks,
         .read_size = 32, .prog_size = 32, .block_size = BLOCK_SIZE, .block_count = BLOCK_COUNT,
@@ -114,13 +150,17 @@ int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,
     };
     if (session == NULL || source == NULL || size == 0 || size > LFS2_FILE_MAX ||
         memchr(source, '\0', size) != NULL) return LFS2_ERR_INVAL;
+    written = snprintf(game_dir, sizeof(game_dir), "/Games/%s", session->python_name);
+    if (written < 0 || (size_t)written >= sizeof(game_dir)) return LFS2_ERR_INVAL;
+    written = snprintf(game_path, sizeof(game_path), "%s/%s.py", game_dir, session->python_name);
+    if (written < 0 || (size_t)written >= sizeof(game_path)) return LFS2_ERR_INVAL;
     config.context = session->flash;
     status = lfs2_mount(&fs, &config);
     if (status < 0) return status;
     status = lfs2_mkdir(&fs, game_dir);
     if (status == LFS2_ERR_EXIST) status = 0;
     if (status == 0) status = write_file(&fs, game_path, source, size);
-    if (status == 0) status = update_main(&fs);
+    if (status == 0) status = update_main(&fs, game_path);
     unmount_status = lfs2_unmount(&fs);
     return status < 0 ? status : unmount_status;
 }

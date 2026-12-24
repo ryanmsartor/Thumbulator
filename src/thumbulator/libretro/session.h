@@ -15,12 +15,15 @@ typedef enum {
     THUMBULATOR_FIRMWARE_OUT_OF_MEMORY
 } thumbulator_firmware_status;
 
+enum { THUMBULATOR_GAME_NAME_MAX = 100 };
+
 typedef struct {
     thumby_machine machine;
     uint8_t flash[RP2040_FLASH_SIZE];
     uint8_t *python_source;
     size_t python_source_size;
     bool python_restage_pending;
+    char python_name[THUMBULATOR_GAME_NAME_MAX + 1];
     bool display_wait_reported;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;
