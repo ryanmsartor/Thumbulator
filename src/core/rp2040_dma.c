@@ -7,7 +7,10 @@
 
 void rp2040_dma_reset(rp2040 *chip)
 {
+    unsigned channel;
     memset(chip->peripherals.dma, 0, sizeof(chip->peripherals.dma));
+    for (channel = 0; channel < 12; ++channel)
+        chip->peripherals.dma[channel].control = channel << 11;
 }
 
 uint32_t *rp2040_dma_address_register(rp2040 *chip, uint32_t address)
@@ -40,5 +43,26 @@ rp2040_status rp2040_dma_count_write(rp2040 *chip, uint32_t address, uint32_t va
     if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
     chip->peripherals.dma[channel].reload_count = value;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_dma_control_read(rp2040 *chip, uint32_t address, uint32_t *value)
+{
+    unsigned channel = (address - RP2040_DMA_BASE) / 0x40u;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    *value = chip->peripherals.dma[channel].control;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_dma_control_write(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    unsigned channel = (address - RP2040_DMA_BASE) / 0x40u;
+    uint32_t next = value & UINT32_C(0x00ffffff);
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    if ((address & 0x3fu) == 0x0c && (next & 1u) != 0)
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+    chip->peripherals.dma[channel].control = next;
     return RP2040_OK;
 }

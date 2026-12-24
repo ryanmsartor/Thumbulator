@@ -177,6 +177,7 @@ typedef struct {
     uint32_t write_addr;
     uint32_t transfer_count;
     uint32_t reload_count;
+    uint32_t control;
 } rp2040_dma_channel;
 
 typedef struct {
