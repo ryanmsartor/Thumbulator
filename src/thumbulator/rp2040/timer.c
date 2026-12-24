@@ -15,6 +15,7 @@ void rp2040_timer_update_irq(rp2040 *chip)
     uint32_t active = (chip->peripherals.timer_interrupt_raw &
                        chip->peripherals.timer_interrupt_enable) |
                       chip->peripherals.timer_interrupt_force;
+    if (active == 0) return;
     pend_timer_irqs(&chip->cpu, active);
     if (rp2040_other_core_running(chip)) pend_timer_irqs(&chip->core1, active);
 }
@@ -23,15 +24,17 @@ void rp2040_timer_advance(rp2040 *chip, uint64_t ticks)
 {
     uint32_t start = (uint32_t)chip->peripherals.timer_time;
     unsigned i;
-    for (i = 0; i < 4; ++i) {
-        uint32_t bit = 1u << i;
-        uint64_t distance = (uint32_t)(chip->peripherals.timer_alarm[i] - start);
-        if (distance == 0) {
-            distance = UINT64_C(1) << 32;
-        }
-        if ((chip->peripherals.timer_armed & bit) != 0 && ticks >= distance) {
-            chip->peripherals.timer_armed &= ~bit;
-            chip->peripherals.timer_interrupt_raw |= bit;
+    if (chip->peripherals.timer_armed != 0) {
+        for (i = 0; i < 4; ++i) {
+            uint32_t bit = 1u << i;
+            uint64_t distance;
+            if ((chip->peripherals.timer_armed & bit) == 0) continue;
+            distance = (uint32_t)(chip->peripherals.timer_alarm[i] - start);
+            if (distance == 0) distance = UINT64_C(1) << 32;
+            if (ticks >= distance) {
+                chip->peripherals.timer_armed &= ~bit;
+                chip->peripherals.timer_interrupt_raw |= bit;
+            }
         }
     }
     chip->peripherals.timer_time += ticks;

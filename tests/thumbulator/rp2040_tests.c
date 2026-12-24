@@ -1810,6 +1810,11 @@ static int test_timer_alarms(void)
     CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3c, 2) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x40, &value) == RP2040_OK && value == 2);
     CHECK(rp2040_read32(&chip, RP2040_NVIC_ISPR, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ICPR, 2) == RP2040_OK);
+    CHECK(rp2040_advance_time(&chip, UINT64_C(0x100000001)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x28, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_read32(&chip, RP2040_TIMER_BASE + 0x34, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_NVIC_ISPR, &value) == RP2040_OK && value == 2);
     return 0;
 }
 
