@@ -29,6 +29,7 @@ static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
 static bool runtime_failed, joypad_connected, approximate_boot;
 static bool fastforward_warning;
+static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 
@@ -147,6 +148,7 @@ RETRO_API void retro_init(void)
     struct retro_log_callback callback = { 0 };
     logger = NULL;
     palette = THUMBULATOR_PALETTE_DEFAULT;
+    soft_reset_observed = false;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
@@ -345,6 +347,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report("could not configure experimental boot inputs");
         return false;
     }
+    soft_reset_observed = false;
     if (python_content) {
         if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &parent_option) && parent_option.value != NULL) {
             if (strcmp(parent_option.value, "Enabled") == 0) use_parent = true;
@@ -440,6 +443,13 @@ RETRO_API void retro_run(void)
     bool options_updated = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
+    if (!soft_reset_observed && session->machine.chip.peripherals.watchdog_scratch[0] != 0) {
+        soft_reset_observed = true;
+        if (logger != NULL)
+            logger(RETRO_LOG_WARN, "Thumbulator: firmware requested a soft reset\n");
+        else
+            fprintf(stderr, "Thumbulator: firmware requested a soft reset\n");
+    }
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) &&
         options_updated && !thumbulator_libretro_options_read(environment, &palette)) {
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");

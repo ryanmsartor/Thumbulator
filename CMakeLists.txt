@@ -178,7 +178,8 @@ if(BUILD_TESTING)
         add_test(NAME firmware_libretro COMMAND firmware_libretro_tests
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
-                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/TClogo.bin")
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/TClogo.bin"
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
         add_executable(firmware_files_tests tests/thumbulator/libretro/image_files_tests.c src/thumbulator/libretro/image_files.c)
         target_include_directories(firmware_files_tests PRIVATE src/thumbulator/libretro src/thumbulator/rp2040)
         add_test(NAME firmware_files COMMAND firmware_files_tests

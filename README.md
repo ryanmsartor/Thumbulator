@@ -30,8 +30,9 @@ ctest --test-dir build --output-on-failure
 
 The default build includes the hardware model and its tests, but not either
 libretro core. The boot test uses the Code Editor's boot ROM and firmware.
-With explicit test assumptions, an in-process trace reaches the TinyBlocks
-title screen; this does not demonstrate playable libretro gameplay.
+With explicit test assumptions, an in-process trace boots to the menu, starts
+TinyBlocks through its `Start` action, reaches the game title and enters the
+score HUD; this does not demonstrate full gameplay or broad compatibility.
 
 ### Thumbulator
 

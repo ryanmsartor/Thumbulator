@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "libretro.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +21,7 @@
     } \
 } while (0)
 
-static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, menu_frames, white_frames;
+static unsigned errors, messages, warnings, shutdowns, videos, polls, input_reads, logo_frames, menu_frames, menu_start_frames, tinyblocks_title_frames, tinyblocks_gameplay_frames, white_frames;
 static unsigned saved_frames, restored_frames;
 static unsigned descriptor_updates;
 static bool controller_info_valid, core_options_valid;
@@ -35,13 +36,37 @@ static bool accept_format = true;
 static const char *boot_option = "Disabled";
 static const char *parent_option = "Disabled";
 static char last_message[512];
+static char last_warning[512];
 static uint8_t uf2[4u * 1024u * 1024u];
 static uint8_t logo[72 * 3];
+static uint8_t font[480];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
-    (void)format;
+    va_list args;
     if (level == RETRO_LOG_ERROR) ++errors;
+    if (level == RETRO_LOG_WARN) {
+        va_start(args, format);
+        vsnprintf(last_warning, sizeof(last_warning), format, args);
+        va_end(args);
+        ++warnings;
+    }
+}
+
+static bool has_text(const uint32_t *pixels, const char *text, unsigned left, unsigned top)
+{
+    unsigned c, x, y;
+    for (c = 0; text[c] != '\0'; ++c) {
+        for (x = 0; x < 5; ++x) {
+            uint8_t column = font[((unsigned char)text[c] - 32u) * 5u + x];
+            for (y = 0; y < 7; ++y) {
+                if ((column & (1u << y)) != 0 &&
+                    pixels[(top + y) * 72u + left + c * 6u + x] != 0x00ffffffu)
+                    return false;
+            }
+        }
+    }
+    return true;
 }
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
@@ -178,6 +203,9 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         if (exact_logo) ++logo_frames;
         else if (has_black && has_white) ++menu_frames;
     }
+    if (has_text(pixels, "START", 22, 26)) ++tinyblocks_title_frames;
+    if (has_text(pixels, "00000", 38, 4)) ++tinyblocks_gameplay_frames;
+    if (has_text(pixels, "Start", 22, 30)) ++menu_start_frames;
 }
 
 static void record_audio(int16_t left, int16_t right)
@@ -290,9 +318,12 @@ int main(int argc, char **argv)
     uint8_t *save;
     size_t save_size;
     unsigned i, old_shutdowns;
-    CHECK(argc == 4);
+    CHECK(argc == 5);
     file = fopen(argv[3], "rb");
     CHECK(file != NULL && fread(logo, 1, sizeof(logo), file) == sizeof(logo));
+    CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
+    file = fopen(argv[4], "rb");
+    CHECK(file != NULL && fread(font, 1, sizeof(font), file) == sizeof(font));
     CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
     file = fopen(argv[2], "rb");
     CHECK(file != NULL && fread(uf2, 1, sizeof(uf2), file) == sizeof(uf2));
@@ -365,17 +396,35 @@ int main(int argc, char **argv)
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && logo_frames != 0);
     menu_frames = 0;
-    for (i = 0; i < 5000 && menu_frames == 0 && shutdowns == 1; ++i) retro_run();
-    if (menu_frames == 0)
+    menu_start_frames = 0;
+    for (i = 0; i < 5000 && menu_start_frames == 0 && shutdowns == 1; ++i) retro_run();
+    if (menu_start_frames == 0)
         fprintf(stderr, "Firmware menu entry trace: frames %u, shutdowns %u, message %s\n",
                 i, shutdowns, last_message);
-    CHECK(menu_frames != 0);
+    CHECK(menu_start_frames != 0);
     old_shutdowns = shutdowns;
+    press_a = true;
+    for (i = 0; i < 30; ++i) retro_run();
+    press_a = false;
+    tinyblocks_title_frames = 0;
+    for (i = 0; i < 10000 && tinyblocks_title_frames == 0 && shutdowns == old_shutdowns; ++i)
+        retro_run();
+    if (tinyblocks_title_frames == 0)
+        fprintf(stderr, "Firmware menu launch trace: frames %u, shutdowns %u, message %s\n",
+                i, shutdowns, last_message);
+    CHECK(warnings != 0 &&
+          strstr(last_warning, "firmware requested a soft reset") != NULL);
+    CHECK(tinyblocks_title_frames != 0 && shutdowns == old_shutdowns);
     press_a = true;
     for (i = 0; i < 12; ++i) retro_run();
     press_a = false;
-    for (i = 0; i < 1000 && shutdowns == old_shutdowns; ++i) retro_run();
-    CHECK(shutdowns == old_shutdowns);
+    tinyblocks_gameplay_frames = 0;
+    for (i = 0; i < 10000 && tinyblocks_gameplay_frames == 0 && shutdowns == old_shutdowns; ++i)
+        retro_run();
+    if (tinyblocks_gameplay_frames == 0)
+        fprintf(stderr, "Firmware TinyBlocks gameplay trace: frames %u, shutdowns %u, message %s\n",
+                i, shutdowns, last_message);
+    CHECK(tinyblocks_gameplay_frames != 0 && shutdowns == old_shutdowns);
     retro_reset();
     logo_frames = 0;
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
