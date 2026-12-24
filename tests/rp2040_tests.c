@@ -3601,7 +3601,7 @@ static int test_sio_divider(void)
     return 0;
 }
 
-static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_path)
+static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_path, const char *font_path)
 {
     static thumby_machine machine;
     static const uint8_t test_id[8] = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -3884,13 +3884,43 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 CHECK(thumby_display_snapshot(&machine.display, &actual) == THUMBY_DISPLAY_OK);
                 CHECK(memcmp(actual.pixels, expected_logo.pixels, sizeof(actual.pixels)) == 0);
             }
+            status = thumby_machine_run(&machine, 10000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_OK && completed == 10000000);
+            {
+                uint8_t font[480];
+                static const uint8_t text[] = "Start";
+                thumby_framebuffer expected_text, actual;
+                unsigned x, y;
+                FILE *file = fopen(font_path, "rb");
+                CHECK(file != NULL);
+                CHECK(fread(font, 1, sizeof(font), file) == sizeof(font));
+                CHECK(fgetc(file) == EOF && !ferror(file));
+                CHECK(fclose(file) == 0);
+                CHECK(thumby_framebuffer_fill(&expected_text, 0));
+                CHECK(thumby_framebuffer_text(&expected_text, font, sizeof(font), 5, 7, 1,
+                                              text, sizeof(text) - 1, 22, 30, 1));
+                CHECK(thumby_display_snapshot(&machine.display, &actual) == THUMBY_DISPLAY_OK);
+                for (y = 30; y < 37; ++y) {
+                    for (x = 22; x < 51; ++x) {
+                        int expected_pixel, actual_pixel;
+                        CHECK(thumby_framebuffer_get(&expected_text, (int)x, (int)y, &expected_pixel));
+                        CHECK(thumby_framebuffer_get(&actual, (int)x, (int)y, &actual_pixel));
+                        CHECK(expected_pixel == actual_pixel);
+                    }
+                }
+            }
+            CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_A, 0) == THUMBY_MACHINE_OK);
+            status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
+                  machine.chip.fault_address == RP2040_IO_BANK0_BASE + 0xf0 &&
+                  machine.chip.peripherals.watchdog_scratch[0] == 1);
         }
     }
     return 0;
 }
 
 static int test_bootrom(const char *path, const char *firmware_path, const char *logo_path,
-                        const char *thumby_logo_path)
+                        const char *thumby_logo_path, const char *font_path)
 {
     thumby_display display;
     FILE *file = fopen(path, "rb");
@@ -3908,7 +3938,7 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
     CHECK(fclose(file) == 0);
     CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
                                      flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
-    CHECK(test_machine_bootrom(logo_path, thumby_logo_path) == 0);
+    CHECK(test_machine_bootrom(logo_path, thumby_logo_path, font_path) == 0);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);
@@ -4606,11 +4636,11 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
 
 int main(int argc, char **argv)
 {
-    if (argc == 5) {
-        return test_bootrom(argv[1], argv[2], argv[3], argv[4]);
+    if (argc == 6) {
+        return test_bootrom(argv[1], argv[2], argv[3], argv[4], argv[5]);
     }
     if (argc != 1) {
-        fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2 TClogo.bin thumbyLogo.bin]\n", argv[0]);
+        fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2 TClogo.bin thumbyLogo.bin font5x7.bin]\n", argv[0]);
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||

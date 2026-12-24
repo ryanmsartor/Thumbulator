@@ -430,9 +430,12 @@ rejects an unconfigured selection with a reserved reference source. The next
 PLL sequence still requires explicit lock inputs; after another 20 million steps
 the display is unchanged. With further explicit PLL lock inputs, the test
 subsequently reaches a frame matching the pinned Thumby logo at the position
-used by the menu's startup animation. The test reads the asset from the
-submodule; it is not copied into the project. These are still startup
-hypotheses, not a verified board timing model or a working menu.
+used by the menu's startup animation, followed by its "Start" text rendered
+with the pinned font. Pressing A sets the firmware's launch scratch register
+and reaches an unimplemented GPIO interrupt-register write during soft reset;
+the game has not yet started. The test reads the assets from the submodule;
+they are not copied into the project. These remain startup hypotheses, not a
+verified board timing model.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.
