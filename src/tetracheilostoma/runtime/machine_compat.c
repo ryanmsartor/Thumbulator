@@ -4,73 +4,226 @@
 #include "machine_compat.h"
 #include "module.h"
 
-#include "py/compile.h"
+#include "py/objstr.h"
 #include "py/runtime.h"
 
-static const char machine_compat_source[] =
-    "class Pin:\n"
-    "    IN = 0\n"
-    "    OUT = 1\n"
-    "    OPEN_DRAIN = 2\n"
-    "    PULL_UP = 1\n"
-    "    PULL_DOWN = 2\n"
-    "    PULL_NONE = 0\n"
-    "    def __init__(self, pin, mode=None, pull=None, value=None):\n"
-    "        self.id = pin\n"
-    "        self.mode = mode\n"
-    "        self.pull = pull\n"
-    "        self._value = 0 if value is None else int(bool(value))\n"
-    "    def init(self, mode=None, pull=None, value=None):\n"
-    "        if mode is not None: self.mode = mode\n"
-    "        if pull is not None: self.pull = pull\n"
-    "        if value is not None: self._value = int(bool(value))\n"
-    "    def value(self, *args):\n"
-    "        if args: self._value = int(bool(args[0]))\n"
-    "        return self._value\n"
-    "    __call__ = value\n"
-    "    def on(self): self._value = 1\n"
-    "    def off(self): self._value = 0\n"
-    "    def toggle(self): self._value = 1 - self._value\n"
-    "\n"
-    "class SPI:\n"
-    "    MSB = 0\n"
-    "    LSB = 1\n"
-    "    def __init__(self, id=0, **kwargs):\n"
-    "        self.id = id\n"
-    "        self.init(**kwargs)\n"
-    "    def init(self, baudrate=100000, polarity=0, phase=0, bits=8, firstbit=0, **kwargs):\n"
-    "        self.baudrate = baudrate\n"
-    "        self.polarity = polarity\n"
-    "        self.phase = phase\n"
-    "        self.bits = bits\n"
-    "        self.firstbit = firstbit\n"
-    "    def deinit(self): pass\n"
-    "    def write(self, data): pass\n"
-    "    def read(self, count, write=0): return bytes([write & 255]) * count\n"
-    "    def readinto(self, buffer, write=0):\n"
-    "        for i in range(len(buffer)): buffer[i] = write & 255\n"
-    "    def write_readinto(self, write_buffer, read_buffer):\n"
-    "        for i in range(min(len(write_buffer), len(read_buffer))): read_buffer[i] = 0\n"
-    "\n";
+#include <string.h>
+
+typedef struct {
+    mp_obj_base_t base;
+    mp_obj_t id;
+    mp_obj_t mode;
+    mp_obj_t pull;
+    bool value;
+} native_pin;
+
+typedef struct {
+    mp_obj_base_t base;
+    mp_int_t id;
+} native_spi;
+
+static mp_obj_type_t pin_type = { { &mp_type_type } };
+static mp_obj_type_t spi_type = { { &mp_type_type } };
+
+static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("id"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("mode"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("pull"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("value"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
+    native_pin *pin = mp_obj_malloc(native_pin, type);
+    pin->id = values[0].u_obj;
+    pin->mode = values[1].u_obj;
+    pin->pull = values[2].u_obj;
+    pin->value = values[3].u_obj != mp_const_none && mp_obj_is_true(values[3].u_obj);
+    return MP_OBJ_FROM_PTR(pin);
+}
+
+static mp_obj_t pin_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("mode"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("pull"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("value"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    native_pin *pin = MP_OBJ_TO_PTR(args[0]);
+    mp_arg_parse_all(n_args - 1, args + 1, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
+    if (values[0].u_obj != mp_const_none) pin->mode = values[0].u_obj;
+    if (values[1].u_obj != mp_const_none) pin->pull = values[1].u_obj;
+    if (values[2].u_obj != mp_const_none) pin->value = mp_obj_is_true(values[2].u_obj);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(pin_init_obj, 1, pin_init);
+
+static mp_obj_t pin_value(size_t n_args, const mp_obj_t *args)
+{
+    native_pin *pin = MP_OBJ_TO_PTR(args[0]);
+    if (n_args == 2 && args[1] != mp_const_none) pin->value = mp_obj_is_true(args[1]);
+    return MP_OBJ_NEW_SMALL_INT(pin->value);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pin_value_obj, 1, 2, pin_value);
+
+static mp_obj_t pin_on(mp_obj_t self)
+{
+    ((native_pin *)MP_OBJ_TO_PTR(self))->value = true;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(pin_on_obj, pin_on);
+
+static mp_obj_t pin_off(mp_obj_t self)
+{
+    ((native_pin *)MP_OBJ_TO_PTR(self))->value = false;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(pin_off_obj, pin_off);
+
+static mp_obj_t pin_toggle(mp_obj_t self)
+{
+    native_pin *pin = MP_OBJ_TO_PTR(self);
+    pin->value = !pin->value;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(pin_toggle_obj, pin_toggle);
+
+static mp_obj_t spi_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("id"), MP_ARG_OBJ, { .u_obj = MP_OBJ_NEW_SMALL_INT(0) } },
+        { qstr_from_str("baudrate"), MP_ARG_INT, { .u_int = 100000 } },
+        { qstr_from_str("polarity"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("phase"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("bits"), MP_ARG_INT, { .u_int = 8 } },
+        { qstr_from_str("firstbit"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("sck"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("mosi"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("miso"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
+    native_spi *spi = mp_obj_malloc(native_spi, type);
+    spi->id = mp_obj_get_int(values[0].u_obj);
+    return MP_OBJ_FROM_PTR(spi);
+}
+
+static mp_obj_t spi_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("baudrate"), MP_ARG_INT, { .u_int = 100000 } },
+        { qstr_from_str("polarity"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("phase"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("bits"), MP_ARG_INT, { .u_int = 8 } },
+        { qstr_from_str("firstbit"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("sck"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("mosi"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("miso"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    (void)args[0];
+    mp_arg_parse_all(n_args - 1, args + 1, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(spi_init_obj, 1, spi_init);
+
+static mp_obj_t spi_deinit(mp_obj_t self)
+{
+    (void)self;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(spi_deinit_obj, spi_deinit);
+
+static mp_obj_t spi_write(mp_obj_t self, mp_obj_t data)
+{
+    mp_buffer_info_t buffer;
+    (void)self;
+    mp_get_buffer_raise(data, &buffer, MP_BUFFER_READ);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(spi_write_obj, spi_write);
+
+static mp_obj_t spi_read(size_t n_args, const mp_obj_t *args)
+{
+    size_t count = mp_obj_get_int(args[1]);
+    byte fill = n_args == 3 ? (byte)mp_obj_get_int(args[2]) : 0;
+    byte *buffer = m_new(byte, count);
+    memset(buffer, fill, count);
+    mp_obj_t result = mp_obj_new_bytes(buffer, count);
+    m_del(byte, buffer, count);
+    return result;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(spi_read_obj, 2, 3, spi_read);
+
+static mp_obj_t spi_readinto(size_t n_args, const mp_obj_t *args)
+{
+    mp_buffer_info_t buffer;
+    byte fill = n_args == 3 ? (byte)mp_obj_get_int(args[2]) : 0;
+    mp_get_buffer_raise(args[1], &buffer, MP_BUFFER_WRITE);
+    memset(buffer.buf, fill, buffer.len);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(spi_readinto_obj, 2, 3, spi_readinto);
+
+static mp_obj_t spi_write_readinto(mp_obj_t self, mp_obj_t write_buffer, mp_obj_t read_buffer)
+{
+    mp_buffer_info_t buffer;
+    (void)self;
+    (void)write_buffer;
+    mp_get_buffer_raise(read_buffer, &buffer, MP_BUFFER_WRITE);
+    memset(buffer.buf, 0, buffer.len);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_3(spi_write_readinto_obj, spi_write_readinto);
+
+static void dict_set(mp_obj_t dict, const char *key, mp_obj_t value)
+{
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(qstr_from_str(key)), value);
+}
 
 void thumbulator_native_machine_compat_register(void)
 {
-    qstr name = qstr_from_str("_tetracheilostoma_machine_compat");
-    mp_obj_t module = mp_obj_new_module(name);
-    mp_obj_dict_t *previous_globals = mp_globals_get();
-    mp_obj_dict_t *previous_locals = mp_locals_get();
-    mp_obj_dict_t *globals = mp_obj_module_get_globals(module);
-    mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, machine_compat_source,
-                                                  sizeof(machine_compat_source) - 1, false);
-    mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
-    mp_globals_set(globals);
-    mp_locals_set(globals);
-    mp_call_function_0(mp_compile(&tree, name, false));
-    mp_globals_set(previous_globals);
-    mp_locals_set(previous_locals);
+    mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
+                                       MP_OBJ_NEW_SMALL_INT(0));
+    mp_obj_t machine = mp_obj_new_module(qstr_from_str("machine"));
+    mp_obj_t pin_locals = mp_obj_new_dict(12);
+    mp_obj_t spi_locals = mp_obj_new_dict(8);
+    dict_set(pin_locals, "IN", MP_OBJ_NEW_SMALL_INT(0));
+    dict_set(pin_locals, "OUT", MP_OBJ_NEW_SMALL_INT(1));
+    dict_set(pin_locals, "OPEN_DRAIN", MP_OBJ_NEW_SMALL_INT(2));
+    dict_set(pin_locals, "PULL_NONE", MP_OBJ_NEW_SMALL_INT(0));
+    dict_set(pin_locals, "PULL_UP", MP_OBJ_NEW_SMALL_INT(1));
+    dict_set(pin_locals, "PULL_DOWN", MP_OBJ_NEW_SMALL_INT(2));
+    dict_set(pin_locals, "init", MP_OBJ_FROM_PTR(&pin_init_obj));
+    dict_set(pin_locals, "value", MP_OBJ_FROM_PTR(&pin_value_obj));
+    dict_set(pin_locals, "__call__", MP_OBJ_FROM_PTR(&pin_value_obj));
+    dict_set(pin_locals, "on", MP_OBJ_FROM_PTR(&pin_on_obj));
+    dict_set(pin_locals, "off", MP_OBJ_FROM_PTR(&pin_off_obj));
+    dict_set(pin_locals, "toggle", MP_OBJ_FROM_PTR(&pin_toggle_obj));
+    pin_type.name = qstr_from_str("Pin");
+    pin_type.make_new = pin_make_new;
+    pin_type.locals_dict = MP_OBJ_TO_PTR(pin_locals);
 
-    mp_obj_t machine = mp_import_name(qstr_from_str("machine"), mp_const_true,
-                                      MP_OBJ_NEW_SMALL_INT(0));
-    thumbulator_native_add_attribute(machine, "Pin", mp_load_attr(module, qstr_from_str("Pin")));
-    thumbulator_native_add_attribute(machine, "SPI", mp_load_attr(module, qstr_from_str("SPI")));
+    dict_set(spi_locals, "MSB", MP_OBJ_NEW_SMALL_INT(0));
+    dict_set(spi_locals, "LSB", MP_OBJ_NEW_SMALL_INT(1));
+    dict_set(spi_locals, "init", MP_OBJ_FROM_PTR(&spi_init_obj));
+    dict_set(spi_locals, "deinit", MP_OBJ_FROM_PTR(&spi_deinit_obj));
+    dict_set(spi_locals, "write", MP_OBJ_FROM_PTR(&spi_write_obj));
+    dict_set(spi_locals, "read", MP_OBJ_FROM_PTR(&spi_read_obj));
+    dict_set(spi_locals, "readinto", MP_OBJ_FROM_PTR(&spi_readinto_obj));
+    dict_set(spi_locals, "write_readinto", MP_OBJ_FROM_PTR(&spi_write_readinto_obj));
+    spi_type.name = qstr_from_str("SPI");
+    spi_type.make_new = spi_make_new;
+    spi_type.locals_dict = MP_OBJ_TO_PTR(spi_locals);
+
+    thumbulator_native_add_attribute(machine, "mem8", mp_load_attr(platform, qstr_from_str("mem8")));
+    thumbulator_native_add_attribute(machine, "mem16", mp_load_attr(platform, qstr_from_str("mem16")));
+    thumbulator_native_add_attribute(machine, "mem32", mp_load_attr(platform, qstr_from_str("mem32")));
+    thumbulator_native_add_attribute(machine, "idle", mp_load_attr(platform, qstr_from_str("idle")));
+    thumbulator_native_add_attribute(machine, "PinBase", mp_load_attr(platform, qstr_from_str("PinBase")));
+    thumbulator_native_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
+    thumbulator_native_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
+    thumbulator_native_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
 }

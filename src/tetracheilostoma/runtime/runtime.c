@@ -7,6 +7,7 @@
 #include "display.h"
 #include "sprite.h"
 #include "machine_compat.h"
+#include "grayscale_compat.h"
 #include "font_assets.h"
 #include "usermods/vm_hook/vm_hook.h"
 #include "extmod/vfs.h"
@@ -97,6 +98,7 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
         thumbulator_native_buttons_register(config);
         thumbulator_native_audio_register(config);
         thumbulator_native_sprite_register();
+        thumbulator_native_grayscale_compat_register();
         qstr source_name = qstr_from_str(name);
         mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
         mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);

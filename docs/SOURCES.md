@@ -402,8 +402,12 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)
-  is planned for eventual inclusion and compatibility support; it is not yet
-  included. Its [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)
+  is a compatibility reference, not included. Tetracheilostoma preloads an
+  original [`grayscale_compat.c`](../src/tetracheilostoma/runtime/grayscale_compat.c)
+  adapter that maps the standard two-plane drawing API to its 2bpp framebuffer;
+  no library implementation is copied. This adapter skips RP2040 timing and
+  thread behavior. The library's
+  [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)
   uses a second-core thread, timed display updates, and contrast modulation to
   produce four shades on the monochrome OLED. Running it through hardware
   emulation will require multicore execution and appropriate display and timing

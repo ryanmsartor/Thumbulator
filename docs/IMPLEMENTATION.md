@@ -320,6 +320,9 @@ The runtime adds a `machine.Pin` value stub and inert `machine.SPI` methods so
 games can use these APIs without touching host GPIO or SPI devices. Pin values
 are local to each object; SPI writes have no hardware effect. `machine.mem32`
 and other direct peripheral access are not emulated.
+The runtime preloads a `thumbyGrayscale` adapter that aliases the grayscale
+library's two-plane drawing surface to this 2bpp framebuffer. It skips the
+library's RP2040 scan thread and SPI timing path.
 
 The process-backed core sends frames, button levels and tone events between
 the frontend and a worker. The worker is separate so the frontend can
@@ -335,7 +338,7 @@ sprite blits, text, frame updates and FPS pacing. It exposes the live
 `display.display.show()` presents without pacing. Pixel colors are BLACK=0,
 WHITE=1, DARKGRAY=2 and LIGHTGRAY=3. The two 1bpp planes preserve standard
 buffer layout while allowing four levels through pixel, shape and text drawing.
-Bitmap and sprite blits remain 1bpp. Font streams must support seeking and
+Bitmap and sprite blits accept 1bpp sources and paired 2bpp planes. Font streams must support seeking and
 reading, and truncated glyphs fail. Button adapters provide held and edge-triggered
 states. Audio adapters support nonblocking play/stop and blocking play;
 session tone requests are bounded and untimestamped. Missing or unsupported

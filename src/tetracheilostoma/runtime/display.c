@@ -90,15 +90,57 @@ static mp_obj_t display_rect(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_rect_obj, 5, 5, display_rect);
 
+static bool display_blit_2bpp(mp_obj_t bitmap, int x, int y, int width, int height,
+                              int key, bool mirror_x, bool mirror_y)
+{
+    mp_obj_t *planes;
+    mp_buffer_info_t low, high;
+    int64_t left = x, top = y, right = left + width, bottom = top + height;
+    int64_t px, py;
+    size_t required;
+    if (width < 0 || height < 0) return false;
+    if (width == 0 || height == 0) return true;
+    mp_obj_get_array_fixed_n(bitmap, 2, &planes);
+    mp_get_buffer_raise(planes[0], &low, MP_BUFFER_READ);
+    mp_get_buffer_raise(planes[1], &high, MP_BUFFER_READ);
+    required = (size_t)width * (((size_t)height + 7u) / 8u);
+    if (required / (size_t)width != ((size_t)height + 7u) / 8u ||
+        low.len < required || high.len < required) return false;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
+    if (bottom > THUMBY_HEIGHT) bottom = THUMBY_HEIGHT;
+    for (py = top; py < bottom; ++py) {
+        for (px = left; px < right; ++px) {
+            size_t sx = (size_t)(px - x), sy = (size_t)(py - y);
+            size_t offset;
+            int color;
+            if (mirror_x) sx = (size_t)width - 1u - sx;
+            if (mirror_y) sy = (size_t)height - 1u - sy;
+            offset = (sy / 8u) * (size_t)width + sx;
+            color = ((((const uint8_t *)low.buf)[offset] >> (sy % 8u)) & 1u) |
+                    (((((const uint8_t *)high.buf)[offset] >> (sy % 8u)) & 1u) << 1);
+            if (key == -1 || color != key)
+                thumby_framebuffer_set(active_config->framebuffer, (int)px, (int)py, color);
+        }
+    }
+    return true;
+}
+
 static mp_obj_t display_blit(size_t count, const mp_obj_t *args)
 {
-    mp_buffer_info_t bitmap;
     int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
     int width = thumbulator_native_int(args[3]), height = thumbulator_native_int(args[4]);
     mp_int_t key = mp_obj_get_int(args[5]);
     bool mirror_x = mp_obj_get_int(args[6]) == 1;
     bool mirror_y = mp_obj_get_int(args[7]) == 1;
     (void)count;
+    if (mp_obj_is_type(args[0], &mp_type_tuple) || mp_obj_is_type(args[0], &mp_type_list)) {
+        if (!display_blit_2bpp(args[0], x, y, width, height, key, mirror_x, mirror_y))
+            mp_raise_ValueError(MP_ERROR_TEXT("invalid 2bpp bitmap size"));
+        return mp_const_none;
+    }
+    mp_buffer_info_t bitmap;
     mp_get_buffer_raise(args[0], &bitmap, MP_BUFFER_READ);
     if (!thumby_framebuffer_blit(active_config->framebuffer, bitmap.buf, bitmap.len,
                                  x, y, width, height, key == 0 ? 0 : key == 1 ? 1 : -1,
