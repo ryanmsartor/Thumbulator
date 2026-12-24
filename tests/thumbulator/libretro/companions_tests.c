@@ -60,7 +60,7 @@ int main(void)
         .block_cycles = 100, .cache_size = 64, .lookahead_size = 16
     };
     char directory[] = "/tmp/thumbulator-companion-unit-XXXXXX";
-    char path[128], actual[6];
+    char path[128], text_path[128], json_path[128], ujson_path[128], actual[6];
     lfs2_t fs;
     lfs2_file_t file;
     FILE *host;
@@ -69,10 +69,28 @@ int main(void)
     CHECK(snprintf(path, sizeof(path), "%s/asset.bin", directory) > 0);
     host = fopen(path, "wb");
     CHECK(host != NULL && fwrite("first", 1, 5, host) == 5 && fclose(host) == 0);
+    CHECK(snprintf(text_path, sizeof(text_path), "%s/words.TXT", directory) > 0);
+    CHECK(snprintf(json_path, sizeof(json_path), "%s/map.json", directory) > 0);
+    CHECK(snprintf(ujson_path, sizeof(ujson_path), "%s/data.ujson", directory) > 0);
+    host = fopen(text_path, "wb");
+    CHECK(host != NULL && fwrite("words", 1, 5, host) == 5 && fclose(host) == 0);
+    host = fopen(json_path, "wb");
+    CHECK(host != NULL && fwrite("{\"a\":1}", 1, 7, host) == 7 && fclose(host) == 0);
+    host = fopen(ujson_path, "wb");
+    CHECK(host != NULL && fwrite("[1]", 1, 3, host) == 3 && fclose(host) == 0);
     memset(storage, 0xff, sizeof(storage));
     CHECK(lfs2_format(&fs, &config) == 0 && lfs2_mount(&fs, &config) == 0);
     CHECK(lfs2_mkdir(&fs, "/Game") == 0);
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && !preserved);
+    CHECK(lfs2_file_open(&fs, &file, "/Game/words.TXT", LFS2_O_RDONLY) == 0);
+    CHECK(lfs2_file_read(&fs, &file, actual, 5) == 5 && memcmp(actual, "words", 5) == 0);
+    CHECK(lfs2_file_close(&fs, &file) == 0);
+    CHECK(lfs2_file_open(&fs, &file, "/Game/map.json", LFS2_O_RDONLY) == 0);
+    CHECK(lfs2_file_read(&fs, &file, actual, 5) == 5 && memcmp(actual, "{\"a\":", 5) == 0);
+    CHECK(lfs2_file_close(&fs, &file) == 0);
+    CHECK(lfs2_file_open(&fs, &file, "/Game/data.ujson", LFS2_O_RDONLY) == 0);
+    CHECK(lfs2_file_read(&fs, &file, actual, 3) == 3 && memcmp(actual, "[1]", 3) == 0);
+    CHECK(lfs2_file_close(&fs, &file) == 0);
     programs = 0;
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && !preserved);
     CHECK(programs == 0);
@@ -106,6 +124,7 @@ int main(void)
     CHECK(lfs2_file_open(&fs, &file, "/Game/asset.bin", LFS2_O_RDONLY) == 0);
     CHECK(lfs2_file_read(&fs, &file, actual, 5) == 5 && memcmp(actual, "final", 5) == 0);
     CHECK(lfs2_file_close(&fs, &file) == 0 && lfs2_unmount(&fs) == 0);
-    CHECK(unlink(path) == 0 && rmdir(directory) == 0);
+    CHECK(unlink(path) == 0 && unlink(text_path) == 0 && unlink(json_path) == 0 &&
+          unlink(ujson_path) == 0 && rmdir(directory) == 0);
     return 0;
 }

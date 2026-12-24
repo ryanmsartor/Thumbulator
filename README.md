@@ -45,8 +45,9 @@ The experimental core loads a complete UF2 flash image or a single `.py`
 game and requires a 16 KiB `bootrom.bin` in the frontend system directory.
 For `.py` content, also place the pinned Code Editor's complete
 `ThumbyFirmware.uf2` there. The core stages the game into an in-memory copy
-of its flash and launches it through the firmware. On Unix, sibling `.py` and
-`.bin` files are staged when the selected game lives in a same-named directory.
+of its flash and launches it through the firmware. On Unix, sibling `.py`,
+`.bin`, `.txt`, `.json`, and `.ujson` files are staged when the selected game
+lives in a same-named directory.
 Frontends can persist the Python game's filesystem using libretro save
 RAM; UF2 save persistence is not yet supported. No firmware or ROM fallback is
 embedded.

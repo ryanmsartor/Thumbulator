@@ -59,14 +59,17 @@ static int file_baseline(lfs2_t *fs, const char *path, uint8_t baseline[BASELINE
 
 static bool supported_file(const char *name)
 {
-    size_t n = strlen(name);
-    if (n >= 3 && name[n - 3] == '.' &&
-        tolower((unsigned char)name[n - 2]) == 'p' &&
-        tolower((unsigned char)name[n - 1]) == 'y') return true;
-    return n >= 4 && name[n - 4] == '.' &&
-           tolower((unsigned char)name[n - 3]) == 'b' &&
-           tolower((unsigned char)name[n - 2]) == 'i' &&
-           tolower((unsigned char)name[n - 1]) == 'n';
+    static const char *extensions[] = { "py", "bin", "txt", "json", "ujson" };
+    const char *extension = strrchr(name, '.');
+    size_t i, j;
+    if (extension == NULL) return false;
+    ++extension;
+    for (i = 0; i < sizeof(extensions) / sizeof(extensions[0]); ++i) {
+        for (j = 0; extension[j] != '\0' && extensions[i][j] != '\0'; ++j)
+            if (tolower((unsigned char)extension[j]) != extensions[i][j]) break;
+        if (extension[j] == '\0' && extensions[i][j] == '\0') return true;
+    }
+    return false;
 }
 
 static int file_matches(lfs2_t *fs, const char *path, int fd, size_t size, bool *matches)
