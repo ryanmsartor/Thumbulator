@@ -21,7 +21,7 @@ See [IMPLEMENTATION.md](IMPLEMENTATION.md) for current behavior.
 | rp2040js | Reference for hardware behavior and the Code Editor's ROM hook; not linked into either core. |
 | UF2 specification | Reference for Thumbulator's original image decoder. |
 | Thumby grayscale library | Planned compatibility and eventual inclusion; not yet integrated. Each core needs a suitable approach. |
-| littlefs | Conditional reference for filesystem-image compatibility; neither core currently links it. |
+| littlefs | The firmware core links the pinned MicroPython fork's LittleFS v2 code to stage Python content in a session-owned flash image. |
 | Thumby games and Code Editor font assets | Local compatibility test inputs; not redistributed as project files. The separately sourced fallback font is embedded. |
 
 Thumbulator requires a compatible firmware image and boot ROM. A user-supplied
@@ -362,9 +362,38 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   includes the [GPL-3.0 license text](https://github.com/Timendus/thumby-grayscale/blob/main/LICENSE).
   Check other files and assets separately before distribution.
 - [littlefs](https://github.com/littlefs-project/littlefs) documents and
-  implements a flash filesystem relevant to MicroPython images.
-  **License:** [BSD-3-Clause](https://github.com/littlefs-project/littlefs/blob/master/LICENSE.md).
-  Verify the filesystem and version used by each firmware image.
+  implements a flash filesystem relevant to MicroPython images. The firmware
+  core links the pinned fork's `lib/littlefs/lfs2.c` and `lfs2_util.c`; its
+  storage layout and mount parameters follow the pinned RP2040 port and VFS.
+  This supports the pinned image, not arbitrary firmware filesystems.
+  **License:** [BSD-3-Clause](https://github.com/littlefs-project/littlefs/blob/v2.5.0/LICENSE.md):
+
+  > Copyright (c) 2022, The littlefs authors.
+  >
+  > Copyright (c) 2017, Arm Limited. All rights reserved.
+  >
+  > Redistribution and use in source and binary forms, with or without modification,
+  > are permitted provided that the following conditions are met:
+  >
+  > - Redistributions of source code must retain the above copyright notice, this
+  >   list of conditions and the following disclaimer.
+  > - Redistributions in binary form must reproduce the above copyright notice, this
+  >   list of conditions and the following disclaimer in the documentation and/or
+  >   other materials provided with the distribution.
+  > - Neither the name of ARM nor the names of its contributors may be used to
+  >   endorse or promote products derived from this software without specific prior
+  >   written permission.
+  >
+  > THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+  > ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+  > WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  > DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+  > ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+  > (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+  > LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+  > ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  > (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+  > SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - [Thumby games](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
   provide potential compatibility examples. **License:** no repository-wide
   license was found; games and assets may have different rights holders and
@@ -387,8 +416,8 @@ copied, linked, modified, or distributed:
 - The imported MIT header and primarily MIT-licensed MicroPython are used in
   the builds as described above. Preserve applicable notices and verify the
   exact MicroPython build and its non-MIT components separately. The
-  MIT-licensed rp2040js and BSD-3-Clause SDK and littlefs are references, not
-  currently linked core dependencies.
+  MIT-licensed rp2040js and BSD-3-Clause SDK are references, not linked core
+  dependencies. The firmware core links BSD-3-Clause littlefs as noted above.
 - The native build embeds GPL-3.0-or-later Thumby API code and a test adapts
   its graphics routine. Distribution of the resulting covered work requires
   GPL compliance; an exclusively MIT- or BSD-3-Clause-licensed combined work

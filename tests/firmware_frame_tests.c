@@ -73,6 +73,7 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 
 int main(int argc, char **argv)
 {
+    static const char python[] = "while True: pass\n";
     uint8_t rom[16u * 1024u] = { 0 };
     struct retro_game_info game = { NULL, uf2, sizeof(uf2), NULL };
     char path[128];
@@ -119,6 +120,11 @@ int main(int argc, char **argv)
     CHECK(videos == 5 && polls == 5 && reads == 24 && audio_frames == 4000);
     CHECK(errors == 0 && shutdowns == 0);
     retro_unload_game();
+    game.path = "game.py";
+    game.data = python;
+    game.size = sizeof(python) - 1;
+    CHECK(!retro_load_game(&game));
+    CHECK(errors == 1 && shutdowns == 0);
     retro_deinit();
     CHECK(unlink(path) == 0 && rmdir(system_dir) == 0);
     return 0;

@@ -4,11 +4,14 @@
 #include "libretro.h"
 #include "framebuffer.h"
 #include "firmware_files.h"
+#include "firmware_game.h"
 #include "firmware_session.h"
 #include "input.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { CORE_FPS = 60, CORE_RATE = 48000, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS,
@@ -37,6 +40,19 @@ static bool is_pinned_editor_image(const thumbulator_firmware_session *candidate
     return image_fingerprint(candidate->machine.chip.bootrom, RP2040_BOOTROM_SIZE) ==
                UINT64_C(0xa3b32ceea4a3c11d) &&
            image_fingerprint(candidate->flash, sizeof(candidate->flash)) == UINT64_C(0x3ea207def6e68d3b);
+}
+
+static bool is_python_content(const struct retro_game_info *game)
+{
+    const unsigned char *data = game->data;
+    size_t length = game->path != NULL ? strlen(game->path) : 0;
+    if (length >= 3)
+        return game->path[length - 3] == '.' &&
+               tolower((unsigned char)game->path[length - 2]) == 'p' &&
+               tolower((unsigned char)game->path[length - 1]) == 'y';
+    if (game->path != NULL && game->path[0] != '\0') return false;
+    if (game->size >= 8 && memcmp(data, "UF2\x0a\x57\x51\x5d\x9e", 8) == 0) return false;
+    return memchr(data, '\0', game->size) == NULL;
 }
 
 static rp2040_status editor_slot_read(void *context, uint32_t address, uint32_t *value)
@@ -112,7 +128,7 @@ RETRO_API unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 RETRO_API void retro_get_system_info(struct retro_system_info *info)
 {
     if (info != NULL)
-        *info = (struct retro_system_info){ "Thumbulator (Experimental)", "0.1", "uf2", false, true };
+        *info = (struct retro_system_info){ "Thumbulator (Experimental)", "0.1", "uf2|py", false, true };
 }
 
 RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
@@ -146,6 +162,8 @@ static bool resolve_boot_input(thumby_machine *machine)
         return rp2040_set_reset_done_inputs(&machine->chip, RP2040_RESET_BITS) == RP2040_OK;
     if (address == RP2040_XOSC_BASE + 4)
         return rp2040_set_xosc_status(&machine->chip, UINT32_C(0x80001000)) == RP2040_OK;
+    if (address == RP2040_ROSC_BASE + 0x1c)
+        return rp2040_set_rosc_random_bit(&machine->chip, false) == RP2040_OK;
     if (address == RP2040_RTC_BASE + 0x0c) {
         uint32_t control = machine->chip.peripherals.rtc_ctrl;
         if ((control & 0x10u) != 0 &&
@@ -174,11 +192,16 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
     struct retro_variable option = { "thumbulator_approximate_boot", NULL };
     thumbulator_firmware_status status;
+    const void *firmware;
+    size_t firmware_size;
+    uint8_t *firmware_file = NULL;
+    bool python_content;
     int written, error;
     if (environment == NULL || session != NULL || game == NULL || game->data == NULL || game->size == 0) {
         report("invalid firmware content or core state");
         return false;
     }
+    python_content = is_python_content(game);
     if (!environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) ||
         system_dir == NULL || system_dir[0] == '\0') {
         report("frontend did not provide a system directory");
@@ -207,16 +230,41 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
             return false;
         }
     }
-    status = thumbulator_firmware_create(bootrom, sizeof(bootrom), game->data, game->size, &session);
+    firmware = game->data;
+    firmware_size = game->size;
+    if (python_content) {
+        written = snprintf(path, sizeof(path), "%s/ThumbyFirmware.uf2", system_dir);
+        if (written < 0 || (size_t)written >= sizeof(path)) {
+            report("firmware path is too long");
+            return false;
+        }
+        firmware_file = malloc(RP2040_FLASH_SIZE * 2);
+        if (firmware_file == NULL) {
+            report("could not allocate firmware buffer");
+            return false;
+        }
+        error = thumbulator_read_uf2(path, firmware_file);
+        if (error != 0) {
+            snprintf(message, sizeof(message), "could not load firmware %s: %s", path, strerror(error));
+            free(firmware_file);
+            report(message);
+            return false;
+        }
+        firmware = firmware_file;
+        firmware_size = RP2040_FLASH_SIZE * 2;
+    }
+    status = thumbulator_firmware_create(bootrom, sizeof(bootrom), firmware, firmware_size, &session);
+    free(firmware_file);
     if (status != THUMBULATOR_FIRMWARE_OK) {
         snprintf(message, sizeof(message), "could not initialize firmware (status %d)", status);
         report(message);
         return false;
     }
-    if (approximate_boot && !is_pinned_editor_image(session)) {
+    if ((approximate_boot || python_content) && !is_pinned_editor_image(session)) {
         thumbulator_firmware_destroy(session);
         session = NULL;
-        report("experimental boot inputs require the pinned Code Editor ROM and firmware");
+        report(python_content ? "Python content requires the pinned Code Editor ROM and firmware" :
+                                "experimental boot inputs require the pinned Code Editor ROM and firmware");
         return false;
     }
     if (!configure_boot_inputs(&session->machine)) {
@@ -224,6 +272,16 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         session = NULL;
         report("could not configure experimental boot inputs");
         return false;
+    }
+    if (python_content) {
+        error = thumbulator_firmware_stage_game(session, game->data, game->size);
+        if (error != 0) {
+            thumbulator_firmware_destroy(session);
+            session = NULL;
+            snprintf(message, sizeof(message), "could not stage Python game (filesystem status %d)", error);
+            report(message);
+            return false;
+        }
     }
     runtime_failed = false;
     return true;
@@ -245,14 +303,16 @@ RETRO_API void retro_reset(void)
         return;
     }
     runtime_failed = false;
+    session->display_wait_reported = false;
+    memset(session->pixels, 0, sizeof(session->pixels));
 }
 
 RETRO_API void retro_run(void)
 {
     static const thumby_machine_timing timing = { 1, 2, 1 };
     static const int16_t silence[CORE_AUDIO_FRAMES * 2] = { 0 };
-    static uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
     thumby_framebuffer frame;
+    thumby_display_status display_status;
     thumby_machine_status status;
     uint32_t buttons = 0;
     size_t completed, remaining = CORE_STEPS, i;
@@ -294,12 +354,21 @@ RETRO_API void retro_run(void)
         fail_runtime(message);
         return;
     }
-    if (thumby_display_snapshot(&session->machine.display, &frame) != THUMBY_DISPLAY_OK ||
-        !thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT)) {
+    display_status = thumby_display_snapshot(&session->machine.display, &frame);
+    if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
+        if (!session->display_wait_reported) {
+            if (logger != NULL)
+                logger(RETRO_LOG_WARN, "Thumbulator: display RAM is unknown; using the last known frame or black\n");
+            else
+                fprintf(stderr, "Thumbulator: display RAM is unknown; using the last known frame or black\n");
+            session->display_wait_reported = true;
+        }
+    } else if (display_status != THUMBY_DISPLAY_OK ||
+               !thumby_framebuffer_xrgb8888(&frame, session->pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT)) {
         fail_runtime("display snapshot is unavailable");
         return;
     }
-    video_refresh(pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(pixels[0]));
+    video_refresh(session->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(session->pixels[0]));
     if (audio_batch != NULL) {
         if (audio_batch(silence, CORE_AUDIO_FRAMES) > CORE_AUDIO_FRAMES)
             fail_runtime("frontend audio callback returned an invalid frame count");

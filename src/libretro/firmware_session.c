@@ -5,6 +5,7 @@
 #include "firmware.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, size_t bootrom_size,
                                                        const uint8_t *uf2, size_t uf2_size,
@@ -16,6 +17,8 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
         return THUMBULATOR_FIRMWARE_INVALID_ARGUMENT;
     session = malloc(sizeof(*session));
     if (session == NULL) return THUMBULATOR_FIRMWARE_OUT_OF_MEMORY;
+    session->display_wait_reported = false;
+    memset(session->pixels, 0, sizeof(session->pixels));
     status = thumby_firmware_decode_uf2(uf2, uf2_size, session->flash, sizeof(session->flash));
     if (status != THUMBY_FIRMWARE_OK) {
         free(session);

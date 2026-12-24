@@ -32,7 +32,9 @@ include("${MODULE}")
 file(READ "${FIRMWARE_INFO}" firmware_info)
 foreach(entry IN ITEMS
         "corename = \"Thumbulator (Experimental)\""
-        "supported_extensions = \"uf2\""
+        "supported_extensions = \"uf2|py\""
+        "firmware1_path = \"ThumbyFirmware.uf2\""
+        "firmware1_opt = \"true\""
         "savestate = \"false\""
         "is_experimental = \"true\"")
     string(FIND "${firmware_info}" "${entry}" found)

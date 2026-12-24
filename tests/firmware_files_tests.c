@@ -16,9 +16,10 @@
 
 int main(int argc, char **argv)
 {
+    static uint8_t uf2[RP2040_FLASH_SIZE * 2];
     uint8_t rom[RP2040_BOOTROM_SIZE], original[RP2040_BOOTROM_SIZE];
     FILE *file;
-    CHECK(argc == 4);
+    CHECK(argc == 5);
     memset(rom, 0x5a, sizeof(rom));
     memcpy(original, rom, sizeof(rom));
     CHECK(thumbulator_read_bootrom(NULL, rom) == EINVAL);
@@ -31,5 +32,9 @@ int main(int argc, char **argv)
     file = fopen(argv[1], "rb");
     CHECK(file != NULL && fread(original, 1, sizeof(original), file) == sizeof(original));
     CHECK(fclose(file) == 0 && memcmp(rom, original, sizeof(rom)) == 0);
+    CHECK(thumbulator_read_uf2(NULL, uf2) == EINVAL);
+    CHECK(thumbulator_read_uf2(argv[4], NULL) == EINVAL);
+    CHECK(thumbulator_read_uf2(argv[1], uf2) == EINVAL);
+    CHECK(thumbulator_read_uf2(argv[4], uf2) == 0);
     return 0;
 }

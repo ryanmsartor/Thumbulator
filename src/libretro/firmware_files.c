@@ -7,20 +7,35 @@
 #include <stdio.h>
 #include <string.h>
 
-int thumbulator_read_bootrom(const char *path, uint8_t rom[RP2040_BOOTROM_SIZE])
+static int read_exact(const char *path, uint8_t *destination, size_t size)
 {
-    uint8_t bytes[RP2040_BOOTROM_SIZE + 1];
     FILE *file;
     size_t count;
     int error = 0;
-    if (path == NULL || rom == NULL) return EINVAL;
+    if (path == NULL || destination == NULL) return EINVAL;
     file = fopen(path, "rb");
     if (file == NULL) return errno != 0 ? errno : EIO;
     errno = 0;
-    count = fread(bytes, 1, sizeof(bytes), file);
+    count = fread(destination, 1, size, file);
     if (ferror(file)) error = errno != 0 ? errno : EIO;
-    else if (count != RP2040_BOOTROM_SIZE) error = EINVAL;
+    else if (count != size) error = EINVAL;
+    else if (fgetc(file) != EOF) error = EINVAL;
+    else if (ferror(file)) error = errno != 0 ? errno : EIO;
     if (fclose(file) != 0 && error == 0) error = errno != 0 ? errno : EIO;
-    if (error == 0) memcpy(rom, bytes, RP2040_BOOTROM_SIZE);
     return error;
+}
+
+int thumbulator_read_bootrom(const char *path, uint8_t rom[RP2040_BOOTROM_SIZE])
+{
+    uint8_t bytes[RP2040_BOOTROM_SIZE];
+    int error;
+    if (rom == NULL) return EINVAL;
+    error = read_exact(path, bytes, sizeof(bytes));
+    if (error == 0) memcpy(rom, bytes, sizeof(bytes));
+    return error;
+}
+
+int thumbulator_read_uf2(const char *path, uint8_t uf2[RP2040_FLASH_SIZE * 2])
+{
+    return read_exact(path, uf2, RP2040_FLASH_SIZE * 2);
 }

@@ -17,6 +17,8 @@ typedef enum {
 typedef struct {
     thumby_machine machine;
     uint8_t flash[RP2040_FLASH_SIZE];
+    bool display_wait_reported;
+    uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
 } thumbulator_firmware_session;
 
 /* On failure, *result is unchanged. The session owns its decoded flash. */

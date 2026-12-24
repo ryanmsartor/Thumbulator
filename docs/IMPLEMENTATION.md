@@ -6,10 +6,10 @@ has two independently buildable, experimental libretro cores:
 | | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
 | Approach | Emulate RP2040 and board hardware and execute firmware | Execute game Python on a host-built MicroPython runtime with Thumby API adapters |
-| Content | Complete `.uf2` flash image and a separate boot ROM | Trusted `.py` source |
+| Content | Complete `.uf2` flash image or single `.py` game, plus a boot ROM | Trusted `.py` source |
 | Runtime | Emulated CPU and peripherals in the core | MicroPython in a separate worker process |
 | Display and sound | Emulated SPI display; audio currently silent | High-level framebuffer and approximate synthesized tones |
-| Current milestone | Conditional startup logo, not yet playable | Selected game paths run; compatibility is incomplete |
+| Current milestone | Conditional startup logo and selected Python game frames | Selected game paths run; compatibility is incomplete |
 | Save states | Unsupported | Unsupported |
 
 Neither core is a substitute for the other. The native core does not boot
@@ -74,12 +74,26 @@ are not currently separate accurate and fast core modes.
 
 The opt-in `THUMBULATOR_LIBRETRO_EXPERIMENTAL` build produces
 `thumbulator_libretro`. It requires `bootrom.bin` of exactly 16 KiB in the
-frontend system directory and a complete `.uf2` as content. The decoder
+frontend system directory and a complete `.uf2` as content. A single `.py`
+game can instead be selected as content if the pinned Code Editor image is
+available as `ThumbyFirmware.uf2` in the system directory. The decoder
 requires the complete 2 MiB flash image in 256-byte UF2 payload blocks; it
 accepts out-of-order blocks but rejects duplicates, missing blocks, other
 families and unsupported flags. Sparse and extended UF2 files are unsupported.
 The session owns the decoded flash in memory; there is no persistence to the
-content file.
+content file. No embedded firmware or ROM fallback is included pending
+verification of redistribution rights.
+
+For Python content, the core verifies the pinned ROM and decoded firmware,
+mounts the firmware's LittleFS in the session-owned flash, and stages the
+source as `/Games/ThumbulatorContent/ThumbulatorContent.py`. It changes the
+in-memory copy of the pinned `main.py` to import that file after normal display
+initialization, instead of entering the menu. Reset repeats this direct launch
+using that staged image. This is a firmware-specific content-loading shortcut,
+not hardware flash programming, and the original UF2 is not modified.
+Companion assets, game-local modules and persistent saves are not supplied;
+code depending on its original path may not work. The core executes the game
+in the emulated firmware, not the native worker.
 
 Strict behavior is the default: unavailable hardware inputs and unsupported
 operations stop execution and report an error. Frame scheduling is an
@@ -97,7 +111,8 @@ Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
 It supplies:
 
 - Synthetic QSPI levels and flash ID, quad-enable status, disconnected USB,
-  reset completion, XOSC stability, PLL lock and clock selection.
+  reset completion, XOSC stability, PLL lock and clock selection. ROSC random
+  reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
@@ -105,9 +120,17 @@ It supplies:
 
 These are exploratory assumptions, not validated electrical or timing
 behavior. With this profile, the libretro frontend test observes the top 24
-rows of the pinned TinyCircuits startup logo, including after reset. It does
-not demonstrate a game running. The strict profile does not silently apply
-these assumptions.
+rows of the pinned TinyCircuits startup logo, including after reset. A
+synthetic Python game also renders after loading and reset, and a local
+1nvader trial reached its title prompt. A Fifteen trial stopped on an
+unimplemented PWM register. These are not evidence of general compatibility
+or verified gameplay. The strict profile does not silently apply these
+assumptions.
+
+If display RAM is temporarily unknown during initialization, the core logs a
+warning and repeats its last fully known frame (or black if none exists)
+rather than reporting unknown pixels as valid. Unsupported display
+configurations still stop execution.
 
 A separate in-process firmware test proceeds further with additional
 assumptions, including GPIO interrupt and dormant-core approximations, the

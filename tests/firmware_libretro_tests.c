@@ -13,7 +13,7 @@
     } \
 } while (0)
 
-static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames;
+static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
@@ -66,6 +66,11 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     unsigned x, y;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(uint32_t)) return;
     ++videos;
+    for (y = 0; y < 40; ++y) {
+        for (x = 0; x < 72; ++x) if (pixels[y * 72 + x] != 0x00ffffffu) break;
+        if (x != 72) break;
+    }
+    if (y == 40) ++white_frames;
     for (y = 0; y < 24; ++y) {
         for (x = 0; x < 72; ++x) {
             uint32_t expected = (logo[(y / 8) * 72 + x] & (1u << (y % 8))) != 0 ? 0x00ffffffu : 0;
@@ -90,6 +95,8 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 
 int main(int argc, char **argv)
 {
+    static const char python[] = "import thumby\nthumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
+    static const char invalid_python[] = "bad\0source";
     struct retro_system_info info;
     struct retro_system_av_info av;
     struct retro_game_info game = { NULL, uf2, sizeof(uf2), NULL };
@@ -111,7 +118,7 @@ int main(int argc, char **argv)
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
     CHECK(strcmp(info.library_name, "Thumbulator (Experimental)") == 0);
-    CHECK(strcmp(info.valid_extensions, "uf2") == 0 && !info.need_fullpath);
+    CHECK(strcmp(info.valid_extensions, "uf2|py") == 0 && !info.need_fullpath);
     retro_get_system_av_info(&av);
     CHECK(av.geometry.base_width == 72 && av.geometry.base_height == 40);
     CHECK(!retro_load_game(&game) && errors == 1 && messages == 1);
@@ -142,6 +149,26 @@ int main(int argc, char **argv)
     logo_frames = 0;
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && logo_frames != 0);
+    retro_unload_game();
+    game.path = "test.py";
+    game.data = invalid_python;
+    game.size = sizeof(invalid_python) - 1;
+    CHECK(!retro_load_game(&game) && strstr(last_message, "could not stage Python game") != NULL);
+    game.path = NULL;
+    game.data = python;
+    game.size = sizeof(python) - 1;
+    CHECK(retro_load_game(&game));
+    retro_unload_game();
+    game.path = "test.PY";
+    CHECK(retro_load_game(&game));
+    for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || white_frames == 0)
+        fprintf(stderr, "Python trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && white_frames != 0);
+    retro_reset();
+    white_frames = 0;
+    for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == 1 && white_frames != 0);
     retro_unload_game();
     retro_deinit();
     return 0;

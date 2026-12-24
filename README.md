@@ -37,12 +37,18 @@ cmake --build build/firmware
 ctest --test-dir build/firmware --output-on-failure
 ```
 
-The experimental core loads a complete UF2 flash image and requires a 16 KiB
-`bootrom.bin` in the frontend system directory. By default it stops on
-unavailable hardware inputs. Its disabled-by-default `Experimental boot
-inputs` option applies assumptions only to the pinned Code Editor images;
-under these assumptions the libretro test observes the startup logo.
-Thumbulator is not yet a playable libretro core.
+The experimental core loads a complete UF2 flash image or a single `.py`
+game and requires a 16 KiB `bootrom.bin` in the frontend system directory.
+For `.py` content, also place the pinned Code Editor's complete
+`ThumbyFirmware.uf2` there. The core stages the game into an in-memory copy
+of its flash and launches it through the firmware. Companion files are not
+loaded. No firmware or ROM fallback is embedded.
+
+By default the core stops on unavailable hardware inputs. Its disabled-by-default
+`Experimental boot inputs` option applies assumptions only to the pinned
+Code Editor images. A synthetic Python game renders under that profile; a
+local 1nvader test reached its title screen. Hardware support and game
+compatibility remain incomplete.
 
 ### Tetracheilostoma
 
