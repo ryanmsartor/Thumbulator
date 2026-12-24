@@ -3731,13 +3731,18 @@ static int test_machine_bootrom(void)
               machine.display.controller.com_remap && machine.display.controller.charge_pump == 0x14);
         CHECK(thumby_display_set_experimental_ssd1315_iref(&machine.display, true) == THUMBY_DISPLAY_OK);
         CHECK(thumby_display_poll(&machine.display, &machine.chip, 0) == THUMBY_DISPLAY_OK);
-        status = thumby_machine_run(&machine, 60000, 0, &tick, &completed);
-        if (status != THUMBY_MACHINE_OK)
-            fprintf(stderr, "experimental IREF trace: status %d cpu %d display %d pc %08x address %08x steps %zu\n",
-                    status, machine.cpu_status, machine.display_status, machine.chip.cpu.registers[15],
-                    machine.chip.fault_address, completed);
+        CHECK(thumby_machine_set_experimental_dma(&machine, true) == THUMBY_MACHINE_OK);
+        CHECK(thumby_machine_advance(&machine, &tick) == THUMBY_MACHINE_OK);
+        for (completed = 0; completed < 60000; ++completed) {
+            status = thumby_machine_step(&machine, 0);
+            if (status != THUMBY_MACHINE_OK ||
+                ((machine.chip.peripherals.dma[0].control & UINT32_C(0x01000000)) != 0 &&
+                 (machine.chip.peripherals.dma[1].control & UINT32_C(0x01000000)) != 0))
+                break;
+            CHECK(thumby_machine_advance(&machine, &tick) == THUMBY_MACHINE_OK);
+        }
         CHECK(machine.display.controller.ssd1315_iref == 0x30);
-        CHECK(status == THUMBY_MACHINE_OK && completed == 60000);
+        CHECK(status == THUMBY_MACHINE_OK && completed < 60000);
         CHECK((machine.chip.peripherals.dma[0].control & UINT32_C(0x01000000)) != 0 &&
               (machine.chip.peripherals.dma[1].control & UINT32_C(0x01000000)) != 0 &&
               machine.chip.peripherals.dma[0].transfer_count == 360 &&
@@ -3752,7 +3757,7 @@ static int test_machine_bootrom(void)
                                                 RP2040_SRAM_BASE], sizeof(expected));
             CHECK(machine.chip.peripherals.spi[0].tx_count == 0 &&
                   machine.chip.peripherals.spi[0].rx_count == 0);
-            CHECK(thumby_machine_set_experimental_dma(&machine, true) == THUMBY_MACHINE_OK);
+            CHECK(thumby_machine_advance(&machine, &tick) == THUMBY_MACHINE_OK);
             status = thumby_machine_run(&machine, 1000, 0, &tick, &completed);
             if (status != THUMBY_MACHINE_OK)
                 fprintf(stderr, "first DMA frame: status %d cpu %d display %d clock %d pc %08x address %08x steps %zu\n",

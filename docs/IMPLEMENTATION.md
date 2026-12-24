@@ -415,7 +415,7 @@ and assuming one microsecond per CPU step, the display receives initialization
 commands and stops on unsupported command `0xad`. These hypotheses are not
 evidence of physical hardware behavior. An additional opt-in experiment
 interprets `0xad 0x30` as the SSD1315 IREF command and starts two DMA channels.
-After a busy wait, the test opts the machine into approximate DMA scheduling.
+The test opts the machine into approximate DMA scheduling before the trigger.
 The first 72x40 frame matches the DMA source buffer, and firmware subsequently
 completes another DMA block. FIFO readiness is an assumption, not a modeled
 DREQ signal.
