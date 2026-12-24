@@ -116,7 +116,7 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
     if(NOT THUMBULATOR_BUILD_HARDWARE)
         message(FATAL_ERROR "The Thumbulator libretro core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
-    add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/image_files.c
+    add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/image_files.c
                 src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c src/shared/libretro/input.c
                 deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
     target_include_directories(thumbulator_libretro PRIVATE src/thumbulator/libretro src/shared/libretro
@@ -152,6 +152,10 @@ if(BUILD_TESTING)
                          "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
     endif()
     if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+        add_executable(firmware_audio_tests tests/thumbulator/libretro/audio_tests.c src/thumbulator/libretro/audio.c)
+        target_include_directories(firmware_audio_tests PRIVATE src/thumbulator/libretro)
+        target_link_libraries(firmware_audio_tests PRIVATE thumbulator_core)
+        add_test(NAME firmware_audio COMMAND firmware_audio_tests)
         add_executable(firmware_libretro_tests tests/thumbulator/libretro/core_tests.c)
         target_include_directories(firmware_libretro_tests PRIVATE src/shared/libretro)
         target_link_libraries(firmware_libretro_tests PRIVATE thumbulator_libretro)

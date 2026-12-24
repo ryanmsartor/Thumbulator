@@ -18,6 +18,7 @@
 static const char *system_dir;
 static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
+static unsigned move_audio_frames, move_silent_frames;
 static uint32_t title_pixels[72 * 40];
 static bool physical_x, press_left, press_right, check_gameplay, check_move, fifteen;
 static unsigned blank_tile, expected_tile;
@@ -141,6 +142,16 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
 
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 {
+    size_t i;
+    if (samples != NULL && check_move) {
+        for (i = 0; i < frames * 2 && samples[i] == 0; ++i) {}
+        if (i != frames * 2) {
+            ++move_audio_frames;
+            move_silent_frames = 0;
+        } else if (move_audio_frames != 0) {
+            ++move_silent_frames;
+        }
+    }
     return samples != NULL ? frames : 0;
 }
 
@@ -213,6 +224,11 @@ int main(int argc, char **argv)
         if (move_frames < 6 || shutdowns != 0)
             fprintf(stderr, "Fifteen move trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
         CHECK(move_frames >= 6 && shutdowns == 0);
+        for (i = 0; i < 200 && move_silent_frames < 3 && shutdowns == 0; ++i) {
+            press_left = press_right = false;
+            retro_run();
+        }
+        CHECK(move_audio_frames != 0 && move_silent_frames >= 3 && shutdowns == 0);
     }
     physical_x = false;
     press_left = false;

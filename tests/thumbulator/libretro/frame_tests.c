@@ -17,15 +17,16 @@
 } while (0)
 
 static char system_dir[] = "/tmp/thumbulator-firmware-XXXXXX";
-static unsigned videos, polls, reads, audio_frames, errors, shutdowns;
+static unsigned videos, polls, reads, audio_frames, errors, warnings, shutdowns;
 static unsigned fastforward_updates;
-static bool hold_r2, fastforwarding;
+static bool hold_r2, fastforwarding, partial_audio;
 static uint8_t uf2[4u * 1024u * 1024u];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
     (void)format;
     if (level == RETRO_LOG_ERROR) ++errors;
+    if (level == RETRO_LOG_WARN) ++warnings;
 }
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
@@ -72,7 +73,7 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
     if (samples == NULL) return 0;
     for (i = 0; i < 2 * frames; ++i) if (samples[i] != 0) return 0;
     audio_frames += (unsigned)frames;
-    return frames;
+    return partial_audio ? frames / 2 : frames;
 }
 
 static void RETRO_CALLCONV poll(void) { ++polls; }
@@ -145,8 +146,11 @@ int main(int argc, char **argv)
     file = fopen(path, "wb");
     CHECK(file != NULL && fwrite(rom, 1, sizeof(rom), file) == sizeof(rom) && fclose(file) == 0);
     CHECK(retro_load_game(&game));
+    partial_audio = true;
     retro_run();
     retro_run();
+    CHECK(warnings == 1 && shutdowns == 0);
+    partial_audio = false;
     CHECK(videos == 10 && polls == 10 && reads == 63 && audio_frames == 8000);
     CHECK(errors == 0 && shutdowns == 0);
     retro_unload_game();

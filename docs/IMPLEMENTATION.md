@@ -8,7 +8,7 @@ has two independently buildable, experimental libretro cores:
 | Approach | Emulate RP2040 and board hardware and execute firmware | Execute game Python on a host-built MicroPython runtime with Thumby API adapters |
 | Content | Complete `.uf2` flash image or single `.py` game, plus a boot ROM | Trusted `.py` source |
 | Runtime | Emulated CPU and peripherals in the core | MicroPython in a separate worker process |
-| Display and sound | Emulated SPI display; audio currently silent | High-level framebuffer and approximate synthesized tones |
+| Display and sound | Emulated SPI display; experimental approximate PWM audio | High-level framebuffer and approximate synthesized tones |
 | Current milestone | Conditional startup logo and selected Python game frames | Selected game paths run; compatibility is incomplete |
 | Save states | Unsupported | Unsupported |
 
@@ -35,8 +35,8 @@ the native display adapters and firmware display snapshots. The common
 buttons and publishes the same controller and input descriptors for frontend
 remapping in both cores. R2 requests hold-to-fast-forward through frontend
 overrides, without taking ownership of an already-active fast-forward. The
-shared [tone renderer](../src/shared/thumby/tone.c)
-is used by the native core; the firmware core does not yet generate hardware audio.
+shared [tone renderer](../src/shared/thumby/tone.c) is used by the native core;
+the firmware core instead approximates the PWM-driven buzzer.
 
 Shared utilities do not imply shared execution, filesystems, controller
 semantics, or state. Keep RP2040-specific components separate from the
@@ -115,8 +115,8 @@ operations stop execution and report an error. Frame scheduling is an
 approximation: up to 50,000 CPU instructions, one SSI cycle, two system cycles
 and one timer microsecond per instruction. When the CPU waits for an event,
 remaining frame clocks advance and execution resumes no earlier than the next
-frame. Audio is silent; button pins are supplied, while other GPIO inputs are
-currently supplied as zero rather than electrically modeled.
+frame. Button pins are supplied, while other GPIO inputs are currently supplied
+as zero rather than electrically modeled.
 
 ### Experimental boot profile
 
@@ -130,8 +130,8 @@ It supplies:
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
-- Silent PWM configuration. PWM audio, phase correction, input gating and
-  phase adjustment are not emulated.
+- Approximate PWM configuration and buzzer audio. Phase correction, input gating
+  and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.
 
@@ -140,9 +140,10 @@ behavior. With this profile, the libretro frontend test observes the top 24
 rows of the pinned TinyCircuits startup logo, including after reset. A
 synthetic Python game also renders after loading and reset, and a local
 1nvader test reaches its title prompt and responds to the start button, while
-Fifteen reaches its puzzle grid and moves a tile with silent PWM. These tests
-do not establish general compatibility or full gameplay. The strict profile
-does not silently apply these assumptions.
+Fifteen reaches its puzzle grid and moves a tile with a sound that starts and
+stops. A synthetic Python test also produces and stops a 1.2 kHz tone. These
+tests do not establish general compatibility or full gameplay. The strict
+profile does not silently apply these assumptions.
 
 If display RAM is temporarily unknown during initialization, the core logs a
 warning and repeats its last fully known frame (or black if none exists)
@@ -170,11 +171,17 @@ boot profile.
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
-- An opt-in silent PWM register model is enabled by the experimental libretro
-  boot profile. The board scheduler advances counters with approximate system
+- An opt-in PWM register model is enabled by the experimental libretro boot
+  profile. The board scheduler advances counters with approximate system
   cycles; fractional dividers use averaged timing rather than cycle-accurate
-  sigma-delta timing. A zero integer divider reports an unavailable counter,
-  and no PWM output is generated.
+  sigma-delta timing. A zero integer divider reports an unavailable counter.
+  The libretro buzzer renderer samples the GP28 PWM settings throughout each
+  frame and assumes a fixed 125 MHz system clock, independent of the slower
+  emulated counter. It uses the programmed TOP and compare immediately, not
+  their hardware-buffered timing, and does not model analog filtering; clock
+  changes, phase and high-frequency aliasing can therefore sound incorrect.
+  Constant output levels are silent. Frontend audio backpressure can drop
+  samples and is logged.
 - The display adapter models SPI transfers to an SSD1306-style controller and
   extracts the 72x40 RAM window. Its SPI exchange is frame-level, not
   electrical or clock-accurate. The fitted controller and the optional IREF

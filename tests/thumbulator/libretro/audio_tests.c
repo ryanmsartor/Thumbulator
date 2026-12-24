@@ -1,0 +1,77 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "audio.h"
+
+#include <stdio.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static rp2040 chip;
+
+int main(void)
+{
+    thumbulator_firmware_audio audio = { 0 };
+    rp2040_pwm_slice *slice = &chip.peripherals.pwm[6];
+    int16_t previous = 0, sample;
+    unsigned i, transitions = 0;
+    chip.experimental_pwm_silent = true;
+    chip.peripherals.gpio_ctrl[28] = 4;
+    slice->control = 1;
+    slice->divider = 32;
+    slice->top = 62499;
+    slice->compare = 31250;
+    slice->counter_known = true;
+    for (i = 0; i < 4800; ++i) {
+        sample = thumbulator_firmware_audio_sample(&audio, &chip);
+        CHECK(sample == 8192 || sample == -8192);
+        if (previous != 0 && sample != previous) ++transitions;
+        previous = sample;
+    }
+    CHECK(transitions >= 198 && transitions <= 200);
+    audio.phase = 0;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 8192);
+    audio.phase = 0;
+    slice->control |= 4;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);
+    slice->control = 1;
+    chip.peripherals.gpio_ctrl[28] = 4 | (1u << 8);
+    audio.phase = 0;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);
+    chip.peripherals.gpio_ctrl[28] = 4;
+    slice->compare = 0;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    slice->compare = slice->top + 1;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    slice->compare = 31250;
+    chip.peripherals.gpio_ctrl[28] = 5;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    chip.peripherals.gpio_ctrl[28] = 4 | (2u << 8);
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    chip.peripherals.gpio_ctrl[28] = 4 | (2u << 12);
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    chip.peripherals.gpio_ctrl[28] = 4;
+    chip.peripherals.pads_bank0[29] = 0x80;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    chip.peripherals.pads_bank0[29] = 0;
+    chip.peripherals.reset_control = RP2040_RESET_PWM;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    chip.peripherals.reset_control = 0;
+    slice->control = 0;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    slice->control = 1;
+    slice->divider = 0;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    slice->divider = 32;
+    slice->counter_known = false;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    slice->counter_known = true;
+    chip.experimental_pwm_silent = false;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
+    return 0;
+}

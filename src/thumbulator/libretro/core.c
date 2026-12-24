@@ -327,19 +327,22 @@ RETRO_API void retro_reset(void)
     }
     runtime_failed = false;
     session->display_wait_reported = false;
+    session->audio_backpressure = false;
+    session->audio = (thumbulator_firmware_audio){ 0 };
     memset(session->pixels, 0, sizeof(session->pixels));
 }
 
 RETRO_API void retro_run(void)
 {
     static const thumby_machine_timing timing = { 1, 2, 1 };
-    static const int16_t silence[CORE_AUDIO_FRAMES * 2] = { 0 };
+    int16_t samples[CORE_AUDIO_FRAMES * 2];
     thumby_framebuffer frame;
     thumby_display_status display_status;
     thumby_machine_status status;
     uint32_t buttons = 0;
-    size_t completed, remaining = CORE_STEPS, i;
+    size_t completed, remaining, i;
     unsigned retries = 0;
+    bool waiting = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
     if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL) ||
@@ -355,29 +358,40 @@ RETRO_API void retro_run(void)
         fail_runtime("could not update board inputs");
         return;
     }
-    do {
-        status = thumby_machine_run(&session->machine, remaining, 0, &timing, &completed);
-        remaining -= completed;
-        if (status == THUMBY_MACHINE_WAITING) {
-            const thumby_machine_timing wait_timing = { remaining, remaining * 2, remaining };
-            status = thumby_machine_advance(&session->machine, &wait_timing);
-            remaining = 0;
-            break;
-        }
-        if (status != THUMBY_MACHINE_CPU_ERROR || session->machine.cpu_status != RP2040_INPUT_UNAVAILABLE ||
-            !approximate_boot || !resolve_boot_input(&session->machine))
-            break;
-        if (++retries > 64) {
-            fail_runtime("experimental boot input retry limit exceeded");
-            return;
-        }
-    } while (remaining != 0);
-    if (status != THUMBY_MACHINE_OK) {
-        snprintf(message, sizeof(message), "machine stopped (status %d, CPU %d, PC %08x, address %08x)",
-                 status, session->machine.cpu_status, session->machine.chip.cpu.registers[15],
-                 session->machine.chip.fault_address);
-        fail_runtime(message);
-        return;
+    for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
+        remaining = (i + 1) * CORE_STEPS / CORE_AUDIO_FRAMES - i * CORE_STEPS / CORE_AUDIO_FRAMES;
+        do {
+            if (waiting) {
+                const thumby_machine_timing wait_timing = { remaining, remaining * 2, remaining };
+                status = thumby_machine_advance(&session->machine, &wait_timing);
+                remaining = 0;
+            } else {
+                status = thumby_machine_run(&session->machine, remaining, 0, &timing, &completed);
+                remaining -= completed;
+                if (status == THUMBY_MACHINE_WAITING) {
+                    waiting = true;
+                    continue;
+                }
+                if (status == THUMBY_MACHINE_CPU_ERROR &&
+                    session->machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                    approximate_boot && resolve_boot_input(&session->machine)) {
+                    if (++retries > 64) {
+                        fail_runtime("experimental boot input retry limit exceeded");
+                        return;
+                    }
+                    continue;
+                }
+            }
+            if (status != THUMBY_MACHINE_OK) {
+                snprintf(message, sizeof(message), "machine stopped (status %d, CPU %d, PC %08x, address %08x)",
+                         status, session->machine.cpu_status, session->machine.chip.cpu.registers[15],
+                         session->machine.chip.fault_address);
+                fail_runtime(message);
+                return;
+            }
+        } while (remaining != 0);
+        samples[2 * i] = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
+        samples[2 * i + 1] = samples[2 * i];
     }
     display_status = thumby_display_snapshot(&session->machine.display, &frame);
     if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
@@ -395,10 +409,20 @@ RETRO_API void retro_run(void)
     }
     video_refresh(session->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(session->pixels[0]));
     if (audio_batch != NULL) {
-        if (audio_batch(silence, CORE_AUDIO_FRAMES) > CORE_AUDIO_FRAMES)
+        size_t written = audio_batch(samples, CORE_AUDIO_FRAMES);
+        if (written > CORE_AUDIO_FRAMES) {
             fail_runtime("frontend audio callback returned an invalid frame count");
+        } else if (written < CORE_AUDIO_FRAMES) {
+            if (!session->audio_backpressure) {
+                if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: frontend audio is backpressured; samples dropped\n");
+                else fprintf(stderr, "Thumbulator: frontend audio is backpressured; samples dropped\n");
+            }
+            session->audio_backpressure = true;
+        } else {
+            session->audio_backpressure = false;
+        }
     } else {
-        for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(0, 0);
+        for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
     }
 }
 

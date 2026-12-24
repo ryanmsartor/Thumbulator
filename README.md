@@ -52,8 +52,8 @@ By default the core stops on unavailable hardware inputs. Its disabled-by-defaul
 `Experimental boot inputs` option applies assumptions only to the pinned
 Code Editor images. A synthetic Python game renders under that profile; a
 local 1nvader test reaches its title and responds to the start button, and
-Fifteen reaches its puzzle grid and moves a tile with silent PWM.
-Hardware support and game compatibility remain incomplete.
+Fifteen reaches its puzzle grid and moves a tile with sound. Experimental PWM
+audio approximates the GP28 buzzer; timing and game compatibility remain incomplete.
 
 ### Controls
 

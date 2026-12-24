@@ -1,0 +1,35 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "audio.h"
+
+enum { AUDIO_RATE = 48000, SYSTEM_CLOCK_HZ = 125000000, BUZZER_PIN = 28, BUZZER_SLICE = 6 };
+
+int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, const rp2040 *chip)
+{
+    const rp2040_pwm_slice *slice = &chip->peripherals.pwm[BUZZER_SLICE];
+    uint32_t ctrl = chip->peripherals.gpio_ctrl[BUZZER_PIN];
+    uint32_t output_override = (ctrl >> 8) & 3u;
+    uint32_t enable_override = (ctrl >> 12) & 3u;
+    uint32_t period = slice->top + 1u;
+    uint32_t compare = slice->compare & 0xffffu;
+    bool high;
+    int16_t sample = 0;
+    if (!chip->experimental_pwm_silent ||
+        (chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||
+        (slice->control & 1u) == 0 || (slice->divider >> 4) == 0 || !slice->counter_known)
+        return 0;
+    high = audio->phase < (double)compare / period;
+    if ((ctrl & 0x1fu) == 4 && output_override < 2 && enable_override != 2 &&
+        (chip->peripherals.reset_control & (RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0)) == 0 &&
+        (chip->peripherals.pads_bank0[BUZZER_PIN + 1] & 0x80u) == 0 &&
+        compare != 0 && compare < period) {
+        if (((slice->control >> 2) & 1u) != 0) high = !high;
+        if (output_override == 1) high = !high;
+        sample = high ? 8192 : -8192;
+    }
+    audio->phase += (double)SYSTEM_CLOCK_HZ * 16.0 /
+                    ((double)AUDIO_RATE * slice->divider * period);
+    audio->phase -= (unsigned)audio->phase;
+    return sample;
+}

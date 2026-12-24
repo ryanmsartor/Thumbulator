@@ -5,6 +5,7 @@
 #define THUMBULATOR_FIRMWARE_SESSION_H
 
 #include "machine.h"
+#include "audio.h"
 
 typedef enum {
     THUMBULATOR_FIRMWARE_OK,
@@ -18,6 +19,8 @@ typedef struct {
     thumby_machine machine;
     uint8_t flash[RP2040_FLASH_SIZE];
     bool display_wait_reported;
+    bool audio_backpressure;
+    thumbulator_firmware_audio audio;
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
 } thumbulator_firmware_session;
 

@@ -16,6 +16,9 @@
 static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
 static unsigned descriptor_updates;
 static bool controller_info_valid;
+static bool measure_audio, audio_stereo = true, press_a;
+static unsigned audio_samples, audio_nonzero, audio_transitions;
+static int16_t last_audio_sample;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
@@ -97,25 +100,46 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     ++logo_frames;
 }
 
+static void record_audio(int16_t left, int16_t right)
+{
+    if (!measure_audio) return;
+    if (left != right) audio_stereo = false;
+    if (left != 0) ++audio_nonzero;
+    if (last_audio_sample != 0 && left != 0 && left != last_audio_sample) ++audio_transitions;
+    last_audio_sample = left;
+    ++audio_samples;
+}
+
+static void RETRO_CALLCONV single_audio(int16_t left, int16_t right)
+{
+    record_audio(left, right);
+}
+
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 {
+    size_t i;
+    if (measure_audio && samples != NULL) {
+        for (i = 0; i < frames; ++i) record_audio(samples[2 * i], samples[2 * i + 1]);
+    }
     return samples != NULL ? frames : 0;
 }
 
 static void RETRO_CALLCONV poll(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-    (void)port; (void)device; (void)index; (void)id;
+    (void)port; (void)device; (void)index;
     ++input_reads;
-    return 0;
+    return id == RETRO_DEVICE_ID_JOYPAD_A && press_a;
 }
 
 int main(int argc, char **argv)
 {
     static const char python[] = "import thumby\nthumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
     static const char python_audio[] =
-        "import thumby\nthumby.audio.play(1200, 20)\n"
-        "thumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
+        "import thumby\nthumby.audio.set(1200)\n"
+        "thumby.display.fill(1)\n"
+        "while not thumby.buttonA.pressed(): thumby.display.update()\n"
+        "thumby.audio.stop()\nwhile True: pass\n";
     static const char invalid_python[] = "bad\0source";
     struct retro_system_info info;
     struct retro_system_av_info av;
@@ -204,6 +228,34 @@ int main(int argc, char **argv)
     if (shutdowns != 1 || white_frames == 0)
         fprintf(stderr, "Python audio trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
     CHECK(shutdowns == 1 && white_frames != 0);
+    measure_audio = true;
+    for (i = 0; i < 6 && shutdowns == 1; ++i) retro_run();
+    CHECK(shutdowns == 1 && audio_stereo && audio_samples == 4800 && audio_nonzero == 4800 &&
+          audio_transitions >= 225 && audio_transitions <= 255);
+    audio_samples = audio_nonzero = audio_transitions = 0;
+    last_audio_sample = 0;
+    retro_set_audio_sample(single_audio);
+    retro_set_audio_sample_batch(NULL);
+    for (i = 0; i < 3 && shutdowns == 1; ++i) retro_run();
+    CHECK(shutdowns == 1 && audio_stereo && audio_samples == 2400 && audio_nonzero == 2400 &&
+          audio_transitions >= 112 && audio_transitions <= 128);
+    retro_set_audio_sample_batch(audio);
+    press_a = true;
+    {
+        unsigned silent_frames = 0;
+        for (i = 0; i < 600 && shutdowns == 1 && silent_frames < 3; ++i) {
+            unsigned previous_nonzero = audio_nonzero;
+            retro_run();
+            silent_frames = audio_nonzero == previous_nonzero ? silent_frames + 1 : 0;
+        }
+        CHECK(shutdowns == 1 && silent_frames == 3);
+    }
+    press_a = false;
+    audio_nonzero = 0;
+    retro_reset();
+    retro_run();
+    CHECK(audio_nonzero == 0);
+    measure_audio = false;
     retro_unload_game();
     retro_deinit();
     return 0;

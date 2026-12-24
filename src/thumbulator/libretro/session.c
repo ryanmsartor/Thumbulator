@@ -18,6 +18,8 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
     session = malloc(sizeof(*session));
     if (session == NULL) return THUMBULATOR_FIRMWARE_OUT_OF_MEMORY;
     session->display_wait_reported = false;
+    session->audio_backpressure = false;
+    session->audio = (thumbulator_firmware_audio){ 0 };
     memset(session->pixels, 0, sizeof(session->pixels));
     status = thumby_firmware_decode_uf2(uf2, uf2_size, session->flash, sizeof(session->flash));
     if (status != THUMBY_FIRMWARE_OK) {
