@@ -414,9 +414,13 @@ change is not a verified board wiring model. After advancing to the timer alarm
 and assuming one microsecond per CPU step, the display receives initialization
 commands and stops on unsupported command `0xad`. These hypotheses are not
 evidence of physical hardware behavior. An additional opt-in experiment
-interprets `0xad 0x30` as the SSD1315 IREF command and starts two DMA channels;
-without transfer execution the trace remains in a busy wait. The fitted display controller has
-not been established; IREF's analog brightness effect is not modeled.
+interprets `0xad 0x30` as the SSD1315 IREF command and starts two DMA channels.
+After a busy wait, a test-only schedule transfers one byte in each direction
+per SPI exchange, without advancing the CPU or modeling DREQ timing. The
+resulting 72x40 frame matches the DMA source buffer; firmware subsequently
+starts another DMA block. This is not a faithful boot or timing model. The
+fitted display controller has not been established; IREF's analog brightness
+effect is not modeled.
 The DMA model exposes channel read and write address registers and transfer
 count reload values, channel control configuration, and simultaneous channel
 start, plus DMA interrupt status, masking, forcing and NVIC delivery. A caller

@@ -3684,6 +3684,30 @@ static int test_machine_bootrom(void)
               (machine.chip.peripherals.dma[1].control & UINT32_C(0x01000000)) != 0 &&
               machine.chip.peripherals.dma[0].transfer_count == 360 &&
               machine.chip.peripherals.dma[1].transfer_count == 360);
+        {
+            unsigned byte;
+            thumby_framebuffer frame;
+            uint8_t expected[THUMBY_FRAMEBUFFER_SIZE];
+            CHECK(machine.chip.peripherals.dma[0].read_addr >= RP2040_SRAM_BASE &&
+                  machine.chip.peripherals.dma[0].read_addr - RP2040_SRAM_BASE <=
+                      RP2040_SRAM_SIZE - sizeof(expected));
+            memcpy(expected, &machine.chip.sram[machine.chip.peripherals.dma[0].read_addr -
+                                                RP2040_SRAM_BASE], sizeof(expected));
+            CHECK(machine.chip.peripherals.spi[0].tx_count == 0 &&
+                  machine.chip.peripherals.spi[0].rx_count == 0);
+            for (byte = 0; byte < 360; ++byte) {
+                CHECK(rp2040_dma_transfer_byte(&machine.chip, 0) == RP2040_OK);
+                CHECK(thumby_display_poll(&machine.display, &machine.chip, 0) == THUMBY_DISPLAY_OK);
+                CHECK(rp2040_dma_transfer_byte(&machine.chip, 1) == RP2040_OK);
+            }
+            CHECK(machine.chip.peripherals.dma_interrupt_raw == 3);
+            CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_OK);
+            CHECK(memcmp(frame.pixels, expected, sizeof(expected)) == 0);
+            status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_OK && completed == 1000000);
+            CHECK((machine.chip.peripherals.dma[0].control & UINT32_C(0x01000000)) != 0 &&
+                  (machine.chip.peripherals.dma[1].control & UINT32_C(0x01000000)) != 0);
+        }
     }
     return 0;
 }
