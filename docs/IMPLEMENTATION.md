@@ -324,6 +324,30 @@ The runtime preloads a `thumbyGrayscale` adapter that aliases the grayscale
 library's two-plane drawing surface to this 2bpp framebuffer. It skips the
 library's RP2040 scan thread and SPI timing path.
 
+### Local game compatibility inventory
+
+A source scan of 337 Python files in the local
+[TinyCircuits Thumby games repository](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
+found 319 `@micropython.native` and 399 `@micropython.viper` uses. The pinned
+MicroPython fork compiles both decorators as bytecode when no machine-code
+emitter is available. This does not implement Viper pointer casts or hardware
+access. Standard `staticmethod`, `classmethod` and `property` decorators are
+handled by the language runtime.
+
+The scan found nine `@rp2.asm_pio` uses in `MidiPlayer`, `PSdemo` and
+`TinyFreddy`. PIO behavior and the `rp2` module remain unsupported, so decorator
+handling alone would not make those games compatible.
+
+The native adapter currently provides `machine.Pin`, `machine.SPI`,
+`machine.idle` and `machine.mem32`. Among the remaining machine APIs, the scan
+found `machine.freq()` in 24 files, `machine.reset()` in 14, `ADC` in 8,
+`Timer` in 5, `PWM` in 4, `UART` in 2, `soft_reset()` in 2 and `unique_id()` in
+1. These counts exclude repeated copies of `thumbyGrayscale.py`. Clock changes
+could use a no-op compatibility function; reset calls need defined emulator
+behavior. ADC, timers, PWM and UART need API-specific emulation or explicit
+unsupported behavior based on their call sites. This inventory records future
+work and does not claim those APIs are implemented.
+
 The process-backed core sends frames, button levels and tone events between
 the frontend and a worker. The worker is separate so the frontend can
 terminate a non-cooperative game; MicroPython is not embedded in the
