@@ -427,7 +427,7 @@ fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.
 The DMA model exposes channel read and write address registers and transfer
 count reload values, channel control configuration, and simultaneous channel
-start, plus DMA interrupt status, masking, forcing and NVIC delivery. A caller
+start, register trigger aliases, plus DMA interrupt status, masking, forcing and NVIC delivery. A caller
 can explicitly schedule individual byte transfers between SRAM and SPI FIFOs
 for supported channel configurations. DMA request timing, automatic scheduling,
 and other transfer configurations and registers are not yet modeled;

@@ -363,7 +363,8 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
-        (address & 0x3fu) == 8)
+        ((address & 0x3fu) == 8 || (address & 0x3fu) == 0x1c ||
+         (address & 0x3fu) == 0x24 || (address & 0x3fu) == 0x38))
         return rp2040_dma_count_read(chip, address, value);
     if (address >= RP2040_DMA_BASE + 0x804 && address < RP2040_DMA_BASE + 0xb00 &&
         (address & 0x3fu) == 4)
@@ -708,8 +709,12 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
-        (address & 0x3fu) == 8)
+        ((address & 0x3fu) == 8 || (address & 0x3fu) == 0x1c ||
+         (address & 0x3fu) == 0x24 || (address & 0x3fu) == 0x38))
         return rp2040_dma_count_write(chip, address, value);
+    if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
+        ((address & 0x3fu) == 0x2c || (address & 0x3fu) == 0x3c))
+        return rp2040_dma_address_trigger_write(chip, address, value);
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
         ((address & 0x3fu) == 0x0c || (address & 0x3fu) == 0x10 ||
          (address & 0x3fu) == 0x20 || (address & 0x3fu) == 0x30))
