@@ -208,6 +208,17 @@ int main(int argc, char **argv)
             fprintf(stderr, "Fifteen move trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
         CHECK(move_frames >= 6 && shutdowns == 0);
     }
+    press_a = false;
+    press_left = false;
+    press_right = false;
+    check_gameplay = false;
+    check_move = false;
+    title_frames = 0;
+    retro_reset();
+    for (i = 0; i < 4000 && title_frames == 0 && shutdowns == 0; ++i) retro_run();
+    if (title_frames == 0 || shutdowns != 0)
+        fprintf(stderr, "%s reset trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
+    CHECK(title_frames != 0 && shutdowns == 0);
     retro_unload_game();
     retro_deinit();
     free(source);

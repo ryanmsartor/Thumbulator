@@ -66,7 +66,7 @@ Set `THUMBULATOR_FIRMWARE_1NVADER_SOURCE` to a local 1nvader Python file to
 exercise its title screen and start-button transition through the firmware
 core and libretro interface. Set `THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE` to
 exercise Fifteen's title, start-button transition and a tile move through the
-same path.
+same path. Both tests also reset the core and check that the title reappears.
 
 ## Thumbulator: hardware emulation
 
