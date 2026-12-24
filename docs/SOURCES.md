@@ -1,38 +1,31 @@
-# Implementation sources
+# Sources and licenses
 
 These resources concern the original monochrome Thumby, not Thumby Color.
 License descriptions below apply to the linked material, not automatically to
 other files in the same project. Check individual notices and dependencies
 before copying, adapting, or distributing code, firmware, or assets.
 
-## What is required?
+## Roles in the two cores
 
-The target uses the MicroPython runtime and library used by Thumby. The exact
-runtime build and firmware distribution policy have not been chosen yet.
-The categories below distinguish a required capability from a required copy
-of someone else's code. See [IMPLEMENTATION.md](IMPLEMENTATION.md) for the plan.
+The table distinguishes dependencies, compatibility targets and references.
+The pinned editor firmware's build string identifies the same short revision
+as the pinned MicroPython fork, but does not establish an identical build.
+See [IMPLEMENTATION.md](IMPLEMENTATION.md) for current behavior.
 
-| Source | Status for this target | Reason |
-| --- | --- | --- |
-| Canonical libretro.h | **In use** | Libretro API/ABI compatibility is mandatory; this particular header is not the only possible way to implement it, but the project has already imported it. Retain its MIT notice when distributing it or substantial portions. |
-| Developing libretro cores | Optional reference | Helpful for implementing the mandatory interface; no documentation code needs to be included. |
-| Skeletor | Optional reference | An example, not a required core; copying requires resolving its license. |
-| Thumby specifications and API documentation | Optional reference | Accurate device and game-visible behavior is required for compatibility, but this particular documentation is not a dependency. |
-| Thumby hardware design | Optional reference | Useful to model wiring and hardware revisions; no design files need to be distributed. |
-| W25Q16JV flash datasheet | Optional reference | Describes the serial flash command used by the initial boot path; verify the exact fitted device. |
-| RP2040 datasheet | Optional reference, subject to terms | Hardware-level emulation requires accurate CPU and peripheral behavior, not necessarily this particular document. Its stated use restriction requires review for emulator work. |
-| Pico SDK and boot ROM source | Optional references | Useful for registers, boot sequences, and test programs; neither is intrinsically required by the core. |
-| rp2040js | Optional reference | An existing emulator, not a dependency; it could inform or supply code if its license is observed. |
-| Thumby Code Editor and API | **Required** | The original Thumby API library is required for accuracy and is provided by the Code Editor submodule. The rest of the editor is not itself required; check individual component terms before distribution or adaptation. |
-| MicroPython | **Required** | Use the TinyCircuits MicroPython fork rather than substituting a different Python implementation. The selected revision is associated with a Thumby firmware image, but its exact build configuration and dependencies still need verification. |
-| Thumby grayscale library | **Planned inclusion and support** | Include the library eventually and support games that use its four-shade display output; integration and distribution details remain to be decided. |
-| littlefs | Conditional | Filesystem compatibility is needed if supporting images that use littlefs; linking this implementation is not mandatory. A game-level approach could use a different storage implementation. |
-| Thumby C/C++ library | Optional reference | Helpful for native software compatibility; not needed in the core unless incorporated. |
-| Thumby games | Optional test content | Representative programs are needed to verify compatibility, but no particular game or repository is mandatory. Do not redistribute games without the applicable permission. |
+| Source | Role |
+| --- | --- |
+| Canonical libretro.h | Vendored MIT header used by both cores. |
+| TinyCircuits MicroPython fork | Built into Tetracheilostoma's worker; the runtime targeted by Thumbulator is supplied inside firmware, not linked to its core. |
+| Thumby Code Editor and API | Pinned submodule supplying firmware, boot ROM, API references and test assets. Tetracheilostoma embeds the modified `thumbySprite.py`; Thumbulator executes user-supplied firmware. |
+| RP2040, board, display and flash documentation; Pico SDK and boot ROM | Hardware behavior references for Thumbulator, not linked dependencies; individual document terms require review. |
+| rp2040js | Reference for hardware behavior and the Code Editor's ROM hook; not linked into either core. |
+| UF2 specification | Reference for Thumbulator's original image decoder. |
+| Thumby grayscale library | Planned compatibility and eventual inclusion; not yet integrated. Each core needs a suitable approach. |
+| littlefs | Conditional reference for filesystem-image compatibility; neither core currently links it. |
+| Thumby games and Code Editor font assets | Local compatibility test inputs; not redistributed as project files. The separately sourced fallback font is embedded. |
 
-The hardware-emulation approach will need compatible firmware and filesystem
-images. A user-supplied image does not itself establish that its contents may
-be redistributed.
+Thumbulator requires a compatible firmware image and boot ROM. A user-supplied
+image does not itself establish permission to redistribute its contents.
 
 ## Implementation references
 
@@ -154,6 +147,8 @@ It uses Unicode U+0020 through U+007E in ASCII order and maps U+2190 (left
 arrow) to slot 0x7F, matching the original font's character assignment.
 This is a visually different fallback, not an exact Thumby font replacement.
 
+### Hardware and format provenance
+
 The [UF2 format specification](https://github.com/microsoft/uf2/blob/master/README.md)
 describes the firmware image format. **License:** [MIT](https://github.com/microsoft/uf2/blob/master/LICENSE.txt);
 the decoder is an original implementation, not copied from the reference.
@@ -228,10 +223,6 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   explains the core lifecycle and points to examples.
   **License:** [MIT](https://github.com/libretro/docs/blob/master/LICENSE)
   for the documentation repository.
-- [Skeletor](https://github.com/libretro/skeletor) is a minimal sample core and
-  build setup. **License:** no repository-wide license was found; do not copy
-  code without establishing permission. Its libretro-common submodule has its
-  own licenses.
 
 ## Hardware and peripherals
 
@@ -307,10 +298,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
 - [Thumby Code Editor](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor)
   contains an emulator, firmware images, and
   [Thumby API files](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/tree/master/CoreThumbyFiles/lib),
-  including the modified SSD1306 display driver. The required API files are in
-  the [`deps/thumby-code-editor`](../deps/thumby-code-editor) submodule's
-  `CoreThumbyFiles/lib` directory. The submodule includes the whole editor
-  repository, not just the library.
+  including the modified SSD1306 display driver. The
+  [`deps/thumby-code-editor`](../deps/thumby-code-editor) submodule includes
+  the whole editor repository, not just its `CoreThumbyFiles/lib` API.
   The original board adapter follows the SPI pin assignments in
   [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
   and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
@@ -333,7 +323,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)
   is MIT. Check each file, firmware image, and asset separately before reuse.
 - [TinyCircuits' MicroPython fork](https://github.com/TinyCircuits/micropython)
-  provides the required runtime and is included as the
+  provides the targeted runtime and is included as the
   [`deps/micropython`](../deps/micropython) submodule. Its pinned revision
   `ef54c1377d35f2eaf35fb94f814df8c81a048239` is on the `thumby-1.19.1`
   branch. The Code Editor's `ThumbyFirmware.uf2` contains the build string
@@ -344,8 +334,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [upstream MicroPython project](https://github.com/micropython/micropython)
   is also a useful reference. The optional native development build uses the
   fork's [`ports/unix`](../deps/micropython/ports/unix) directly; it does not
-  copy its implementation into Thumbulator. The native runtime also references
-  the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
+  copy its implementation into project source files. The native runtime also
+  references the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
   and Unix port initialization. The execution poll uses MicroPython's
   [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
   The isolated checkpoint experiment adapts the yield-state handling in
@@ -363,8 +353,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   is planned for eventual inclusion and compatibility support; it is not yet
   included. Its [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)
   uses a second-core thread, timed display updates, and contrast modulation to
-  produce four shades on the monochrome OLED. Supporting it will require
-  multicore execution and appropriate display and timing behavior; the
+  produce four shades on the monochrome OLED. Running it through hardware
+  emulation will require multicore execution and appropriate display and timing
+  behavior; a native compatibility approach remains to be determined. The
   library requires MicroPython 1.19.1 or later. Its README cautions that the
   flickering effect may be unsuitable for people with epilepsy.
   **License:** the library file states GPL-3.0-or-later; the repository
@@ -374,11 +365,6 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   implements a flash filesystem relevant to MicroPython images.
   **License:** [BSD-3-Clause](https://github.com/littlefs-project/littlefs/blob/master/LICENSE.md).
   Verify the filesystem and version used by each firmware image.
-- [Thumby C/C++ library](https://github.com/TinyCircuits/TinyCircuits-Thumby-Lib)
-  is a reference for native programs and hardware interactions.
-  **License:** its [license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Lib/blob/master/LICENSE.txt)
-  states CC BY-SA 3.0 for all files and requires its notice on redistribution
-  or derived designs.
 - [Thumby games](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
   provide potential compatibility examples. **License:** no repository-wide
   license was found; games and assets may have different rights holders and
@@ -391,33 +377,31 @@ Code Editor are Git submodules. Initialize them with `git submodule update
 These sources do not grant permission to redistribute their contents beyond
 their applicable licenses.
 
-## Thumbulator license
+## Project license and distribution
 
-Thumbulator's original work is licensed under GPL-3.0-or-later; the GPL
+Original work in both cores is licensed under GPL-3.0-or-later; the GPL
 version 3 text is in [LICENSE.md](../LICENSE.md). Third-party material retains
 its own licenses, and distribution obligations depend on what is actually
 copied, linked, modified, or distributed:
 
-- The imported MIT header, primarily MIT-licensed MicroPython, MIT-licensed
-  rp2040js code, and BSD-3-Clause SDK or littlefs code can generally be
-  incorporated into a GPL-3.0-licensed project, preserving the applicable
-  notices and other conditions. Verify the exact MicroPython build and its
-  non-MIT components separately.
-- Copying or adapting GPL-3.0-or-later Thumby API code into the emulator would
-  require a GPL-compatible distribution of the resulting covered work; an
-  exclusively MIT-, BSD-3-Clause-, or Apache-2.0-licensed combined work would
-  not suffice. [Apache's compatibility explanation](https://www.apache.org/licenses/GPL-compatibility.html)
-  discusses the direction of Apache-2.0/GPLv3 compatibility.
+- The imported MIT header and primarily MIT-licensed MicroPython are used in
+  the builds as described above. Preserve applicable notices and verify the
+  exact MicroPython build and its non-MIT components separately. The
+  MIT-licensed rp2040js and BSD-3-Clause SDK and littlefs are references, not
+  currently linked core dependencies.
+- The native build embeds GPL-3.0-or-later Thumby API code and a test adapts
+  its graphics routine. Distribution of the resulting covered work requires
+  GPL compliance; an exclusively MIT- or BSD-3-Clause-licensed combined work
+  would not suffice.
 - Shipping GPL-covered firmware or API files separately alongside the core is
   a different fact pattern from incorporating their code into it. Preserve
   their applicable notices and comply with their source and distribution
   obligations; whether the core is a separate work or part of a combined work
   depends on the actual integration and distribution. User-supplied firmware
   also does not by itself settle that question.
-- CC BY-SA design files or library code, the RP2040 datasheet's restrictions,
-  unlicensed examples or games, and bundled firmware/assets require separate
-  review. Do not assume a software license selection overrides their terms or
-  permits copying them.
+- CC BY-SA design files, the RP2040 datasheet's restrictions, unlicensed games,
+  and bundled firmware/assets require separate review. Do not assume a
+  software license selection overrides their terms or permits copying them.
 
 Before distributing a build, identify the required MicroPython configuration
 and dependencies, decide how to distribute the Thumby API/firmware, and assess

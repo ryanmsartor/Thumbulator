@@ -11,11 +11,10 @@ Initialize the required submodules after cloning:
 git submodule update --init
 ```
 
-These are the TinyCircuits MicroPython fork and the Thumby Code Editor
-repository containing the Thumby MicroPython library. See
-[docs/SOURCES.md](docs/SOURCES.md) for version and licensing details.
-The planned accuracy modes and current model limitations are described in
-[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
+These are the TinyCircuits MicroPython fork and the Thumby Code Editor,
+which provides firmware, API references and test assets. See
+[docs/SOURCES.md](docs/SOURCES.md) for versions and licensing details and
+[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and limitations.
 
 ## Building and testing
 
@@ -25,17 +24,30 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the complete
-`deps/thumby-code-editor/ThumbyFirmware.uf2` image. Under experimental test
-assumptions, the RP2040 model reaches the TinyBlocks title screen. Thumbulator
-is not yet a playable libretro core. An experimental, strict libretro build is
-available with `-DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON`. It loads a complete
-UF2 and requires a 16 KiB `bootrom.bin` in the frontend system directory; it stops
-on unmodeled hardware inputs instead of automatically applying the test's
-boot assumptions.
+The default build includes the hardware model and its tests, but not either
+libretro core. The boot test uses the Code Editor's boot ROM and firmware.
+With explicit test assumptions, an in-process trace reaches the TinyBlocks
+title screen; this does not demonstrate playable libretro gameplay.
 
-For the experimental Tetracheilostoma core on a Unix host, independently of
-the hardware model:
+### Thumbulator
+
+```sh
+cmake -S . -B build/firmware -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON
+cmake --build build/firmware
+ctest --test-dir build/firmware --output-on-failure
+```
+
+The experimental core loads a complete UF2 flash image and requires a 16 KiB
+`bootrom.bin` in the frontend system directory. By default it stops on
+unavailable hardware inputs. Its disabled-by-default `Experimental boot
+inputs` option applies assumptions only to the pinned Code Editor images;
+under these assumptions the libretro test observes the startup logo.
+Thumbulator is not yet a playable libretro core.
+
+### Tetracheilostoma
+
+Build the experimental native core on a Unix host, independently of the
+hardware model:
 
 ```sh
 cmake -S . -B build/native -DTHUMBULATOR_BUILD_HARDWARE=OFF \
@@ -52,6 +64,6 @@ Python 3; optional Unix-port dependencies are disabled.
 
 ## License
 
-Thumbulator's original work is licensed under the GNU General Public License,
+Original work in both cores is licensed under the GNU General Public License,
 version 3 or (at your option) any later version (GPL-3.0-or-later). See
 [LICENSE.md](LICENSE.md). Third-party components retain their own licenses.
