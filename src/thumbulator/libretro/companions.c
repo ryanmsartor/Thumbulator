@@ -335,6 +335,20 @@ static int copy_directory(lfs2_t *fs, int fd, const char *game_dir, const char *
                 status = LFS2_ERR_NAMETOOLONG;
                 break;
             }
+            if ((size_t)written + 1 >= sizeof(child)) { status = LFS2_ERR_NAMETOOLONG; break; }
+            child[written] = '/';
+            child[written + 1] = '\0';
+            status = manifest_contains(fs, child, &tracked, &records);
+            child[written] = '\0';
+            if (status < 0) break;
+            status = lfs2_stat(fs, child, &guest_info);
+            if (status == LFS2_ERR_NOENT && tracked) {
+                *context->preserved = true;
+                status = 0;
+                continue;
+            }
+            if (status < 0 && status != LFS2_ERR_NOENT) break;
+            if (!tracked && records >= MAX_MANIFEST_RECORDS) { status = LFS2_ERR_FBIG; break; }
             child_fd = openat(fd, entry->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
             if (child_fd < 0) { status = LFS2_ERR_IO; break; }
             status = lfs2_mkdir(fs, child);
@@ -344,6 +358,13 @@ static int copy_directory(lfs2_t *fs, int fd, const char *game_dir, const char *
                 if (status == 0 && guest_info.type != LFS2_TYPE_DIR) status = LFS2_ERR_NOTDIR;
             }
             if (status < 0) { close(child_fd); break; }
+            if (!tracked) {
+                child[written] = '/';
+                child[written + 1] = '\0';
+                status = manifest_add(fs, child);
+                child[written] = '\0';
+                if (status < 0) { close(child_fd); break; }
+            }
             status = copy_directory(fs, child_fd, child, game_name, depth + 1, context);
             if (status < 0) break;
             continue;

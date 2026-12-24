@@ -125,8 +125,9 @@ subdirectories and eight directory levels; errors fail loading. Companion files 
 restaged after save RAM restoration, without rewriting identical files, but
 files modified by the game or lacking a staging baseline are preserved with a
 warning rather than overwritten. A hidden filesystem manifest also preserves
-game deletions of previously staged files; snapshots made before the manifest
-cannot identify earlier deletions. Baselines use non-security fingerprints.
+game deletions of previously staged files and directories; older snapshots
+cannot identify deletions made before those entries were tracked. Baselines
+use non-security fingerprints.
 Files removed on the host may remain in an older filesystem snapshot. Other
 host platforms currently do not stage
 companion files and log a warning. The core executes the game

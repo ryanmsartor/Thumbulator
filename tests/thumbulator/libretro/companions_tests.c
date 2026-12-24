@@ -162,6 +162,12 @@ int main(void)
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && preserved);
     CHECK(lfs2_stat(&fs, "/Game/test.mpy", &info) == LFS2_ERR_NOENT);
     CHECK(lfs2_stat(&fs, "/Game/new.bin", &info) == 0 && info.size == 3);
+    CHECK(lfs2_remove(&fs, "/Game/sub/Game.py") == 0);
+    CHECK(lfs2_remove(&fs, "/Game/sub") == 0);
+    CHECK(lfs2_unmount(&fs) == 0 && lfs2_mount(&fs, &config) == 0);
+    preserved = false;
+    CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && preserved);
+    CHECK(lfs2_stat(&fs, "/Game/sub", &info) == LFS2_ERR_NOENT);
     CHECK(lfs2_file_open(&fs, &file, "/.thumbulator-companions", LFS2_O_WRONLY | LFS2_O_TRUNC) == 0);
     CHECK(lfs2_file_write(&fs, &file, "bad!", 4) == 4 && lfs2_file_close(&fs, &file) == 0);
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == LFS2_ERR_CORRUPT);
