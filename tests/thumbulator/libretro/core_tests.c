@@ -20,7 +20,7 @@
     } \
 } while (0)
 
-static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
+static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, menu_frames, white_frames;
 static unsigned saved_frames, restored_frames;
 static unsigned descriptor_updates;
 static bool controller_info_valid, core_options_valid;
@@ -156,13 +156,28 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         }
         if (y == 40) ++restored_frames;
     }
-    for (y = 0; y < 24; ++y) {
-        for (x = 0; x < 72; ++x) {
-            uint32_t expected = (logo[(y / 8) * 72 + x] & (1u << (y % 8))) != 0 ? 0x00ffffffu : 0;
-            if (pixels[y * 72 + x] != expected) return;
+    {
+        bool exact_logo = true;
+        bool has_black = false, has_white = false;
+        for (y = 0; y < 40; ++y) {
+            for (x = 0; x < 72; ++x) {
+                if (pixels[y * 72 + x] == 0) has_black = true;
+                if (pixels[y * 72 + x] == 0x00ffffffu) has_white = true;
+            }
         }
+        for (y = 0; y < 24; ++y) {
+            for (x = 0; x < 72; ++x) {
+                uint32_t expected = (logo[(y / 8) * 72 + x] & (1u << (y % 8))) != 0 ? 0x00ffffffu : 0;
+                if (pixels[y * 72 + x] != expected) {
+                    exact_logo = false;
+                    break;
+                }
+            }
+            if (!exact_logo) break;
+        }
+        if (exact_logo) ++logo_frames;
+        else if (has_black && has_white) ++menu_frames;
     }
-    ++logo_frames;
 }
 
 static void record_audio(int16_t left, int16_t right)
@@ -194,7 +209,8 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 {
     (void)port; (void)device; (void)index;
     ++input_reads;
-    return id == RETRO_DEVICE_ID_JOYPAD_A && press_a;
+    if (id == RETRO_DEVICE_ID_JOYPAD_A) return press_a;
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -273,7 +289,7 @@ int main(int argc, char **argv)
     FILE *file;
     uint8_t *save;
     size_t save_size;
-    unsigned i;
+    unsigned i, old_shutdowns;
     CHECK(argc == 4);
     file = fopen(argv[3], "rb");
     CHECK(file != NULL && fread(logo, 1, sizeof(logo), file) == sizeof(logo));
@@ -348,6 +364,18 @@ int main(int argc, char **argv)
     CHECK(retro_load_game(&game));
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && logo_frames != 0);
+    menu_frames = 0;
+    for (i = 0; i < 5000 && menu_frames == 0 && shutdowns == 1; ++i) retro_run();
+    if (menu_frames == 0)
+        fprintf(stderr, "Firmware menu entry trace: frames %u, shutdowns %u, message %s\n",
+                i, shutdowns, last_message);
+    CHECK(menu_frames != 0);
+    old_shutdowns = shutdowns;
+    press_a = true;
+    for (i = 0; i < 12; ++i) retro_run();
+    press_a = false;
+    for (i = 0; i < 1000 && shutdowns == old_shutdowns; ++i) retro_run();
+    CHECK(shutdowns == old_shutdowns);
     retro_reset();
     logo_frames = 0;
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();

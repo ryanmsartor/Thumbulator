@@ -204,7 +204,10 @@ rows of the pinned TinyCircuits startup logo, including after reset. A
 synthetic Python game also renders after loading and reset, and a local
 1nvader test reaches its title prompt and responds to the start button, while
 Fifteen reaches its puzzle grid and moves a tile with a sound that starts and
-stops. A synthetic Python test also produces and stops a 1.2 kHz tone. These
+stops. The unmodified firmware test reaches post-logo menu frames and supplies
+A input through the menu boundary. It does not yet verify a complete menu
+launch of a stored game. A synthetic Python test also produces and stops a
+1.2 kHz tone. These
 tests do not establish general compatibility or full gameplay. The strict
 profile does not silently apply these assumptions.
 
@@ -276,8 +279,7 @@ experimental profile must not be presented as verified physical behavior.
 
 ### Next milestones
 
-Continue the libretro boot from the startup logo toward the menu and a game
-with observable button input. Replace test assumptions with evidence-backed
+Continue the menu launch into an observable stored game and replace test assumptions with evidence-backed
 board and peripheral behavior, including flash programming, GPIO interrupts,
 core-1 behavior, ROSC and PWM as needed by the measured path. Defer unrelated
 hardware until needed, while retaining explicit failure for unsupported
