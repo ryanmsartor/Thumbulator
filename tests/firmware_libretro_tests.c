@@ -16,6 +16,7 @@
 static unsigned errors, messages, shutdowns, videos, polls, input_reads;
 static const char *system_dir;
 static bool accept_format = true;
+static const char *boot_option = "Disabled";
 static char last_message[512];
 static uint8_t uf2[4u * 1024u * 1024u];
 
@@ -45,6 +46,12 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     }
     if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
         return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *variable = data;
+        if (strcmp(variable->key, "thumbulator_approximate_boot") != 0) return false;
+        variable->value = boot_option;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
         ++shutdowns;
         return true;
@@ -105,12 +112,15 @@ int main(int argc, char **argv)
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && polls != 0 && input_reads == polls * 6 &&
-          strstr(last_message, "machine stopped") != NULL);
+          strstr(last_message, "address d0000008") != NULL);
     retro_run();
     CHECK(shutdowns == 1);
     CHECK(retro_serialize_size() == 0);
     retro_unload_game();
+    boot_option = "Enabled";
     CHECK(retro_load_game(&game));
+    for (i = 0; i < 100 && shutdowns == 1; ++i) retro_run();
+    CHECK(shutdowns == 2 && strstr(last_message, "address 4000c008") != NULL);
     retro_unload_game();
     retro_deinit();
     return 0;

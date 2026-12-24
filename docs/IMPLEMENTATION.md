@@ -35,6 +35,10 @@ reports unavailable hardware inputs rather than applying the test-only boot
 assumptions automatically. Its instruction and clock pacing is approximate;
 audio is silent. Frontend buttons are mapped to active-low board GPIOs; other
 GPIO input levels are currently supplied as zero, not electrically modeled.
+The `Experimental boot inputs` core option is disabled by default and takes
+effect when content is loaded; reset retains that selection. When enabled, it supplies synthetic QSPI
+levels and assumes the attached flash has its quad-enable status bit set;
+these values are not derived from the image or an electrical model.
 They have separate metadata and build targets, with
 shared framebuffer and tone utilities. Actual performance and compatibility
 differences must be measured. Keep reusable RP2040 components separate from

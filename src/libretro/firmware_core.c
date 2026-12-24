@@ -22,7 +22,7 @@ static retro_audio_sample_batch_t audio_batch;
 static retro_input_poll_t input_poll;
 static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
-static bool runtime_failed, joypad_connected;
+static bool runtime_failed, joypad_connected, approximate_boot;
 
 static void report(const char *message)
 {
@@ -40,7 +40,15 @@ static void fail_runtime(const char *message)
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
 
-RETRO_API void retro_set_environment(retro_environment_t cb) { environment = cb; }
+RETRO_API void retro_set_environment(retro_environment_t cb)
+{
+    static struct retro_variable variables[] = {
+        { "thumbulator_approximate_boot", "Experimental boot inputs; Disabled|Enabled" },
+        { NULL, NULL }
+    };
+    environment = cb;
+    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_VARIABLES, variables);
+}
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
 RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
 RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
@@ -84,12 +92,20 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
         };
 }
 
+static bool configure_boot_inputs(thumby_machine *machine)
+{
+    return !approximate_boot ||
+           (rp2040_set_flash_status2(&machine->chip, 2) == RP2040_OK &&
+            rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK);
+}
+
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
     char path[CORE_PATH_SIZE], message[CORE_PATH_SIZE + 128];
     const char *system_dir = NULL;
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
+    struct retro_variable option = { "thumbulator_approximate_boot", NULL };
     thumbulator_firmware_status status;
     int written, error;
     if (environment == NULL || session != NULL || game == NULL || game->data == NULL || game->size == 0) {
@@ -116,10 +132,24 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report("frontend does not support XRGB8888");
         return false;
     }
+    approximate_boot = false;
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &option) && option.value != NULL) {
+        if (strcmp(option.value, "Enabled") == 0) approximate_boot = true;
+        else if (strcmp(option.value, "Disabled") != 0) {
+            report("invalid experimental boot option");
+            return false;
+        }
+    }
     status = thumbulator_firmware_create(bootrom, sizeof(bootrom), game->data, game->size, &session);
     if (status != THUMBULATOR_FIRMWARE_OK) {
         snprintf(message, sizeof(message), "could not initialize firmware (status %d)", status);
         report(message);
+        return false;
+    }
+    if (!configure_boot_inputs(&session->machine)) {
+        thumbulator_firmware_destroy(session);
+        session = NULL;
+        report("could not configure experimental boot inputs");
         return false;
     }
     runtime_failed = false;
@@ -136,7 +166,8 @@ RETRO_API void retro_reset(void)
     if (session == NULL) return;
     machine = &session->machine;
     if (thumby_machine_init(machine, machine->chip.bootrom, sizeof(machine->chip.bootrom),
-                            session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK) {
+                            session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK ||
+        !configure_boot_inputs(machine)) {
         fail_runtime("could not reset firmware machine");
         return;
     }

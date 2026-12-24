@@ -13,6 +13,7 @@ systemname = "Thumby"
 supports_no_game = "false"
 savestate = "false"
 cheats = "false"
+core_options = "true"
 is_experimental = "true"
 
 firmware_count = 1
