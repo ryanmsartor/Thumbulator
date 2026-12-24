@@ -3984,8 +3984,7 @@ static int test_rosc_random_input(void)
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_set_rosc_random_bit(NULL, true) == RP2040_INVALID_ARGUMENT);
-    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_INPUT_UNAVAILABLE);
-    CHECK(value == 42 && chip.fault_address == RP2040_ROSC_BASE + 0x1c);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_set_rosc_random_bit(&chip, true) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_set_rosc_random_bit(&chip, false) == RP2040_OK);
@@ -3993,7 +3992,7 @@ static int test_rosc_random_input(void)
     CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x101c, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_ROSC_BASE + 0x1c, 1) == RP2040_UNMAPPED_WRITE);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 0);
     return 0;
 }
 

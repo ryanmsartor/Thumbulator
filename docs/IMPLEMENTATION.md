@@ -180,8 +180,7 @@ It supplies:
 - Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status, disconnected USB,
   PLL and XOSC lock/STABLE status are derived from canonical control writes.
   Clock-selected status is derived from CLK_REF_CTRL and CLK_SYS_CTRL writes.
-  ROSC random
-  reads are supplied a fixed zero bit; this is not entropy.
+  ROSC RANDOMBIT reads are fixed to zero by default; this is not entropy.
 - RTC setup load and active status derive from control and setup registers; approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
 - Undocumented short display multiplex values are recorded for grayscale

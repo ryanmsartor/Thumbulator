@@ -208,9 +208,6 @@ static bool configure_boot_inputs(thumby_machine *machine)
 
 static bool resolve_boot_input(thumby_machine *machine)
 {
-    uint32_t address = machine->chip.fault_address;
-    if (address == RP2040_ROSC_BASE + 0x1c)
-        return rp2040_set_rosc_random_bit(&machine->chip, false) == RP2040_OK;
     return false;
 }
 
