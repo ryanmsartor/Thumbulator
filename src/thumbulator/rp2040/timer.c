@@ -3,15 +3,20 @@
 
 #include "rp2040_internal.h"
 
+static void pend_timer_irqs(rp2040_cpu *cpu, uint32_t active)
+{
+    if (cpu->active_exception >= 16 && cpu->active_exception < 48)
+        active &= ~(UINT32_C(1) << (cpu->active_exception - 16));
+    rp2040_pend_interrupts(cpu, active);
+}
+
 void rp2040_timer_update_irq(rp2040 *chip)
 {
     uint32_t active = (chip->peripherals.timer_interrupt_raw &
                        chip->peripherals.timer_interrupt_enable) |
                       chip->peripherals.timer_interrupt_force;
-    if (chip->cpu.active_exception >= 16 && chip->cpu.active_exception < 48) {
-        active &= ~(UINT32_C(1) << (chip->cpu.active_exception - 16));
-    }
-    rp2040_pend_interrupts(chip, active);
+    pend_timer_irqs(&chip->cpu, active);
+    if (rp2040_other_core_running(chip)) pend_timer_irqs(&chip->core1, active);
 }
 
 void rp2040_timer_advance(rp2040 *chip, uint64_t ticks)

@@ -859,7 +859,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         return RP2040_OK;
     }
     if (address == RP2040_NVIC_ISPR) {
-        rp2040_pend_interrupts(chip, value);
+        rp2040_pend_interrupts(&chip->cpu, value);
         return RP2040_OK;
     }
     if (address == RP2040_NVIC_ICPR) {
@@ -1685,7 +1685,7 @@ void rp2040_intercore_update_irq(rp2040 *chip)
     if (chip->experimental_multicore &&
         (chip->intercore_errors[core] != 0 || chip->intercore_fifo[1u - core].count != 0) &&
         chip->cpu.active_exception != irq + 16u)
-        rp2040_pend_interrupts(chip, UINT32_C(1) << irq);
+        rp2040_pend_interrupts(&chip->cpu, UINT32_C(1) << irq);
 }
 
 rp2040_status rp2040_step_core1(rp2040 *chip)

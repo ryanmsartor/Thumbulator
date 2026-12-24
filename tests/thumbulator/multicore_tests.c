@@ -117,6 +117,37 @@ static int test_event_on_pending(void)
     return 0;
 }
 
+static int test_shared_irq_latching(void)
+{
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_TIMER) == RP2040_OK);
+    chip.core1.system_control = 0x10;
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3c, 0) == RP2040_OK);
+    CHECK((chip.cpu.interrupt_pending & 1u) && (chip.core1.interrupt_pending & 1u));
+    CHECK(chip.core1.event_pending);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x408, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x408, 0) == RP2040_OK);
+    CHECK((chip.cpu.interrupt_pending & (1u << 11)) && (chip.core1.interrupt_pending & (1u << 11)));
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_TIMER) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0xbf006008)) == RP2040_OK);
+    chip.core1.registers[15] = RP2040_SRAM_BASE;
+    chip.core1.registers[0] = 1;
+    chip.core1.registers[1] = RP2040_TIMER_BASE + 0x3c;
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK);
+    CHECK((chip.cpu.interrupt_pending & 1u) && (chip.core1.interrupt_pending & 1u));
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_TIMER) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3c, 0) == RP2040_OK);
+    CHECK((chip.cpu.interrupt_pending & 1u) && !(chip.core1.interrupt_pending & 1u));
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     FILE *file;
@@ -202,5 +233,6 @@ int main(int argc, char **argv)
     CHECK(test_scheduler() == 0);
     CHECK(test_masked_interrupt_wakes_core1() == 0);
     CHECK(test_event_on_pending() == 0);
+    CHECK(test_shared_irq_latching() == 0);
     return 0;
 }

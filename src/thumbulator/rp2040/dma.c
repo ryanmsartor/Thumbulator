@@ -161,8 +161,12 @@ void rp2040_dma_update_irq(rp2040 *chip)
     for (irq = 0; irq < 2; ++irq) {
         uint32_t active = (chip->peripherals.dma_interrupt_raw & chip->peripherals.dma_interrupt_enable[irq]) |
                           chip->peripherals.dma_interrupt_force[irq];
-        if (active != 0 && chip->cpu.active_exception != 27u + irq)
-            rp2040_pend_interrupts(chip, UINT32_C(1) << (11u + irq));
+        if (active != 0) {
+            uint32_t bit = UINT32_C(1) << (11u + irq);
+            if (chip->cpu.active_exception != 27u + irq) rp2040_pend_interrupts(&chip->cpu, bit);
+            if (rp2040_other_core_running(chip) && chip->core1.active_exception != 27u + irq)
+                rp2040_pend_interrupts(&chip->core1, bit);
+        }
     }
 }
 

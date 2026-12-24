@@ -64,7 +64,12 @@ void rp2040_timer_update_irq(rp2040 *chip);
 rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken);
-void rp2040_pend_interrupts(rp2040 *chip, uint32_t interrupts);
+void rp2040_pend_interrupts(rp2040_cpu *cpu, uint32_t interrupts);
+static inline bool rp2040_other_core_running(const rp2040 *chip)
+{
+    return chip->experimental_multicore &&
+           (chip->active_core == 1 || (chip->peripherals.psm_force_off & 0x10000u) == 0);
+}
 rp2040_status rp2040_exception_return(rp2040 *chip, uint32_t sp);
 void rp2040_intercore_update_irq(rp2040 *chip);
 
