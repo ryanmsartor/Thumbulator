@@ -142,7 +142,7 @@ if(BUILD_TESTING)
             add_executable(display_exposure_tests tests/thumbulator/libretro/display_exposure_tests.c
                            src/thumbulator/libretro/display_exposure.c)
             target_include_directories(display_exposure_tests PRIVATE src/thumbulator/libretro)
-            target_link_libraries(display_exposure_tests PRIVATE thumby_shared)
+            target_link_libraries(display_exposure_tests PRIVATE thumbulator_core)
             add_test(NAME display_exposure COMMAND display_exposure_tests)
         endif()
         add_executable(pwm_tests tests/thumbulator/pwm_tests.c)
