@@ -148,6 +148,28 @@ static int test_shared_irq_latching(void)
     return 0;
 }
 
+static int test_core1_self_reset(void)
+{
+    uint32_t value, reset_pc;
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    reset_pc = chip.core1.registers[15];
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0xbf006008)) == RP2040_OK);
+    chip.cpu.registers[4] = 123;
+    chip.core1.registers[15] = RP2040_SRAM_BASE;
+    chip.core1.registers[0] = 0x10000;
+    chip.core1.registers[1] = RP2040_PSM_BASE + 0x2004;
+    chip.core1.interrupt_enabled = 1u << 16;
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0x10000);
+    CHECK(chip.core1.registers[15] == reset_pc && chip.core1.interrupt_enabled == 0 &&
+          chip.cpu.registers[4] == 123);
+    CHECK(rp2040_step_core1(&chip) == RP2040_WAITING_EVENT);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
+    CHECK(step_until_rx() == 0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     FILE *file;
@@ -234,5 +256,6 @@ int main(int argc, char **argv)
     CHECK(test_masked_interrupt_wakes_core1() == 0);
     CHECK(test_event_on_pending() == 0);
     CHECK(test_shared_irq_latching() == 0);
+    CHECK(test_core1_self_reset() == 0);
     return 0;
 }

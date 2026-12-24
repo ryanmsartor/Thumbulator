@@ -14,6 +14,20 @@ rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address)
     return status;
 }
 
+static rp2040_status reset_core1_cpu(rp2040 *chip, rp2040_cpu *cpu)
+{
+    uint32_t sp, vector;
+    rp2040_status status = rp2040_read32(chip, 0, &sp);
+    if (status != RP2040_OK) return status;
+    status = rp2040_read32(chip, 4, &vector);
+    if (status != RP2040_OK) return status;
+    if ((vector & 1u) == 0) return rp2040_fault(chip, RP2040_INVALID_RESET_VECTOR, 4);
+    memset(cpu, 0, sizeof(*cpu));
+    cpu->registers[REG_SP] = sp & ~UINT32_C(3);
+    cpu->registers[REG_PC] = vector & ~UINT32_C(1);
+    return RP2040_OK;
+}
+
 rp2040_status rp2040_qspi_input(rp2040 *chip, unsigned pin, uint32_t address, bool *level)
 {
     static const unsigned pad_index[6] = {1, 6, 2, 3, 4, 5};
@@ -777,18 +791,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((value & ~UINT32_C(0x10000)) != 0)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         next = rp2040_atomic_write_value(previous, value, address);
-        if (chip->experimental_multicore && chip->active_core == 1 && (next & 0x10000u) != 0)
-            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-        if (chip->experimental_multicore && (previous & 0x10000u) == 0 && (next & 0x10000u) != 0) {
-            uint32_t sp, vector;
-            rp2040_status status = rp2040_read32(chip, 0, &sp);
+        if (chip->experimental_multicore && chip->active_core == 0 &&
+            (previous & 0x10000u) == 0 && (next & 0x10000u) != 0) {
+            rp2040_status status = reset_core1_cpu(chip, &chip->core1);
             if (status != RP2040_OK) return status;
-            status = rp2040_read32(chip, 4, &vector);
-            if (status != RP2040_OK) return status;
-            if ((vector & 1u) == 0) return rp2040_fault(chip, RP2040_INVALID_RESET_VECTOR, 4);
-            memset(&chip->core1, 0, sizeof(chip->core1));
-            chip->core1.registers[REG_SP] = sp & ~UINT32_C(3);
-            chip->core1.registers[REG_PC] = vector & ~UINT32_C(1);
         }
         chip->peripherals.psm_force_off = next;
         return RP2040_OK;
@@ -1703,6 +1709,8 @@ rp2040_status rp2040_step_core1(rp2040 *chip)
     chip->core1 = saved_cpu;
     chip->active_core = 1;
     status = rp2040_step(chip);
+    if (status == RP2040_OK && (chip->peripherals.psm_force_off & 0x10000u) != 0)
+        status = reset_core1_cpu(chip, &chip->cpu);
     chip->active_core = 0;
     saved_cpu = chip->cpu;
     chip->cpu = chip->core1;
