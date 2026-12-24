@@ -893,15 +893,23 @@ static int test_data_memory_barrier(void)
     put16(0x100, 0xf3bf);
     put16(0x102, 0x8f5f); /* DMB SY */
     put16(0x104, 0xf3bf);
-    put16(0x106, 0x8f50);
+    put16(0x106, 0x8f4f); /* DSB SY */
+    put16(0x108, 0xf3bf);
+    put16(0x10a, 0x8f6f); /* ISB SY */
+    put16(0x10c, 0xf3bf);
+    put16(0x10e, 0x8f50);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     chip.cpu.registers[0] = 0x12345678;
     chip.cpu.negative = chip.cpu.zero = chip.cpu.carry = chip.cpu.overflow = true;
     CHECK(rp2040_step(&chip) == RP2040_OK);
     CHECK(chip.cpu.registers[0] == 0x12345678 && chip.cpu.registers[15] == 0x104);
     CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x108);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x10c);
+    CHECK(chip.cpu.registers[0] == 0x12345678);
+    CHECK(chip.cpu.negative && chip.cpu.zero && chip.cpu.carry && chip.cpu.overflow);
     CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
-    CHECK(chip.cpu.registers[15] == 0x104 && chip.fault_address == 0x104);
+    CHECK(chip.cpu.registers[15] == 0x10c && chip.fault_address == 0x10c);
     chip.cpu.registers[15] = RP2040_BOOTROM_SIZE - 2;
     chip.bootrom[RP2040_BOOTROM_SIZE - 2] = 0xbf;
     chip.bootrom[RP2040_BOOTROM_SIZE - 1] = 0xf3;

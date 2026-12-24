@@ -564,7 +564,7 @@ rp2040_status rp2040_step(rp2040 *chip)
         uint16_t second;
         status = rp2040_read16(chip, pc + 2, &second);
         if (status != RP2040_OK) return status;
-        if (second != 0x8f5fu) {
+        if (second != 0x8f4fu && second != 0x8f5fu && second != 0x8f6fu) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
         next_pc = pc + 4;

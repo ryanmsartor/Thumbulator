@@ -157,6 +157,9 @@ interrupts are not cycle-accurate. A firmware integration test starts a
 MicroPython `_thread` worker, observes its result, and repeats after reset.
 Optional local 1nvader and Fifteen tests
 also exercise startup, input and reset with both cores enabled.
+The instruction model treats DMB, DSB and ISB as ordering barriers without
+additional delays because explicit memory accesses are synchronous and
+instructions are fetched on each step.
 
 ### Experimental boot profile
 
