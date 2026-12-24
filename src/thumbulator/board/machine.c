@@ -16,6 +16,9 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     machine->gpio_configured = false;
     machine->experimental_dma = false;
     machine->experimental_clock_mux = false;
+    machine->core1_pending = false;
+    machine->core0_waiting = false;
+    machine->fault_core = 0;
     machine->cpu_status = rp2040_init(&machine->chip, bootrom, bootrom_size);
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     machine->cpu_status = rp2040_attach_flash(&machine->chip, flash, flash_size);
@@ -61,9 +64,24 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
         machine->cpu_status = rp2040_set_gpio_inputs(&machine->chip, machine->gpio_levels);
         if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     }
-    machine->cpu_status = rp2040_step(&machine->chip);
-    if (machine->cpu_status == RP2040_WAITING_EVENT) return THUMBY_MACHINE_WAITING;
-    if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
+    if (!machine->core1_pending) {
+        machine->fault_core = 0;
+        machine->cpu_status = rp2040_step(&machine->chip);
+        machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
+        if (machine->cpu_status != RP2040_OK && !machine->core0_waiting) return THUMBY_MACHINE_CPU_ERROR;
+        machine->core1_pending = machine->chip.experimental_multicore;
+    }
+    if (machine->core1_pending) {
+        machine->fault_core = 1;
+        machine->cpu_status = rp2040_step_core1(&machine->chip);
+        if (machine->cpu_status != RP2040_OK && machine->cpu_status != RP2040_WAITING_EVENT)
+            return THUMBY_MACHINE_CPU_ERROR;
+        machine->core1_pending = false;
+        if (machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT)
+            return THUMBY_MACHINE_WAITING;
+    } else if (machine->core0_waiting) {
+        return THUMBY_MACHINE_WAITING;
+    }
     machine->display_status = thumby_display_poll(&machine->display, &machine->chip, spi_input);
     return machine->display_status == THUMBY_DISPLAY_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_DISPLAY_ERROR;
 }

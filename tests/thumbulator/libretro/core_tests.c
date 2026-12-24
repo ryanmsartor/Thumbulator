@@ -30,6 +30,7 @@ static int16_t last_audio_sample;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
+static const char *multicore_option = "Disabled";
 static const char *parent_option = "Disabled";
 static char last_message[512];
 static uint8_t uf2[4u * 1024u * 1024u];
@@ -79,6 +80,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
         if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) variable->value = boot_option;
+        else if (strcmp(variable->key, "thumbulator_multicore") == 0) variable->value = multicore_option;
         else if (strcmp(variable->key, "thumbulator_use_parent") == 0) variable->value = parent_option;
         else return false;
         return true;
@@ -272,6 +274,7 @@ int main(int argc, char **argv)
     retro_unload_game();
     free(save);
     uf2[32] ^= 1;
+    multicore_option = "Enabled";
     CHECK(retro_load_game(&game));
     CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL &&
           retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
@@ -289,6 +292,7 @@ int main(int argc, char **argv)
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && logo_frames != 0);
     retro_unload_game();
+    multicore_option = "Disabled";
     game.path = "test.py";
     game.data = invalid_python;
     game.size = sizeof(invalid_python) - 1;

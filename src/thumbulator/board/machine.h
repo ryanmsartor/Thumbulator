@@ -32,6 +32,9 @@ typedef struct {
     bool gpio_configured;
     bool experimental_dma;
     bool experimental_clock_mux;
+    bool core1_pending;
+    bool core0_waiting;
+    unsigned fault_core;
     bool initialized;
 } thumby_machine;
 
@@ -48,7 +51,7 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
 thumby_machine_status thumby_machine_set_experimental_dma(thumby_machine *machine, bool enabled);
 /* Opt in to immediate clock mux selection without checking source readiness. */
 thumby_machine_status thumby_machine_set_experimental_clock_mux(thumby_machine *machine, bool enabled);
-/* Execute one CPU step, then service one display transfer. A display error
+/* Execute one step per enabled CPU, then service one display transfer. A display error
  * occurs after the CPU step. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);

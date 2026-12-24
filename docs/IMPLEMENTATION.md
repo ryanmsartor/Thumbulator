@@ -140,11 +140,20 @@ supported files elsewhere in that directory. The option is sampled on load.
 
 Strict behavior is the default: unavailable hardware inputs and unsupported
 operations stop execution and report an error. Frame scheduling is an
-approximation: up to 50,000 CPU instructions, one SSI cycle, two system cycles
-and one timer microsecond per instruction. When the CPU waits for an event,
+approximation: up to 50,000 scheduling steps, one SSI cycle, two system cycles
+and one timer microsecond per scheduling step. With experimental core 1 enabled,
+each step attempts one instruction on each runnable processor. When both
+processors wait (or the only enabled processor waits),
 remaining frame clocks advance and execution resumes no earlier than the next
 frame. Button pins are supplied, while other GPIO inputs are currently supplied
 as zero rather than electrically modeled.
+
+The disabled-by-default `Experimental core 1` option is sampled on load and
+retained over reset. It runs both CPUs against shared memory, with separate CPU
+and divider state, inter-core FIFOs, SEV/WFE, WFI and core-1 reset. The pinned
+boot ROM handshake and a core-1 SRAM program are tested. FIFO reads while empty
+set the error flag and return zero as an approximation. Scheduling and peripheral
+interrupts are not cycle-accurate, and self-reset by core 1 is unsupported.
 
 ### Experimental boot profile
 
@@ -191,11 +200,12 @@ libretro boot profile for the pinned editor image.
 
 ### Model boundaries
 
-- The RP2040 model covers one processor, boot ROM, SRAM, partial XIP/SSI flash,
+- The RP2040 model covers two processors when experimental core 1 is enabled,
+  boot ROM, SRAM, partial XIP/SSI flash,
   a subset of Thumb instructions and portions of GPIO, reset, clocks, SPI,
   DMA, timer, USB, RTC and other peripherals. Unsupported accesses and
   instructions return errors; they are not modeled as hardware exceptions.
-  The second core, complete interrupt/preemption behavior, real clock rates,
+  Complete interrupt/preemption behavior, real clock rates,
   PIO execution, and much of the peripheral set remain unimplemented.
 - Timer counters, alarms and timer interrupts advance from caller-supplied
   microseconds. SSI and divider clocks are also supplied by the caller; none

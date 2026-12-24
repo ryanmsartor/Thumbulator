@@ -400,6 +400,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = chip->cpu.vector_table_offset;
         return RP2040_OK;
     }
+    if (address == UINT32_C(0xe000ed10) && chip->experimental_multicore) {
+        *value = chip->cpu.system_control;
+        return RP2040_OK;
+    }
     if (address == RP2040_NVIC_ISER || address == RP2040_NVIC_ICER) {
         *value = chip->cpu.interrupt_enabled;
         return RP2040_OK;
@@ -407,6 +411,7 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if (address == RP2040_NVIC_ISPR || address == RP2040_NVIC_ICPR) {
         rp2040_timer_update_irq(chip);
         rp2040_dma_update_irq(chip);
+        rp2040_intercore_update_irq(chip);
         *value = chip->cpu.interrupt_pending;
         return RP2040_OK;
     }
@@ -437,7 +442,7 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_read32(chip, address, value);
     }
-    if (address == RP2040_PSM_BASE + 4 && chip->experimental_core1_dormant) {
+    if (address == RP2040_PSM_BASE + 4 && (chip->experimental_core1_dormant || chip->experimental_multicore)) {
         *value = chip->peripherals.psm_force_off;
         return RP2040_OK;
     }
@@ -585,7 +590,26 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return RP2040_OK;
     }
     if (address == RP2040_SIO_BASE) {
-        *value = 0; /* SIO CPUID for the one implemented processor. */
+        *value = chip->active_core;
+        return RP2040_OK;
+    }
+    if (chip->experimental_multicore && address == RP2040_SIO_BASE + 0x50) {
+        rp2040_intercore_fifo *rx = &chip->intercore_fifo[1u - chip->active_core];
+        rp2040_intercore_fifo *tx = &chip->intercore_fifo[chip->active_core];
+        *value = chip->intercore_errors[chip->active_core] |
+                 (rx->count != 0 ? 1u : 0u) | (tx->count < 8 ? 2u : 0u);
+        return RP2040_OK;
+    }
+    if (chip->experimental_multicore && address == RP2040_SIO_BASE + 0x58) {
+        rp2040_intercore_fifo *rx = &chip->intercore_fifo[1u - chip->active_core];
+        if (rx->count == 0) {
+            chip->intercore_errors[chip->active_core] |= 8u;
+            *value = 0;
+        } else {
+            *value = rx->words[rx->head];
+            rx->head = (rx->head + 1u) % 8u;
+            --rx->count;
+        }
         return RP2040_OK;
     }
     if (address == RP2040_SIO_BASE + 4) {
@@ -745,12 +769,28 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
         address != RP2040_DMA_BASE + 0x410)
         return rp2040_dma_irq_write(chip, address, value);
-    if (chip->experimental_core1_dormant &&
+    if ((chip->experimental_core1_dormant || chip->experimental_multicore) &&
         (address & ~UINT32_C(0x3fff)) == RP2040_PSM_BASE &&
         (address & UINT32_C(0xfff)) == 4) {
+        uint32_t previous = chip->peripherals.psm_force_off;
+        uint32_t next;
         if ((value & ~UINT32_C(0x10000)) != 0)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-        chip->peripherals.psm_force_off = rp2040_atomic_write_value(chip->peripherals.psm_force_off, value, address);
+        next = rp2040_atomic_write_value(previous, value, address);
+        if (chip->experimental_multicore && chip->active_core == 1 && (next & 0x10000u) != 0)
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        if (chip->experimental_multicore && (previous & 0x10000u) == 0 && (next & 0x10000u) != 0) {
+            uint32_t sp, vector;
+            rp2040_status status = rp2040_read32(chip, 0, &sp);
+            if (status != RP2040_OK) return status;
+            status = rp2040_read32(chip, 4, &vector);
+            if (status != RP2040_OK) return status;
+            if ((vector & 1u) == 0) return rp2040_fault(chip, RP2040_INVALID_RESET_VECTOR, 4);
+            memset(&chip->core1, 0, sizeof(chip->core1));
+            chip->core1.registers[REG_SP] = sp & ~UINT32_C(3);
+            chip->core1.registers[REG_PC] = vector & ~UINT32_C(1);
+        }
+        chip->peripherals.psm_force_off = next;
         return RP2040_OK;
     }
     if (chip->experimental_gpio_irq_inactive &&
@@ -804,6 +844,12 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         chip->cpu.vector_table_offset = value & UINT32_C(0xffffff00);
         return RP2040_OK;
     }
+    if (address == UINT32_C(0xe000ed10) && chip->experimental_multicore) {
+        if ((value & ~UINT32_C(0x04)) != 0)
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        chip->cpu.system_control = value;
+        return RP2040_OK;
+    }
     if (address == RP2040_NVIC_ISER) {
         chip->cpu.interrupt_enabled |= value;
         return RP2040_OK;
@@ -826,6 +872,20 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_write32(chip, address, value);
+    }
+    if (chip->experimental_multicore && address == RP2040_SIO_BASE + 0x50) {
+        chip->intercore_errors[chip->active_core] &= ~(value & 12u);
+        return RP2040_OK;
+    }
+    if (chip->experimental_multicore && address == RP2040_SIO_BASE + 0x54) {
+        rp2040_intercore_fifo *tx = &chip->intercore_fifo[chip->active_core];
+        if (tx->count == 8) {
+            chip->intercore_errors[chip->active_core] |= 4u;
+        } else {
+            tx->words[(tx->head + tx->count) % 8u] = value;
+            ++tx->count;
+        }
+        return RP2040_OK;
     }
     if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
         return rp2040_divider_write32(chip, address, value);
@@ -1299,6 +1359,10 @@ rp2040_status rp2040_reset(rp2040 *chip)
         return rp2040_fault(chip, RP2040_INVALID_RESET_VECTOR, 4);
     }
     memset(&chip->cpu, 0, sizeof(chip->cpu));
+    memset(&chip->core1, 0, sizeof(chip->core1));
+    memset(chip->intercore_fifo, 0, sizeof(chip->intercore_fifo));
+    memset(chip->intercore_errors, 0, sizeof(chip->intercore_errors));
+    chip->active_core = 0;
     chip->peripherals.wake_enable[0] = UINT32_MAX;
     chip->peripherals.wake_enable[1] = 0x7fff;
     chip->peripherals.sleep_enable[0] = UINT32_MAX;
@@ -1351,10 +1415,13 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);
     rp2040_divider_reset(chip);
+    chip->core1_divider = chip->peripherals.divider;
     chip->peripherals.spinlocks = 0;
     rp2040_flash_deselect(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
+    chip->core1.registers[REG_SP] = sp & ~UINT32_C(3);
+    chip->core1.registers[REG_PC] = vector & ~UINT32_C(1);
     return RP2040_OK;
 }
 
@@ -1438,6 +1505,10 @@ rp2040_status rp2040_send_event(rp2040 *chip)
     }
     chip->cpu.event_pending = true;
     chip->cpu.event_state_known = true;
+    if (chip->experimental_multicore) {
+        chip->core1.event_pending = true;
+        chip->core1.event_state_known = true;
+    }
     return RP2040_OK;
 }
 
@@ -1563,6 +1634,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->usb_disconnected = false;
     chip->experimental_gpio_irq_inactive = false;
     chip->experimental_core1_dormant = false;
+    chip->experimental_multicore = false;
     chip->experimental_pwm_silent = false;
     chip->reserved_read = NULL;
     chip->reserved_write = NULL;
@@ -1597,4 +1669,45 @@ rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled)
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
     chip->experimental_core1_dormant = enabled;
     return RP2040_OK;
+}
+
+rp2040_status rp2040_set_experimental_multicore(rp2040 *chip, bool enabled)
+{
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    chip->experimental_multicore = enabled;
+    return RP2040_OK;
+}
+
+void rp2040_intercore_update_irq(rp2040 *chip)
+{
+    unsigned core = chip->active_core;
+    unsigned irq = 15u + core;
+    if (chip->experimental_multicore &&
+        (chip->intercore_errors[core] != 0 || chip->intercore_fifo[1u - core].count != 0) &&
+        chip->cpu.active_exception != irq + 16u)
+        chip->cpu.interrupt_pending |= UINT32_C(1) << irq;
+}
+
+rp2040_status rp2040_step_core1(rp2040 *chip)
+{
+    rp2040_cpu saved_cpu;
+    rp2040_divider_state saved_divider;
+    rp2040_status status;
+    if (chip == NULL || !chip->experimental_multicore || chip->active_core != 0)
+        return RP2040_INVALID_ARGUMENT;
+    if ((chip->peripherals.psm_force_off & 0x10000u) != 0) return RP2040_WAITING_EVENT;
+    saved_cpu = chip->cpu;
+    saved_divider = chip->peripherals.divider;
+    chip->cpu = chip->core1;
+    chip->peripherals.divider = chip->core1_divider;
+    chip->core1 = saved_cpu;
+    chip->active_core = 1;
+    status = rp2040_step(chip);
+    chip->active_core = 0;
+    saved_cpu = chip->cpu;
+    chip->cpu = chip->core1;
+    chip->core1 = saved_cpu;
+    chip->core1_divider = chip->peripherals.divider;
+    chip->peripherals.divider = saved_divider;
+    return status;
 }

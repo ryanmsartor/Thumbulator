@@ -73,6 +73,7 @@ rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken)
     cpu->registers[REG_LR] = UINT32_C(0xfffffff9);
     cpu->registers[REG_PC] = vector & ~UINT32_C(1);
     cpu->waiting_for_event = false;
+    cpu->waiting_for_interrupt = false;
     cpu->event_state_known = true;
     cpu->event_pending = true;
     *taken = true;

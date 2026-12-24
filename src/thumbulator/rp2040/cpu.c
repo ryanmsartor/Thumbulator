@@ -89,8 +89,13 @@ rp2040_status rp2040_step(rp2040 *chip)
     pc = cpu->registers[REG_PC];
     rp2040_timer_update_irq(chip);
     rp2040_dma_update_irq(chip);
+    rp2040_intercore_update_irq(chip);
     status = rp2040_service_interrupt(chip, &exception_taken);
     if (status != RP2040_OK || exception_taken) return status;
+    if (cpu->waiting_for_interrupt) {
+        if ((cpu->interrupt_pending & cpu->interrupt_enabled) == 0) return RP2040_WAITING_EVENT;
+        cpu->waiting_for_interrupt = false;
+    }
     if (cpu->waiting_for_event) {
         if (!cpu->event_pending) {
             return RP2040_WAITING_EVENT;
@@ -529,8 +534,7 @@ rp2040_status rp2040_step(rp2040 *chip)
                          (int32_t)((opcode & 0x400u) << 1);
         next_pc = pc + 4 + (uint32_t)offset;
     } else if (opcode == 0xbf40u) {
-        cpu->event_pending = true;
-        cpu->event_state_known = true;
+        rp2040_send_event(chip);
     } else if (opcode == 0xbf20u) {
         if (!cpu->event_state_known) {
             return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, pc);
@@ -540,6 +544,8 @@ rp2040_status rp2040_step(rp2040 *chip)
         } else {
             cpu->waiting_for_event = true;
         }
+    } else if (opcode == 0xbf30u && chip->experimental_multicore) {
+        cpu->waiting_for_interrupt = true;
     } else if (opcode == 0xb662u || opcode == 0xb672u) {
         cpu->primask = opcode == 0xb672u;
     } else if (opcode == 0xf3efu) {

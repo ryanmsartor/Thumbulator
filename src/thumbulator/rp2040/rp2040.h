@@ -98,6 +98,7 @@ typedef enum {
 typedef struct {
     uint32_t registers[16];
     uint32_t vector_table_offset;
+    uint32_t system_control;
     uint32_t interrupt_priority[8];
     uint32_t interrupt_pending;
     uint32_t interrupt_enabled;
@@ -110,6 +111,7 @@ typedef struct {
     bool event_pending;
     bool event_state_known;
     bool waiting_for_event;
+    bool waiting_for_interrupt;
 } rp2040_cpu;
 
 typedef struct {
@@ -296,8 +298,20 @@ typedef struct {
 } rp2040_peripherals;
 
 typedef struct {
+    uint32_t words[8];
+    unsigned head;
+    unsigned count;
+} rp2040_intercore_fifo;
+
+typedef struct {
     rp2040_cpu cpu;
+    rp2040_cpu core1;
     rp2040_peripherals peripherals;
+    rp2040_divider_state core1_divider;
+    rp2040_intercore_fifo intercore_fifo[2];
+    uint32_t intercore_errors[2];
+    unsigned active_core;
+    bool experimental_multicore;
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
     uint8_t sram[RP2040_SRAM_SIZE];
     rp2040_flash_state flash;
@@ -349,6 +363,10 @@ rp2040_status rp2040_set_usb_disconnected(rp2040 *chip, bool disconnected);
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
+/* Enable the experimental second processor before executing either core. */
+rp2040_status rp2040_set_experimental_multicore(rp2040 *chip, bool enabled);
+/* Execute one core-1 instruction, or report WAITING_EVENT while held in reset. */
+rp2040_status rp2040_step_core1(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
 /* Advance automatic SSI transfers by externally supplied SSI input clock cycles. */

@@ -60,6 +60,9 @@ Code Editor images. A synthetic Python game renders under that profile; a
 local 1nvader test reaches its title and responds to the start button, and
 Fifteen reaches its puzzle grid and moves a tile with sound. Experimental PWM
 audio approximates the GP28 buzzer; timing and game compatibility remain incomplete.
+The separate disabled-by-default `Experimental core 1` option runs both
+processors with approximate scheduling; multicore timing and peripherals
+remain incomplete.
 
 ### Controls
 

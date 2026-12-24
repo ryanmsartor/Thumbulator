@@ -81,9 +81,8 @@ rp2040_status rp2040_divider_write32(rp2040 *chip, uint32_t address, uint32_t va
     return RP2040_OK;
 }
 
-rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles)
+static void advance_divider(rp2040_divider_state *divider, uint64_t cycles)
 {
-    rp2040_divider_state *divider;
     uint32_t dividend;
     uint32_t divisor;
     uint32_t quotient;
@@ -91,20 +90,16 @@ rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles)
     bool negative_dividend;
     bool negative_divisor;
 
-    if (chip == NULL) {
-        return RP2040_INVALID_ARGUMENT;
-    }
-    divider = &chip->peripherals.divider;
     if (divider->cycles_remaining == 0) {
-        return RP2040_OK;
+        return;
     }
     if (cycles < divider->cycles_remaining) {
         divider->cycles_remaining -= (unsigned)cycles;
-        return RP2040_OK;
+        return;
     }
     divider->cycles_remaining = 0;
     if (divider->divisor == 0) {
-        return RP2040_OK;
+        return;
     }
     negative_dividend = divider->signed_mode && (divider->dividend & UINT32_C(0x80000000)) != 0;
     negative_divisor = divider->signed_mode && (divider->divisor & UINT32_C(0x80000000)) != 0;
@@ -116,5 +111,12 @@ rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles)
     divider->remainder = negative_dividend ? 0u - remainder : remainder;
     divider->quotient_valid = true;
     divider->remainder_valid = true;
+}
+
+rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles)
+{
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    advance_divider(&chip->peripherals.divider, cycles);
+    if (chip->experimental_multicore) advance_divider(&chip->core1_divider, cycles);
     return RP2040_OK;
 }

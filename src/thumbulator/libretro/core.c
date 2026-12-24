@@ -25,7 +25,7 @@ static retro_audio_sample_batch_t audio_batch;
 static retro_input_poll_t input_poll;
 static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
-static bool runtime_failed, joypad_connected, approximate_boot;
+static bool runtime_failed, joypad_connected, approximate_boot, experimental_multicore;
 static bool fastforward_warning;
 static thumbulator_libretro_fastforward fastforward;
 
@@ -116,6 +116,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
 {
     static struct retro_variable variables[] = {
         { "thumbulator_approximate_boot", "Experimental boot inputs; Disabled|Enabled" },
+        { "thumbulator_multicore", "Experimental core 1; Disabled|Enabled" },
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
         { NULL, NULL }
     };
@@ -171,7 +172,8 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
 static bool configure_boot_inputs(thumby_machine *machine)
 {
     static const uint8_t test_id[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
-    return !approximate_boot ||
+    return rp2040_set_experimental_multicore(&machine->chip, experimental_multicore) == RP2040_OK &&
+           (!approximate_boot ||
            (rp2040_set_flash_status1(&machine->chip, 0) == RP2040_OK &&
             rp2040_set_flash_status2(&machine->chip, 2) == RP2040_OK &&
             rp2040_set_experimental_editor_flash_program(&machine->chip,
@@ -183,7 +185,7 @@ static bool configure_boot_inputs(thumby_machine *machine)
             rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK &&
             rp2040_set_experimental_pwm_silent(&machine->chip, true) == RP2040_OK &&
             thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&
-            thumby_machine_set_experimental_dma(machine, true) == THUMBY_MACHINE_OK);
+            thumby_machine_set_experimental_dma(machine, true) == THUMBY_MACHINE_OK));
 }
 
 static bool resolve_boot_input(thumby_machine *machine)
@@ -224,6 +226,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     const char *system_dir = NULL;
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
     struct retro_variable option = { "thumbulator_approximate_boot", NULL };
+    struct retro_variable multicore_option = { "thumbulator_multicore", NULL };
     struct retro_variable parent_option = { "thumbulator_use_parent", NULL };
     thumbulator_firmware_status status;
     const void *firmware;
@@ -257,11 +260,19 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     approximate_boot = false;
+    experimental_multicore = false;
     if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &option) && option.value != NULL) {
         if (strcmp(option.value, "Enabled") == 0) approximate_boot = true;
         else if (strcmp(option.value, "Disabled") != 0) {
             report("invalid experimental boot option");
             return false;
+        }
+        if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &multicore_option) && multicore_option.value != NULL) {
+            if (strcmp(multicore_option.value, "Enabled") == 0) experimental_multicore = true;
+            else if (strcmp(multicore_option.value, "Disabled") != 0) {
+                report("invalid experimental core 1 option");
+                return false;
+            }
         }
     }
     firmware = game->data;
@@ -445,8 +456,10 @@ RETRO_API void retro_run(void)
                 }
             }
             if (status != THUMBY_MACHINE_OK) {
-                snprintf(message, sizeof(message), "machine stopped (status %d, CPU %d, PC %08x, address %08x)",
-                         status, session->machine.cpu_status, session->machine.chip.cpu.registers[15],
+                snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
+                         status, session->machine.fault_core, session->machine.cpu_status,
+                         session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
+                                                            session->machine.chip.core1.registers[15],
                          session->machine.chip.fault_address);
                 fail_runtime(message);
                 return;

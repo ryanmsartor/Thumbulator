@@ -144,6 +144,10 @@ if(BUILD_TESTING)
         add_executable(rp2040_tests tests/thumbulator/rp2040_tests.c)
         target_link_libraries(rp2040_tests PRIVATE thumbulator_core)
         add_test(NAME rp2040_unit COMMAND rp2040_tests)
+        add_executable(multicore_tests tests/thumbulator/multicore_tests.c)
+        target_link_libraries(multicore_tests PRIVATE thumbulator_core)
+        add_test(NAME rp2040_multicore COMMAND multicore_tests
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin")
         add_test(NAME rp2040_bootrom
                  COMMAND rp2040_tests
                          "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
