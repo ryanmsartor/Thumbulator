@@ -214,7 +214,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
 
 - [Canonical libretro.h](https://github.com/libretro/libretro-common/blob/0dba3604873f41c37cd166dfb700a335743cc343/include/libretro.h)
   defines the frontend/core API. The unmodified copy in
-  [`src/libretro/libretro.h`](../src/libretro/libretro.h) is from libretro-common commit
+  [`src/shared/libretro/libretro.h`](../src/shared/libretro/libretro.h) is from libretro-common commit
   `0dba3604873f41c37cd166dfb700a335743cc343`; SHA-256:
   `c514c89581056191046860cba32d5a2ec61d694c7d054f08041cf0720a3c55f9`.
   **License:** MIT, with copyright and permission notice in the header itself.
@@ -340,7 +340,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
   The isolated checkpoint experiment adapts the yield-state handling in
   [`py/vm.c`](../deps/micropython/py/vm.c); its
-  [probe header](../tests/checkpoint_vm/usermods/probe/probe.h) retains the
+  [probe header](../tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h) retains the
   upstream copyright and MIT notice. It is not part of the production runtime.
   The native variant also enables the fork's existing optional
   [`random` helpers](../deps/micropython/extmod/modurandom.c); no random

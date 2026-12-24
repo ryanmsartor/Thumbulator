@@ -16,6 +16,10 @@ which provides firmware, API references and test assets. See
 [docs/SOURCES.md](docs/SOURCES.md) for versions and licensing details and
 [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and limitations.
 
+The `src/` and `tests/` trees each group shared code, Thumbulator and
+Tetracheilostoma under corresponding `shared/`, `thumbulator/` and
+`tetracheilostoma/` directories.
+
 ## Building and testing
 
 ```sh

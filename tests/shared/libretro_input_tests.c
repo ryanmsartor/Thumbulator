@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "input.h"
-#include "runtime.h"
+#include "thumby_button_state.h"
 #include <stdio.h>
 
 #define CHECK(condition) do { \

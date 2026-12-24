@@ -28,17 +28,22 @@ output a 72x40 XRGB8888 image at 60 Hz and 48 kHz audio. Both report errors
 for unsupported execution rather than claiming broad compatibility, and
 neither currently supports save states or cheats.
 
-The common [`framebuffer`](../src/thumby/framebuffer.h) stores pixels in
+The common [`framebuffer`](../src/shared/thumby/framebuffer.h) stores pixels in
 vertical pages, supports drawing and conversion to XRGB8888, and is used by
 the native display adapters and firmware display snapshots. The common
-[input adapter](../src/libretro/input.c) maps libretro buttons to Thumby
-buttons. The shared [tone renderer](../src/thumby/tone.c) is used by the
+[input adapter](../src/shared/libretro/input.c) maps libretro buttons to Thumby
+buttons. The shared [tone renderer](../src/shared/thumby/tone.c) is used by the
 native core; the firmware core does not yet generate hardware audio.
 
 Shared utilities do not imply shared execution, filesystems, controller
 semantics, or state. Keep RP2040-specific components separate from the
 high-level API adapters, and share additional code only where behavior agrees.
 Performance and compatibility differences still need measurement.
+
+Source and test trees are each organized into `shared`, `thumbulator`, and
+`tetracheilostoma` directories. Core-specific libretro frontends and runtime
+code live with their respective core; shared libretro interfaces and Thumby
+utilities live under `shared`.
 
 ### Build and test
 
@@ -164,9 +169,10 @@ boot profile.
   progression is not modeled.
 
 Detailed behavior and fault cases are documented by the model interfaces and
-tests in [`src/core`](../src/core), [`src/thumby`](../src/thumby),
-[`src/devices`](../src/devices) and
-[`rp2040_tests.c`](../tests/rp2040_tests.c). The test-only boot trace and
+tests in [`src/thumbulator/core`](../src/thumbulator/core),
+[`src/thumbulator/thumby`](../src/thumbulator/thumby),
+[`src/thumbulator/devices`](../src/thumbulator/devices) and
+[`rp2040_tests.c`](../tests/thumbulator/rp2040_tests.c). The test-only boot trace and
 experimental profile must not be presented as verified physical behavior.
 
 ### Next milestones
@@ -286,7 +292,9 @@ and resumption of selected nested bytecode calls and exception handling. It
 does not serialize state, survive process exit, suspend blocked native code,
 or guarantee an exact display boundary. It relies on live pointers and a
 conservatively scanned C-stack root; its stackless/setjmp compiler warnings
-need investigation. Production save-state support remains disabled.
+need investigation. The checkpoint test passes with the default CMake build
+settings but segfaults in a Release build; this also occurs before the source
+reorganization. Production save-state support remains disabled.
 
 ```sh
 cmake -S . -B build/checkpoint-prototype -DTHUMBULATOR_NATIVE_DEV=ON \

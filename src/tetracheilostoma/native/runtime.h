@@ -5,7 +5,7 @@
 #define THUMBULATOR_NATIVE_RUNTIME_H
 
 #include "framebuffer.h"
-#include "thumby_buttons.h"
+#include "thumby_button_state.h"
 #include <stddef.h>
 
 typedef bool (*thumbulator_native_present_fn)(void *context, const thumby_framebuffer *buffer);
