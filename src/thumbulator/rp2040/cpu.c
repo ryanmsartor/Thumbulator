@@ -518,11 +518,29 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;
         (void)sub_flags(cpu, cpu->registers[dest], cpu->registers[source]);
+    } else if ((opcode & 0xffc0u) == 0x42c0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        (void)add_flags(cpu, cpu->registers[dest], cpu->registers[source]);
     } else if ((opcode & 0xffc0u) == 0x43c0u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;
         cpu->registers[dest] = ~cpu->registers[source];
         set_nz(cpu, cpu->registers[dest]);
+    } else if ((opcode & 0xffc0u) == 0xba40u) {
+        unsigned source = (opcode >> 3) & 7u;
+        uint32_t input = cpu->registers[source];
+        cpu->registers[opcode & 7u] = ((input & 0x00ff00ffu) << 8) |
+                                      ((input & 0xff00ff00u) >> 8);
+    } else if ((opcode & 0xffc0u) == 0xbac0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        uint32_t input = cpu->registers[source];
+        uint32_t halfword = ((input & 0xffu) << 8) | ((input >> 8) & 0xffu);
+        cpu->registers[opcode & 7u] = halfword | ((halfword & 0x8000u) ? 0xffff0000u : 0);
+    } else if ((opcode & 0xff00u) == 0xdf00u) {
+        return rp2040_enter_exception(chip, 11u, pc + 2u);
+    } else if ((opcode & 0xff00u) == 0xbe00u) {
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
     } else if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14) {
         int32_t offset = (int32_t)((opcode & 0x7fu) << 1) -
                          (int32_t)((opcode & 0x80u) << 1);
@@ -533,7 +551,7 @@ rp2040_status rp2040_step(rp2040 *chip)
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
         next_pc = pc + 4 + (uint32_t)offset;
-    } else if (opcode == 0xbf40u) {
+    } else if (opcode == 0xbf40u || opcode == 0xbf10u) {
         rp2040_send_event(chip);
     } else if (opcode == 0xbf20u) {
         if (!cpu->event_state_known) {

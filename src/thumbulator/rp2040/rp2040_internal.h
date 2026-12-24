@@ -64,6 +64,7 @@ void rp2040_timer_update_irq(rp2040 *chip);
 rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken);
+rp2040_status rp2040_enter_exception(rp2040 *chip, unsigned exception, uint32_t return_pc);
 void rp2040_pend_interrupts(rp2040_cpu *cpu, uint32_t interrupts);
 static inline bool rp2040_other_core_running(const rp2040 *chip)
 {

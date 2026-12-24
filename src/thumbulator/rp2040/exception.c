@@ -23,6 +23,47 @@ static bool stack_frame_in_sram(uint32_t address)
            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 32u;
 }
 
+rp2040_status rp2040_enter_exception(rp2040 *chip, unsigned exception, uint32_t return_pc)
+{
+    rp2040_cpu *cpu = &chip->cpu;
+    uint32_t vector, frame, words[8];
+    unsigned i;
+    rp2040_status status;
+    if (exception < 2 || exception >= 16 || cpu->active_exception != 0 ||
+        cpu->registers[REG_SP] < RP2040_SRAM_BASE + 32u ||
+        cpu->registers[REG_SP] > RP2040_SRAM_BASE + RP2040_SRAM_SIZE) {
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_EXCEPTION, cpu->registers[REG_PC]);
+    }
+    status = rp2040_read32(chip, cpu->vector_table_offset + 4u * exception, &vector);
+    if (status != RP2040_OK) return status;
+    if ((vector & 1u) == 0) return rp2040_fault(chip, RP2040_UNSUPPORTED_EXCEPTION, cpu->registers[REG_PC]);
+    frame = (cpu->registers[REG_SP] - 32u) & ~UINT32_C(7);
+    if (!stack_frame_in_sram(frame)) return rp2040_fault(chip, RP2040_UNSUPPORTED_EXCEPTION, cpu->registers[REG_PC]);
+    for (i = 0; i < 4; ++i) words[i] = cpu->registers[i];
+    words[4] = cpu->registers[12];
+    words[5] = cpu->registers[REG_LR];
+    words[6] = return_pc;
+    words[7] = UINT32_C(0x01000000) |
+               (cpu->negative ? UINT32_C(0x80000000) : 0) |
+               (cpu->zero ? UINT32_C(0x40000000) : 0) |
+               (cpu->carry ? UINT32_C(0x20000000) : 0) |
+               (cpu->overflow ? UINT32_C(0x10000000) : 0) |
+               ((cpu->registers[REG_SP] & 4u) ? UINT32_C(0x200) : 0);
+    for (i = 0; i < 8; ++i) {
+        status = rp2040_write32(chip, frame + 4u * i, words[i]);
+        if (status != RP2040_OK) return status;
+    }
+    cpu->active_exception = exception;
+    cpu->registers[REG_SP] = frame;
+    cpu->registers[REG_LR] = UINT32_C(0xfffffff9);
+    cpu->registers[REG_PC] = vector & ~UINT32_C(1);
+    cpu->waiting_for_event = false;
+    cpu->waiting_for_interrupt = false;
+    cpu->event_state_known = true;
+    cpu->event_pending = true;
+    return RP2040_OK;
+}
+
 rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken)
 {
     rp2040_cpu *cpu = &chip->cpu;
