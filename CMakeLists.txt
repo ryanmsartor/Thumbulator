@@ -181,6 +181,11 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         if(UNIX)
+            add_executable(firmware_companion_tests tests/thumbulator/libretro/companions_tests.c
+                           src/thumbulator/libretro/companions.c
+                           deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
+            target_include_directories(firmware_companion_tests PRIVATE src/thumbulator/libretro deps/micropython/lib/littlefs)
+            add_test(NAME firmware_companions COMMAND firmware_companion_tests)
             add_executable(firmware_frame_tests tests/thumbulator/libretro/frame_tests.c)
             target_include_directories(firmware_frame_tests PRIVATE src/shared/libretro)
             target_link_libraries(firmware_frame_tests PRIVATE thumbulator_libretro)

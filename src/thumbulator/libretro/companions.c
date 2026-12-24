@@ -29,6 +29,47 @@ static bool supported_file(const char *name)
            tolower((unsigned char)name[n - 1]) == 'n';
 }
 
+static int file_matches(lfs2_t *fs, const char *path, int fd, size_t size, bool *matches)
+{
+    struct lfs2_info info;
+    lfs2_file_t file;
+    char host[1024], stored[1024];
+    size_t total = 0;
+    ssize_t count;
+    lfs2_ssize_t read_count;
+    int status, close_status;
+    *matches = false;
+    status = lfs2_stat(fs, path, &info);
+    if (status == LFS2_ERR_NOENT) return 0;
+    if (status < 0) return status;
+    if (info.type != LFS2_TYPE_REG) return LFS2_ERR_INVAL;
+    if (info.size != size) return 0;
+    status = lfs2_file_open(fs, &file, path, LFS2_O_RDONLY);
+    if (status < 0) return status;
+    *matches = true;
+    for (;;) {
+        count = read(fd, host, sizeof(host));
+        if (count < 0 && errno == EINTR) continue;
+        if (count < 0) { status = LFS2_ERR_IO; break; }
+        if (count == 0) {
+            if (total != size) status = LFS2_ERR_IO;
+            break;
+        }
+        total += (size_t)count;
+        if (total > size) { status = LFS2_ERR_IO; break; }
+        read_count = lfs2_file_read(fs, &file, stored, (lfs2_size_t)count);
+        if (read_count < 0) { status = (int)read_count; break; }
+        if (read_count != count || memcmp(host, stored, (size_t)count) != 0) {
+            *matches = false;
+            break;
+        }
+    }
+    close_status = lfs2_file_close(fs, &file);
+    if (status == 0 && close_status < 0) status = close_status;
+    if (lseek(fd, 0, SEEK_SET) < 0 && status == 0) status = LFS2_ERR_IO;
+    return status;
+}
+
 static int copy_file(lfs2_t *fs, int directory, const char *name, const char *game_dir)
 {
     char target[LFS2_NAME_MAX + 120], buffer[1024];
@@ -37,6 +78,7 @@ static int copy_file(lfs2_t *fs, int directory, const char *name, const char *ga
     size_t total = 0;
     ssize_t count;
     int fd, status, result, written;
+    bool matches;
     fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return LFS2_ERR_IO;
     if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size < 0) {
@@ -51,6 +93,11 @@ static int copy_file(lfs2_t *fs, int directory, const char *name, const char *ga
     if (written < 0 || (size_t)written >= sizeof(target)) {
         close(fd);
         return LFS2_ERR_NAMETOOLONG;
+    }
+    status = file_matches(fs, target, fd, (size_t)info.st_size, &matches);
+    if (status < 0 || matches) {
+        if (close(fd) != 0 && status == 0) status = LFS2_ERR_IO;
+        return status;
     }
     status = lfs2_file_open(fs, &file, target, LFS2_O_WRONLY | LFS2_O_CREAT | LFS2_O_TRUNC);
     if (status < 0) {
