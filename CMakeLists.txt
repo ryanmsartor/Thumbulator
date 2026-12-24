@@ -71,7 +71,7 @@ if(THUMBULATOR_NATIVE_DEV)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(thumbulator_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
     endif()
-    add_library(thumbulator_native STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/font_assets.c
+    add_library(thumbulator_native STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/font_assets.c
                 src/tetracheilostoma/runtime/session.c src/tetracheilostoma/runtime/mixer.c src/tetracheilostoma/libretro/thread_bridge.c src/tetracheilostoma/libretro/audio_session.c)
     add_dependencies(thumbulator_native micropython_native)
     target_include_directories(thumbulator_native PUBLIC src/tetracheilostoma/runtime

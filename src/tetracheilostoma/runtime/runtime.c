@@ -6,6 +6,7 @@
 #include "audio.h"
 #include "display.h"
 #include "sprite.h"
+#include "machine_compat.h"
 #include "font_assets.h"
 #include "usermods/vm_hook/vm_hook.h"
 #include "extmod/vfs.h"
@@ -91,6 +92,7 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
             mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
                                                            strlen(config->filesystem_import_path)));
         }
+        thumbulator_native_machine_compat_register();
         thumbulator_native_display_register(config);
         thumbulator_native_buttons_register(config);
         thumbulator_native_audio_register(config);

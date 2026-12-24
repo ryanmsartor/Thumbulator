@@ -382,6 +382,14 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   references the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
   and Unix port initialization. The execution poll uses MicroPython's
   [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
+  The local compiler change in `py/compile.c` accepts `micropython.native`
+  and `micropython.viper` decorators as bytecode fallbacks when this host port
+  has no machine-code emitter; it does not copy code from another project.
+  Native execution, Viper pointer semantics, and inline assembly are not
+  supplied by this fallback.
+  The Tetracheilostoma runtime's [`machine_compat.c`](../src/tetracheilostoma/runtime/machine_compat.c)
+  provides original host-side `Pin` and inert `SPI` compatibility classes;
+  they do not access RP2040 hardware or copy a peripheral implementation.
   The isolated checkpoint experiment adapts the yield-state handling in
   [`py/vm.c`](../deps/micropython/py/vm.c); its
   [probe header](../tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h) retains the

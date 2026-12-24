@@ -304,6 +304,15 @@ canonical `thumbySprite` module is embedded after removing its
 not loaded wholesale. The pinned `framebuf` module is disabled because it
 does not validate backing buffer sizes.
 
+The fork's compiler accepts `@micropython.native` and `@micropython.viper` on
+builds without a machine-code emitter by compiling those functions as regular
+bytecode. They do not gain native or Viper execution semantics: Viper pointer
+casts and direct hardware access remain unsupported.
+The runtime adds a `machine.Pin` value stub and inert `machine.SPI` methods so
+games can use these APIs without touching host GPIO or SPI devices. Pin values
+are local to each object; SPI writes have no hardware effect. `machine.mem32`
+and other direct peripheral access are not emulated.
+
 The process-backed core sends frames, button levels and tone events between
 the frontend and a worker. The worker is separate so the frontend can
 terminate a non-cooperative game; MicroPython is not embedded in the
