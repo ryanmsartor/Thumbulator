@@ -4389,6 +4389,38 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
                 CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
                       machine.chip.fault_address == UINT32_C(0x4005007c));
+                CHECK(rp2040_set_experimental_pwm_silent(&machine.chip, true) == RP2040_OK);
+                status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
+                CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
+                CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
+                status = thumby_machine_run(&machine, 50000000, 0, &tick, &completed);
+                CHECK(status == THUMBY_MACHINE_OK && completed == 50000000);
+                {
+                    static const uint8_t score[] = "00000";
+                    uint8_t font[480];
+                    thumby_framebuffer expected, before, after;
+                    unsigned x, y;
+                    FILE *file = fopen(font_path, "rb");
+                    CHECK(file != NULL && fread(font, 1, sizeof(font), file) == sizeof(font));
+                    CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
+                    CHECK(thumby_framebuffer_fill(&expected, 0));
+                    CHECK(thumby_framebuffer_text(&expected, font, sizeof(font), 5, 7, 1,
+                                                  score, sizeof(score) - 1, 38, 4, 1));
+                    CHECK(thumby_display_snapshot(&machine.display, &before) == THUMBY_DISPLAY_OK);
+                    for (y = 4; y < 11; ++y) {
+                        for (x = 38; x < 67; ++x) {
+                            int actual_pixel, expected_pixel;
+                            CHECK(thumby_framebuffer_get(&before, (int)x, (int)y, &actual_pixel));
+                            CHECK(thumby_framebuffer_get(&expected, (int)x, (int)y, &expected_pixel));
+                            CHECK(actual_pixel == expected_pixel);
+                        }
+                    }
+                    CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_DOWN, 0) == THUMBY_MACHINE_OK);
+                    status = thumby_machine_run(&machine, 80000000, 0, &tick, &completed);
+                    CHECK(status == THUMBY_MACHINE_OK && completed == 80000000);
+                    CHECK(thumby_display_snapshot(&machine.display, &after) == THUMBY_DISPLAY_OK);
+                    CHECK(memcmp(before.pixels, after.pixels, sizeof(before.pixels)) != 0);
+                }
             }
         }
     }
