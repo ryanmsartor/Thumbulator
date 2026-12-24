@@ -244,8 +244,8 @@ int main(int argc, char **argv)
     CHECK(!retro_load_game(&game) && errors == 3);
     game.size++;
     CHECK(retro_load_game(&game));
-    CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL &&
-          retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
+    CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) != NULL &&
+          retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) != 0);
     CHECK(controller_info_valid && descriptor_updates == 3);
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
@@ -254,7 +254,26 @@ int main(int argc, char **argv)
     retro_run();
     CHECK(shutdowns == 1);
     CHECK(retro_serialize_size() == 0);
+    save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    save = malloc(save_size);
+    CHECK(save != NULL);
+    memcpy(save, retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save_size);
+    save[save_size - 1] ^= 0x5a;
     retro_unload_game();
+    CHECK(retro_load_game(&game));
+    CHECK(retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == save_size);
+    memcpy(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save, save_size);
+    retro_reset();
+    CHECK(((const uint8_t *)retro_get_memory_data(RETRO_MEMORY_SAVE_RAM))[save_size - 1] ==
+          save[save_size - 1]);
+    retro_unload_game();
+    free(save);
+    uf2[32] ^= 1;
+    CHECK(retro_load_game(&game));
+    CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL &&
+          retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
+    retro_unload_game();
+    uf2[32] ^= 1;
     boot_option = "Enabled";
     uf2[32] ^= 1;
     CHECK(!retro_load_game(&game) && strstr(last_message, "pinned Code Editor") != NULL);

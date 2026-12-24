@@ -48,9 +48,9 @@ For `.py` content, also place the pinned Code Editor's complete
 of its flash and launches it through the firmware. On Unix, supported game
 modules and assets are staged when the selected game lives in a same-named
 directory; see [implementation notes](docs/IMPLEMENTATION.md) for formats.
-Frontends can persist the Python game's filesystem using libretro save
-RAM; UF2 save persistence is not yet supported. No firmware or ROM fallback is
-embedded.
+Frontends can persist the pinned firmware's filesystem using libretro save
+RAM for Python or pinned UF2 content. Other UF2 images do not expose save RAM.
+No firmware or ROM fallback is embedded.
 
 By default the core stops on unavailable hardware inputs. Its disabled-by-default
 `Experimental boot inputs` option applies assumptions only to the pinned

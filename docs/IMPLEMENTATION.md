@@ -107,13 +107,15 @@ in-memory copy of the pinned `main.py` to import that file after normal display
 initialization, instead of entering the menu. Reset repeats this direct launch
 using that staged image. This is a firmware-specific content-loading shortcut,
 not hardware flash programming, and the original UF2 is not modified.
-The filesystem region is exposed as libretro save RAM for Python content;
+The filesystem region is exposed as libretro save RAM for Python content and
+the unmodified pinned UF2;
 frontends that persist it can restore saves on the next load. The currently
 selected source is restaged before the first frame after frontend restoration.
 If restaging fails, the restored filesystem bytes are rolled back before the
 core reports an error.
 The snapshot includes the entire filesystem, not just `/Saves`; incompatible
-or corrupt snapshots can prevent loading. UF2 content has no save RAM yet.
+or corrupt snapshots can prevent loading. Other UF2 images expose no save RAM
+because their flash layout is unknown.
 On Unix, `.py`, `.mpy`, `.bin`, `.txt`, `.json`, `.ujson`, `.dat`, `.ch8`,
 `.mid`, `.tsh`, `.bas`, and `.ima` files are staged recursively from a
 same-named game directory. Hidden entries are skipped and

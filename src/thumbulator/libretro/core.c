@@ -292,7 +292,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(message);
         return false;
     }
-    if ((approximate_boot || python_content) && !is_pinned_editor_image(session)) {
+    session->storage_persistent = is_pinned_editor_image(session);
+    if ((approximate_boot || python_content) && !session->storage_persistent) {
         thumbulator_firmware_destroy(session);
         session = NULL;
         report(python_content ? "Python content requires the pinned Code Editor ROM and firmware" :
@@ -498,7 +499,7 @@ RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_in
 RETRO_API unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
 RETRO_API void *retro_get_memory_data(unsigned id)
 {
-    return session != NULL && session->python_source != NULL && id == RETRO_MEMORY_SAVE_RAM ?
+    return session != NULL && session->storage_persistent && id == RETRO_MEMORY_SAVE_RAM ?
            session->flash + THUMBULATOR_STORAGE_OFFSET : NULL;
 }
 RETRO_API size_t retro_get_memory_size(unsigned id)
