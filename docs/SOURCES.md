@@ -99,6 +99,9 @@ without redistributing it.
 The firmware trace's title-screen fingerprint was checked against the first 24
 rows of `TinyBlocks/TinyBlocks.py` in that local checkout. The game and bitmap
 are not copied into this repository; verify its terms before redistribution.
+The optional firmware grayscale test reads local `Thumbdoku/Thumbdoku.py`
+and its companion files from the same games checkout, without redistributing
+them; verify their terms before reuse.
 
 ### Default 5x7 font provenance
 

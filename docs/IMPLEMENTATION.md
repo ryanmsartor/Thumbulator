@@ -70,6 +70,9 @@ exercise its title screen and start-button transition through the firmware
 core and libretro interface. Set `THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE` to
 exercise Fifteen's title, start-button transition and a tile move through the
 same path. Both tests also reset the core and check that the title reappears.
+Set `THUMBULATOR_FIRMWARE_THUMBDOKU_SOURCE` to a local Thumbdoku Python file
+to exercise the experimental grayscale path and check for intermediate pixel
+intensities; this is not a hardware-accuracy test.
 
 ## Thumbulator: hardware emulation
 
