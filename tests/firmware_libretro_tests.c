@@ -13,7 +13,11 @@
     } \
 } while (0)
 
-static unsigned errors, messages;
+static unsigned errors, messages, shutdowns, videos;
+static const char *system_dir;
+static bool accept_format = true;
+static char last_message[512];
+static uint8_t uf2[4u * 1024u * 1024u];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -29,19 +33,49 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     }
     if (command == RETRO_ENVIRONMENT_SET_MESSAGE) {
         const struct retro_message *message = data;
-        if (message->msg != NULL && message->frames != 0) ++messages;
+        if (message->msg != NULL && message->frames != 0) {
+            ++messages;
+            snprintf(last_message, sizeof(last_message), "%s", message->msg);
+        }
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
+        *(const char **)data = system_dir;
+        return system_dir != NULL;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
+        return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
+        ++shutdowns;
         return true;
     }
     return false;
 }
 
-int main(void)
+static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
+{
+    if (data != NULL && width == 72 && height == 40 && pitch == 72 * sizeof(uint32_t)) ++videos;
+}
+
+static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
+{
+    return samples != NULL ? frames : 0;
+}
+
+int main(int argc, char **argv)
 {
     struct retro_system_info info;
     struct retro_system_av_info av;
-    uint8_t data = 0;
-    struct retro_game_info game = { NULL, &data, sizeof(data), NULL };
+    struct retro_game_info game = { NULL, uf2, sizeof(uf2), NULL };
+    FILE *file;
+    unsigned i;
+    CHECK(argc == 3);
+    file = fopen(argv[2], "rb");
+    CHECK(file != NULL && fread(uf2, 1, sizeof(uf2), file) == sizeof(uf2));
+    CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
     retro_set_environment(environment);
+    retro_set_video_refresh(video);
+    retro_set_audio_sample_batch(audio);
     retro_init();
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
@@ -50,7 +84,22 @@ int main(void)
     retro_get_system_av_info(&av);
     CHECK(av.geometry.base_width == 72 && av.geometry.base_height == 40);
     CHECK(!retro_load_game(&game) && errors == 1 && messages == 1);
+    system_dir = argv[1];
+    accept_format = false;
+    CHECK(!retro_load_game(&game) && errors == 2);
+    accept_format = true;
+    game.size--;
+    CHECK(!retro_load_game(&game) && errors == 3);
+    game.size++;
+    CHECK(retro_load_game(&game));
+    CHECK(!retro_load_game(&game) && errors == 4);
+    for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
+    CHECK(shutdowns == 1 && strstr(last_message, "machine stopped") != NULL);
+    retro_run();
+    CHECK(shutdowns == 1);
     CHECK(retro_serialize_size() == 0);
+    retro_unload_game();
+    CHECK(retro_load_game(&game));
     retro_unload_game();
     retro_deinit();
     return 0;

@@ -28,7 +28,11 @@ ctest --test-dir build --output-on-failure
 The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the complete
 `deps/thumby-code-editor/ThumbyFirmware.uf2` image. Under experimental test
 assumptions, the RP2040 model reaches the TinyBlocks title screen. Thumbulator
-is not yet a playable libretro core.
+is not yet a playable libretro core. An experimental, strict libretro build is
+available with `-DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON`. It loads a complete
+UF2 and requires a 16 KiB `bootrom.bin` in the frontend system directory; it stops
+on unmodeled hardware inputs instead of automatically applying the test's
+boot assumptions.
 
 For the experimental Tetracheilostoma core on a Unix host, independently of
 the hardware model:

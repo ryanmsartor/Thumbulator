@@ -9,10 +9,15 @@ categories = "Emulator"
 manufacturer = "TinyCircuits"
 systemname = "Thumby"
 
-# Planned firmware core; not yet available as a libretro core
+# Experimental firmware core
 supports_no_game = "false"
 savestate = "false"
 cheats = "false"
 is_experimental = "true"
 
-description = "Planned Thumby hardware emulation core. Requires compatible boot ROM and firmware images; not yet available."
+firmware_count = 1
+firmware0_desc = "RP2040 boot ROM (16 KiB)"
+firmware0_path = "bootrom.bin"
+firmware0_opt = "false"
+
+description = "Experimental Thumby hardware core. Requires a compatible boot ROM and complete UF2 firmware; hardware emulation is incomplete."

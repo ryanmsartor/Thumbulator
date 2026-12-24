@@ -144,7 +144,9 @@ if(BUILD_TESTING)
         add_executable(firmware_libretro_tests tests/firmware_libretro_tests.c)
         target_include_directories(firmware_libretro_tests PRIVATE src/libretro)
         target_link_libraries(firmware_libretro_tests PRIVATE thumbulator_libretro)
-        add_test(NAME firmware_libretro COMMAND firmware_libretro_tests)
+        add_test(NAME firmware_libretro COMMAND firmware_libretro_tests
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         add_executable(firmware_files_tests tests/firmware_files_tests.c src/libretro/firmware_files.c)
         target_include_directories(firmware_files_tests PRIVATE src/libretro src/core)
         add_test(NAME firmware_files COMMAND firmware_files_tests

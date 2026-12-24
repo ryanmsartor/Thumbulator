@@ -3,16 +3,44 @@
 
 #include "libretro.h"
 #include "framebuffer.h"
+#include "firmware_files.h"
+#include "firmware_session.h"
 
+#include <errno.h>
 #include <stdio.h>
+#include <string.h>
+
+enum { CORE_FPS = 60, CORE_RATE = 48000, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS,
+       CORE_STEPS = 50000, CORE_PATH_SIZE = 4096 };
 
 static retro_environment_t environment;
 static retro_log_printf_t logger;
+static retro_video_refresh_t video_refresh;
+static retro_audio_sample_t audio_sample;
+static retro_audio_sample_batch_t audio_batch;
+static thumbulator_firmware_session *session;
+static bool runtime_failed;
+
+static void report(const char *message)
+{
+    struct retro_message notice = { message, CORE_FPS * 5 };
+    if (logger != NULL) logger(RETRO_LOG_ERROR, "Thumbulator: %s\n", message);
+    else fprintf(stderr, "Thumbulator: %s\n", message);
+    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_MESSAGE, &notice);
+}
+
+static void fail_runtime(const char *message)
+{
+    if (runtime_failed) return;
+    runtime_failed = true;
+    report(message);
+    if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+}
 
 RETRO_API void retro_set_environment(retro_environment_t cb) { environment = cb; }
-RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { (void)cb; }
-RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { (void)cb; }
-RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { (void)cb; }
+RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
+RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
+RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
 RETRO_API void retro_set_input_poll(retro_input_poll_t cb) { (void)cb; }
 RETRO_API void retro_set_input_state(retro_input_state_t cb) { (void)cb; }
 
@@ -24,7 +52,15 @@ RETRO_API void retro_init(void)
         logger = callback.log;
 }
 
-RETRO_API void retro_deinit(void) { logger = NULL; environment = NULL; }
+RETRO_API void retro_deinit(void)
+{
+    retro_unload_game();
+    logger = NULL;
+    environment = NULL;
+    video_refresh = NULL;
+    audio_sample = NULL;
+    audio_batch = NULL;
+}
 RETRO_API unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 
 RETRO_API void retro_get_system_info(struct retro_system_info *info)
@@ -38,25 +74,108 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
     if (info != NULL)
         *info = (struct retro_system_av_info){
             { THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH, THUMBY_HEIGHT, (float)THUMBY_WIDTH / THUMBY_HEIGHT },
-            { 60.0, 48000.0 }
+            { CORE_FPS, CORE_RATE }
         };
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
-    static const char message[] = "Thumbulator: firmware loading is not implemented";
-    struct retro_message notice = { message, 300 };
-    (void)game;
-    if (logger != NULL) logger(RETRO_LOG_ERROR, "%s\n", message);
-    else fprintf(stderr, "%s\n", message);
-    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_MESSAGE, &notice);
-    return false;
+    uint8_t bootrom[RP2040_BOOTROM_SIZE];
+    char path[CORE_PATH_SIZE], message[CORE_PATH_SIZE + 128];
+    const char *system_dir = NULL;
+    enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
+    thumbulator_firmware_status status;
+    int written, error;
+    if (environment == NULL || session != NULL || game == NULL || game->data == NULL || game->size == 0) {
+        report("invalid firmware content or core state");
+        return false;
+    }
+    if (!environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) ||
+        system_dir == NULL || system_dir[0] == '\0') {
+        report("frontend did not provide a system directory");
+        return false;
+    }
+    written = snprintf(path, sizeof(path), "%s/bootrom.bin", system_dir);
+    if (written < 0 || (size_t)written >= sizeof(path)) {
+        report("boot ROM path is too long");
+        return false;
+    }
+    error = thumbulator_read_bootrom(path, bootrom);
+    if (error != 0) {
+        snprintf(message, sizeof(message), "could not load boot ROM %s: %s", path, strerror(error));
+        report(message);
+        return false;
+    }
+    if (!environment(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
+        report("frontend does not support XRGB8888");
+        return false;
+    }
+    status = thumbulator_firmware_create(bootrom, sizeof(bootrom), game->data, game->size, &session);
+    if (status != THUMBULATOR_FIRMWARE_OK) {
+        snprintf(message, sizeof(message), "could not initialize firmware (status %d)", status);
+        report(message);
+        return false;
+    }
+    runtime_failed = false;
+    return true;
 }
 
 RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device) { (void)port; (void)device; }
-RETRO_API void retro_reset(void) {}
-RETRO_API void retro_run(void) {}
-RETRO_API void retro_unload_game(void) {}
+RETRO_API void retro_reset(void)
+{
+    thumby_machine *machine;
+    if (session == NULL) return;
+    machine = &session->machine;
+    if (thumby_machine_init(machine, machine->chip.bootrom, sizeof(machine->chip.bootrom),
+                            session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK) {
+        fail_runtime("could not reset firmware machine");
+        return;
+    }
+    runtime_failed = false;
+}
+
+RETRO_API void retro_run(void)
+{
+    static const thumby_machine_timing timing = { 1, 2, 1 };
+    static const int16_t silence[CORE_AUDIO_FRAMES * 2] = { 0 };
+    static uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
+    thumby_framebuffer frame;
+    thumby_machine_status status;
+    size_t completed, i;
+    char message[160];
+    if (session == NULL || runtime_failed) return;
+    if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL)) {
+        fail_runtime("frontend video or audio callback is unavailable");
+        return;
+    }
+    status = thumby_machine_run(&session->machine, CORE_STEPS, 0, &timing, &completed);
+    if (status != THUMBY_MACHINE_OK) {
+        snprintf(message, sizeof(message), "machine stopped (status %d, CPU %d, PC %08x, address %08x)",
+                 status, session->machine.cpu_status, session->machine.chip.cpu.registers[15],
+                 session->machine.chip.fault_address);
+        fail_runtime(message);
+        return;
+    }
+    if (thumby_display_snapshot(&session->machine.display, &frame) != THUMBY_DISPLAY_OK ||
+        !thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT)) {
+        fail_runtime("display snapshot is unavailable");
+        return;
+    }
+    video_refresh(pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(pixels[0]));
+    if (audio_batch != NULL) {
+        if (audio_batch(silence, CORE_AUDIO_FRAMES) > CORE_AUDIO_FRAMES)
+            fail_runtime("frontend audio callback returned an invalid frame count");
+    } else {
+        for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(0, 0);
+    }
+}
+
+RETRO_API void retro_unload_game(void)
+{
+    thumbulator_firmware_destroy(session);
+    session = NULL;
+    runtime_failed = false;
+}
 RETRO_API size_t retro_serialize_size(void) { return 0; }
 RETRO_API bool retro_serialize(void *data, size_t size) { (void)data; (void)size; return false; }
 RETRO_API bool retro_unserialize(const void *data, size_t size) { (void)data; (void)size; return false; }

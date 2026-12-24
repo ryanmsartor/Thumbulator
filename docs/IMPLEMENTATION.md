@@ -27,9 +27,13 @@ execute it directly.
   Any firmware-specific shortcut must be explicitly identified and gated to a
   recognized build, with unsupported cases reported rather than silently faked.
 Neither core is complete. Tetracheilostoma currently exists as an opt-in
-experimental native libretro core; Thumbulator's firmware machine is not yet
-connected to its opt-in `THUMBULATOR_LIBRETRO_EXPERIMENTAL` libretro shell,
-which explicitly rejects content until loading is implemented. They have separate metadata and build targets, with
+experimental native libretro core. The opt-in
+`THUMBULATOR_LIBRETRO_EXPERIMENTAL` core loads a complete UF2 and a
+user-supplied 16 KiB `bootrom.bin` from the frontend system directory, then
+executes bounded batches of firmware instructions. It currently stops and
+reports unavailable hardware inputs rather than applying the test-only boot
+assumptions automatically. Its instruction and clock pacing is approximate;
+audio is silent and frontend input is not yet connected. They have separate metadata and build targets, with
 shared framebuffer and tone utilities. Actual performance and compatibility
 differences must be measured. Keep reusable RP2040 components separate from
 Thumby board wiring and devices.
@@ -301,8 +305,7 @@ For a local, experimental RetroArch trial:
 3. Optionally copy the generated `tetracheilostoma_libretro.info` to
    RetroArch's core info directory. Its name matches the experimental core
    artifact; its source metadata is also `tetracheilostoma_libretro.info`.
-   The separate `thumbulator_libretro.info` describes the planned firmware core
-   and is provisional until that core and its image-loading interface exist.
+   The separate `thumbulator_libretro.info` describes the experimental firmware core.
 4. Load `tetracheilostoma_libretro.so` as the core and a trusted `.py` game
    as content. Use a disposable RetroArch instance and be prepared to terminate
    it externally if unload or reset blocks.
