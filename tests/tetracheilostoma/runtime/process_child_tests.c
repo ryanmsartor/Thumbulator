@@ -18,6 +18,13 @@
     } \
 } while (0)
 
+static unsigned long long elapsed_ms(struct timespec start, struct timespec end)
+{
+    long long seconds = (long long)end.tv_sec - (long long)start.tv_sec;
+    long nanoseconds = end.tv_nsec - start.tv_nsec;
+    return (unsigned long long)(seconds * 1000 + nanoseconds / 1000000);
+}
+
 int main(int argc, char **argv)
 {
     thumbulator_process_child child;
@@ -26,6 +33,7 @@ int main(int argc, char **argv)
     unsigned i;
     bool done = false;
     char ready = 0;
+    struct timespec start, end;
     CHECK(argc == 2);
     args[0] = argv[1];
     CHECK(thumbulator_process_child_spawn(&child, "/no/such/thumbulator-helper", args) == ENOENT);
@@ -37,9 +45,15 @@ int main(int argc, char **argv)
     }
     CHECK(ready == 'R');
     CHECK(thumbulator_process_child_close(&child) == EINVAL);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
     CHECK(thumbulator_process_child_wait_timeout(&child, 10) == ETIMEDOUT);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
+    fprintf(stderr, "child wait timeout: elapsed=%llums result=ETIMEDOUT\n", elapsed_ms(start, end));
     CHECK(thumbulator_process_child_terminate(&child) == 0);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
     CHECK(thumbulator_process_child_wait_timeout(&child, 3000) == 0);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &end) == 0);
+    fprintf(stderr, "SIGKILL-to-reap: elapsed=%llums result=reaped\n", elapsed_ms(start, end));
     CHECK(child.reaped && WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
     CHECK(thumbulator_process_child_close(&child) == 0);
     CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
@@ -65,6 +79,7 @@ int main(int argc, char **argv)
         CHECK(ready == 'R');
         CHECK(thumbulator_process_child_terminate(&child) == 0);
         CHECK(thumbulator_process_child_wait_timeout(&child, 3000) == ECHILD);
+        fprintf(stderr, "SIGCHLD auto-reap: status=unavailable result=ECHILD\n");
         CHECK(child.reaped && child.reaped_elsewhere);
         CHECK(thumbulator_process_child_close(&child) == 0);
         CHECK(sigaction(SIGCHLD, &previous, NULL) == 0);

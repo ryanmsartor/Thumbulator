@@ -57,6 +57,7 @@ static int forced_stop(const char *worker, const char *source)
     bool got, done = false;
     int status;
     unsigned i;
+    struct timespec stop_start, stop_end;
     CHECK(thumbulator_process_session_create(worker, &start, &session) == 0);
     CHECK(wait_state(session, THUMBULATOR_PROCESS_READY, &event, &got));
     CHECK(thumbulator_process_session_resume(session, 0) == 0);
@@ -72,8 +73,13 @@ static int forced_stop(const char *worker, const char *source)
         CHECK(thumbulator_process_session_reap(session, &done, &status) == 0 && !done);
     }
     CHECK(thumbulator_process_session_wait_timeout(session, 10, &status) == ETIMEDOUT);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &stop_start) == 0);
     CHECK(thumbulator_process_session_stop(session) == 0);
     CHECK(thumbulator_process_session_wait_timeout(session, 3000, &status) == 0);
+    CHECK(clock_gettime(CLOCK_MONOTONIC, &stop_end) == 0);
+    fprintf(stderr, "stuck worker SIGKILL-to-reap: elapsed=%lldms\n",
+            (long long)(stop_end.tv_sec - stop_start.tv_sec) * 1000LL +
+            (stop_end.tv_nsec - stop_start.tv_nsec) / 1000000LL);
     CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
     CHECK(thumbulator_process_session_close(session) == 0);
     return 0;

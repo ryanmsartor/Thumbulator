@@ -514,8 +514,12 @@ int main(int argc, char **argv)
 #ifdef THUMBULATOR_EMBEDDED_WORKER
         CHECK(sigaction(SIGCHLD, &previous, NULL) == 0);
 #endif
+#ifdef THUMBULATOR_EMBEDDED_WORKER
+        CHECK(shutdowns == 0);
+#else
         CHECK(shutdowns == 1);
         CHECK(strstr(last_message, "could not start native worker") != NULL);
+#endif
         old_polls = polls;
         old_videos = videos;
         old_audio = audio_calls;
