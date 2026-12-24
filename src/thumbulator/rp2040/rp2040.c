@@ -5,9 +5,6 @@
 
 #include <string.h>
 
-#define MODELED_RESETS (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_BANK0 | \
-                        RP2040_RESET_PADS_QSPI | RP2040_RESET_TIMER)
-
 rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address)
 {
     chip->fault_address = address;
@@ -709,11 +706,7 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return RP2040_OK;
     }
     if (address == RP2040_RESETS_BASE + 8) {
-        uint32_t released = ~chip->peripherals.reset_control & RP2040_RESET_BITS;
-        if ((released & ~MODELED_RESETS) != 0 && !chip->peripherals.reset_done_inputs_configured) {
-            return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
-        }
-        *value = released & (MODELED_RESETS | chip->peripherals.reset_done_inputs);
+        *value = ~chip->peripherals.reset_control & RP2040_RESET_BITS;
         return RP2040_OK;
     }
     if ((address >= RP2040_TIMER_BASE + 0x10 && address <= RP2040_TIMER_BASE + 0x20) ||
@@ -1402,8 +1395,6 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.reset_control = RP2040_RESET_BITS;
     chip->peripherals.psm_force_off = 0;
     reset_usb(chip);
-    chip->peripherals.reset_done_inputs = 0;
-    chip->peripherals.reset_done_inputs_configured = false;
     chip->peripherals.watchdog_tick_control = 0x200;
     chip->peripherals.watchdog_tick_status = 0;
     chip->peripherals.watchdog_tick_status_configured = false;
@@ -1444,16 +1435,6 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
         chip->peripherals.timer_pause == 0) {
         rp2040_timer_advance(chip, microseconds);
     }
-    return RP2040_OK;
-}
-
-rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready)
-{
-    if (chip == NULL || (ready & ~RP2040_RESET_BITS) != 0) {
-        return RP2040_INVALID_ARGUMENT;
-    }
-    chip->peripherals.reset_done_inputs = ready & ~MODELED_RESETS;
-    chip->peripherals.reset_done_inputs_configured = true;
     return RP2040_OK;
 }
 

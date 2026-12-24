@@ -178,7 +178,7 @@ Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
 It supplies:
 
 - Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status, disconnected USB,
-  reset completion, XOSC stability, PLL lock and clock selection. ROSC random
+  XOSC stability, PLL lock and clock selection. ROSC random
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
@@ -235,6 +235,8 @@ libretro boot profile for the pinned editor image.
   a subset of Thumb instructions and portions of GPIO, reset, clocks, SPI,
   DMA, timer, USB, RTC and other peripherals. Unsupported accesses and
   instructions return errors; they are not modeled as hardware exceptions.
+  RESET_DONE is derived immediately from the modeled reset-control register;
+  reset timing and asynchronous reset completion are not yet modeled.
   NMI and fault exception behavior, full interrupt priority/control-register
   coverage, real clock rates, PIO execution, and much of the peripheral set
   remain unimplemented. GPIO bank 0 models per-pin level and latched edge

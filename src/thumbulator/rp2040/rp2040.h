@@ -226,8 +226,6 @@ typedef struct {
     uint32_t chip_reset_status;
     uint32_t xip_ctrl;
     uint32_t reset_control;
-    uint32_t reset_done_inputs;
-    bool reset_done_inputs_configured;
     uint32_t psm_force_off;
     uint32_t pads_bank0[33];
     uint32_t gpio_ctrl[30];
@@ -386,9 +384,6 @@ rp2040_status rp2040_dma_transfer_byte(rp2040 *chip, unsigned channel);
 /* Approximate SPI DMA pacing: at most one byte per active channel per supplied
  * cycle, whenever its FIFO is ready. This is not a DREQ or arbitration model. */
 rp2040_status rp2040_dma_advance_spi_approx(rp2040 *chip, uint64_t cycles);
-/* Supply readiness bits for reset lines without modeled completion; cleared on chip reset.
- * Bits for internally modeled completion are ignored. */
-rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);
 /* Supply RUNNING and COUNT (0..511); configuration changes and chip reset invalidate them. */
 rp2040_status rp2040_set_watchdog_tick_status(rp2040 *chip, bool running, unsigned count);
 rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active);

@@ -1758,21 +1758,14 @@ static int test_reset_controller_and_pads(void)
     CHECK(rp2040_read32(&chip, RP2040_PADS_BANK0_BASE + 4, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_PADS_BANK0_BASE + 4, 0) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 8, 1) == RP2040_UNMAPPED_WRITE);
-    CHECK(rp2040_set_reset_done_inputs(NULL, 0) == RP2040_INVALID_ARGUMENT);
-    CHECK(rp2040_set_reset_done_inputs(&chip, 0x02000000) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, 0x101) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_INPUT_UNAVAILABLE);
-    CHECK(chip.fault_address == RP2040_RESETS_BASE + 8);
-    CHECK(rp2040_set_reset_done_inputs(&chip, 0) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0x100);
-    CHECK(rp2040_set_reset_done_inputs(&chip, 1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0x101);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, 1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 0x100);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE, &value) == RP2040_OK && value == 0x01ffffff);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, 1) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE + 8, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, 1) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PADS_BANK0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RESETS_BASE, &value) == RP2040_OK && value == 0x01fffeff);
@@ -4215,12 +4208,6 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 status, machine.cpu_status, machine.clock_status, machine.chip.cpu.registers[15],
                 machine.chip.fault_address, completed);
     CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
-    CHECK(machine.chip.fault_address == RP2040_RESETS_BASE + 8);
-    CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002d756));
-    /* Test-only readiness assumptions; these do not model oscillator or PLL timing. */
-    CHECK(rp2040_set_reset_done_inputs(&machine.chip, UINT32_C(0x003c7ffe)) == RP2040_OK);
-    status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
-    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
     CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x1002b944) &&
           machine.chip.fault_address == RP2040_XOSC_BASE + 4);
     CHECK(rp2040_set_xosc_status(&machine.chip, UINT32_C(0x80001000)) == RP2040_OK);
@@ -4255,7 +4242,6 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
     /* Research-only hypothesis: this clock slot reads zero and ignores writes. */
     CHECK(rp2040_set_reserved_handlers(&machine.chip, experimental_clock_read,
                                        experimental_clock_write, &probe) == RP2040_OK);
-    CHECK(rp2040_set_reset_done_inputs(&machine.chip, RP2040_RESET_BITS) == RP2040_OK);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE);
     CHECK(machine.chip.cpu.registers[15] == UINT32_C(0x200004a6) &&
@@ -4785,16 +4771,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
             if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
         }
         CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
-        CHECK(chip.cpu.registers[15] == UINT32_C(0x1002d756));
-        CHECK(chip.fault_instruction == 0x68a2 && chip.fault_address == RP2040_RESETS_BASE + 8);
-        CHECK(chip.peripherals.reset_control == UINT32_C(0x01c38001));
-        CHECK(rp2040_set_reset_done_inputs(&chip, UINT32_C(0x003c7ffe)) == RP2040_OK);
-        status = RP2040_OK;
-        for (i = 0; i < 1000000 && status == RP2040_OK; ++i) {
-            status = rp2040_step(&chip);
-            if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
-        }
-        CHECK(i < 1000000 && status == RP2040_INPUT_UNAVAILABLE);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b944));
         CHECK(chip.fault_instruction == 0x685a && chip.fault_address == RP2040_XOSC_BASE + 4);
         CHECK(chip.peripherals.xosc_ctrl == 0xfabaa0 && chip.peripherals.xosc_startup == 0xbc0);
@@ -4944,7 +4920,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         chip.cpu.registers[15] += 2;
         CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
         CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
-        CHECK(rp2040_set_reset_done_inputs(&chip, RP2040_RESET_BITS) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 1000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002b758); ++i) {
