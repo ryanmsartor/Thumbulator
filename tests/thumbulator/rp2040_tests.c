@@ -4479,10 +4479,8 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 size_t i;
                 for (i = 0; i < sizeof(budgets) / sizeof(budgets[0]); ++i) {
                     status = thumby_machine_run(&machine, budgets[i], 0, &tick, &completed);
-                    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                          machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+                    CHECK(status == THUMBY_MACHINE_OK && completed == budgets[i]);
                     if (i >= 2) CHECK(machine.chip.peripherals.watchdog_scratch[0] == 0);
-                    CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
                 }
             }
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
@@ -4496,9 +4494,7 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 thumby_framebuffer actual;
                 for (i = 0; i < 2; ++i) {
                     status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
-                    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                          machine.chip.fault_address == RP2040_PLL_SYS_BASE);
-                    CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+                    CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
                 }
                 status = thumby_machine_run(&machine, 100000000, 0, &tick, &completed);
                 CHECK(status == THUMBY_MACHINE_OK && completed == 100000000);
