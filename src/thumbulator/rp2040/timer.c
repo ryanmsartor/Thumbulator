@@ -11,7 +11,7 @@ void rp2040_timer_update_irq(rp2040 *chip)
     if (chip->cpu.active_exception >= 16 && chip->cpu.active_exception < 48) {
         active &= ~(UINT32_C(1) << (chip->cpu.active_exception - 16));
     }
-    chip->cpu.interrupt_pending |= active;
+    rp2040_pend_interrupts(chip, active);
 }
 
 void rp2040_timer_advance(rp2040 *chip, uint64_t ticks)

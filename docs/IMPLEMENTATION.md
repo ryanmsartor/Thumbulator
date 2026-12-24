@@ -150,7 +150,7 @@ as zero rather than electrically modeled.
 
 The disabled-by-default `Experimental core 1` option is sampled on load and
 retained over reset. It runs both CPUs against shared memory, with separate CPU
-and divider state, inter-core FIFOs, SEV/WFE, WFI and core-1 reset. The pinned
+and divider state, inter-core FIFOs, SEV/WFE, event-on-pending, WFI and core-1 reset. The pinned
 boot ROM handshake and a core-1 SRAM program are tested. FIFO reads while empty
 set the error flag and return zero as an approximation. Scheduling and peripheral
 interrupts are not cycle-accurate, and self-reset by core 1 is unsupported.

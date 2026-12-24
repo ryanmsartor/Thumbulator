@@ -83,6 +83,40 @@ static int test_masked_interrupt_wakes_core1(void)
     return 0;
 }
 
+static int test_event_on_pending(void)
+{
+    uint32_t value;
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0xbf20bf20)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + 4, UINT32_C(0xbf002107)) == RP2040_OK);
+    chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    chip.cpu.event_state_known = true;
+    CHECK(rp2040_write32(&chip, UINT32_C(0xe000ed10), 0x10) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISPR, 4) == RP2040_OK && chip.cpu.event_pending);
+    CHECK(rp2040_step(&chip) == RP2040_OK && !chip.cpu.event_pending);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISPR, 4) == RP2040_OK && !chip.cpu.event_pending);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.waiting_for_event);
+    CHECK(rp2040_step(&chip) == RP2040_WAITING_EVENT);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ICPR, 4) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISPR, 4) == RP2040_OK);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == 7);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0xbf206008)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + 4, UINT32_C(0xbf002107)) == RP2040_OK);
+    chip.core1.registers[15] = RP2040_SRAM_BASE;
+    chip.core1.registers[0] = 0x10;
+    chip.core1.registers[1] = UINT32_C(0xe000ed10);
+    chip.core1.event_state_known = true;
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, UINT32_C(0xe000ed10), &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK && chip.core1.waiting_for_event);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x54, 42) == RP2040_OK);
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK && chip.core1.registers[1] == 7);
+    CHECK(!chip.cpu.event_pending && !chip.core1.event_pending);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     FILE *file;
@@ -167,5 +201,6 @@ int main(int argc, char **argv)
     CHECK(step_until_rx() == 0);
     CHECK(test_scheduler() == 0);
     CHECK(test_masked_interrupt_wakes_core1() == 0);
+    CHECK(test_event_on_pending() == 0);
     return 0;
 }

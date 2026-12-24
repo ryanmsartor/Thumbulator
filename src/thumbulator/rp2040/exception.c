@@ -3,6 +3,16 @@
 
 #include "rp2040_internal.h"
 
+void rp2040_pend_interrupts(rp2040 *chip, uint32_t interrupts)
+{
+    rp2040_cpu *cpu = &chip->cpu;
+    if ((interrupts & ~cpu->interrupt_pending) != 0 && (cpu->system_control & 0x10u) != 0) {
+        cpu->event_state_known = true;
+        cpu->event_pending = true;
+    }
+    cpu->interrupt_pending |= interrupts;
+}
+
 static unsigned priority(const rp2040_cpu *cpu, unsigned irq)
 {
     return (cpu->interrupt_priority[irq / 4] >> ((irq % 4) * 8)) & 0xffu;
