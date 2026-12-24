@@ -17,9 +17,10 @@
 
 static const char *system_dir;
 static uint8_t font[480];
-static unsigned title_frames, gameplay_frames, shutdowns;
+static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static uint32_t title_pixels[72 * 40];
-static bool press_a, check_gameplay, fifteen;
+static bool press_a, press_left, press_right, check_gameplay, check_move, fifteen;
+static unsigned blank_tile, expected_tile;
 static char last_error[256];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -85,18 +86,45 @@ static bool has_fifteen_grid(const uint32_t *pixels)
     return true;
 }
 
+static unsigned fifteen_blank_tile(const uint32_t *pixels)
+{
+    unsigned tile, x, y, blank = 16;
+    for (tile = 0; tile < 16; ++tile) {
+        bool empty = true;
+        for (y = 1; y < 9 && empty; ++y) {
+            for (x = 1; x < 17; ++x) {
+                if (pixels[((tile / 4) * 10 + y) * 72 + (tile % 4) * 18 + x] != 0) {
+                    empty = false;
+                    break;
+                }
+            }
+        }
+        if (empty) {
+            if (blank != 16) return 16;
+            blank = tile;
+        }
+    }
+    return blank;
+}
+
 static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     const uint32_t *pixels = data;
     unsigned i, changed = 0, lit = 0;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
+    if (check_move) {
+        move_frames = has_fifteen_grid(pixels) && fifteen_blank_tile(pixels) == expected_tile ?
+                      move_frames + 1 : 0;
+        return;
+    }
     if (check_gameplay) {
         for (i = 0; i < 72 * 40; ++i) {
             if (pixels[i] != title_pixels[i]) ++changed;
             if (pixels[i] != 0) ++lit;
         }
-        gameplay_frames = (fifteen ? has_fifteen_grid(pixels) : changed >= 100 && lit >= 50) ?
-                          gameplay_frames + 1 : 0;
+        if (fifteen && has_fifteen_grid(pixels)) blank_tile = fifteen_blank_tile(pixels);
+        gameplay_frames = (fifteen ? has_fifteen_grid(pixels) && blank_tile < 16 :
+                           changed >= 100 && lit >= 50) ? gameplay_frames + 1 : 0;
         return;
     }
     if (fifteen) {
@@ -118,8 +146,10 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 static void RETRO_CALLCONV poll(void) {}
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-    return press_a && port == 0 && device == RETRO_DEVICE_JOYPAD &&
-           index == 0 && id == RETRO_DEVICE_ID_JOYPAD_A;
+    if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0) return 0;
+    return (press_a && id == RETRO_DEVICE_ID_JOYPAD_A) ||
+           (press_left && id == RETRO_DEVICE_ID_JOYPAD_LEFT) ||
+           (press_right && id == RETRO_DEVICE_ID_JOYPAD_RIGHT);
 }
 
 int main(int argc, char **argv)
@@ -164,6 +194,20 @@ int main(int argc, char **argv)
     if (gameplay_frames < 6 || shutdowns != 0)
         fprintf(stderr, "%s start trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
     CHECK(gameplay_frames >= 6 && shutdowns == 0);
+    if (fifteen) {
+        unsigned previous_tile = blank_tile;
+        expected_tile = blank_tile % 4 == 0 ? blank_tile + 1 : blank_tile - 1;
+        check_move = true;
+        for (i = 0; i < 1000 && move_frames < 6 && shutdowns == 0; ++i) {
+            press_a = false;
+            press_left = i < 12 && previous_tile % 4 != 0;
+            press_right = i < 12 && previous_tile % 4 == 0;
+            retro_run();
+        }
+        if (move_frames < 6 || shutdowns != 0)
+            fprintf(stderr, "Fifteen move trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+        CHECK(move_frames >= 6 && shutdowns == 0);
+    }
     retro_unload_game();
     retro_deinit();
     free(source);
