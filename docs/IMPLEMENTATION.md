@@ -163,6 +163,10 @@ boot profile.
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
+- An opt-in configuration-only PWM register model is available to machine
+  callers but is not enabled by the libretro core. It does not generate
+  output or advance counters; counter reads after enabling a slice report
+  unavailable until the counter is rewritten while disabled.
 - The display adapter models SPI transfers to an SSD1306-style controller and
   extracts the 72x40 RAM window. Its SPI exchange is frame-level, not
   electrical or clock-accurate. The fitted controller and the optional IREF

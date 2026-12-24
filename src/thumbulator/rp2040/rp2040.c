@@ -160,6 +160,7 @@ static uint32_t peripheral_reset_bit(uint32_t address)
     case RP2040_PADS_QSPI_BASE: return RP2040_RESET_PADS_QSPI;
     case RP2040_PLL_SYS_BASE: return RP2040_RESET_PLL_SYS;
     case RP2040_PLL_USB_BASE: return RP2040_RESET_PLL_USB;
+    case RP2040_PWM_BASE: return RP2040_RESET_PWM;
     case RP2040_RTC_BASE: return RP2040_RESET_RTC;
     case RP2040_SPI0_BASE: return RP2040_RESET_SPI0;
     case RP2040_SPI1_BASE: return RP2040_RESET_SPI1;
@@ -168,7 +169,7 @@ static uint32_t peripheral_reset_bit(uint32_t address)
     }
 }
 
-static uint32_t atomic_write_value(uint32_t current, uint32_t value, uint32_t address)
+uint32_t rp2040_atomic_write_value(uint32_t current, uint32_t value, uint32_t address)
 {
     switch ((address >> 12) & 3u) {
     case 0: return value;
@@ -362,6 +363,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (chip->experimental_pwm_silent && address >= RP2040_PWM_BASE &&
+        address <= RP2040_PWM_BASE + 0xa0)
+        return rp2040_pwm_read(chip, address, value);
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
         ((address & 0x3fu) == 8 || (address & 0x3fu) == 0x1c ||
          (address & 0x3fu) == 0x24 || (address & 0x3fu) == 0x38))
@@ -720,6 +724,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (chip->experimental_pwm_silent && (address & ~UINT32_C(0x3fff)) == RP2040_PWM_BASE &&
+        (address & 0xfffu) <= 0xa0)
+        return rp2040_pwm_write(chip, address, value);
     if (address >= RP2040_DMA_BASE && address < RP2040_DMA_BASE + 0x300 &&
         ((address & 0x3fu) == 8 || (address & 0x3fu) == 0x1c ||
          (address & 0x3fu) == 0x24 || (address & 0x3fu) == 0x38))
@@ -743,7 +750,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         (address & UINT32_C(0xfff)) == 4) {
         if ((value & ~UINT32_C(0x10000)) != 0)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-        chip->peripherals.psm_force_off = atomic_write_value(chip->peripherals.psm_force_off, value, address);
+        chip->peripherals.psm_force_off = rp2040_atomic_write_value(chip->peripherals.psm_force_off, value, address);
         return RP2040_OK;
     }
     if (chip->experimental_gpio_irq_inactive &&
@@ -787,7 +794,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         address == RP2040_USBCTRL_REGS_BASE + 0x304c) {
         rp2040_status status = rp2040_write32(
             chip, RP2040_USBCTRL_REGS_BASE + 0x4c,
-            atomic_write_value(chip->peripherals.usb_sie_ctrl, value, address));
+            rp2040_atomic_write_value(chip->peripherals.usb_sie_ctrl, value, address));
         if (status != RP2040_OK) {
             chip->fault_address = address;
         }
@@ -1033,7 +1040,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if ((address & ~UINT32_C(0x3fff)) == RP2040_RESETS_BASE &&
         (address & UINT32_C(0xfff)) == 0) {
         uint32_t current = chip->peripherals.reset_control;
-        uint32_t next = atomic_write_value(current, value, address) & RP2040_RESET_BITS;
+        uint32_t next = rp2040_atomic_write_value(current, value, address) & RP2040_RESET_BITS;
         if ((next & ~current & RP2040_RESET_SYSCFG) != 0) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         }
@@ -1084,6 +1091,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((next & RP2040_RESET_DMA) != 0) {
             rp2040_dma_reset(chip);
         }
+        if ((next & RP2040_RESET_PWM) != 0) {
+            rp2040_pwm_reset(chip);
+        }
         chip->peripherals.reset_control = next;
         if (((current ^ next) & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
             rp2040_flash_qspi_changed(chip);
@@ -1108,7 +1118,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     reg = peripheral_register(chip, address, &mask);
     if (reg != NULL) {
         uint32_t previous = *reg;
-        uint32_t next = atomic_write_value(previous, value, address) & mask;
+        uint32_t next = rp2040_atomic_write_value(previous, value, address) & mask;
         if ((chip->peripherals.reset_control & peripheral_reset_bit(address)) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
@@ -1336,6 +1346,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     rp2040_spi_reset(chip, 0);
     rp2040_spi_reset(chip, 1);
     rp2040_dma_reset(chip);
+    rp2040_pwm_reset(chip);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_SYS]);
     reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
     rp2040_ssi_reset(chip);
@@ -1552,6 +1563,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->usb_disconnected = false;
     chip->experimental_gpio_irq_inactive = false;
     chip->experimental_core1_dormant = false;
+    chip->experimental_pwm_silent = false;
     chip->reserved_read = NULL;
     chip->reserved_write = NULL;
     chip->reserved_context = NULL;

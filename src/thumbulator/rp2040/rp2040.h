@@ -33,6 +33,7 @@
 #define RP2040_PLL_USB_BASE UINT32_C(0x4002c000)
 #define RP2040_SPI0_BASE UINT32_C(0x4003c000)
 #define RP2040_SPI1_BASE UINT32_C(0x40040000)
+#define RP2040_PWM_BASE UINT32_C(0x40050000)
 #define RP2040_TIMER_BASE UINT32_C(0x40054000)
 #define RP2040_WATCHDOG_BASE UINT32_C(0x40058000)
 #define RP2040_RTC_BASE UINT32_C(0x4005c000)
@@ -55,6 +56,7 @@
 #define RP2040_RESET_PIO1 UINT32_C(0x00000800)
 #define RP2040_RESET_PLL_SYS UINT32_C(0x00001000)
 #define RP2040_RESET_PLL_USB UINT32_C(0x00002000)
+#define RP2040_RESET_PWM UINT32_C(0x00004000)
 #define RP2040_RESET_RTC UINT32_C(0x00008000)
 #define RP2040_RESET_SPI0 UINT32_C(0x00010000)
 #define RP2040_RESET_SPI1 UINT32_C(0x00020000)
@@ -184,6 +186,15 @@ typedef struct {
 } rp2040_dma_channel;
 
 typedef struct {
+    uint32_t control;
+    uint32_t divider;
+    uint32_t counter;
+    uint32_t compare;
+    uint32_t top;
+    bool counter_known;
+} rp2040_pwm_slice;
+
+typedef struct {
     uint32_t wake_enable[2];
     uint32_t sleep_enable[2];
     uint32_t clock_ctrl[2];
@@ -240,6 +251,7 @@ typedef struct {
     uint32_t spi_ctrl1[2];
     rp2040_spi_state spi[2];
     rp2040_dma_channel dma[12];
+    rp2040_pwm_slice pwm[8];
     uint32_t dma_interrupt_raw;
     uint32_t dma_interrupt_enable[2];
     uint32_t dma_interrupt_force[2];
@@ -284,6 +296,7 @@ typedef struct {
     bool usb_disconnected;
     bool experimental_gpio_irq_inactive;
     bool experimental_core1_dormant;
+    bool experimental_pwm_silent;
     rp2040_reserved_read_fn reserved_read;
     rp2040_reserved_write_fn reserved_write;
     void *reserved_context;
@@ -350,6 +363,9 @@ rp2040_status rp2040_set_experimental_gpio_irq_inactive(rp2040 *chip, bool enabl
 /* Assume core 1 is dormant; expose only its PSM force-off control.
  * Core-1 execution, boot handshake, and mailbox behavior are not modeled. */
 rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled);
+/* Opt in to configuration-only PWM. Outputs are silent and counters become
+ * unknown when enabled; phase adjustment and input-gated modes are unsupported. */
+rp2040_status rp2040_set_experimental_pwm_silent(rp2040 *chip, bool enabled);
 /* Inspect and complete queued master SPI frames. The caller supplies the input
  * and determines transfer completion; the SPI timing is not modeled. */
 rp2040_status rp2040_spi_peek(rp2040 *chip, unsigned spi, uint16_t *output);

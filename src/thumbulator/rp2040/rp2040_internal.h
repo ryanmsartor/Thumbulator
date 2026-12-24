@@ -13,6 +13,7 @@ enum {
 };
 
 rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address);
+uint32_t rp2040_atomic_write_value(uint32_t current, uint32_t value, uint32_t address);
 rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value);
 rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value);
 rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value);
@@ -38,6 +39,9 @@ void rp2040_gpio_sio_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_gpio_sio_read_inputs(rp2040 *chip, uint32_t *value);
 void rp2040_spi_reset(rp2040 *chip, unsigned spi);
 void rp2040_dma_reset(rp2040 *chip);
+void rp2040_pwm_reset(rp2040 *chip);
+rp2040_status rp2040_pwm_read(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value);
 uint32_t *rp2040_dma_address_register(rp2040 *chip, uint32_t address);
 rp2040_status rp2040_dma_count_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_dma_count_write(rp2040 *chip, uint32_t address, uint32_t value);
