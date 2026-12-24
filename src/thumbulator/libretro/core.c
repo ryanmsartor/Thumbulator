@@ -403,7 +403,6 @@ RETRO_API void retro_run(void)
     uint32_t buttons = 0;
     size_t completed, remaining, i;
     unsigned retries = 0;
-    bool waiting = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
     if (session->python_restage_pending) {
@@ -432,6 +431,7 @@ RETRO_API void retro_run(void)
         return;
     }
     for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
+        bool waiting = false;
         remaining = (i + 1) * CORE_STEPS / CORE_AUDIO_FRAMES - i * CORE_STEPS / CORE_AUDIO_FRAMES;
         do {
             if (waiting) {

@@ -143,9 +143,9 @@ operations stop execution and report an error. Frame scheduling is an
 approximation: up to 50,000 scheduling steps, one SSI cycle, two system cycles
 and one timer microsecond per scheduling step. With experimental core 1 enabled,
 each step attempts one instruction on each runnable processor. When both
-processors wait (or the only enabled processor waits),
-remaining frame clocks advance and execution resumes no earlier than the next
-frame. Button pins are supplied, while other GPIO inputs are currently supplied
+processors wait (or the only enabled processor waits), remaining clocks in the
+current audio sample advance before execution is retried in the next sample.
+Button pins are supplied, while other GPIO inputs are currently supplied
 as zero rather than electrically modeled.
 
 The disabled-by-default `Experimental core 1` option is sampled on load and
