@@ -418,7 +418,11 @@ interprets `0xad 0x30` as the SSD1315 IREF command and starts two DMA channels.
 After a busy wait, a test-only schedule transfers one byte in each direction
 per SPI exchange, without advancing the CPU or modeling DREQ timing. The
 resulting 72x40 frame matches the DMA source buffer; firmware subsequently
-starts another DMA block. This is not a faithful boot or timing model. The
+starts another DMA block. A second test-only schedule interleaves CPU steps
+with transfers whenever the corresponding SPI FIFO can accept or provide a
+byte; it transfers a further 360 bytes in each direction during two million
+steps. FIFO readiness is a scheduling assumption, not a modeled DREQ signal.
+This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.
 The DMA model exposes channel read and write address registers and transfer
