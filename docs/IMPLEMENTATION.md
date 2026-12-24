@@ -396,7 +396,7 @@ libretro frame; processor, display and clock errors are reported separately.
 A synthetic CPU program exercises button reads and SPI display writes through
 to XRGB8888 pixels; its GPIO and SPI setup is supplied by the test, not firmware
 startup.
-An in-process boot test loads the real boot ROM and decoded firmware, reports
+An in-process boot test loads the Code Editor's boot ROM and decoded firmware, reports
 the initially missing QSPI input, then supplies explicit test-only QSPI and
 flash-status values. With one SSI clock and two divider clocks per CPU step,
 and explicit reset, oscillator, clock-selection and PLL readiness assumptions,
@@ -434,8 +434,12 @@ used by the menu's startup animation, followed by its "Start" text rendered
 with the pinned font. Pressing A sets the firmware's launch scratch register
 and reaches an unimplemented GPIO interrupt-register write during soft reset.
 With the inactive-GPIO-IRQ approximation enabled, cleanup advances to a
-power-state-machine write requesting a core-1 reset; the game has not yet
-started. The test reads the assets from the submodule;
+power-state-machine write requesting a core-1 reset. With the dormant-core
+approximation enabled, it reaches the editor ROM's `BKPT 27` flash-program
+hook. The pinned ROM's function table points its flash-program entry at this
+hook, and the editor's rp2040js implements it as a host flash copy. This ROM
+therefore cannot be treated as an unmodified hardware boot ROM for that path.
+The game has not yet started. The test reads the assets from the submodule;
 they are not copied into the project. These remain startup hypotheses, not a
 verified board timing model.
 For experiments, `rp2040_set_experimental_gpio_irq_inactive` assumes no GPIO

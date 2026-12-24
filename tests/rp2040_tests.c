@@ -3966,9 +3966,17 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
             CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
             status = thumby_machine_run(&machine, 100000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
-                  machine.chip.fault_address == UINT32_C(0x40012004) &&
+                  machine.chip.fault_address == RP2040_PSM_BASE + 0x2004 &&
                   machine.chip.cpu.registers[3] == UINT32_C(0x10000) &&
                   machine.chip.peripherals.watchdog_scratch[0] == 1);
+            CHECK(rp2040_set_experimental_core1_dormant(&machine.chip, true) == RP2040_OK);
+            status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNSUPPORTED_INSTRUCTION &&
+                  machine.chip.cpu.registers[15] == UINT32_C(0x23ac) &&
+                  machine.chip.fault_instruction == UINT16_C(0xbe1b) &&
+                  machine.chip.peripherals.watchdog_scratch[0] == 1);
+            CHECK(rom[0xb6] == 'R' && rom[0xb7] == 'P' &&
+                  rom[0xb8] == 0xad && rom[0xb9] == 0x23);
         }
     }
     return 0;

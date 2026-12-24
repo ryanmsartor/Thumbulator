@@ -293,6 +293,10 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
 - [rp2040js](https://github.com/wokwi/rp2040js) is an existing RP2040 emulator
   useful for understanding implementation approaches and testing.
   **License:** [MIT](https://github.com/wokwi/rp2040js/blob/main/LICENSE).
+  The pinned Code Editor's [`bootrom.bin`](../deps/thumby-code-editor/bootrom.bin)
+  maps its flash-program entry to `BKPT 27`, handled as a host flash copy by
+  the bundled [`rp2040.ts`](../deps/thumby-code-editor/rp2040js/src/rp2040.ts).
+  This is an editor-specific ROM hook, not an ordinary hardware flash program.
 
 ## Firmware, content, and compatibility
 
