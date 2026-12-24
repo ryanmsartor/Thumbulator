@@ -3075,6 +3075,14 @@ static int test_dma_spi_bytes(void)
     CHECK(rp2040_dma_advance_spi_approx(NULL, 1) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_dma_advance_spi_approx(&chip, 0) == RP2040_OK);
     CHECK(chip.peripherals.dma[0].transfer_count == 2 && chip.peripherals.dma[1].transfer_count == 2);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x10, 0x80010) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK);
+    CHECK(chip.peripherals.dma[0].transfer_count == 2 && chip.peripherals.spi[0].tx_count == 0);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x10, 0x80011) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x444, 1) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK);
+    CHECK(chip.peripherals.dma[0].transfer_count == 2 && chip.peripherals.spi[0].tx_count == 0);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 1) == RP2040_OK);
     CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK);
     CHECK(chip.peripherals.dma[0].transfer_count == 1 && chip.peripherals.dma[1].transfer_count == 2);
     CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x12);

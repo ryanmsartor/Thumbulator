@@ -266,6 +266,7 @@ typedef struct {
     uint32_t spi_ctrl1[2];
     rp2040_spi_state spi[2];
     rp2040_dma_channel dma[12];
+    uint32_t dma_active;
     rp2040_pwm_slice pwm[8];
     uint32_t pwm_enabled;
     uint32_t dma_interrupt_raw;

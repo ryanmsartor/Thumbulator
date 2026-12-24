@@ -10,11 +10,22 @@ static bool cannot_start(uint32_t control, uint32_t reload)
     return (control & UINT32_C(0x01000001)) == 1 && reload == 0;
 }
 
-static void start_channel(rp2040_dma_channel *channel)
+static void update_active(rp2040 *chip, unsigned index)
 {
+    uint32_t mask = UINT32_C(1) << index;
+    if ((chip->peripherals.dma[index].control & UINT32_C(0x01000001)) == UINT32_C(0x01000001))
+        chip->peripherals.dma_active |= mask;
+    else
+        chip->peripherals.dma_active &= ~mask;
+}
+
+static void start_channel(rp2040 *chip, unsigned index)
+{
+    rp2040_dma_channel *channel = &chip->peripherals.dma[index];
     if ((channel->control & UINT32_C(0x01000001)) == 1) {
         channel->transfer_count = channel->reload_count;
         channel->control |= UINT32_C(0x01000000);
+        update_active(chip, index);
     }
 }
 
@@ -30,6 +41,7 @@ void rp2040_dma_reset(rp2040 *chip)
 {
     unsigned channel;
     memset(chip->peripherals.dma, 0, sizeof(chip->peripherals.dma));
+    chip->peripherals.dma_active = 0;
     chip->peripherals.dma_interrupt_raw = 0;
     memset(chip->peripherals.dma_interrupt_enable, 0, sizeof(chip->peripherals.dma_interrupt_enable));
     memset(chip->peripherals.dma_interrupt_force, 0, sizeof(chip->peripherals.dma_interrupt_force));
@@ -71,7 +83,7 @@ rp2040_status rp2040_dma_count_write(rp2040 *chip, uint32_t address, uint32_t va
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     chip->peripherals.dma[channel].reload_count = value;
     if (trigger) {
-        if (value != 0) start_channel(&chip->peripherals.dma[channel]);
+        if (value != 0) start_channel(chip, channel);
         else null_trigger(chip, channel);
     }
     return RP2040_OK;
@@ -86,7 +98,7 @@ rp2040_status rp2040_dma_address_trigger_write(rp2040 *chip, uint32_t address, u
     if (value != 0 && cannot_start(channel->control, channel->reload_count))
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     *rp2040_dma_address_register(chip, address) = value;
-    if (value != 0) start_channel(channel);
+    if (value != 0) start_channel(chip, index);
     else null_trigger(chip, index);
     return RP2040_OK;
 }
@@ -111,8 +123,9 @@ rp2040_status rp2040_dma_control_write(rp2040 *chip, uint32_t address, uint32_t 
         cannot_start(next, chip->peripherals.dma[channel].reload_count))
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     chip->peripherals.dma[channel].control = next;
+    update_active(chip, channel);
     if ((address & 0x3fu) == 0x0c && value != 0)
-        start_channel(&chip->peripherals.dma[channel]);
+        start_channel(chip, channel);
     return RP2040_OK;
 }
 
@@ -136,8 +149,7 @@ rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t 
     }
 
     for (i = 0; i < 12; ++i) {
-        rp2040_dma_channel *channel = &chip->peripherals.dma[i];
-        if ((value & (1u << i)) != 0) start_channel(channel);
+        if ((value & (1u << i)) != 0) start_channel(chip, i);
     }
     return RP2040_OK;
 }
@@ -148,8 +160,10 @@ rp2040_status rp2040_dma_abort(rp2040 *chip, uint32_t address, uint32_t value)
     if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
     for (i = 0; i < 12; ++i) {
-        if ((value & (1u << i)) != 0)
+        if ((value & (1u << i)) != 0) {
             chip->peripherals.dma[i].control &= ~UINT32_C(0x01000000);
+            update_active(chip, i);
+        }
     }
     return RP2040_OK;
 }
@@ -247,6 +261,7 @@ rp2040_status rp2040_dma_transfer_byte(rp2040 *chip, unsigned index)
     if ((channel->control & 0x20u) != 0) ++channel->write_addr;
     if (--channel->transfer_count == 0) {
         channel->control &= ~UINT32_C(0x01000000);
+        update_active(chip, index);
         if ((channel->control & UINT32_C(0x00200000)) == 0) {
             chip->peripherals.dma_interrupt_raw |= 1u << index;
             rp2040_dma_update_irq(chip);
@@ -260,6 +275,7 @@ rp2040_status rp2040_dma_advance_spi_approx(rp2040 *chip, uint64_t cycles)
     uint64_t cycle;
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
     if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0) return RP2040_OK;
+    if (chip->peripherals.dma_active == 0) return RP2040_OK;
     for (cycle = 0; cycle < cycles; ++cycle) {
         unsigned index;
         bool progressed = false;
