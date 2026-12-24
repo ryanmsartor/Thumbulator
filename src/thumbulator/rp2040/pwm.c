@@ -33,8 +33,7 @@ static void set_control(rp2040 *chip, unsigned index, uint32_t value)
     chip->peripherals.pwm_enabled =
         (chip->peripherals.pwm_enabled & ~(1u << index)) | ((value & 1u) << index);
     if ((value & 1u) == 0 && was_enabled) slice->active_top = slice->top;
-    if ((value & 1u) != 0 &&
-        ((slice->divider & 15u) != 0 || (slice->divider >> 4) == 0))
+    if ((value & 1u) != 0 && (slice->divider >> 4) == 0)
         slice->counter_known = false;
 }
 
@@ -50,12 +49,13 @@ rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
         uint32_t divisor;
         if ((slice->control & 1u) == 0 || !slice->counter_known) continue;
         divisor = slice->divider >> 4;
-        if ((slice->divider & 15u) != 0 || divisor == 0) {
+        if (divisor == 0) {
             slice->counter_known = false;
             continue;
         }
-        ticks = cycles / divisor;
-        remainder = cycles % divisor + slice->clock_remainder;
+        divisor = slice->divider;
+        ticks = (cycles / divisor) * 16;
+        remainder = (cycles % divisor) * 16 + slice->clock_remainder;
         ticks += remainder / divisor;
         slice->clock_remainder = (uint32_t)(remainder % divisor);
         until_wrap = slice->counter <= slice->active_top ?
@@ -132,11 +132,10 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
         *reg = next;
         if (reg == &slice->divider) {
             slice->clock_remainder = 0;
-            if ((slice->control & 1u) != 0 && ((next & 15u) != 0 || (next >> 4) == 0))
+            if ((slice->control & 1u) != 0 && (next >> 4) == 0)
                 slice->counter_known = false;
         } else if (reg == &slice->counter) {
-            slice->counter_known = (slice->control & 1u) == 0 ||
-                                   ((slice->divider & 15u) == 0 && (slice->divider >> 4) != 0);
+            slice->counter_known = (slice->control & 1u) == 0 || (slice->divider >> 4) != 0;
         } else if (reg == &slice->top && (slice->control & 1u) == 0) {
             slice->active_top = next;
         }

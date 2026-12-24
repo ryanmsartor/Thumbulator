@@ -43,6 +43,7 @@ int main(void)
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x88, 0x12345678) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x88, &value) == RP2040_OK && value == 0x5678);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x80, 42) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x7c, 0x0f) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x78, 1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x80, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x2080, 1) == RP2040_INPUT_UNAVAILABLE);
@@ -76,6 +77,17 @@ int main(void)
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 1) == RP2040_OK);
     CHECK(rp2040_advance_pwm(&chip, UINT64_MAX) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 4, 0x18) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 9) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
     CHECK(rp2040_set_experimental_pwm_silent(&chip, false) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_UNMAPPED_READ);
     {

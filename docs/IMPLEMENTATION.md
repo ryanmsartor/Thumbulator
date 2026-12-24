@@ -168,8 +168,9 @@ boot profile.
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
 - An opt-in silent PWM register model is enabled by the experimental libretro
-  boot profile. The board scheduler advances integer-divider counters with its
-  approximate system cycles. Fractional-divider counters report unavailable,
+  boot profile. The board scheduler advances counters with approximate system
+  cycles; fractional dividers use averaged timing rather than cycle-accurate
+  sigma-delta timing. A zero integer divider reports an unavailable counter,
   and no PWM output is generated.
 - The display adapter models SPI transfers to an SSD1306-style controller and
   extracts the 72x40 RAM window. Its SPI exchange is frame-level, not
