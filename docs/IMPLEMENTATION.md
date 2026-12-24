@@ -422,8 +422,10 @@ DREQ signal. Continuing for roughly 29 million additional CPU steps reaches a
 fresh system-clock selection request; its completion is not automatic.
 Supplying additional explicit clock-selection and PLL-lock inputs permits a
 further five million instructions. The display then matches the pinned
-TinyCircuits splash asset loaded by the firmware's startup script. These are
-still startup hypotheses, not a verified board timing model or a working menu.
+TinyCircuits splash asset loaded by the firmware's startup script. Another
+clock/PLL sequence requires explicit completion inputs; after another 20 million
+steps the display is unchanged. These are still startup hypotheses, not a
+verified board timing model or a working menu.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.
