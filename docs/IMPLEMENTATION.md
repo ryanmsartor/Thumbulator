@@ -43,7 +43,9 @@ Performance and compatibility differences still need measurement.
 Source and test trees are each organized into `shared`, `thumbulator`, and
 `tetracheilostoma` directories. Core-specific libretro frontends and runtime
 code live with their respective core; shared libretro interfaces and Thumby
-utilities live under `shared`.
+utilities live under `shared`. Thumbulator separates the RP2040 model,
+board, and external devices; Tetracheilostoma separates its host runtime from
+its libretro frontend. Tests are grouped by core and interface.
 
 ### Build and test
 
@@ -169,8 +171,8 @@ boot profile.
   progression is not modeled.
 
 Detailed behavior and fault cases are documented by the model interfaces and
-tests in [`src/thumbulator/core`](../src/thumbulator/core),
-[`src/thumbulator/thumby`](../src/thumbulator/thumby),
+tests in [`src/thumbulator/rp2040`](../src/thumbulator/rp2040),
+[`src/thumbulator/board`](../src/thumbulator/board),
 [`src/thumbulator/devices`](../src/thumbulator/devices) and
 [`rp2040_tests.c`](../tests/thumbulator/rp2040_tests.c). The test-only boot trace and
 experimental profile must not be presented as verified physical behavior.

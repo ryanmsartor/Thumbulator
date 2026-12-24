@@ -3,7 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "mixer.h"
-#include "native_game_test_helpers.h"
+#include "../game_helpers.h"
 
 #define CHECK(condition) do { \
     if (!(condition)) { \

@@ -3,7 +3,7 @@
 
 #include "rp2040_internal.h"
 #include "firmware.h"
-#include "thumby_buttons.h"
+#include "buttons.h"
 #include "machine.h"
 #include "ssd1306.h"
 #include "display.h"

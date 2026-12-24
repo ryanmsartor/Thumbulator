@@ -5,7 +5,7 @@
 #define THUMBULATOR_NATIVE_GAME_TEST_HELPERS_H
 
 #include "session.h"
-#include "native_test_file.h"
+#include "file_helpers.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>

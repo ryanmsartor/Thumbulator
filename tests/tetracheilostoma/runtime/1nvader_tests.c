@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #define _POSIX_C_SOURCE 200809L
-#include "native_game_test_helpers.h"
+#include "../game_helpers.h"
 
 #include <stdio.h>
 #include <stdlib.h>

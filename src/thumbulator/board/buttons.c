@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "thumby_buttons.h"
+#include "buttons.h"
 #include <stddef.h>
 
 bool thumby_button_gpio_levels(uint32_t buttons, uint32_t other_levels, uint32_t *levels)

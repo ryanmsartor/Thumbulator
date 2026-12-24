@@ -4,7 +4,7 @@
 #ifndef THUMBULATOR_THUMBY_BUTTONS_H
 #define THUMBULATOR_THUMBY_BUTTONS_H
 
-#include "thumby_button_state.h"
+#include "button_state.h"
 
 #include <stdbool.h>
 #include <stdint.h>

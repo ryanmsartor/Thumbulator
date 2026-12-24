@@ -3,7 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "libretro.h"
-#include "native_test_file.h"
+#include "../file_helpers.h"
 
 #include <errno.h>
 #include <stdio.h>

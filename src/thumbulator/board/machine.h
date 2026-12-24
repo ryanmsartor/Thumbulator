@@ -5,7 +5,7 @@
 #define THUMBULATOR_THUMBY_MACHINE_H
 
 #include "display.h"
-#include "thumby_buttons.h"
+#include "buttons.h"
 
 typedef enum {
     THUMBY_MACHINE_OK,

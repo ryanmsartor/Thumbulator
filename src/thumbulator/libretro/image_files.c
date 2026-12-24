@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "firmware_files.h"
+#include "image_files.h"
 
 #include <errno.h>
 #include <stdio.h>

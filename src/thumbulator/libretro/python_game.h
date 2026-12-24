@@ -4,7 +4,7 @@
 #ifndef THUMBULATOR_FIRMWARE_GAME_H
 #define THUMBULATOR_FIRMWARE_GAME_H
 
-#include "firmware_session.h"
+#include "session.h"
 
 /* Stages one game in the session-owned flash. Discard the session on failure. */
 int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,

@@ -3,9 +3,9 @@
 
 #include "libretro.h"
 #include "framebuffer.h"
-#include "firmware_files.h"
-#include "firmware_game.h"
-#include "firmware_session.h"
+#include "image_files.h"
+#include "python_game.h"
+#include "session.h"
 #include "input.h"
 
 #include <ctype.h>

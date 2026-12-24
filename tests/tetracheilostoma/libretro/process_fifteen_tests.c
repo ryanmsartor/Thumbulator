@@ -3,7 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "process_bridge.h"
-#include "native_test_file.h"
+#include "../file_helpers.h"
 #include <time.h>
 #include <sys/wait.h>
 

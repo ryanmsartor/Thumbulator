@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "firmware_game.h"
+#include "python_game.h"
 #include "lfs2.h"
 
 #include <string.h>

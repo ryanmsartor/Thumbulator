@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "bridge.h"
+#include "thread_bridge.h"
 #include "input.h"
 #include <string.h>
 

@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "firmware_session.h"
+#include "session.h"
 #include "firmware.h"
 
 #include <stdlib.h>
