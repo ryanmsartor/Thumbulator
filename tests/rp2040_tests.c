@@ -4023,6 +4023,38 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                   machine.chip.peripherals.watchdog_scratch[0] == 1);
             CHECK(rom[0xb6] == 'R' && rom[0xb7] == 'P' &&
                   rom[0xb8] == 0xad && rom[0xb9] == 0x23);
+            {
+                uint8_t expected_write[256];
+                uint32_t offset = machine.chip.cpu.registers[0];
+                uint32_t source = machine.chip.cpu.registers[1];
+                CHECK(machine.chip.cpu.registers[2] == sizeof(expected_write));
+                CHECK(offset <= RP2040_FLASH_SIZE - sizeof(expected_write));
+                CHECK(source >= RP2040_SRAM_BASE && source - RP2040_SRAM_BASE <=
+                      RP2040_SRAM_SIZE - sizeof(expected_write));
+                memcpy(expected_write, machine.chip.sram + source - RP2040_SRAM_BASE, sizeof(expected_write));
+                CHECK(rp2040_set_experimental_editor_flash_program(&machine.chip, flash_image,
+                                                                   sizeof(flash_image)) == RP2040_OK);
+                CHECK(thumby_machine_run(&machine, 1, 0, &tick, &completed) == THUMBY_MACHINE_OK && completed == 1);
+                CHECK(memcmp(flash_image + offset, expected_write, sizeof(expected_write)) == 0);
+            }
+            {
+                static const size_t budgets[] = {
+                    10000000, 1000000, 2000000, 1000000,
+                    30000000, 1000000, 100000000, 1000000
+                };
+                size_t i;
+                for (i = 0; i < sizeof(budgets) / sizeof(budgets[0]); ++i) {
+                    status = thumby_machine_run(&machine, budgets[i], 0, &tick, &completed);
+                    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                          machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+                    if (i >= 2) CHECK(machine.chip.peripherals.watchdog_scratch[0] == 0);
+                    CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+                }
+            }
+            status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_READ &&
+                  machine.chip.fault_address == UINT32_C(0x4006001c) &&
+                  machine.chip.peripherals.watchdog_scratch[0] == 0);
         }
     }
     return 0;
@@ -4048,6 +4080,8 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
     CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
                                      flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
     CHECK(test_machine_bootrom(logo_path, thumby_logo_path, font_path) == 0);
+    CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
+                                     flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);

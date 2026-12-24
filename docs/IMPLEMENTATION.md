@@ -439,7 +439,10 @@ approximation enabled, it reaches the editor ROM's `BKPT 27` flash-program
 hook. The pinned ROM's function table points its flash-program entry at this
 hook, and the editor's rp2040js implements it as a host flash copy. This ROM
 therefore cannot be treated as an unmodified hardware boot ROM for that path.
-The game has not yet started. The test reads the assets from the submodule;
+With the editor hook enabled on an in-memory writable copy, the firmware
+completes a 256-byte flash copy, clears the launch scratch flag, and later
+reaches an unimplemented ROSC random-bit read. A game has not yet been
+identified as running. The test reads the assets from the submodule;
 they are not copied into the project. These remain startup hypotheses, not a
 verified board timing model.
 For experiments, `rp2040_set_experimental_gpio_irq_inactive` assumes no GPIO
