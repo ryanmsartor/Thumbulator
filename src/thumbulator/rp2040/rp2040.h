@@ -142,6 +142,9 @@ typedef struct {
     uint8_t status1;
     uint8_t status2;
     uint8_t unique_id[8];
+    uint8_t program_data[256];
+    bool program_written[256];
+    bool program_has_data;
     bool status2_configured;
     bool status1_configured;
     bool unique_id_configured;

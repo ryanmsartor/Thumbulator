@@ -188,7 +188,7 @@ boot profile.
   interpretation are unverified; I2C, analog brightness and scrolling are
   not fully modeled.
 - Flash status, ID and physical QSPI inputs must be supplied; direct XIP
-  reads depend on the modeled configuration. Sector erase is instantaneous,
+  reads depend on the modeled configuration. Sector erase and page program are instantaneous,
   requires writable backing and unprotected configured status, and assumes
   individual sector locks are disabled. Other flash writes and erases,
   USB traffic and physical pin feedback remain unsupported. Write-enable and

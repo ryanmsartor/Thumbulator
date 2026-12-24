@@ -18,7 +18,9 @@ enum {
     FLASH_WRITE_ENABLE,
     FLASH_WRITE_DISABLE,
     FLASH_ERASE_ADDRESS,
-    FLASH_ERASE_READY
+    FLASH_ERASE_READY,
+    FLASH_PROGRAM_ADDRESS,
+    FLASH_PROGRAM_DATA
 };
 
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size)
@@ -133,6 +135,7 @@ rp2040_status rp2040_set_flash_status1(rp2040 *chip, uint8_t value)
 
 void rp2040_flash_deselect(rp2040 *chip)
 {
+    unsigned i;
     if (chip->flash.phase == FLASH_QUAD_EXIT) {
         chip->flash.quad_continuous = false;
     } else if (chip->flash.phase == FLASH_WRITE_ENABLE) {
@@ -141,6 +144,13 @@ void rp2040_flash_deselect(rp2040 *chip)
         chip->flash.write_enabled = false;
     } else if (chip->flash.phase == FLASH_ERASE_READY) {
         memset(chip->flash.writable_image + (chip->flash.address & ~UINT32_C(4095)), 0xff, 4096);
+        chip->flash.write_enabled = false;
+    } else if (chip->flash.phase == FLASH_PROGRAM_DATA && chip->flash.program_has_data) {
+        uint32_t page = chip->flash.address & ~UINT32_C(255);
+        for (i = 0; i < 256; ++i) {
+            if (chip->flash.program_written[i])
+                chip->flash.writable_image[page + i] &= chip->flash.program_data[i];
+        }
         chip->flash.write_enabled = false;
     }
     chip->flash.phase = FLASH_COMMAND;
@@ -157,6 +167,16 @@ void rp2040_flash_qspi_changed(rp2040 *chip)
         (chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
         rp2040_flash_deselect(chip);
     }
+}
+
+static rp2040_status writable_status(const rp2040_flash_state *flash)
+{
+    if (!flash->status1_configured || !flash->status2_configured)
+        return RP2040_INPUT_UNAVAILABLE;
+    if (flash->writable_image == NULL || (flash->status1 & 0x7cu) != 0 ||
+        (flash->status2 & 0x40u) != 0)
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    return RP2040_OK;
 }
 
 rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high, uint8_t *input, bool *driven)
@@ -196,16 +216,15 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
             flash->phase = FLASH_WRITE_ENABLE;
         } else if (output == 0x04) {
             flash->phase = FLASH_WRITE_DISABLE;
-        } else if (output == 0x20) {
+        } else if (output == 0x20 || output == 0x02) {
             if (!flash->write_enabled) {
                 flash->phase = FLASH_IGNORE;
             } else {
-                if (!flash->status1_configured || !flash->status2_configured)
-                    return RP2040_INPUT_UNAVAILABLE;
-                if (flash->writable_image == NULL || (flash->status1 & 0x7cu) != 0 ||
-                    (flash->status2 & 0x40u) != 0)
-                    return RP2040_UNSUPPORTED_PERIPHERAL;
-                flash->phase = FLASH_ERASE_ADDRESS;
+                rp2040_status status = writable_status(flash);
+                if (status != RP2040_OK) return status;
+                flash->phase = output == 0x20 ? FLASH_ERASE_ADDRESS : FLASH_PROGRAM_ADDRESS;
+                flash->program_has_data = false;
+                memset(flash->program_written, 0, sizeof(flash->program_written));
             }
         } else if (output == 0xff) {
             flash->phase = FLASH_IGNORE;
@@ -230,6 +249,22 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
             return RP2040_UNSUPPORTED_PERIPHERAL;
         flash->address = next;
         if (++flash->address_bytes == 3) flash->phase = FLASH_ERASE_READY;
+        break;
+    }
+    case FLASH_PROGRAM_ADDRESS: {
+        uint32_t next = (flash->address << 8) | output;
+        if (flash->address_bytes == 2 && next >= RP2040_FLASH_SIZE)
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        flash->address = next;
+        if (++flash->address_bytes == 3) flash->phase = FLASH_PROGRAM_DATA;
+        break;
+    }
+    case FLASH_PROGRAM_DATA: {
+        unsigned offset = flash->address & 255u;
+        flash->program_data[offset] = output;
+        flash->program_written[offset] = true;
+        flash->program_has_data = true;
+        flash->address = (flash->address & ~UINT32_C(255)) | ((offset + 1u) & 255u);
         break;
     }
     case FLASH_READ:
