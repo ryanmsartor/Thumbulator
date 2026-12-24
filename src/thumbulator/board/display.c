@@ -99,10 +99,39 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
     if (!controller->display_on) {
         thumby_framebuffer_fill(&result, 0);
     } else {
-        if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||
-            controller->display_offset != 0 || controller->com_pins != 0x12 ||
-            !controller->segment_remap || !controller->com_remap)
+        if (controller->multiplex < 15 || controller->com_pins != 0x12 ||
+            !controller->segment_remap)
             return THUMBY_DISPLAY_UNSUPPORTED;
+        if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||
+            controller->display_offset != 0 || !controller->com_remap) {
+            unsigned y;
+            thumby_framebuffer_fill(&result, 0);
+            for (y = 0; y < THUMBY_HEIGHT; ++y) {
+                unsigned com = THUMBY_HEIGHT - 1 - y;
+                unsigned row;
+                if (controller->com_remap) {
+                    unsigned index = (com + 64u - controller->display_offset) & 63u;
+                    if (index > controller->multiplex) continue;
+                    row = controller->multiplex - index;
+                } else {
+                    row = (com + controller->display_offset) & 63u;
+                    if (row > controller->multiplex) continue;
+                }
+                row = (row + controller->start_line) & 63u;
+                for (column = 0; column < THUMBY_WIDTH; ++column) {
+                    bool lit = true;
+                    if (!controller->entire_display_on) {
+                        if (!controller->ram_valid[row / 8][column + 28])
+                            return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
+                        lit = ((controller->ram[row / 8][column + 28] >> (row % 8)) & 1u) != 0;
+                        if (controller->inverse) lit = !lit;
+                    }
+                    if (lit) result.pixels[(y / 8) * THUMBY_WIDTH + column] |= (uint8_t)(1u << (y % 8));
+                }
+            }
+            *frame = result;
+            return THUMBY_DISPLAY_OK;
+        }
         for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
             for (column = 0; column < THUMBY_WIDTH; ++column) {
                 uint8_t value = UINT8_MAX;

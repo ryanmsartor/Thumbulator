@@ -35,8 +35,9 @@ thumby_display_status thumby_display_set_experimental_short_multiplex(thumby_dis
  * one queued SPI0 frame with caller-supplied, externally determined input. */
 thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
                                          uint16_t spi_input);
-/* Capture the canonical 72x40 panel mapping. Unsupported configurations and
- * unknown visible RAM leave the destination unchanged. */
+/* Capture a static 72x40 panel mapping. Unsupported configurations and
+ * unknown visible RAM leave the destination unchanged. No scan timing or
+ * analog intensity is modeled. */
 thumby_display_status thumby_display_snapshot(const thumby_display *display, thumby_framebuffer *frame);
 
 #endif

@@ -266,6 +266,51 @@ static int test_thumby_display_snapshot(void)
     return 0;
 }
 
+static int test_thumby_display_mapping(void)
+{
+    thumby_display display;
+    thumby_framebuffer frame;
+    unsigned page, column;
+    CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
+    for (page = 0; page < 8; ++page)
+        for (column = 0; column < 128; ++column)
+            display.controller.ram_valid[page][column] = true;
+    display.controller.segment_remap = true;
+    display.controller.com_remap = true;
+    display.controller.display_on = true;
+    display.controller.multiplex = 56;
+    display.controller.display_offset = 47;
+    display.controller.ram[0][28] = 1;
+    display.controller.ram[4][28] = 0x80;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 1 && frame.pixels[4 * THUMBY_WIDTH] == 0x80);
+    display.controller.start_line = 63;
+    display.controller.ram[7][28] = 0x80;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 3 && frame.pixels[4 * THUMBY_WIDTH] == 0);
+    display.controller.start_line = 0;
+    display.controller.display_offset = 40;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0x80 && frame.pixels[1] == 0);
+    display.controller.ram_valid[0][28] = false;
+    memset(&frame, 0x55, sizeof(frame));
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
+    CHECK(frame.pixels[0] == 0x55 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0x55);
+    display.controller.entire_display_on = true;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 0x80 && frame.pixels[THUMBY_WIDTH] == 0xff);
+    display.controller.entire_display_on = false;
+    display.controller.ram_valid[0][28] = true;
+    display.controller.display_offset = 0;
+    display.controller.multiplex = 39;
+    display.controller.com_remap = false;
+    display.controller.ram[1][29] = 1;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == 1 && frame.pixels[4 * THUMBY_WIDTH] == 0x80);
+    CHECK(frame.pixels[THUMBY_WIDTH + 1] == 0 && frame.pixels[3 * THUMBY_WIDTH + 1] == 0x80);
+    return 0;
+}
+
 static void put16(uint32_t address, uint16_t value)
 {
     rom[address] = (uint8_t)value;
@@ -5179,7 +5224,7 @@ int main(int argc, char **argv)
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
-           test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
+           test_thumby_display_snapshot() || test_thumby_display_mapping() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
            test_thumby_button_gpio() || test_gpio_irq_events() || test_core1_dormant_reset() ||
            test_editor_flash_program() || test_dma_addresses() ||
            test_dma_interrupts() || test_dma_spi_bytes() ||
