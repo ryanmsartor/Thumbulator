@@ -251,7 +251,9 @@ libretro boot profile for the pinned editor image.
   from the caller-supplied board inputs.
 - Timer counters, alarms and timer interrupts advance from caller-supplied
   microseconds. SSI and divider clocks are also supplied by the caller; none
-  is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
+  is a cycle-accurate CPU timing model. Machine clock advances are now scaled
+  from effective CLK_SYS frequency for SSI, divider, timer, PWM and DMA.
+  The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
 - The PWM register model is enabled by default. The board scheduler advances counters with approximate system
   cycles; fractional dividers use averaged timing rather than cycle-accurate

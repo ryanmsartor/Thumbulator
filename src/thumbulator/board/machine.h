@@ -49,7 +49,7 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
  * when all CPUs wait. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);
-/* Advance SSI, divider, timer, optional approximate DMA, then clock muxes.
+/* Advance SSI, divider, timer, and approximate DMA using CLK_SYS-scaled cycles.
  * On failure, earlier components may already have advanced. */
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing);
 /* Run at most budget CPU steps, advancing the supplied clocks after each
