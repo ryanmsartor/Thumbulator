@@ -36,6 +36,19 @@ static void put32(uint8_t *data, size_t offset, uint32_t value)
     put16(data, offset + 2, (uint16_t)(value >> 16));
 }
 
+static void emit_write(uint8_t *rom, size_t *pc, size_t *literals, uint32_t address, uint32_t value)
+{
+    put16(rom, *pc, (uint16_t)(0x4800u | ((*literals - ((*pc + 4) & ~3u)) / 4)));
+    *pc += 2;
+    put16(rom, *pc, (uint16_t)(0x4900u | ((*literals + 4 - ((*pc + 4) & ~3u)) / 4)));
+    *pc += 2;
+    put16(rom, *pc, 0x6001);
+    *pc += 2;
+    put32(rom, *literals, address);
+    put32(rom, *literals + 4, value);
+    *literals += 8;
+}
+
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
     if (level == RETRO_LOG_ERROR) {
@@ -222,6 +235,29 @@ int main(int argc, char **argv)
     CHECK(errors == 3 && shutdowns == 2 && strstr(last_error, "display 2") != NULL &&
           strstr(last_error, "CPU") == NULL && strstr(last_error, "address") == NULL);
     retro_unload_game();
+    {
+        size_t pc = 0x100, literals = 0x300;
+        unsigned pin;
+        memset(rom + 0x100, 0, sizeof(rom) - 0x100);
+        emit_write(rom, &pc, &literals, UINT32_C(0x4000f000), UINT32_C(0x00010120));
+        emit_write(rom, &pc, &literals, UINT32_C(0x4003c000), 7);
+        emit_write(rom, &pc, &literals, UINT32_C(0x4003c010), 2);
+        emit_write(rom, &pc, &literals, UINT32_C(0x4003c004), 2);
+        for (pin = 16; pin <= 20; ++pin)
+            emit_write(rom, &pc, &literals, UINT32_C(0x40014004) + pin * 8,
+                       pin == 18 || pin == 19 ? 1 : 5);
+        emit_write(rom, &pc, &literals, UINT32_C(0xd0000024), UINT32_C(0x00130000));
+        emit_write(rom, &pc, &literals, UINT32_C(0xd0000014), UINT32_C(0x00100000));
+        emit_write(rom, &pc, &literals, UINT32_C(0x4003c008), 0xaf);
+        put16(rom, pc, 0xe7fe);
+        file = fopen(path, "wb");
+        CHECK(file != NULL && fwrite(rom, 1, sizeof(rom), file) == sizeof(rom) && fclose(file) == 0);
+        CHECK(retro_load_game(&game));
+        retro_run();
+        CHECK(errors == 4 && shutdowns == 3 &&
+              strstr(last_error, "display snapshot unsupported (mux 63, offset 0, start 0") != NULL);
+        retro_unload_game();
+    }
     retro_deinit();
     CHECK(unlink(path) == 0 && rmdir(system_dir) == 0);
     return 0;

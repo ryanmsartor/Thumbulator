@@ -482,6 +482,15 @@ RETRO_API void retro_run(void)
                 fprintf(stderr, "Thumbulator: display RAM is unknown; using the last known frame or black\n");
             session->display_wait_reported = true;
         }
+    } else if (display_status == THUMBY_DISPLAY_UNSUPPORTED) {
+        const ssd1306 *controller = &session->machine.display.controller;
+        snprintf(message, sizeof(message),
+                 "display snapshot unsupported (mux %u, offset %u, start %u, COM %02x, remap %u/%u)",
+                 (unsigned)controller->multiplex, (unsigned)controller->display_offset,
+                 (unsigned)controller->start_line, (unsigned)controller->com_pins,
+                 (unsigned)controller->segment_remap, (unsigned)controller->com_remap);
+        fail_runtime(message);
+        return;
     } else if (display_status != THUMBY_DISPLAY_OK ||
                !thumby_framebuffer_xrgb8888(&frame, session->pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT)) {
         fail_runtime("display snapshot is unavailable");
