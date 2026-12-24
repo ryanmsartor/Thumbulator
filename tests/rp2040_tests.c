@@ -442,6 +442,26 @@ static int test_thumby_machine(void)
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK);
     CHECK((machine.chip.cpu.registers[0] & ((1u << 27) | (1u << 24) | (1u << 15))) ==
           ((1u << 27) | (1u << 15)));
+    CHECK(thumby_machine_set_experimental_clock_mux(NULL, true) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(!machine.experimental_clock_mux);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x30, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
+    CHECK(!machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_REF] &&
+          !machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_SYS]);
+    CHECK(thumby_machine_set_experimental_clock_mux(&machine, true) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK);
+    CHECK(!machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_REF]);
+    CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.peripherals.clock_selected[RP2040_CLOCK_REF] == 4 &&
+          machine.chip.peripherals.clock_selected[RP2040_CLOCK_SYS] == 2);
+    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 0) == RP2040_OK);
+    CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.peripherals.clock_selected[RP2040_CLOCK_SYS] == 0);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x30, 3) == RP2040_OK);
+    CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_CLOCK_ERROR &&
+          machine.clock_status == RP2040_UNSUPPORTED_PERIPHERAL);
     return 0;
 }
 
@@ -3816,16 +3836,7 @@ static int test_machine_bootrom(const char *logo_path)
                 CHECK(thumby_display_snapshot(&machine.display, &frame) == THUMBY_DISPLAY_OK);
                 CHECK(memcmp(frame.pixels, logo, sizeof(logo)) == 0);
             }
-            status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
-            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                  machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44 &&
-                  machine.chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
-            status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
-            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                  machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44 &&
-                  machine.chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0x21);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
+            CHECK(thumby_machine_set_experimental_clock_mux(&machine, true) == THUMBY_MACHINE_OK);
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
                   machine.chip.fault_address == RP2040_PLL_SYS_BASE);
@@ -3834,16 +3845,6 @@ static int test_machine_bootrom(const char *logo_path)
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
                   machine.chip.fault_address == RP2040_PLL_SYS_BASE);
             CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
-            status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
-            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                  machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44 &&
-                  machine.chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0x20);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
-            status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
-            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
-                  machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44 &&
-                  machine.chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 1);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
             status = thumby_machine_run(&machine, 20000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 20000000);
             {

@@ -31,6 +31,7 @@ typedef struct {
     uint32_t gpio_levels;
     bool gpio_configured;
     bool experimental_dma;
+    bool experimental_clock_mux;
     bool initialized;
 } thumby_machine;
 
@@ -45,12 +46,14 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
                                                 uint32_t other_gpio_levels);
 /* Opt in to FIFO-readiness-based SPI DMA scheduling, not cycle-accurate DREQ. */
 thumby_machine_status thumby_machine_set_experimental_dma(thumby_machine *machine, bool enabled);
+/* Opt in to immediate clock mux selection without checking source readiness. */
+thumby_machine_status thumby_machine_set_experimental_clock_mux(thumby_machine *machine, bool enabled);
 /* Execute one CPU step, then service one display transfer. A display error
  * occurs after the CPU step. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);
-/* Advance SSI, divider, timer, then optional approximate DMA. On failure,
- * earlier components may already have advanced. */
+/* Advance SSI, divider, timer, optional approximate DMA, then clock muxes.
+ * On failure, earlier components may already have advanced. */
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing);
 /* Run at most budget CPU steps, advancing the supplied clocks after each
  * successful step. completed includes a step followed by a display or clock
