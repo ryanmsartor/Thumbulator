@@ -17,7 +17,9 @@
 
 static const char *system_dir;
 static uint8_t font[480];
-static unsigned title_frames, shutdowns;
+static unsigned title_frames, gameplay_frames, shutdowns;
+static uint32_t title_pixels[72 * 40];
+static bool press_a, check_gameplay;
 static char last_error[256];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -58,8 +60,16 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
 {
     static const char prompt[] = "Press Start";
     const uint32_t *pixels = data;
-    unsigned c, x, y;
+    unsigned c, x, y, changed = 0, lit = 0;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
+    if (check_gameplay) {
+        for (c = 0; c < 72 * 40; ++c) {
+            if (pixels[c] != title_pixels[c]) ++changed;
+            if (pixels[c] != 0) ++lit;
+        }
+        gameplay_frames = changed >= 100 && lit >= 50 ? gameplay_frames + 1 : 0;
+        return;
+    }
     for (c = 0; c < sizeof(prompt) - 1; ++c) {
         for (x = 0; x < 5; ++x) {
             uint8_t column = font[((unsigned char)prompt[c] - 32u) * 5u + x];
@@ -70,6 +80,7 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         }
     }
     ++title_frames;
+    memcpy(title_pixels, pixels, sizeof(title_pixels));
 }
 
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
@@ -80,8 +91,8 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 static void RETRO_CALLCONV poll(void) {}
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-    (void)port; (void)device; (void)index; (void)id;
-    return 0;
+    return press_a && port == 0 && device == RETRO_DEVICE_JOYPAD &&
+           index == 0 && id == RETRO_DEVICE_ID_JOYPAD_A;
 }
 
 int main(int argc, char **argv)
@@ -117,6 +128,14 @@ int main(int argc, char **argv)
     if (title_frames == 0 || shutdowns != 0)
         fprintf(stderr, "1nvader trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
     CHECK(title_frames != 0 && shutdowns == 0);
+    check_gameplay = true;
+    for (i = 0; i < 1000 && gameplay_frames < 6 && shutdowns == 0; ++i) {
+        press_a = i < 12;
+        retro_run();
+    }
+    if (gameplay_frames < 6 || shutdowns != 0)
+        fprintf(stderr, "1nvader start trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+    CHECK(gameplay_frames >= 6 && shutdowns == 0);
     retro_unload_game();
     retro_deinit();
     free(source);

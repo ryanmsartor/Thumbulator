@@ -63,7 +63,8 @@ must not be committed. Optional native game test paths include
 `THUMBULATOR_FONT8_FILE`; see [CMakeLists.txt](../CMakeLists.txt) for
 which combinations enable tests.
 Set `THUMBULATOR_FIRMWARE_1NVADER_SOURCE` to a local 1nvader Python file to
-exercise its title screen through the firmware core and libretro interface.
+exercise its title screen and start-button transition through the firmware
+core and libretro interface.
 
 ## Thumbulator: hardware emulation
 
@@ -131,8 +132,8 @@ These are exploratory assumptions, not validated electrical or timing
 behavior. With this profile, the libretro frontend test observes the top 24
 rows of the pinned TinyCircuits startup logo, including after reset. A
 synthetic Python game also renders after loading and reset, and a local
-1nvader trial reached its title prompt. A Fifteen trial stopped on an
-unimplemented PWM register. These are not evidence of general compatibility
+1nvader test reaches its title prompt and responds to the start button. A
+Fifteen trial stopped on an unimplemented PWM register. These are not evidence of general compatibility
 or verified gameplay. The strict profile does not silently apply these
 assumptions.
 

@@ -183,11 +183,11 @@ if(BUILD_TESTING)
             add_executable(firmware_1nvader_tests tests/thumbulator/libretro/1nvader_tests.c)
             target_include_directories(firmware_1nvader_tests PRIVATE src/shared/libretro)
             target_link_libraries(firmware_1nvader_tests PRIVATE thumbulator_libretro)
-            add_test(NAME firmware_1nvader_title COMMAND firmware_1nvader_tests
+            add_test(NAME firmware_1nvader_game COMMAND firmware_1nvader_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_1NVADER_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
-            set_tests_properties(firmware_1nvader_title PROPERTIES TIMEOUT 120)
+            set_tests_properties(firmware_1nvader_game PROPERTIES TIMEOUT 120)
         endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)
