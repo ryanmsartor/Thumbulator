@@ -178,8 +178,10 @@ It supplies:
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
 - Undocumented short display multiplex values are recorded for grayscale
   initialization. An offscreen parked display is approximated as black;
-  other short-multiplex mappings and scan timing remain unsupported. After
-  short multiplex is observed with the display on, the frontend samples
+  other short-multiplex mappings and scan timing remain unsupported. The
+  library's undocumented `0x3e` padding command is accepted as a no-op in
+  horizontal addressing mode. After short multiplex is observed with the
+  display on, the frontend samples
   static display states at audio-sample intervals and averages them using
   contrast as a linear intensity. This is an experimental approximation, not
   an OLED scan, analog brightness, or flicker model; a mid-frame activation

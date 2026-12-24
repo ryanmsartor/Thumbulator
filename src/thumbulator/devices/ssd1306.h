@@ -23,7 +23,7 @@ typedef struct {
     uint8_t start_line, display_offset, multiplex, contrast;
     uint8_t clock, precharge, com_pins, vcomh, charge_pump;
     uint8_t ssd1315_iref;
-    bool ssd1315_iref_enabled, experimental_short_multiplex;
+    bool ssd1315_iref_enabled, experimental_short_multiplex, experimental_grayscale_nop;
     bool segment_remap, com_remap, entire_display_on, inverse, display_on;
 } ssd1306;
 

@@ -145,6 +145,10 @@ ssd1306_status ssd1306_write(ssd1306 *display, bool data, uint8_t value)
         case 0xa6: case 0xa7: display->inverse = (value & 1u) != 0; break;
         case 0xae: case 0xaf: display->display_on = (value & 1u) != 0; break;
         case 0xc0: case 0xc8: display->com_remap = (value & 8u) != 0; break;
+        case 0x3e:
+            if (!display->experimental_grayscale_nop || display->addressing_mode != 0)
+                return SSD1306_UNSUPPORTED;
+            break;
         case 0xe3: break;
         default: return SSD1306_UNSUPPORTED;
         }

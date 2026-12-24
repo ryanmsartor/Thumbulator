@@ -29,6 +29,7 @@ thumby_display_status thumby_display_init(thumby_display *display)
     display->reset_asserted = false;
     display->experimental_ssd1315_iref = false;
     display->experimental_short_multiplex = false;
+    display->experimental_grayscale_nop = false;
     display->short_multiplex_seen = false;
     display->spi_status = RP2040_OK;
     display->rejected_frame = 0;
@@ -55,6 +56,15 @@ thumby_display_status thumby_display_set_experimental_short_multiplex(thumby_dis
     return THUMBY_DISPLAY_OK;
 }
 
+thumby_display_status thumby_display_set_experimental_grayscale_nop(thumby_display *display, bool enabled)
+{
+    if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    if (display->controller.arguments_remaining != 0) return THUMBY_DISPLAY_UNSUPPORTED;
+    display->experimental_grayscale_nop = enabled;
+    display->controller.experimental_grayscale_nop = enabled;
+    return THUMBY_DISPLAY_OK;
+}
+
 thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
                                          uint16_t spi_input)
 {
@@ -68,6 +78,7 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
             if (ssd1306_reset(&display->controller) != SSD1306_OK) return THUMBY_DISPLAY_INVALID_ARGUMENT;
             display->controller.ssd1315_iref_enabled = display->experimental_ssd1315_iref;
             display->controller.experimental_short_multiplex = display->experimental_short_multiplex;
+            display->controller.experimental_grayscale_nop = display->experimental_grayscale_nop;
         }
         display->reset_asserted = true;
     } else {
