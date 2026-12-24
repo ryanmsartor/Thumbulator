@@ -27,6 +27,7 @@ typedef struct {
     bool companion_preserved;
     bool companion_warning_reported;
     char python_name[THUMBULATOR_GAME_NAME_MAX + 1];
+    char python_file[THUMBULATOR_GAME_NAME_MAX + 1];
     char python_host_dir[4096];
     bool display_wait_reported;
     bool audio_backpressure;

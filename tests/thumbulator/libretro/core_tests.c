@@ -30,6 +30,7 @@ static int16_t last_audio_sample;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
+static const char *parent_option = "Disabled";
 static char last_message[512];
 static uint8_t uf2[4u * 1024u * 1024u];
 static uint8_t logo[72 * 3];
@@ -77,8 +78,9 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
-        if (strcmp(variable->key, "thumbulator_approximate_boot") != 0) return false;
-        variable->value = boot_option;
+        if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) variable->value = boot_option;
+        else if (strcmp(variable->key, "thumbulator_use_parent") == 0) variable->value = parent_option;
+        else return false;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
@@ -190,7 +192,8 @@ int main(int argc, char **argv)
         "while True: pass\n";
 #if defined(__unix__) || defined(__APPLE__)
     static const char python_companions[] =
-        "import sys\n"
+        "import sys, os\n"
+        "os.stat('/Games/Probe/entry.py')\n"
         "sys.path.append('/Games/Probe')\n"
         "import helper\n"
         "import thumby\n"
@@ -310,7 +313,7 @@ int main(int argc, char **argv)
     CHECK(mkdtemp(temporary) != NULL);
     CHECK(snprintf(directory, sizeof(directory), "%s/Probe", temporary) > 0);
     CHECK(mkdir(directory, 0700) == 0);
-    CHECK(snprintf(content_path, sizeof(content_path), "%s/Probe/Probe.py", temporary) > 0);
+    CHECK(snprintf(content_path, sizeof(content_path), "%s/Probe/entry.py", temporary) > 0);
     CHECK(snprintf(helper_path, sizeof(helper_path), "%s/Probe/helper.py", temporary) > 0);
     CHECK(snprintf(asset_path, sizeof(asset_path), "%s/Probe/data.bin", temporary) > 0);
     CHECK(snprintf(link_path, sizeof(link_path), "%s/Probe/link.bin", temporary) > 0);
@@ -323,6 +326,7 @@ int main(int argc, char **argv)
     game.path = content_path;
     game.data = python_companions;
     game.size = sizeof(python_companions) - 1;
+    parent_option = "Enabled";
     CHECK(symlink("data.bin", link_path) == 0);
     CHECK(!retro_load_game(&game) && strstr(last_message, "could not stage Python game") != NULL);
     CHECK(unlink(link_path) == 0);
@@ -351,6 +355,7 @@ int main(int argc, char **argv)
     CHECK(unlink(content_path) == 0 && unlink(helper_path) == 0 && unlink(asset_path) == 0);
     CHECK(rmdir(directory) == 0 && rmdir(temporary) == 0);
     game.path = "test.PY";
+    parent_option = "Disabled";
 #endif
     game.data = python_save;
     game.size = sizeof(python_save) - 1;

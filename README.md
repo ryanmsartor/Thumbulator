@@ -47,7 +47,9 @@ For `.py` content, also place the pinned Code Editor's complete
 `ThumbyFirmware.uf2` there. The core stages the game into an in-memory copy
 of its flash and launches it through the firmware. On Unix, supported game
 modules and assets are staged when the selected game lives in a same-named
-directory; see [implementation notes](docs/IMPLEMENTATION.md) for formats.
+directory. The optional `Use Python content directory` setting supports
+entrypoints with different names; see [implementation notes](docs/IMPLEMENTATION.md)
+for formats and limitations.
 Frontends can persist the pinned firmware's filesystem using libretro save
 RAM for Python or pinned UF2 content. Other UF2 images do not expose save RAM.
 No firmware or ROM fallback is embedded.

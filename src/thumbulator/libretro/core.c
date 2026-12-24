@@ -116,6 +116,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
 {
     static struct retro_variable variables[] = {
         { "thumbulator_approximate_boot", "Experimental boot inputs; Disabled|Enabled" },
+        { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
         { NULL, NULL }
     };
     environment = cb;
@@ -223,11 +224,12 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     const char *system_dir = NULL;
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
     struct retro_variable option = { "thumbulator_approximate_boot", NULL };
+    struct retro_variable parent_option = { "thumbulator_use_parent", NULL };
     thumbulator_firmware_status status;
     const void *firmware;
     size_t firmware_size;
     uint8_t *firmware_file = NULL;
-    bool python_content;
+    bool python_content, use_parent = false;
     int written, error;
     if (environment == NULL || session != NULL || game == NULL || game->data == NULL || game->size == 0) {
         report("invalid firmware content or core state");
@@ -307,7 +309,16 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     if (python_content) {
-        if (!thumbulator_firmware_set_game_path(session, game->path)) {
+        if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &parent_option) && parent_option.value != NULL) {
+            if (strcmp(parent_option.value, "Enabled") == 0) use_parent = true;
+            else if (strcmp(parent_option.value, "Disabled") != 0) {
+                thumbulator_firmware_destroy(session);
+                session = NULL;
+                report("invalid Python content directory option");
+                return false;
+            }
+        }
+        if (!thumbulator_firmware_set_game_path(session, game->path, use_parent)) {
             if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: using generic game path for unsafe content name\n");
             else fprintf(stderr, "Thumbulator: using generic game path for unsafe content name\n");
         }

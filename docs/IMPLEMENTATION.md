@@ -130,6 +130,11 @@ host platforms currently do not stage
 companion files and log a warning. The core executes the game
 in the emulated firmware, not the native worker.
 
+The disabled-by-default `Use Python content directory` option uses the host
+parent directory as the game directory even when the entrypoint has a
+different name. This permits games with nonstandard entrypoints but may stage
+supported files elsewhere in that directory. The option is sampled on load.
+
 Strict behavior is the default: unavailable hardware inputs and unsupported
 operations stop execution and report an error. Frame scheduling is an
 approximation: up to 50,000 CPU instructions, one SSI cycle, two system cycles

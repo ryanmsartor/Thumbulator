@@ -47,11 +47,15 @@ int main(int argc, char **argv)
     CHECK(thumby_machine_run(&session->machine, 19, 0, &timing, &completed) == THUMBY_MACHINE_OK);
     CHECK(completed == 19 && session->machine.chip.cpu.registers[15] == UINT32_C(0xf8));
     CHECK(thumbulator_firmware_stage_game(session, "x = 1\n", 6) == 0);
-    CHECK(!thumbulator_firmware_set_game_path(session, "/Games/../'.py"));
+    CHECK(!thumbulator_firmware_set_game_path(session, "/Games/../'.py", false));
     CHECK(strcmp(session->python_name, "ThumbulatorContent") == 0);
-    CHECK(thumbulator_firmware_set_game_path(session, "C:\\Games\\Example\\Example.PY"));
+    CHECK(thumbulator_firmware_set_game_path(session, "C:\\Games\\Example\\Example.PY", false));
     CHECK(strcmp(session->python_host_dir, "C:\\Games\\Example") == 0);
-    CHECK(thumbulator_firmware_set_game_path(session, "Example.PY"));
+    CHECK(thumbulator_firmware_set_game_path(session, "/Games/Thexecutor/Thexecuter.py", true));
+    CHECK(strcmp(session->python_name, "Thexecutor") == 0 &&
+          strcmp(session->python_file, "Thexecuter") == 0 &&
+          strcmp(session->python_host_dir, "/Games/Thexecutor") == 0);
+    CHECK(thumbulator_firmware_set_game_path(session, "Example.PY", false));
     CHECK(thumbulator_firmware_stage_game(session, "x = 2\n", 6) == 0);
     backup = malloc(storage_size);
     oversized = malloc(storage_size);
