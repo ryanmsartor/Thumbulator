@@ -431,8 +431,11 @@ start, register trigger aliases, abort of active channels, plus DMA interrupt
 status, masking, forcing and NVIC delivery. Each externally scheduled transfer
 is indivisible, so abort has no in-flight transfers to flush. A caller
 can explicitly schedule individual byte transfers between SRAM and SPI FIFOs
-for supported channel configurations. DMA request timing, automatic scheduling,
-and other transfer configurations and registers are not yet modeled;
+for supported channel configurations. An optional approximate scheduler
+advances at most one byte per active channel per supplied cycle whenever its
+FIFO can accept or provide data. It does not model DREQ credit, SPI clock
+timing, bus contention or DMA arbitration; it is not automatically enabled.
+Other transfer configurations and registers are not yet modeled;
 zero-length enabled starts are explicitly unsupported.
 The board accepts button states on the original Thumby's active-low GPIO pins
 while preserving separately supplied levels for other pins. It reapplies these

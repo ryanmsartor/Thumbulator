@@ -320,6 +320,9 @@ rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles);
 /* Perform one externally scheduled byte transfer for a supported SPI DMA
  * channel. Call only when its peripheral request is known to be asserted. */
 rp2040_status rp2040_dma_transfer_byte(rp2040 *chip, unsigned channel);
+/* Approximate SPI DMA pacing: at most one byte per active channel per supplied
+ * cycle, whenever its FIFO is ready. This is not a DREQ or arbitration model. */
+rp2040_status rp2040_dma_advance_spi_approx(rp2040 *chip, uint64_t cycles);
 /* Supply readiness bits for reset lines without modeled completion; cleared on chip reset.
  * Bits for internally modeled completion are ignored. */
 rp2040_status rp2040_set_reset_done_inputs(rp2040 *chip, uint32_t ready);

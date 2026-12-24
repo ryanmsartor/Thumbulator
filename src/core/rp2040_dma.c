@@ -250,3 +250,30 @@ rp2040_status rp2040_dma_transfer_byte(rp2040 *chip, unsigned index)
     }
     return RP2040_OK;
 }
+
+rp2040_status rp2040_dma_advance_spi_approx(rp2040 *chip, uint64_t cycles)
+{
+    uint64_t cycle;
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0) return RP2040_OK;
+    for (cycle = 0; cycle < cycles; ++cycle) {
+        unsigned index;
+        bool progressed = false;
+        for (index = 0; index < 12; ++index) {
+            rp2040_status status;
+            uint32_t previous_fault;
+            if ((chip->peripherals.dma[index].control & UINT32_C(0x01000001)) != UINT32_C(0x01000001))
+                continue;
+            previous_fault = chip->fault_address;
+            status = rp2040_dma_transfer_byte(chip, index);
+            if (status == RP2040_INPUT_UNAVAILABLE) {
+                chip->fault_address = previous_fault;
+                continue;
+            }
+            if (status != RP2040_OK) return status;
+            progressed = true;
+        }
+        if (!progressed) break;
+    }
+    return RP2040_OK;
+}

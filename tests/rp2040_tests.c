@@ -2660,18 +2660,24 @@ static int test_dma_spi_bytes(void)
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x404, 3) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 3) == RP2040_OK);
     CHECK(rp2040_dma_transfer_byte(&chip, 1) == RP2040_INPUT_UNAVAILABLE);
-    CHECK(rp2040_dma_transfer_byte(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(NULL, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 0) == RP2040_OK);
+    CHECK(chip.peripherals.dma[0].transfer_count == 2 && chip.peripherals.dma[1].transfer_count == 2);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK);
+    CHECK(chip.peripherals.dma[0].transfer_count == 1 && chip.peripherals.dma[1].transfer_count == 2);
     CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x12);
     CHECK(rp2040_spi_exchange(&chip, 0, 0xa5) == RP2040_OK);
-    CHECK(rp2040_dma_transfer_byte(&chip, 1) == RP2040_OK && chip.sram[4] == 0xa5);
-    CHECK(rp2040_dma_transfer_byte(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK && chip.sram[4] == 0xa5);
     CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x34);
     CHECK(rp2040_spi_exchange(&chip, 0, 0x5a) == RP2040_OK);
-    CHECK(rp2040_dma_transfer_byte(&chip, 1) == RP2040_OK && chip.sram[5] == 0x5a);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, UINT64_MAX) == RP2040_OK && chip.sram[5] == 0x5a);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x400, &value) == RP2040_OK && value == 3);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x0c, &value) == RP2040_OK && (value & 0x01000000) == 0);
     CHECK((chip.cpu.interrupt_pending & (1u << 11)) != 0);
     CHECK(rp2040_dma_transfer_byte(&chip, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x10, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 1) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
     return 0;
 }
 
