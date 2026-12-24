@@ -3769,12 +3769,15 @@ static int test_machine_bootrom(void)
             CHECK(memcmp(frame.pixels, expected, sizeof(expected)) == 0);
             status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 1000000);
-            status = thumby_machine_run(&machine, 2000000, 0, &tick, &completed);
-            if (status != THUMBY_MACHINE_OK)
+            status = thumby_machine_run(&machine, 40000000, 0, &tick, &completed);
+            if (status != THUMBY_MACHINE_CPU_ERROR || machine.cpu_status != RP2040_INPUT_UNAVAILABLE)
                 fprintf(stderr, "machine DMA: status %d cpu %d display %d clock %d pc %08x address %08x steps %zu\n",
                         status, machine.cpu_status, machine.display_status, machine.clock_status,
                         machine.chip.cpu.registers[15], machine.chip.fault_address, completed);
-            CHECK(status == THUMBY_MACHINE_OK && completed == 2000000);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                  machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44 &&
+                  machine.chip.cpu.registers[15] == UINT32_C(0x1002a78a) &&
+                  machine.chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] == 0);
             CHECK(machine.chip.peripherals.dma[0].transfer_count == 0 &&
                   machine.chip.peripherals.dma[1].transfer_count == 0);
         }

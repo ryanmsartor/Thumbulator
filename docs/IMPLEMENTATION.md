@@ -418,7 +418,8 @@ interprets `0xad 0x30` as the SSD1315 IREF command and starts two DMA channels.
 The test opts the machine into approximate DMA scheduling before the trigger.
 The first 72x40 frame matches the DMA source buffer, and firmware subsequently
 completes another DMA block. FIFO readiness is an assumption, not a modeled
-DREQ signal.
+DREQ signal. Continuing for roughly 29 million additional CPU steps reaches a
+fresh system-clock selection request; its completion is not automatic.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.
