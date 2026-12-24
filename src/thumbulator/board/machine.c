@@ -91,7 +91,10 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
         machine->clock_status = rp2040_advance_pwm(&machine->chip, pwm_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
-    machine->clock_status = rp2040_advance_time(&machine->chip, timing->timer_microseconds);
+    uint64_t timer_microseconds = timing->timer_microseconds *
+                                  rp2040_clock_cycles_per_step(&machine->chip, RP2040_CLOCK_SYS);
+    if (timer_microseconds == 0) timer_microseconds = timing->timer_microseconds;
+    machine->clock_status = rp2040_advance_time(&machine->chip, timer_microseconds);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, timing->system_cycles);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
