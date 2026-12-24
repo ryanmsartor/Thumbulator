@@ -20,6 +20,8 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
     session->python_source = NULL;
     session->python_source_size = 0;
     session->python_restage_pending = false;
+    session->companion_preserved = false;
+    session->companion_warning_reported = false;
     strcpy(session->python_name, "ThumbulatorContent");
     session->python_host_dir[0] = '\0';
     session->display_wait_reported = false;

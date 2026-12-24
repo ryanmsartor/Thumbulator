@@ -23,6 +23,8 @@ typedef struct {
     uint8_t *python_source;
     size_t python_source_size;
     bool python_restage_pending;
+    bool companion_preserved;
+    bool companion_warning_reported;
     char python_name[THUMBULATOR_GAME_NAME_MAX + 1];
     char python_host_dir[4096];
     bool display_wait_reported;

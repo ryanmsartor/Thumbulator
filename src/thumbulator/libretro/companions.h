@@ -8,6 +8,6 @@
 
 /* Copy supported sibling files into the mounted game directory. */
 int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
-                                const char *game_dir, const char *game_name);
+                                const char *game_dir, const char *game_name, bool *preserved);
 
 #endif

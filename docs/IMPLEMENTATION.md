@@ -117,7 +117,9 @@ directory, without following symbolic links. Other extensions, nested
 directories and pathless content are not staged. Each companion is limited to
 1 MiB and there may be at most 256; errors fail loading. Companion files are
 restaged after save RAM restoration, without rewriting identical files, but
-files removed on the host may remain in an older filesystem snapshot. Other
+files modified by the game or lacking a staging baseline are preserved with a
+warning rather than overwritten. Baselines use non-security fingerprints.
+Files removed on the host may remain in an older filesystem snapshot. Other
 host platforms currently do not stage
 companion files and log a warning. The core executes the game
 in the emulated firmware, not the native worker.

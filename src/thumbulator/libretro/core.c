@@ -82,6 +82,16 @@ static void report(const char *message)
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_MESSAGE, &notice);
 }
 
+static void report_preserved_companions(void)
+{
+    if (!session->companion_preserved || session->companion_warning_reported) return;
+    if (logger != NULL)
+        logger(RETRO_LOG_WARN, "Thumbulator: preserved game-modified or untracked companion files\n");
+    else
+        fprintf(stderr, "Thumbulator: preserved game-modified or untracked companion files\n");
+    session->companion_warning_reported = true;
+}
+
 static void update_fastforward(bool held)
 {
     if (thumbulator_libretro_fastforward_update(&fastforward, environment, held)) {
@@ -315,6 +325,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
             report(message);
             return false;
         }
+        report_preserved_companions();
         session->python_source = malloc(game->size);
         if (session->python_source == NULL) {
             thumbulator_firmware_destroy(session);
@@ -381,6 +392,7 @@ RETRO_API void retro_run(void)
             fail_runtime(message);
             return;
         }
+        report_preserved_companions();
         session->python_restage_pending = false;
     }
     if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL) ||

@@ -167,12 +167,14 @@ int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,
     written = snprintf(game_path, sizeof(game_path), "%s/%s.py", game_dir, session->python_name);
     if (written < 0 || (size_t)written >= sizeof(game_path)) return LFS2_ERR_INVAL;
     config.context = session->flash;
+    session->companion_preserved = false;
     status = lfs2_mount(&fs, &config);
     if (status < 0) return status;
     status = lfs2_mkdir(&fs, game_dir);
     if (status == LFS2_ERR_EXIST) status = 0;
     if (status == 0) status = thumbulator_stage_companions(&fs, session->python_host_dir,
-                                                        game_dir, session->python_name);
+                                                        game_dir, session->python_name,
+                                                        &session->companion_preserved);
     if (status == 0) status = write_file(&fs, game_path, source, size);
     if (status == 0) status = update_main(&fs, game_path);
     unmount_status = lfs2_unmount(&fs);

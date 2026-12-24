@@ -15,7 +15,47 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { MAX_COMPANION_FILES = 256, MAX_COMPANION_SIZE = 1024 * 1024 };
+enum { MAX_COMPANION_FILES = 256, MAX_COMPANION_SIZE = 1024 * 1024,
+       BASELINE_ATTRIBUTE = 0x74, BASELINE_SIZE = 13 };
+
+static uint64_t update_fingerprint(uint64_t value, const void *data, size_t size)
+{
+    const uint8_t *bytes = data;
+    size_t i;
+    for (i = 0; i < size; ++i) value = (value ^ bytes[i]) * UINT64_C(1099511628211);
+    return value;
+}
+
+static void encode_baseline(uint8_t baseline[BASELINE_SIZE], uint64_t fingerprint, uint32_t size)
+{
+    unsigned i;
+    baseline[0] = 1;
+    for (i = 0; i < 8; ++i) baseline[i + 1] = (uint8_t)(fingerprint >> (8 * i));
+    for (i = 0; i < 4; ++i) baseline[i + 9] = (uint8_t)(size >> (8 * i));
+}
+
+static int file_baseline(lfs2_t *fs, const char *path, uint8_t baseline[BASELINE_SIZE])
+{
+    uint64_t fingerprint = UINT64_C(14695981039346656037);
+    lfs2_file_t file;
+    char buffer[1024];
+    lfs2_ssize_t count;
+    uint32_t size = 0;
+    int status, close_status;
+    status = lfs2_file_open(fs, &file, path, LFS2_O_RDONLY);
+    if (status < 0) return status;
+    for (;;) {
+        count = lfs2_file_read(fs, &file, buffer, sizeof(buffer));
+        if (count < 0) { status = (int)count; break; }
+        if (count == 0) break;
+        size += (uint32_t)count;
+        fingerprint = update_fingerprint(fingerprint, buffer, (size_t)count);
+    }
+    close_status = lfs2_file_close(fs, &file);
+    if (status == 0 && close_status < 0) status = close_status;
+    if (status == 0) encode_baseline(baseline, fingerprint, size);
+    return status;
+}
 
 static bool supported_file(const char *name)
 {
@@ -70,12 +110,15 @@ static int file_matches(lfs2_t *fs, const char *path, int fd, size_t size, bool 
     return status;
 }
 
-static int copy_file(lfs2_t *fs, int directory, const char *name, const char *game_dir)
+static int copy_file(lfs2_t *fs, int directory, const char *name, const char *game_dir, bool *preserved)
 {
     char target[LFS2_NAME_MAX + 120], buffer[1024];
     struct stat info;
     lfs2_file_t file;
     size_t total = 0;
+    uint8_t baseline[BASELINE_SIZE], current[BASELINE_SIZE];
+    uint64_t fingerprint = UINT64_C(14695981039346656037);
+    struct lfs2_info stored_info;
     ssize_t count;
     int fd, status, result, written;
     bool matches;
@@ -95,10 +138,40 @@ static int copy_file(lfs2_t *fs, int directory, const char *name, const char *ga
         return LFS2_ERR_NAMETOOLONG;
     }
     status = file_matches(fs, target, fd, (size_t)info.st_size, &matches);
-    if (status < 0 || matches) {
+    if (status < 0) {
         if (close(fd) != 0 && status == 0) status = LFS2_ERR_IO;
         return status;
     }
+    status = lfs2_stat(fs, target, &stored_info);
+    if (status == 0) {
+        result = (int)lfs2_getattr(fs, target, BASELINE_ATTRIBUTE, baseline, sizeof(baseline));
+        if (result != LFS2_ERR_NOATTR && (result != BASELINE_SIZE || baseline[0] != 1)) {
+            close(fd);
+            return result < 0 ? result : LFS2_ERR_CORRUPT;
+        }
+        if (stored_info.size > MAX_COMPANION_SIZE) {
+            *preserved = true;
+            if (close(fd) != 0) return LFS2_ERR_IO;
+            return 0;
+        }
+        status = file_baseline(fs, target, current);
+        if (status < 0) { close(fd); return status; }
+        if (matches) {
+            if (result == LFS2_ERR_NOATTR || memcmp(baseline, current, sizeof(current)) != 0)
+                status = lfs2_setattr(fs, target, BASELINE_ATTRIBUTE, current, sizeof(current));
+            if (close(fd) != 0 && status == 0) status = LFS2_ERR_IO;
+            return status;
+        }
+        if (result == LFS2_ERR_NOATTR || memcmp(baseline, current, sizeof(current)) != 0) {
+            *preserved = true;
+            if (close(fd) != 0) return LFS2_ERR_IO;
+            return 0;
+        }
+    } else if (status != LFS2_ERR_NOENT) {
+        close(fd);
+        return status;
+    }
+    status = 0;
     status = lfs2_file_open(fs, &file, target, LFS2_O_WRONLY | LFS2_O_CREAT | LFS2_O_TRUNC);
     if (status < 0) {
         close(fd);
@@ -114,18 +187,23 @@ static int copy_file(lfs2_t *fs, int directory, const char *name, const char *ga
             status = LFS2_ERR_FBIG;
             break;
         }
+        fingerprint = update_fingerprint(fingerprint, buffer, (size_t)count);
         result = (int)lfs2_file_write(fs, &file, buffer, (lfs2_size_t)count);
         if (result != count) status = result < 0 ? result : LFS2_ERR_IO;
     }
     if (status == 0 && total != (size_t)info.st_size) status = LFS2_ERR_IO;
     result = lfs2_file_close(fs, &file);
     if (status == 0 && result < 0) status = result;
+    if (status == 0) {
+        encode_baseline(baseline, fingerprint, (uint32_t)total);
+        status = lfs2_setattr(fs, target, BASELINE_ATTRIBUTE, baseline, sizeof(baseline));
+    }
     if (close(fd) != 0 && status == 0) status = LFS2_ERR_IO;
     return status;
 }
 
 int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
-                                const char *game_dir, const char *game_name)
+                                const char *game_dir, const char *game_name, bool *preserved)
 {
     struct dirent *entry;
     DIR *dir;
@@ -151,7 +229,7 @@ int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
             tolower((unsigned char)entry->d_name[length - 2]) == 'p' &&
             tolower((unsigned char)entry->d_name[length - 1]) == 'y') continue;
         if (++files > MAX_COMPANION_FILES) { status = LFS2_ERR_FBIG; break; }
-        status = copy_file(fs, fd, entry->d_name, game_dir);
+        status = copy_file(fs, fd, entry->d_name, game_dir, preserved);
         if (status < 0) break;
     }
     if (closedir(dir) != 0 && status == 0) status = LFS2_ERR_IO;
@@ -159,9 +237,9 @@ int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
 }
 #else
 int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
-                                const char *game_dir, const char *game_name)
+                                const char *game_dir, const char *game_name, bool *preserved)
 {
-    (void)fs; (void)game_dir; (void)game_name;
+    (void)fs; (void)game_dir; (void)game_name; (void)preserved;
     return host_dir[0] == '\0' ? 0 : LFS2_ERR_INVAL;
 }
 #endif
