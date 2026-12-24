@@ -260,6 +260,8 @@ typedef struct {
     bool rtc_active_configured;
     uint32_t rtc_calendar[2];
     bool rtc_calendar_configured;
+    uint64_t rtc_source_ticks;
+    uint32_t rtc_source_remainder;
     uint32_t spi_prescaler[2];
     uint32_t spi_ctrl0[2];
     uint32_t spi_ctrl1[2];

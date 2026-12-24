@@ -122,7 +122,11 @@ static void reset_rtc(rp2040 *chip)
     chip->peripherals.rtc_ctrl = 0;
     chip->peripherals.rtc_active = false;
     chip->peripherals.rtc_active_configured = false;
+    chip->peripherals.rtc_calendar[0] = 0;
+    chip->peripherals.rtc_calendar[1] = 0;
     chip->peripherals.rtc_calendar_configured = false;
+    chip->peripherals.rtc_source_ticks = 0;
+    chip->peripherals.rtc_source_remainder = 0;
 }
 
 static void reset_rosc(rp2040 *chip)
@@ -865,6 +869,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             chip->peripherals.rtc_calendar[1] = chip->peripherals.rtc_setup[1];
             chip->peripherals.rtc_calendar_configured = true;
             chip->peripherals.rtc_ctrl &= ~UINT32_C(0x10);
+            chip->peripherals.rtc_source_ticks = 0;
+            chip->peripherals.rtc_source_remainder = 0;
         }
         chip->peripherals.rtc_active = (value & 1u) != 0;
         chip->peripherals.rtc_active_configured = true;
@@ -1260,6 +1266,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if (reg == &chip->peripherals.watchdog_tick_control && *reg != previous) {
             chip->peripherals.watchdog_tick_status_configured = false;
         }
+        if (reg == &chip->peripherals.rtc_clkdiv_m1 && *reg != previous) {
+            chip->peripherals.rtc_source_ticks = 0;
+            chip->peripherals.rtc_source_remainder = 0;
+        }
         if (reg == &chip->peripherals.xosc_ctrl && next != previous) {
             chip->peripherals.xosc_status_configured = false;
         } else if (reg == &chip->peripherals.xosc_startup && next != previous &&
@@ -1486,6 +1496,95 @@ rp2040_status rp2040_reset(rp2040 *chip)
     return RP2040_OK;
 }
 
+static unsigned rtc_days_in_month(unsigned year, unsigned month)
+{
+    switch (month) {
+    case 2:
+        return (year % 4u == 0u && (year % 100u != 0u || year % 400u == 0u)) ? 29u : 28u;
+    case 4: case 6: case 9: case 11: return 30u;
+    default: return 31u;
+    }
+}
+
+static void rp2040_rtc_advance_one_second(rp2040 *chip)
+{
+    uint32_t date = chip->peripherals.rtc_calendar[0];
+    uint32_t time = chip->peripherals.rtc_calendar[1];
+    unsigned year = (date >> 16) & 0xfffu;
+    unsigned month = (date >> 8) & 0xfu;
+    unsigned day = date & 0x1fu;
+    unsigned dotw = (time >> 24) & 7u;
+    unsigned hour = (time >> 16) & 0x1fu;
+    unsigned minute = (time >> 6) & 0x3fu;
+    unsigned second = time & 0x3fu;
+
+    ++second;
+    if (second >= 60u) {
+        second = 0u;
+        ++minute;
+        if (minute >= 60u) {
+            minute = 0u;
+            ++hour;
+            if (hour >= 24u) {
+                hour = 0u;
+                dotw = (dotw + 1u) % 7u;
+                ++day;
+                if (day > rtc_days_in_month(year, month)) {
+                    day = 1u;
+                    ++month;
+                    if (month > 12u) {
+                        month = 1u;
+                        ++year;
+                        if (year > 4095u) year = 0u;
+                    }
+                }
+            }
+        }
+    }
+
+    chip->peripherals.rtc_calendar[0] =
+        ((uint32_t)year << 16) | ((uint32_t)month << 8) | (uint32_t)day;
+    chip->peripherals.rtc_calendar[1] =
+        ((uint32_t)dotw << 24) | ((uint32_t)hour << 16) |
+        ((uint32_t)minute << 6) | (uint32_t)second;
+}
+
+static void rp2040_rtc_advance(rp2040 *chip, uint64_t microseconds)
+{
+    uint64_t whole_seconds;
+    uint64_t fractional_microseconds;
+    uint64_t divider;
+    uint64_t seconds;
+
+    if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0 ||
+        !chip->peripherals.rtc_active || !chip->peripherals.rtc_calendar_configured ||
+        microseconds == 0) {
+        return;
+    }
+
+    whole_seconds = microseconds / UINT64_C(1000000);
+    fractional_microseconds = microseconds % UINT64_C(1000000);
+    chip->peripherals.rtc_source_ticks += whole_seconds * UINT64_C(46875);
+    {
+        uint64_t fractional_ticks = fractional_microseconds * UINT64_C(46875);
+        chip->peripherals.rtc_source_ticks += fractional_ticks / UINT64_C(1000000);
+        chip->peripherals.rtc_source_remainder +=
+            (uint32_t)(fractional_ticks % UINT64_C(1000000));
+        while (chip->peripherals.rtc_source_remainder >= 1000000u) {
+            ++chip->peripherals.rtc_source_ticks;
+            chip->peripherals.rtc_source_remainder -= 1000000u;
+        }
+    }
+
+    divider = (uint64_t)chip->peripherals.rtc_clkdiv_m1 + 1u;
+    seconds = chip->peripherals.rtc_source_ticks / divider;
+    chip->peripherals.rtc_source_ticks %= divider;
+    while (seconds != 0) {
+        rp2040_rtc_advance_one_second(chip);
+        --seconds;
+    }
+}
+
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
 {
     if (chip == NULL) {
@@ -1495,6 +1594,7 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
         chip->peripherals.timer_pause == 0) {
         rp2040_timer_advance(chip, microseconds);
     }
+    rp2040_rtc_advance(chip, microseconds);
     return RP2040_OK;
 }
 
@@ -1533,6 +1633,8 @@ rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time
     chip->peripherals.rtc_calendar[0] = date;
     chip->peripherals.rtc_calendar[1] = time;
     chip->peripherals.rtc_calendar_configured = true;
+    chip->peripherals.rtc_source_ticks = 0;
+    chip->peripherals.rtc_source_remainder = 0;
     return RP2040_OK;
 }
 
