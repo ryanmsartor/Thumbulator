@@ -404,6 +404,7 @@ rp2040_status rp2040_send_event(rp2040 *chip);
 /* Supply a one-hot SELECTED value or zero; control changes and chip reset invalidate it. */
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
 uint64_t rp2040_clock_frequency_hz(const rp2040 *chip, rp2040_clock clock);
+uint64_t rp2040_clock_cycles_per_step(const rp2040 *chip, rp2040_clock clock);
 /* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status);
 /* Supply the ROSC output bit for test injection; reset restores PRNG behavior. No entropy is generated. */

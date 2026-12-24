@@ -30,6 +30,7 @@ int main(void)
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_clock_frequency_hz(&chip, RP2040_CLOCK_REF) == UINT64_C(6500000));
     CHECK(rp2040_clock_frequency_hz(&chip, RP2040_CLOCK_SYS) == UINT64_C(6500000));
+    CHECK(rp2040_clock_cycles_per_step(&chip, RP2040_CLOCK_SYS) == 0);
     CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x30, 2) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_OK && value == 4);
     CHECK(rp2040_clock_frequency_hz(&chip, RP2040_CLOCK_REF) == UINT64_C(12000000));

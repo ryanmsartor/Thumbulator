@@ -1609,6 +1609,15 @@ uint64_t rp2040_clock_frequency_hz(const rp2040 *chip, rp2040_clock clock)
     return frequency * UINT64_C(256) / div;
 }
 
+uint64_t rp2040_clock_cycles_per_step(const rp2040 *chip, rp2040_clock clock)
+{
+    uint64_t frequency;
+    if (chip == NULL) return 0;
+    frequency = rp2040_clock_frequency_hz(chip, clock);
+    if (frequency == 0) return 0;
+    return frequency / UINT64_C(125000000);
+}
+
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status)
 {
     if (chip == NULL || (status & ~UINT32_C(0x81001000)) != 0) {
