@@ -3017,6 +3017,16 @@ static int test_dma_addresses(void)
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 11 * 0x40 + 4, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x804, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x50, 1 | (1u << 11)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x5c, 1) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x444, 2) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x6c, 0x1234) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_DMA) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
+    CHECK(rp2040_dma_advance_spi_approx(&chip, 1) == RP2040_OK);
     return 0;
 }
 
