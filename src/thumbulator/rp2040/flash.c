@@ -68,6 +68,7 @@ rp2040_status rp2040_set_experimental_editor_flash_program(rp2040 *chip, uint8_t
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
     if (image == NULL && size == 0) {
         chip->flash.editor_program_image = NULL;
+        chip->flash.writable_image = NULL;
         return RP2040_OK;
     }
     if (image == NULL || size != RP2040_FLASH_SIZE || chip->flash.image != image)
@@ -75,6 +76,7 @@ rp2040_status rp2040_set_experimental_editor_flash_program(rp2040 *chip, uint8_t
     if (memcmp(chip->bootrom + 0xb6, table_entry, sizeof(table_entry)) != 0 ||
         memcmp(chip->bootrom + 0x23ac, hook, sizeof(hook)) != 0)
         return RP2040_UNSUPPORTED_PERIPHERAL;
+    chip->flash.writable_image = image;
     chip->flash.editor_program_image = image;
     return RP2040_OK;
 }
