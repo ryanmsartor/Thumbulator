@@ -97,7 +97,7 @@ rp2040_status rp2040_step(rp2040 *chip)
         cpu->waiting_for_interrupt = false;
     }
     if (cpu->waiting_for_event) {
-        if (!cpu->event_pending) {
+        if (!cpu->event_pending && (cpu->interrupt_pending & cpu->interrupt_enabled) == 0) {
             return RP2040_WAITING_EVENT;
         }
         cpu->event_pending = false;

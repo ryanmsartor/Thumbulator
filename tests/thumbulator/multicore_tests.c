@@ -65,6 +65,24 @@ static int test_scheduler(void)
     return 0;
 }
 
+static int test_masked_interrupt_wakes_core1(void)
+{
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0x2107bf20)) == RP2040_OK);
+    chip.core1.registers[15] = RP2040_SRAM_BASE;
+    chip.core1.primask = true;
+    chip.core1.event_state_known = true;
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK && chip.core1.waiting_for_event);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x54, 42) == RP2040_OK);
+    CHECK(rp2040_step_core1(&chip) == RP2040_WAITING_EVENT);
+    chip.core1.interrupt_enabled = UINT32_C(1) << 16;
+    CHECK(rp2040_step_core1(&chip) == RP2040_OK);
+    CHECK(chip.core1.registers[1] == 7 && !chip.core1.waiting_for_event &&
+          chip.core1.active_exception == 0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     FILE *file;
@@ -148,5 +166,6 @@ int main(int argc, char **argv)
     CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
     CHECK(step_until_rx() == 0);
     CHECK(test_scheduler() == 0);
+    CHECK(test_masked_interrupt_wakes_core1() == 0);
     return 0;
 }
