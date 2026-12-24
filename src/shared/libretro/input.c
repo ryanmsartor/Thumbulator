@@ -13,6 +13,7 @@ void thumbulator_libretro_publish_input_descriptors(retro_environment_t environm
         { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Down" },
         { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Left" },
         { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Right" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2, "Hold Fast Forward" },
         { 0, 0, 0, 0, NULL }
     };
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, descriptors);
@@ -28,6 +29,32 @@ void thumbulator_libretro_publish_controller_info(retro_environment_t environmen
         { NULL, 0 }
     };
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, ports);
+}
+
+bool thumbulator_libretro_fastforward_update(thumbulator_libretro_fastforward *state,
+                                            retro_environment_t environment, bool held)
+{
+    struct retro_fastforwarding_override override = { -1.0f, false, true, false };
+    bool fastforwarding = false;
+    if (state == NULL) return false;
+    if (!held) {
+        state->held = false;
+        if (!state->active) return true;
+        if (environment == NULL || !environment(RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE, &override))
+            return false;
+        state->active = false;
+        return true;
+    }
+    if (state->held) return true;
+    state->held = true;
+    if (state->active) return true;
+    if (environment == NULL || !environment(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &fastforwarding))
+        return false;
+    if (fastforwarding) return true;
+    override.fastforward = true;
+    if (!environment(RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE, &override)) return false;
+    state->active = true;
+    return true;
 }
 
 bool thumbulator_libretro_buttons(retro_input_state_t input_state, uint32_t *buttons)

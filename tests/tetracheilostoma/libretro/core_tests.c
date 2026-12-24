@@ -43,8 +43,9 @@ static bool invader_mode;
 static bool accept_format = true, single_positive, single_negative, single_stereo = true;
 static bool variable_changed, modern_options_valid, legacy_options_valid;
 static bool hold_audio, held_tone, audio_drained, silence_after_drain;
+static bool hold_r2, fastforwarding;
 static unsigned shutdowns, polls, errors, warnings, videos, audio_calls, single_samples, options_version;
-static unsigned descriptor_updates;
+static unsigned descriptor_updates, fastforward_updates;
 static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static unsigned system_dir_mode;
 static const char *palette_value = "Default";
@@ -92,6 +93,16 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     }
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
         *(bool *)data = variable_changed;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_FASTFORWARDING) {
+        *(bool *)data = fastforwarding;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE) {
+        const struct retro_fastforwarding_override *override = data;
+        fastforwarding = override->fastforward;
+        ++fastforward_updates;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
@@ -182,7 +193,8 @@ static void RETRO_CALLCONV poll_input(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
     return port == 0 && device == RETRO_DEVICE_JOYPAD && index == 0 &&
-           id == RETRO_DEVICE_ID_JOYPAD_A && physical_binding_a == RETRO_DEVICE_ID_JOYPAD_X && physical_x;
+           ((id == RETRO_DEVICE_ID_JOYPAD_R2 && hold_r2) ||
+            (id == RETRO_DEVICE_ID_JOYPAD_A && physical_binding_a == RETRO_DEVICE_ID_JOYPAD_X && physical_x));
 }
 
 static int check_loaded_font(const uint8_t glyph[5], const uint8_t arrow[5], bool reset)
@@ -389,6 +401,14 @@ int main(int argc, char **argv)
     }
     CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 &&
           (!game_mode || invader_mode || sound));
+    hold_r2 = true;
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 1);
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 1);
+    hold_r2 = false;
+    retro_run();
+    CHECK(!fastforwarding && fastforward_updates == 2);
     if (!game_mode) {
         unsigned previous_warnings = warnings;
         palette_value = "Light Mode";
@@ -421,8 +441,12 @@ int main(int argc, char **argv)
     }
     CHECK(!second && shutdowns == 0);
     physical_binding_a = RETRO_DEVICE_ID_JOYPAD_X;
+    hold_r2 = true;
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 3);
     retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
-    CHECK(descriptor_updates == 2);
+    CHECK(descriptor_updates == 2 && !fastforwarding && fastforward_updates == 4);
+    hold_r2 = false;
     for (i = 0; i < 30; ++i) {
         retro_run();
         nanosleep(&delay, NULL);
@@ -451,6 +475,9 @@ int main(int argc, char **argv)
         CHECK(single_positive && single_negative && single_stereo);
         retro_set_audio_sample_batch(audio);
     }
+    hold_r2 = true;
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 5);
     if (!game_mode) {
         struct sigaction action = { 0 }, previous;
         unsigned previous_errors = errors;
@@ -462,6 +489,8 @@ int main(int argc, char **argv)
     } else {
         retro_unload_game();
     }
+    CHECK(!fastforwarding && fastforward_updates == 6);
+    hold_r2 = false;
     if (!game_mode) {
         unsigned old_polls, old_videos, old_audio;
 #ifdef THUMBULATOR_EMBEDDED_WORKER

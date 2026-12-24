@@ -26,6 +26,8 @@ static retro_input_poll_t input_poll;
 static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
 static bool runtime_failed, joypad_connected, approximate_boot;
+static bool fastforward_warning;
+static thumbulator_libretro_fastforward fastforward;
 
 static uint64_t image_fingerprint(const uint8_t *data, size_t size)
 {
@@ -80,10 +82,22 @@ static void report(const char *message)
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_MESSAGE, &notice);
 }
 
+static void update_fastforward(bool held)
+{
+    if (thumbulator_libretro_fastforward_update(&fastforward, environment, held)) {
+        fastforward_warning = false;
+    } else if (!fastforward_warning) {
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: could not change frontend fast-forward\n");
+        else fprintf(stderr, "Thumbulator: could not change frontend fast-forward\n");
+        fastforward_warning = true;
+    }
+}
+
 static void fail_runtime(const char *message)
 {
     if (runtime_failed) return;
     runtime_failed = true;
+    update_fastforward(false);
     report(message);
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
@@ -110,6 +124,8 @@ RETRO_API void retro_init(void)
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
+    fastforward = (thumbulator_libretro_fastforward){ 0 };
+    fastforward_warning = false;
     thumbulator_libretro_publish_input_descriptors(environment);
 }
 
@@ -295,6 +311,7 @@ RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
 {
     if (port != 0) return;
     joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+    if (!joypad_connected) update_fastforward(false);
     thumbulator_libretro_publish_input_descriptors(environment);
 }
 RETRO_API void retro_reset(void)
@@ -331,6 +348,8 @@ RETRO_API void retro_run(void)
         return;
     }
     input_poll();
+    update_fastforward(joypad_connected &&
+                       input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2) != 0);
     if ((joypad_connected && !thumbulator_libretro_buttons(input_state, &buttons)) ||
         thumby_machine_set_buttons(&session->machine, buttons, 0) != THUMBY_MACHINE_OK) {
         fail_runtime("could not update board inputs");
@@ -385,6 +404,7 @@ RETRO_API void retro_run(void)
 
 RETRO_API void retro_unload_game(void)
 {
+    update_fastforward(false);
     thumbulator_firmware_destroy(session);
     session = NULL;
     runtime_failed = false;

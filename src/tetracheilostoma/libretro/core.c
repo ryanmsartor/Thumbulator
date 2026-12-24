@@ -36,6 +36,8 @@ static char worker_path[CORE_PATH_SIZE];
 extern const uint8_t thumbulator_worker_image_start[], thumbulator_worker_image_end[];
 #endif
 static bool runtime_failed, audio_backpressure, joypad_connected;
+static bool fastforward_warning;
+static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 
 static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
@@ -81,11 +83,29 @@ static void report(enum retro_log_level level, const char *message, int error)
     }
 }
 
+static void update_fastforward(bool held)
+{
+    if (thumbulator_libretro_fastforward_update(&fastforward, environment, held)) {
+        fastforward_warning = false;
+    } else if (!fastforward_warning) {
+        report(RETRO_LOG_WARN, "could not change frontend fast-forward", 0);
+        fastforward_warning = true;
+    }
+}
+
+static void RETRO_CALLCONV core_input_poll(void)
+{
+    input_poll();
+    update_fastforward(joypad_connected &&
+                       input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2) != 0);
+}
+
 static void request_shutdown(const char *message, int error)
 {
     int stop_error;
     if (runtime_failed) return;
     runtime_failed = true;
+    update_fastforward(false);
     if (message != NULL) report(RETRO_LOG_ERROR, message, error);
     if (session != NULL) {
         stop_error = thumbulator_process_session_stop(session);
@@ -187,11 +207,14 @@ RETRO_API void retro_init(void)
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
+    fastforward = (thumbulator_libretro_fastforward){ 0 };
+    fastforward_warning = false;
     thumbulator_libretro_publish_input_descriptors(environment);
 }
 
 RETRO_API void retro_unload_game(void)
 {
+    update_fastforward(false);
     if (!close_session()) return;
     free(source_copy);
     free(name_copy);
@@ -234,6 +257,7 @@ RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
 {
     if (port != 0) return;
     joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+    if (!joypad_connected) update_fastforward(false);
     if (!joypad_connected && device != RETRO_DEVICE_NONE)
         report(RETRO_LOG_WARN, "unsupported controller; input disabled", 0);
     thumbulator_libretro_publish_input_descriptors(environment);
@@ -349,7 +373,7 @@ RETRO_API void retro_run(void)
         request_shutdown("frontend callbacks unavailable", 0);
         return;
     }
-    error = thumbulator_libretro_process_bridge_step(&bridge, input_poll, core_input_state, core_video_refresh);
+    error = thumbulator_libretro_process_bridge_step(&bridge, core_input_poll, core_input_state, core_video_refresh);
     if (error != 0) {
         request_shutdown("native worker communication failed", error);
         return;
@@ -358,6 +382,7 @@ RETRO_API void retro_run(void)
         if (bridge.result != THUMBULATOR_NATIVE_OK) request_shutdown("native game failed", 0);
         else {
             runtime_failed = true;
+            update_fastforward(false);
             if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
         }
         return;

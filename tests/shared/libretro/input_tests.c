@@ -16,15 +16,18 @@
 static unsigned pressed;
 static unsigned calls;
 static bool invalid_query, descriptors_valid, controller_valid;
+static bool fastforwarding, query_supported = true, override_supported = true;
+static unsigned override_calls;
+static struct retro_fastforwarding_override last_override;
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
 {
     static const unsigned ids[] = {
         RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B,
         RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN,
-        RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT
+        RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_R2
     };
-    static const char *names[] = { "A", "B", "Up", "Down", "Left", "Right" };
+    static const char *names[] = { "A", "B", "Up", "Down", "Left", "Right", "Hold Fast Forward" };
     size_t i;
     if (command == RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS) {
         const struct retro_input_descriptor *descriptors = data;
@@ -48,6 +51,18 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             ports[1].types == NULL && ports[1].num_types == 0;
         return true;
     }
+    if (command == RETRO_ENVIRONMENT_GET_FASTFORWARDING) {
+        if (!query_supported) return false;
+        *(bool *)data = fastforwarding;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE) {
+        if (!override_supported) return false;
+        last_override = *(const struct retro_fastforwarding_override *)data;
+        fastforwarding = last_override.fastforward;
+        ++override_calls;
+        return true;
+    }
     return false;
 }
 
@@ -64,11 +79,37 @@ static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device, unsign
 int main(void)
 {
     uint32_t buttons;
+    thumbulator_libretro_fastforward ff = { 0 };
     thumbulator_libretro_publish_input_descriptors(NULL);
     thumbulator_libretro_publish_controller_info(NULL);
     thumbulator_libretro_publish_input_descriptors(environment);
     thumbulator_libretro_publish_controller_info(environment);
     CHECK(descriptors_valid && controller_valid);
+    CHECK(!thumbulator_libretro_fastforward_update(NULL, environment, true));
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, false));
+    CHECK(override_calls == 0);
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, true));
+    CHECK(override_calls == 1 && fastforwarding && ff.active &&
+          last_override.ratio < 0 && last_override.notification && !last_override.inhibit_toggle);
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, true) && override_calls == 1);
+    override_supported = false;
+    CHECK(!thumbulator_libretro_fastforward_update(&ff, environment, false) && ff.active);
+    override_supported = true;
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, false));
+    CHECK(override_calls == 2 && !fastforwarding && !ff.active);
+    fastforwarding = true;
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, true) && !ff.active);
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, false));
+    CHECK(override_calls == 2 && fastforwarding);
+    fastforwarding = false;
+    query_supported = false;
+    CHECK(!thumbulator_libretro_fastforward_update(&ff, environment, true) && !ff.active);
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, false));
+    query_supported = true;
+    override_supported = false;
+    CHECK(!thumbulator_libretro_fastforward_update(&ff, environment, true) && !ff.active);
+    CHECK(thumbulator_libretro_fastforward_update(&ff, environment, false));
+    override_supported = true;
     CHECK(!thumbulator_libretro_buttons(NULL, &buttons));
     CHECK(!thumbulator_libretro_buttons(input_state, NULL));
     pressed = (1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_LEFT) |

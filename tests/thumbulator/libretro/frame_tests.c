@@ -18,6 +18,8 @@
 
 static char system_dir[] = "/tmp/thumbulator-firmware-XXXXXX";
 static unsigned videos, polls, reads, audio_frames, errors, shutdowns;
+static unsigned fastforward_updates;
+static bool hold_r2, fastforwarding;
 static uint8_t uf2[4u * 1024u * 1024u];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -38,6 +40,16 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     }
     if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
         return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_GET_FASTFORWARDING) {
+        *(bool *)data = fastforwarding;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE) {
+        const struct retro_fastforwarding_override *override = data;
+        fastforwarding = override->fastforward;
+        ++fastforward_updates;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
         ++shutdowns;
         return true;
@@ -66,9 +78,9 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
 static void RETRO_CALLCONV poll(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-    (void)port; (void)device; (void)index; (void)id;
+    (void)port; (void)device; (void)index;
     ++reads;
-    return 0;
+    return id == RETRO_DEVICE_ID_JOYPAD_R2 && hold_r2;
 }
 
 int main(int argc, char **argv)
@@ -96,18 +108,36 @@ int main(int argc, char **argv)
     retro_init();
     CHECK(retro_load_game(&game));
     retro_run();
-    CHECK(videos == 1 && polls == 1 && reads == 6 && audio_frames == 800);
+    CHECK(videos == 1 && polls == 1 && reads == 7 && audio_frames == 800);
     retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
     retro_run();
-    CHECK(videos == 2 && polls == 2 && reads == 6 && audio_frames == 1600);
+    CHECK(videos == 2 && polls == 2 && reads == 7 && audio_frames == 1600);
     retro_reset();
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     retro_run();
-    CHECK(videos == 3 && polls == 3 && reads == 12 && audio_frames == 2400);
+    CHECK(videos == 3 && polls == 3 && reads == 14 && audio_frames == 2400);
     CHECK(errors == 0 && shutdowns == 0);
-    retro_unload_game();
+    hold_r2 = true;
     retro_run();
-    CHECK(videos == 3 && polls == 3);
+    CHECK(fastforwarding && fastforward_updates == 1);
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 1);
+    hold_r2 = false;
+    retro_run();
+    CHECK(!fastforwarding && fastforward_updates == 2);
+    hold_r2 = true;
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 3);
+    retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
+    CHECK(!fastforwarding && fastforward_updates == 4);
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    retro_run();
+    CHECK(fastforwarding && fastforward_updates == 5);
+    retro_unload_game();
+    CHECK(!fastforwarding && fastforward_updates == 6);
+    hold_r2 = false;
+    retro_run();
+    CHECK(videos == 8 && polls == 8);
     rom[0x100] = 0x40; rom[0x101] = 0xbf;
     rom[0x102] = 0x20; rom[0x103] = 0xbf;
     rom[0x104] = 0x20; rom[0x105] = 0xbf;
@@ -117,7 +147,7 @@ int main(int argc, char **argv)
     CHECK(retro_load_game(&game));
     retro_run();
     retro_run();
-    CHECK(videos == 5 && polls == 5 && reads == 24 && audio_frames == 4000);
+    CHECK(videos == 10 && polls == 10 && reads == 63 && audio_frames == 8000);
     CHECK(errors == 0 && shutdowns == 0);
     retro_unload_game();
     game.path = "game.py";

@@ -158,7 +158,7 @@ int main(int argc, char **argv)
     CHECK(controller_info_valid && descriptor_updates == 3);
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
-    CHECK(shutdowns == 1 && polls != 0 && input_reads == polls * 6 &&
+    CHECK(shutdowns == 1 && polls != 0 && input_reads == polls * 7 &&
           strstr(last_message, "address d0000008") != NULL);
     retro_run();
     CHECK(shutdowns == 1);

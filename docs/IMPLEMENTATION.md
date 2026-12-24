@@ -33,7 +33,9 @@ vertical pages, supports drawing and conversion to XRGB8888, and is used by
 the native display adapters and firmware display snapshots. The common
 [input adapter](../src/shared/libretro/input.c) maps libretro buttons to Thumby
 buttons and publishes the same controller and input descriptors for frontend
-remapping in both cores. The shared [tone renderer](../src/shared/thumby/tone.c)
+remapping in both cores. R2 requests hold-to-fast-forward through frontend
+overrides, without taking ownership of an already-active fast-forward. The
+shared [tone renderer](../src/shared/thumby/tone.c)
 is used by the native core; the firmware core does not yet generate hardware audio.
 
 Shared utilities do not imply shared execution, filesystems, controller

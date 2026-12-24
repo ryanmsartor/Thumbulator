@@ -60,7 +60,9 @@ Hardware support and game compatibility remain incomplete.
 Both cores expose Thumby's directional buttons and A/B to libretro frontends.
 Use the frontend's control-remapping menu to change their bindings; by default
 they correspond to the same libretro joypad buttons on port 1. Remap settings
-are managed by the frontend.
+are managed by the frontend. Hold R2 to fast-forward at the frontend's configured
+speed; this requires frontend support for libretro fast-forward overrides and
+fast-forward state queries. An already-active frontend fast-forward is left on.
 
 ### Tetracheilostoma
 
