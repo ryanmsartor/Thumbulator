@@ -180,7 +180,6 @@ It supplies:
 - Synthetic QSPI levels and flash status/ID, quad-enable status,
   USB is modeled as disconnected by default,
   PLL and XOSC lock/STABLE status are derived from canonical control writes.
-  Clock-selected status is derived from CLK_REF_CTRL and CLK_SYS_CTRL writes.
   ROSC RANDOMBIT reads advance a deterministic reset-seeded 32-bit PRNG;
   this is not entropy.
 - RTC setup load and active status derive from control and setup registers; approximate

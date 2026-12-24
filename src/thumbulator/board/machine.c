@@ -15,7 +15,6 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     machine->clock_status = RP2040_OK;
     machine->gpio_configured = false;
     machine->experimental_dma = false;
-    machine->experimental_clock_mux = false;
     machine->core1_pending = false;
     machine->core0_waiting = false;
     machine->fault_core = 0;
@@ -50,12 +49,6 @@ thumby_machine_status thumby_machine_set_experimental_dma(thumby_machine *machin
     return THUMBY_MACHINE_OK;
 }
 
-thumby_machine_status thumby_machine_set_experimental_clock_mux(thumby_machine *machine, bool enabled)
-{
-    if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
-    machine->experimental_clock_mux = enabled;
-    return THUMBY_MACHINE_OK;
-}
 
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
 {
