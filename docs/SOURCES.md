@@ -280,7 +280,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [PSM register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/psm.h)
   and [core-1 reset sequence](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/pico_multicore/multicore.c)
   inform the original core-1 reset model. The SIO definitions and boot ROM
-  source also inform the experimental mailbox and core-1 launch model. No
+  source also inform the experimental mailbox and core-1 launch model; the
+  SDK's [multicore API](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/pico_multicore/include/pico/multicore.h)
+  documents clearing FIFO errors. No
   implementation was copied. **License:** BSD-3-Clause.
 - [RP2040 boot ROM source](https://github.com/raspberrypi/pico-bootrom/tree/ef22cd8ede5bc007f81d7f2416b48db90f313434)
   documents the boot-time

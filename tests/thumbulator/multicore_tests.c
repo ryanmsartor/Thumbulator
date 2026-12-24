@@ -82,8 +82,9 @@ int main(int argc, char **argv)
     CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x50, &value) == RP2040_OK && value == 2);
     for (i = 0; i < 8; ++i) CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x54, i) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x54, 99) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x50, &value) == RP2040_OK && value == 4);
-    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x50, 4) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x58, &value) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x50, &value) == RP2040_OK && value == 12);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x50, 0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x50, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0x4901202a)) == RP2040_OK);

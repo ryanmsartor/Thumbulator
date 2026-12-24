@@ -874,7 +874,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         return rp2040_ssi_write32(chip, address, value);
     }
     if (chip->experimental_multicore && address == RP2040_SIO_BASE + 0x50) {
-        chip->intercore_errors[chip->active_core] &= ~(value & 12u);
+        chip->intercore_errors[chip->active_core] = 0;
         return RP2040_OK;
     }
     if (chip->experimental_multicore && address == RP2040_SIO_BASE + 0x54) {
