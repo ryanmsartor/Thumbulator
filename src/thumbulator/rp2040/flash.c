@@ -9,6 +9,7 @@ enum {
     FLASH_COMMAND,
     FLASH_ADDRESS,
     FLASH_READ,
+    FLASH_STATUS1,
     FLASH_STATUS2,
     FLASH_IGNORE,
     FLASH_QUAD_EXIT,
@@ -28,6 +29,7 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     }
     chip->flash.image = image;
     chip->flash.editor_program_image = NULL;
+    chip->flash.status1_configured = false;
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
@@ -100,6 +102,21 @@ rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value)
     return RP2040_OK;
 }
 
+rp2040_status rp2040_set_flash_status1(rp2040 *chip, uint8_t value)
+{
+    if (chip == NULL || chip->flash.image == NULL || (value & 3u) != 0) {
+        return RP2040_INVALID_ARGUMENT;
+    }
+    if (chip->flash.quad_continuous ||
+        (chip->peripherals.ssi.tx_active && chip->flash.status1_configured) ||
+        chip->flash.phase != FLASH_COMMAND) {
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    }
+    chip->flash.status1 = value;
+    chip->flash.status1_configured = true;
+    return RP2040_OK;
+}
+
 void rp2040_flash_deselect(rp2040 *chip)
 {
     if (chip->flash.phase == FLASH_QUAD_EXIT) {
@@ -143,6 +160,11 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
     case FLASH_COMMAND:
         if (output == 0x03) {
             flash->phase = FLASH_ADDRESS;
+        } else if (output == 0x05) {
+            if (!flash->status1_configured) {
+                return RP2040_INPUT_UNAVAILABLE;
+            }
+            flash->phase = FLASH_STATUS1;
         } else if (output == 0x35) {
             if (!flash->status2_configured) {
                 return RP2040_INPUT_UNAVAILABLE;
@@ -183,6 +205,10 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
         break;
     case FLASH_STATUS2:
         *input = flash->status2;
+        *driven = true;
+        break;
+    case FLASH_STATUS1:
+        *input = flash->status1 | (flash->write_enabled ? 2u : 0u);
         *driven = true;
         break;
     case FLASH_ID_DUMMY:

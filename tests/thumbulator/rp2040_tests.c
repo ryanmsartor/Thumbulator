@@ -2290,9 +2290,22 @@ static int test_ssi_flash_read(void)
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
     CHECK(rp2040_set_qspi_inputs(&chip, 0x3e) == RP2040_OK);
+    CHECK(rp2040_set_flash_status1(NULL, 0) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_flash_status1(&chip, 3) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0x05) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_set_flash_status1(&chip, 0x80) == RP2040_OK);
+    CHECK(flash_exchange(0x05, 0xff) == 0);
+    CHECK(flash_exchange(0, 0x80) == 0);
+    CHECK(rp2040_set_flash_status1(&chip, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
     CHECK(flash_exchange(0x06, 0xff) == 0 && !chip.flash.write_enabled);
     CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
     CHECK(chip.flash.write_enabled);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(flash_exchange(0x05, 0xff) == 0);
+    CHECK(flash_exchange(0, 0x82) == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
     CHECK(flash_exchange(0x04, 0xff) == 0 && chip.flash.write_enabled);
     CHECK(flash_exchange(0, 0xff) == 0);
@@ -2360,6 +2373,7 @@ static int test_ssi_flash_read(void)
     CHECK(flash_exchange(0, 0xa5) == 0);
     CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_reset(&chip) == RP2040_OK && chip.flash.image == flash_image &&
+          chip.flash.status1_configured && chip.flash.status1 == 0x80 &&
           chip.flash.status2_configured && chip.flash.status2 == 0x02 &&
           chip.flash.unique_id_configured && memcmp(chip.flash.unique_id, id, sizeof(id)) == 0);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK &&

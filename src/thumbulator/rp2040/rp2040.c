@@ -1569,6 +1569,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->reserved_context = NULL;
     chip->flash.image = NULL;
     chip->flash.editor_program_image = NULL;
+    chip->flash.status1_configured = false;
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;

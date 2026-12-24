@@ -138,9 +138,11 @@ typedef struct {
     uint32_t address;
     unsigned phase;
     unsigned address_bytes;
+    uint8_t status1;
     uint8_t status2;
     uint8_t unique_id[8];
     bool status2_configured;
+    bool status1_configured;
     bool unique_id_configured;
     bool quad_continuous;
     bool write_enabled;
@@ -319,6 +321,8 @@ rp2040_status rp2040_set_reserved_handlers(rp2040 *chip, rp2040_reserved_read_fn
                                           rp2040_reserved_write_fn write_handler, void *context);
 /* Attach a caller-owned 2 MiB read-only image, which must remain valid while attached. */
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
+/* Supply status register 1's nonvolatile bits; BUSY and WEL are modeled separately. */
+rp2040_status rp2040_set_flash_status1(rp2040 *chip, uint8_t value);
 /* Supply the attached flash's status register 2, which is not stored in the image. */
 rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
 /* Supply the attached flash's eight-byte factory unique ID, in wire order. */

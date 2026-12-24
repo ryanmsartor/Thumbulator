@@ -125,7 +125,7 @@ when content loads and retained over reset. It is restricted to the pinned
 Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
 It supplies:
 
-- Synthetic QSPI levels and flash ID, quad-enable status, disconnected USB,
+- Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status, disconnected USB,
   reset completion, XOSC stability, PLL lock and clock selection. ROSC random
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
@@ -191,6 +191,8 @@ boot profile.
   reads depend on the modeled configuration. General flash writes and erases,
   USB traffic and physical pin feedback remain unsupported. Write-enable and
   write-disable instructions update a latch on chip-select deassertion.
+  Status register 1 reports the supplied protection bits and latch, with BUSY
+  currently always clear.
   RTC calendar
   progression is not modeled.
 
