@@ -188,7 +188,9 @@ boot profile.
   interpretation are unverified; I2C, analog brightness and scrolling are
   not fully modeled.
 - Flash status, ID and physical QSPI inputs must be supplied; direct XIP
-  reads depend on the modeled configuration. General flash writes and erases,
+  reads depend on the modeled configuration. Sector erase is instantaneous,
+  requires writable backing and unprotected configured status, and assumes
+  individual sector locks are disabled. Other flash writes and erases,
   USB traffic and physical pin feedback remain unsupported. Write-enable and
   write-disable instructions update a latch on chip-select deassertion.
   Status register 1 reports the supplied protection bits and latch, with BUSY

@@ -16,7 +16,9 @@ enum {
     FLASH_ID_DUMMY,
     FLASH_ID_READ,
     FLASH_WRITE_ENABLE,
-    FLASH_WRITE_DISABLE
+    FLASH_WRITE_DISABLE,
+    FLASH_ERASE_ADDRESS,
+    FLASH_ERASE_READY
 };
 
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size)
@@ -137,6 +139,9 @@ void rp2040_flash_deselect(rp2040 *chip)
         chip->flash.write_enabled = true;
     } else if (chip->flash.phase == FLASH_WRITE_DISABLE) {
         chip->flash.write_enabled = false;
+    } else if (chip->flash.phase == FLASH_ERASE_READY) {
+        memset(chip->flash.writable_image + (chip->flash.address & ~UINT32_C(4095)), 0xff, 4096);
+        chip->flash.write_enabled = false;
     }
     chip->flash.phase = FLASH_COMMAND;
     chip->flash.address = 0;
@@ -191,6 +196,17 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
             flash->phase = FLASH_WRITE_ENABLE;
         } else if (output == 0x04) {
             flash->phase = FLASH_WRITE_DISABLE;
+        } else if (output == 0x20) {
+            if (!flash->write_enabled) {
+                flash->phase = FLASH_IGNORE;
+            } else {
+                if (!flash->status1_configured || !flash->status2_configured)
+                    return RP2040_INPUT_UNAVAILABLE;
+                if (flash->writable_image == NULL || (flash->status1 & 0x7cu) != 0 ||
+                    (flash->status2 & 0x40u) != 0)
+                    return RP2040_UNSUPPORTED_PERIPHERAL;
+                flash->phase = FLASH_ERASE_ADDRESS;
+            }
         } else if (output == 0xff) {
             flash->phase = FLASH_IGNORE;
         } else {
@@ -206,6 +222,14 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
         if (++flash->address_bytes == 3) {
             flash->phase = FLASH_READ;
         }
+        break;
+    }
+    case FLASH_ERASE_ADDRESS: {
+        uint32_t next = (flash->address << 8) | output;
+        if (flash->address_bytes == 2 && next >= RP2040_FLASH_SIZE)
+            return RP2040_UNSUPPORTED_PERIPHERAL;
+        flash->address = next;
+        if (++flash->address_bytes == 3) flash->phase = FLASH_ERASE_READY;
         break;
     }
     case FLASH_READ:
@@ -240,6 +264,7 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
         break;
     case FLASH_WRITE_ENABLE:
     case FLASH_WRITE_DISABLE:
+    case FLASH_ERASE_READY:
         flash->phase = FLASH_IGNORE;
         break;
     default:

@@ -2390,6 +2390,67 @@ static int test_ssi_flash_read(void)
     return 0;
 }
 
+static int test_ssi_flash_sector_erase(void)
+{
+    unsigned i;
+    new_rom();
+    memset(flash_image, 0, sizeof(flash_image));
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_flash_writable(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_flash_status1(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_set_flash_status2(&chip, 2) == RP2040_OK);
+    CHECK(rp2040_set_qspi_inputs(&chip, 0x3e) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x04, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x14, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x1c, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE, 0x70000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x14, 6) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x10, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 8, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(flash_exchange(0x20, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(flash_exchange(0x12, 0xff) == 0);
+    CHECK(flash_exchange(0x34, 0xff) == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(flash_image[0x1234] == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(flash_exchange(0x06, 0xff) == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(flash_exchange(0x20, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(flash_exchange(0x12, 0xff) == 0);
+    CHECK(flash_exchange(0x34, 0xff) == 0);
+    CHECK(flash_image[0x1234] == 0 && chip.flash.write_enabled);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(!chip.flash.write_enabled && flash_image[0xfff] == 0 && flash_image[0x2000] == 0);
+    for (i = 0x1000; i < 0x2000; ++i) CHECK(flash_image[i] == 0xff);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(flash_exchange(0x06, 0xff) == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(rp2040_set_flash_status1(&chip, 4) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_XIP_SSI_BASE + 0x60, 0x20) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_set_flash_status1(&chip, 0) == RP2040_OK);
+    CHECK(flash_exchange(0x20, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(chip.flash.write_enabled && flash_image[0] == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x200) == RP2040_OK);
+    CHECK(flash_exchange(0x20, 0xff) == 0);
+    CHECK(flash_exchange(0, 0xff) == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_QSPI_BASE + 0x0c, 0x300) == RP2040_OK);
+    CHECK(chip.flash.write_enabled && flash_image[0] == 0);
+    return 0;
+}
+
 static int test_usb_endpoint_registers(void)
 {
     uint32_t value;
@@ -4930,7 +4991,8 @@ int main(int argc, char **argv)
            test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() ||
            test_thumby_display() || test_spi_exchange() ||
            test_ssi_registers() ||
-           test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_automatic_transfers() ||
+           test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_flash_sector_erase() ||
+           test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||
            test_unsigned_extend_byte() || test_reverse_bytes() ||
