@@ -2904,7 +2904,7 @@ static int test_usb_disconnected(void)
     CHECK(rp2040_set_usb_disconnected(&chip, false) == RP2040_OK);
     CHECK(rp2040_set_usb_disconnected(&chip, true) == RP2040_OK);
     CHECK(rp2040_reset(&chip) == RP2040_OK && chip.usb_disconnected);
-    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK && !chip.usb_disconnected);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK && chip.usb_disconnected);
     return 0;
 }
 

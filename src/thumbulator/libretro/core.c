@@ -197,7 +197,6 @@ static bool configure_boot_inputs(thumby_machine *machine)
                                                          RP2040_FLASH_SIZE) == RP2040_OK &&
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
             rp2040_set_flash_unique_id(&machine->chip, test_id) == RP2040_OK &&
-            rp2040_set_usb_disconnected(&machine->chip, true) == RP2040_OK &&
             rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK &&
             rp2040_set_experimental_pwm_silent(&machine->chip, true) == RP2040_OK &&
             thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&

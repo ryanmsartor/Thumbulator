@@ -1655,7 +1655,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     memset(chip->peripherals.watchdog_scratch, 0, sizeof(chip->peripherals.watchdog_scratch));
     chip->qspi_input_levels = 0;
     chip->qspi_inputs_configured = false;
-    chip->usb_disconnected = false;
+    chip->usb_disconnected = true;
     chip->experimental_core1_dormant = false;
     chip->experimental_multicore = false;
     chip->experimental_pwm_silent = false;
