@@ -130,6 +130,8 @@ It supplies:
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
+- The pinned editor ROM's flash-program hook copies bytes into session flash
+  rather than executing hardware page-program transactions.
 - Approximate PWM configuration and buzzer audio. Phase correction, input gating
   and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
@@ -151,13 +153,13 @@ rather than reporting unknown pixels as valid. Unsupported display
 configurations still stop execution.
 
 A separate in-process firmware test proceeds further with additional
-assumptions, including GPIO interrupt and dormant-core approximations, the
-Code Editor ROM's flash-program hook and a fixed ROSC bit. It reaches the
+assumptions, including GPIO interrupt and dormant-core approximations and a
+fixed ROSC bit. It reaches the
 TinyBlocks title screen, then encounters an unimplemented PWM write when A is
 held. This is a test trace, not an end-to-end libretro gameplay result. The
 editor-specific flash hook directly copies to writable memory and is not
-hardware flash program/erase emulation; it is not enabled by the libretro
-boot profile.
+hardware flash program emulation; it is enabled only by the experimental
+libretro boot profile for the pinned editor image.
 
 ### Model boundaries
 

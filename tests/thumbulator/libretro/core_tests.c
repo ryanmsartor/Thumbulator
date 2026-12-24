@@ -14,6 +14,7 @@
 } while (0)
 
 static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
+static unsigned saved_frames;
 static unsigned descriptor_updates;
 static bool controller_info_valid;
 static bool measure_audio, audio_stereo = true, press_a;
@@ -91,6 +92,14 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         if (x != 72) break;
     }
     if (y == 40) ++white_frames;
+    if (pixels[0] == 0) {
+        for (y = 0; y < 40; ++y) {
+            for (x = y == 0 ? 1 : 0; x < 72; ++x)
+                if (pixels[y * 72 + x] != 0x00ffffffu) break;
+            if (x != 72) break;
+        }
+        if (y == 40) ++saved_frames;
+    }
     for (y = 0; y < 24; ++y) {
         for (x = 0; x < 72; ++x) {
             uint32_t expected = (logo[(y / 8) * 72 + x] & (1u << (y % 8))) != 0 ? 0x00ffffffu : 0;
@@ -135,6 +144,20 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 int main(int argc, char **argv)
 {
     static const char python[] = "import thumby\nthumby.display.fill(1)\nthumby.display.update()\nwhile True: pass\n";
+    static const char python_save[] =
+        "import thumby\n"
+        "s = thumby.saveData\n"
+        "s.setName('ThumbulatorSaveTest')\n"
+        "saved = s.hasItem('number') and s.getItem('number') == 37\n"
+        "if not saved:\n"
+        " s.setItem('number', 37)\n"
+        " s.save()\n"
+        "s.setName('ThumbulatorSaveTest')\n"
+        "if s.getItem('number') == 37:\n"
+        " thumby.display.fill(1)\n"
+        " if saved: thumby.display.setPixel(0, 0, 0)\n"
+        " thumby.display.update()\n"
+        "while True: pass\n";
     static const char python_audio[] =
         "import thumby\nthumby.audio.set(1200)\n"
         "thumby.display.fill(1)\n"
@@ -219,6 +242,21 @@ int main(int argc, char **argv)
     white_frames = 0;
     for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && white_frames != 0);
+    retro_unload_game();
+    game.data = python_save;
+    game.size = sizeof(python_save) - 1;
+    CHECK(retro_load_game(&game));
+    white_frames = 0;
+    for (i = 0; i < 5000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || white_frames == 0)
+        fprintf(stderr, "Python save trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && white_frames != 0);
+    saved_frames = 0;
+    retro_reset();
+    for (i = 0; i < 5000 && shutdowns == 1 && saved_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || saved_frames == 0)
+        fprintf(stderr, "Python save reset trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && saved_frames != 0);
     retro_unload_game();
     game.data = python_audio;
     game.size = sizeof(python_audio) - 1;

@@ -163,6 +163,9 @@ static bool configure_boot_inputs(thumby_machine *machine)
     return !approximate_boot ||
            (rp2040_set_flash_status1(&machine->chip, 0) == RP2040_OK &&
             rp2040_set_flash_status2(&machine->chip, 2) == RP2040_OK &&
+            rp2040_set_experimental_editor_flash_program(&machine->chip,
+                                                         machine->chip.flash.writable_image,
+                                                         RP2040_FLASH_SIZE) == RP2040_OK &&
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
             rp2040_set_flash_unique_id(&machine->chip, test_id) == RP2040_OK &&
             rp2040_set_usb_disconnected(&machine->chip, true) == RP2040_OK &&
