@@ -109,5 +109,6 @@ rp2040_status rp2040_exception_return(rp2040 *chip, uint32_t sp)
     cpu->event_state_known = true;
     cpu->event_pending = true;
     rp2040_timer_update_irq(chip);
+    rp2040_dma_update_irq(chip);
     return RP2040_OK;
 }

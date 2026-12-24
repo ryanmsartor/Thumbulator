@@ -88,6 +88,7 @@ rp2040_status rp2040_step(rp2040 *chip)
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
     rp2040_timer_update_irq(chip);
+    rp2040_dma_update_irq(chip);
     status = rp2040_service_interrupt(chip, &exception_taken);
     if (status != RP2040_OK || exception_taken) return status;
     if (cpu->waiting_for_event) {

@@ -374,6 +374,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return rp2040_dma_control_read(chip, address, value);
     if (address == RP2040_DMA_BASE + 0x430)
         return rp2040_dma_trigger_read(chip, address, value);
+    if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
+        address != RP2040_DMA_BASE + 0x410)
+        return rp2040_dma_irq_read(chip, address, value);
     if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
         chip->reserved_read != NULL) {
         if (address == RP2040_USBCTRL_REGS_BASE + 0x88 &&
@@ -396,6 +399,7 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     if (address == RP2040_NVIC_ISPR || address == RP2040_NVIC_ICPR) {
         rp2040_timer_update_irq(chip);
+        rp2040_dma_update_irq(chip);
         *value = chip->cpu.interrupt_pending;
         return RP2040_OK;
     }
@@ -712,6 +716,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         return rp2040_dma_control_write(chip, address, value);
     if (address == RP2040_DMA_BASE + 0x430)
         return rp2040_dma_trigger_write(chip, address, value);
+    if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
+        address != RP2040_DMA_BASE + 0x410)
+        return rp2040_dma_irq_write(chip, address, value);
     if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
         chip->reserved_write != NULL) {
         rp2040_status status;

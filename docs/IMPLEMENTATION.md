@@ -419,7 +419,8 @@ without transfer execution the trace remains in a busy wait. The fitted display 
 not been established; IREF's analog brightness effect is not modeled.
 The DMA model exposes channel read and write address registers and transfer
 count reload values, channel control configuration, and simultaneous channel
-start. Transfer execution and other DMA registers are not yet modeled;
+start, plus DMA interrupt status, masking, forcing and NVIC delivery.
+Transfer execution and other DMA registers are not yet modeled;
 zero-length enabled starts are explicitly unsupported.
 The board accepts button states on the original Thumby's active-low GPIO pins
 while preserving separately supplied levels for other pins. It reapplies these

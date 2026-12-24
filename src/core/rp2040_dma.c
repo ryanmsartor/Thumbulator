@@ -9,6 +9,9 @@ void rp2040_dma_reset(rp2040 *chip)
 {
     unsigned channel;
     memset(chip->peripherals.dma, 0, sizeof(chip->peripherals.dma));
+    chip->peripherals.dma_interrupt_raw = 0;
+    memset(chip->peripherals.dma_interrupt_enable, 0, sizeof(chip->peripherals.dma_interrupt_enable));
+    memset(chip->peripherals.dma_interrupt_force, 0, sizeof(chip->peripherals.dma_interrupt_force));
     for (channel = 0; channel < 12; ++channel)
         chip->peripherals.dma[channel].control = channel << 11;
 }
@@ -87,6 +90,7 @@ rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t 
             channel->reload_count == 0)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     }
+
     for (i = 0; i < 12; ++i) {
         rp2040_dma_channel *channel = &chip->peripherals.dma[i];
         if ((value & (1u << i)) != 0 && (channel->control & UINT32_C(0x01000001)) == 1) {
@@ -94,5 +98,49 @@ rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t 
             channel->control |= UINT32_C(0x01000000);
         }
     }
+    return RP2040_OK;
+}
+
+void rp2040_dma_update_irq(rp2040 *chip)
+{
+    unsigned irq;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0) return;
+    for (irq = 0; irq < 2; ++irq) {
+        uint32_t active = (chip->peripherals.dma_interrupt_raw & chip->peripherals.dma_interrupt_enable[irq]) |
+                          chip->peripherals.dma_interrupt_force[irq];
+        if (active != 0 && chip->cpu.active_exception != 27u + irq)
+            chip->cpu.interrupt_pending |= UINT32_C(1) << (11u + irq);
+    }
+}
+
+rp2040_status rp2040_dma_irq_read(rp2040 *chip, uint32_t address, uint32_t *value)
+{
+    uint32_t offset = address - RP2040_DMA_BASE;
+    unsigned irq = offset >= 0x414;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    switch (offset) {
+    case 0x400: *value = chip->peripherals.dma_interrupt_raw; break;
+    case 0x404: case 0x414: *value = chip->peripherals.dma_interrupt_enable[irq]; break;
+    case 0x408: case 0x418: *value = chip->peripherals.dma_interrupt_force[irq]; break;
+    default: *value = (chip->peripherals.dma_interrupt_raw & chip->peripherals.dma_interrupt_enable[irq]) |
+                      chip->peripherals.dma_interrupt_force[irq]; break;
+    }
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_dma_irq_write(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    uint32_t offset = address - RP2040_DMA_BASE;
+    unsigned irq = offset >= 0x414;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    value &= 0xffffu;
+    switch (offset) {
+    case 0x400: case 0x40c: case 0x41c: chip->peripherals.dma_interrupt_raw &= ~value; break;
+    case 0x404: case 0x414: chip->peripherals.dma_interrupt_enable[irq] = value; break;
+    case 0x408: case 0x418: chip->peripherals.dma_interrupt_force[irq] = value; break;
+    }
+    rp2040_dma_update_irq(chip);
     return RP2040_OK;
 }

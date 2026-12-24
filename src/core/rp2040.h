@@ -234,6 +234,9 @@ typedef struct {
     uint32_t spi_ctrl1[2];
     rp2040_spi_state spi[2];
     rp2040_dma_channel dma[12];
+    uint32_t dma_interrupt_raw;
+    uint32_t dma_interrupt_enable[2];
+    uint32_t dma_interrupt_force[2];
     uint32_t usb_addr_endp[16];
     uint32_t usb_main_ctrl;
     uint32_t usb_sof_wr;
