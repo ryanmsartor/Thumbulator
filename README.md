@@ -1,6 +1,7 @@
-# Thumbulator
+# Thumbulator and Tetracheilostoma
 
-A Thumby emulator
+Thumbulator is a Thumby hardware emulator. Tetracheilostoma is an experimental
+native MicroPython compatibility core.
 
 ## Dependencies
 
@@ -25,20 +26,22 @@ ctest --test-dir build --output-on-failure
 ```
 
 The boot ROM test uses `deps/thumby-code-editor/bootrom.bin` and the complete
-`deps/thumby-code-editor/ThumbyFirmware.uf2` image. The RP2040 model reads
-and starts the firmware's second-stage bootloader but cannot yet boot firmware,
-run games, or function as a libretro core.
+`deps/thumby-code-editor/ThumbyFirmware.uf2` image. Under experimental test
+assumptions, the RP2040 model reaches the TinyBlocks title screen. Thumbulator
+is not yet a playable libretro core.
 
-For the experimental native-backend development runtime on a Unix host:
+For the experimental Tetracheilostoma core on a Unix host, independently of
+the hardware model:
 
 ```sh
-cmake -S . -B build/native -DTHUMBULATOR_NATIVE_DEV=ON
-cmake --build build/native
-ctest --test-dir build/native -R native_ --output-on-failure
+cmake -S . -B build/native -DTHUMBULATOR_BUILD_HARDWARE=OFF \
+  -DTHUMBULATOR_NATIVE_DEV=ON -DTHUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON
+cmake --build build/native --target tetracheilostoma_libretro
 ```
 
-This builds the pinned MicroPython fork's Unix port and an experimental embedded
-source runner. An experimental native libretro core can also be enabled; see
+This builds the pinned MicroPython fork's Unix port and an experimental core
+and worker. Set `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=OFF` to build only
+the native development runtime. See
 [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for setup and limitations. Run only
 trusted code: the runtime is not sandboxed. The build requires GNU Make and
 Python 3; optional Unix-port dependencies are disabled.

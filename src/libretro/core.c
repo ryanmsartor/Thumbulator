@@ -242,7 +242,7 @@ RETRO_API unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 RETRO_API void retro_get_system_info(struct retro_system_info *info)
 {
     if (info == NULL) return;
-    *info = (struct retro_system_info){ "Thumbulator Native (Experimental)", "0.1",
+    *info = (struct retro_system_info){ "Tetracheilostoma (Experimental)", "0.1",
                                         "py", false, true };
 }
 

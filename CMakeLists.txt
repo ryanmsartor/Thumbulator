@@ -1,13 +1,22 @@
 cmake_minimum_required(VERSION 3.16)
 project(thumbulator LANGUAGES C)
 
-add_library(thumbulator_core STATIC src/core/rp2040.c src/core/rp2040_cpu.c src/core/rp2040_exception.c src/core/rp2040_ssi.c src/core/rp2040_flash.c src/core/rp2040_divider.c src/core/rp2040_pio.c src/core/rp2040_gpio.c src/core/rp2040_spi.c src/core/rp2040_timer.c src/core/rp2040_dma.c src/thumby/firmware.c src/thumby/display.c src/thumby/machine.c src/thumby/thumby_buttons.c src/thumby/framebuffer.c src/thumby/tone.c src/devices/ssd1306.c)
-target_include_directories(thumbulator_core PUBLIC src/core src/thumby src/devices)
-target_compile_features(thumbulator_core PUBLIC c_std_11)
-set_target_properties(thumbulator_core PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+add_library(thumby_shared STATIC src/thumby/framebuffer.c src/thumby/tone.c)
+target_include_directories(thumby_shared PUBLIC src/thumby)
+target_compile_features(thumby_shared PUBLIC c_std_11)
+set_target_properties(thumby_shared PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+
+option(THUMBULATOR_BUILD_HARDWARE "Build the Thumbulator hardware-emulation model" ON)
+if(THUMBULATOR_BUILD_HARDWARE)
+    add_library(thumbulator_core STATIC src/core/rp2040.c src/core/rp2040_cpu.c src/core/rp2040_exception.c src/core/rp2040_ssi.c src/core/rp2040_flash.c src/core/rp2040_divider.c src/core/rp2040_pio.c src/core/rp2040_gpio.c src/core/rp2040_spi.c src/core/rp2040_timer.c src/core/rp2040_dma.c src/thumby/firmware.c src/thumby/display.c src/thumby/machine.c src/thumby/thumby_buttons.c src/devices/ssd1306.c)
+    target_include_directories(thumbulator_core PUBLIC src/core src/thumby src/devices)
+    target_compile_features(thumbulator_core PUBLIC c_std_11)
+    target_link_libraries(thumbulator_core PUBLIC thumby_shared)
+    set_target_properties(thumbulator_core PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+endif()
 
 option(THUMBULATOR_NATIVE_DEV "Build the experimental host MicroPython development runtime" OFF)
-option(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL "Build the experimental native libretro core" OFF)
+option(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL "Build the experimental Tetracheilostoma libretro core" OFF)
 if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL AND NOT THUMBULATOR_NATIVE_DEV)
     message(FATAL_ERROR "The experimental core requires THUMBULATOR_NATIVE_DEV")
 endif()
@@ -56,7 +65,7 @@ if(THUMBULATOR_NATIVE_DEV)
                 src/libretro/audio_bridge.c src/libretro/audio_state.c src/libretro/process_bridge.c src/libretro/assets.c)
     target_include_directories(thumbulator_frontend PUBLIC src/native src/thumby src/libretro)
     target_compile_features(thumbulator_frontend PUBLIC c_std_11)
-    target_link_libraries(thumbulator_frontend PUBLIC thumbulator_core)
+    target_link_libraries(thumbulator_frontend PUBLIC thumby_shared)
     set_target_properties(thumbulator_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(thumbulator_frontend PRIVATE src/native/worker_image.c)
@@ -76,7 +85,8 @@ if(THUMBULATOR_NATIVE_DEV)
         target_link_options(thumbulator_native_worker PRIVATE -static)
     endif()
     if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
-        add_library(thumbulator_native_libretro SHARED src/libretro/core.c src/libretro/options.c)
+        add_library(tetracheilostoma_libretro SHARED src/libretro/core.c src/libretro/options.c)
+        add_custom_target(thumbulator_native_libretro DEPENDS tetracheilostoma_libretro)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             enable_language(ASM)
             set(THUMBULATOR_WORKER_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_worker_image.S")
@@ -87,14 +97,14 @@ if(THUMBULATOR_NATIVE_DEV)
                 DEPENDS thumbulator_native_worker "${PROJECT_SOURCE_DIR}/cmake/EmbedWorker.cmake"
                 VERBATIM)
             add_library(thumbulator_worker_image OBJECT "${THUMBULATOR_WORKER_IMAGE}")
-            target_sources(thumbulator_native_libretro PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
-            target_compile_definitions(thumbulator_native_libretro PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
+            target_sources(tetracheilostoma_libretro PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
+            target_compile_definitions(tetracheilostoma_libretro PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
         endif()
-        target_link_libraries(thumbulator_native_libretro PRIVATE thumbulator_frontend)
-        set_target_properties(thumbulator_native_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+        target_link_libraries(tetracheilostoma_libretro PRIVATE thumbulator_frontend)
+        set_target_properties(tetracheilostoma_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
         include(cmake/ConfigureCoreInfo.cmake)
-        thumbulator_configure_core_info("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
-                                       "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info"
+        thumbulator_configure_core_info("${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
+                                       "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_libretro.info"
                                        "${CMAKE_SYSTEM_NAME}")
     endif()
 endif()
@@ -102,18 +112,20 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     add_executable(tone_tests tests/tone_tests.c)
-    target_link_libraries(tone_tests PRIVATE thumbulator_core)
+    target_link_libraries(tone_tests PRIVATE thumby_shared)
     add_test(NAME tone_unit COMMAND tone_tests)
-    add_executable(rp2040_tests tests/rp2040_tests.c)
-    target_link_libraries(rp2040_tests PRIVATE thumbulator_core)
-    add_test(NAME rp2040_unit COMMAND rp2040_tests)
-    add_test(NAME rp2040_bootrom
-             COMMAND rp2040_tests
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/TClogo.bin"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyLogo.bin"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
+    if(THUMBULATOR_BUILD_HARDWARE)
+        add_executable(rp2040_tests tests/rp2040_tests.c)
+        target_link_libraries(rp2040_tests PRIVATE thumbulator_core)
+        add_test(NAME rp2040_unit COMMAND rp2040_tests)
+        add_test(NAME rp2040_bootrom
+                 COMMAND rp2040_tests
+                         "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
+                         "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
+                         "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/TClogo.bin"
+                         "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyLogo.bin"
+                         "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
+    endif()
     if(THUMBULATOR_NATIVE_DEV)
         option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
         if(THUMBULATOR_CHECKPOINT_PROTOTYPE)
@@ -143,14 +155,14 @@ if(BUILD_TESTING)
             target_compile_definitions(checkpoint_suspension_tests PRIVATE UNIX MICROPY_NLR_SETJMP=1
                                        MICROPY_STACKLESS=1 MICROPY_STACKLESS_STRICT=1)
             target_compile_features(checkpoint_suspension_tests PRIVATE c_std_11)
-            target_link_libraries(checkpoint_suspension_tests PRIVATE thumbulator_core
+            target_link_libraries(checkpoint_suspension_tests PRIVATE thumby_shared
                                   "${THUMBULATOR_PROBE_LIB}" Threads::Threads m)
             add_test(NAME checkpoint_suspension COMMAND checkpoint_suspension_tests)
             set_tests_properties(checkpoint_suspension PROPERTIES TIMEOUT 10)
         endif()
         if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
             add_executable(libretro_core_tests tests/libretro_core_tests.c)
-            target_link_libraries(libretro_core_tests PRIVATE thumbulator_native_libretro)
+            target_link_libraries(libretro_core_tests PRIVATE tetracheilostoma_libretro)
             target_include_directories(libretro_core_tests PRIVATE src/libretro)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 target_compile_definitions(libretro_core_tests PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
@@ -172,18 +184,19 @@ if(BUILD_TESTING)
             add_executable(libretro_abi_tests tests/libretro_abi_tests.c)
             target_include_directories(libretro_abi_tests PRIVATE src/libretro)
             target_link_libraries(libretro_abi_tests PRIVATE ${CMAKE_DL_LIBS})
-            add_test(NAME libretro_abi COMMAND libretro_abi_tests $<TARGET_FILE:thumbulator_native_libretro>)
+            add_test(NAME libretro_abi COMMAND libretro_abi_tests $<TARGET_FILE:tetracheilostoma_libretro>)
             add_test(NAME libretro_info
-                     COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/thumbulator_native_libretro.info"
-                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" "-DSOURCE=${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
+                     COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_libretro.info"
+                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" "-DSOURCE=${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
+                             "-DFIRMWARE_INFO=${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
                              "-DMODULE=${PROJECT_SOURCE_DIR}/cmake/ConfigureCoreInfo.cmake"
                              "-DTEST_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/nonlinux_test_libretro.info"
                              -P "${PROJECT_SOURCE_DIR}/tests/libretro_info_tests.cmake")
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 add_executable(native_embedded_image_tests tests/native_embedded_image_tests.c)
-                add_dependencies(native_embedded_image_tests thumbulator_native_libretro thumbulator_native_worker)
+                add_dependencies(native_embedded_image_tests tetracheilostoma_libretro thumbulator_native_worker)
                 add_test(NAME native_embedded_image COMMAND native_embedded_image_tests
-                         $<TARGET_FILE:thumbulator_native_libretro> $<TARGET_FILE:thumbulator_native_worker>)
+                         $<TARGET_FILE:tetracheilostoma_libretro> $<TARGET_FILE:thumbulator_native_worker>)
             endif()
         endif()
         add_test(NAME native_runtime_smoke COMMAND "${THUMBULATOR_MP_EXE}" -c

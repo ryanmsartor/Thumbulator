@@ -1,16 +1,24 @@
 # Implementation plan
 
 The target is the original monochrome Thumby and its TinyCircuits MicroPython
-runtime and API library in a libretro core. Firmware-emulation modes aim to run
-the canonical firmware; a planned native backend would run game code in a
-host-built runtime instead. See [SOURCES.md](SOURCES.md) for references,
-licenses, and distribution caveats.
+runtime and API library. The plan is two independently buildable libretro
+cores:
 
-## Execution backends
+- **Thumbulator** emulates the Thumby hardware and aims to run the canonical
+  firmware.
+- **Tetracheilostoma** runs game code in a host-built MicroPython runtime with
+  high-level Thumby API adapters; it does not boot the RP2040 firmware.
 
-The two firmware-emulation modes execute the same firmware and share the RP2040 CPU,
-memory, and hardware-visible interfaces. Firmware machine code still requires
-emulation or translation on hosts that cannot execute it directly.
+The cores may share components where their behavior matches, but have separate
+builds, metadata, and save-state formats. See [SOURCES.md](SOURCES.md) for
+references, licenses, and distribution caveats.
+
+## Execution approaches
+
+Thumbulator's planned firmware-emulation modes execute the same firmware and
+share the RP2040 CPU, memory, and hardware-visible interfaces. Firmware
+machine code still requires emulation or translation on hosts that cannot
+execute it directly.
 
 - **Accurate** aims for detailed RP2040 and board behavior, including timing,
   interrupts, multicore execution, and peripheral interactions.
@@ -18,17 +26,12 @@ emulation or translation on hosts that cannot execute it directly.
   implementing the behavior needed by firmware without promising cycle accuracy.
   Any firmware-specific shortcut must be explicitly identified and gated to a
   recognized build, with unsupported cases reported rather than silently faked.
-- **Native compatibility** is a planned separate backend that would run game
-  scripts in a host-built port of the canonical TinyCircuits MicroPython fork,
-  using high-level implementations or adapters for Thumby APIs. It would not
-  boot or execute the RP2040 firmware image. Host-port availability and fork
-  compatibility must be verified before choosing an implementation.
-
-No backend is complete. An opt-in experimental native libretro core is
-available for development; it does not yet expose a backend selector. A future core option
-may select the backend; define restart and save-state compatibility before
-exposing it. Actual performance and compatibility differences must be measured.
-Keep reusable RP2040 components separate from Thumby board wiring and devices.
+Neither core is complete. Tetracheilostoma currently exists as an opt-in
+experimental native libretro core; Thumbulator's firmware machine is not yet
+connected to libretro. They have separate metadata and build targets, with
+shared framebuffer and tone utilities. Actual performance and compatibility
+differences must be measured. Keep reusable RP2040 components separate from
+Thumby board wiring and devices.
 
 The native backend may share libretro video, input, audio, storage and
 configuration interfaces, game-level compatibility tests, and board-level
@@ -144,7 +147,10 @@ An independent libretro audio adapter retains partially consumed PCM batches
 until the frontend accepts them, reporting backpressure and invalid responses.
 With `THUMBULATOR_NATIVE_DEV=ON` and
 `THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL=ON`, the build also produces
-`thumbulator_native_libretro` as a development-only shared core. On Linux the
+`tetracheilostoma_libretro` as a development-only shared core. Set
+`THUMBULATOR_BUILD_HARDWARE=OFF` to omit the Thumbulator hardware model and its
+tests from a native-only build. The previous `thumbulator_native_libretro` build
+target remains as an alias target, but produces the new artifact name. On Linux the
 core embeds the matching worker executable and runs it from a sealed anonymous
 file through `/proc/self/fd`; execution requires kernel and frontend policies
 that permit executable `memfd` files and access to procfs. The worker still
@@ -291,10 +297,12 @@ For a local, experimental RetroArch trial:
    directory's `thumbulator` subdirectory; it must be executable and match the
    core build. On Linux, no separate worker file is needed. Optionally, put a
    480-byte `font5x7.bin` in the system directory to override the embedded font.
-3. Optionally copy the generated `thumbulator_native_libretro.info` to
-   RetroArch's core info directory. Its name matches the experimental core;
-   the source metadata is `thumbulator_libretro.info`.
-4. Load `thumbulator_native_libretro.so` as the core and a trusted `.py` game
+3. Optionally copy the generated `tetracheilostoma_libretro.info` to
+   RetroArch's core info directory. Its name matches the experimental core
+   artifact; its source metadata is also `tetracheilostoma_libretro.info`.
+   The separate `thumbulator_libretro.info` describes the planned firmware core
+   and is provisional until that core and its image-loading interface exist.
+4. Load `tetracheilostoma_libretro.so` as the core and a trusted `.py` game
    as content. Use a disposable RetroArch instance and be prepared to terminate
    it externally if unload or reset blocks.
 

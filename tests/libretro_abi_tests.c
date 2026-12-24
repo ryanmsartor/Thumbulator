@@ -43,6 +43,7 @@ int main(int argc, char **argv)
     memcpy(&get_info, &symbol, sizeof(get_info));
     CHECK(version() == RETRO_API_VERSION);
     get_info(&info);
+    CHECK(strcmp(info.library_name, "Tetracheilostoma (Experimental)") == 0);
     CHECK(strcmp(info.valid_extensions, "py") == 0 && !info.need_fullpath);
     CHECK(dlclose(handle) == 0);
     return 0;
