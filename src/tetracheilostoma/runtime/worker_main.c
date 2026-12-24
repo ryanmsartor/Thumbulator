@@ -3,6 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "process_protocol.h"
+#include "worker_files.h"
 #include "runtime.h"
 
 #include <errno.h>
@@ -10,6 +11,7 @@
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 static int protocol_fd;
@@ -128,6 +130,9 @@ int main(void)
     thumby_framebuffer framebuffer = { 0 };
     worker_context context = { 0 };
     uint32_t length;
+    char game_directory[64] = { 0 };
+    char import_path[512] = { 0 };
+    int stage_error;
     int input;
     protocol_fd = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 3);
     if (protocol_fd < 0) {
@@ -163,11 +168,48 @@ int main(void)
         free(payload);
         return 1;
     }
+    if (start.filesystem_root == NULL) {
+        stage_error = thumbulator_worker_files_stage(&start, game_directory, sizeof(game_directory));
+        if (stage_error != 0) {
+            fprintf(stderr, "thumbulator worker: could not stage game files: %s\n", strerror(stage_error));
+            result = THUMBULATOR_NATIVE_EXCEPTION;
+            goto send_result;
+        }
+    }
+    if (start.file_count != 0) {
+        thumbulator_process_file file;
+        if (!thumbulator_process_start_file(&start, 0, &file)) {
+            thumbulator_worker_files_remove(&start, game_directory);
+            result = THUMBULATOR_NATIVE_EXCEPTION;
+            goto send_result;
+        }
+        {
+            const char *slash = strrchr(file.name, '/');
+            if (slash != NULL) {
+                size_t directory_length = (size_t)(slash - file.name);
+                if (directory_length + 2 > sizeof(import_path)) {
+                    thumbulator_worker_files_remove(&start, game_directory);
+                    result = THUMBULATOR_NATIVE_EXCEPTION;
+                    goto send_result;
+                }
+                import_path[0] = '/';
+                memcpy(import_path + 1, file.name, directory_length);
+                import_path[directory_length + 1] = '\0';
+            }
+        }
+    }
     config = (thumbulator_native_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
                                          .default_font_length = start.font_length, .play_tone = play_tone,
-                                         .stop_tone = stop_tone };
+                                         .stop_tone = stop_tone,
+                                         .filesystem_root = start.filesystem_root != NULL ? start.filesystem_root :
+                                                            game_directory[0] == '\0' ? NULL : game_directory,
+                                         .filesystem_import_path = start.filesystem_import_path != NULL ?
+                                                                   start.filesystem_import_path :
+                                                                   import_path[0] == '\0' ? NULL : import_path };
     result = thumbulator_native_run_source(&config, start.name, start.source, start.source_length);
+    thumbulator_worker_files_remove(&start, game_directory);
+send_result:
     free(payload);
     thumbulator_process_put_u32(result_bytes, (uint32_t)result);
     return send_message(THUMBULATOR_PROCESS_FINISH, result_bytes, sizeof(result_bytes)) ? 0 : 1;

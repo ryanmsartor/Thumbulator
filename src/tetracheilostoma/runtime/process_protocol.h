@@ -12,9 +12,9 @@
 enum {
     THUMBULATOR_PROCESS_HEADER_SIZE = 8,
     THUMBULATOR_PROCESS_MAX_START = 1024 * 1024,
-    THUMBULATOR_PROCESS_START_PREFIX = 20,
+    THUMBULATOR_PROCESS_START_PREFIX = 32,
     THUMBULATOR_PROCESS_START_MAGIC = 1, /* Invalid as a legacy name length. */
-    THUMBULATOR_PROCESS_PROTOCOL_VERSION = 1
+    THUMBULATOR_PROCESS_PROTOCOL_VERSION = 4
 };
 
 typedef enum {
@@ -33,16 +33,32 @@ bool thumbulator_process_header_read(const uint8_t *header, thumbulator_process_
 
 typedef struct {
     const char *name;
+    const uint8_t *data;
+    size_t length;
+} thumbulator_process_file;
+
+typedef struct {
+    const char *name;
     const char *source;
     size_t source_length;
     const uint8_t *font;
     size_t font_length;
+    const thumbulator_process_file *files;
+    size_t file_count;
+    const char *filesystem_root;
+    const char *filesystem_import_path;
+    /* Set by the decoder; points to the validated serialized file table. */
+    const uint8_t *file_table;
+    size_t file_table_length;
 } thumbulator_process_start;
 
 /* Start views borrow the payload; name is NUL-terminated, source is not. */
 bool thumbulator_process_start_size(const thumbulator_process_start *start, size_t *size);
 bool thumbulator_process_start_write(const thumbulator_process_start *start, uint8_t *payload, size_t size);
 bool thumbulator_process_start_read(const uint8_t *payload, size_t size, thumbulator_process_start *start);
+/* Decode one file from a worker-side start descriptor. */
+bool thumbulator_process_start_file(const thumbulator_process_start *start, size_t index,
+                                    thumbulator_process_file *file);
 
 typedef enum {
     THUMBULATOR_PROCESS_READING,

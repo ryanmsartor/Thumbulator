@@ -42,11 +42,23 @@ int main(int argc, char **argv)
 {
     static const char source[] =
         "import thumby, sys\n"
+        "sys.path.append('/Games/TimePlanner')\n"
+        "import events\n"
         "assert sys.stdin.read(1) == ''\n"
-        "thumby.display.setPixel(1, 2, 1)\n"
+        "with open('asset.bin', 'rb') as asset: assert asset.read() == b'\\x00\\xff'\n"
+        "thumby.display.setPixel(events.X, 2, 1)\n"
         "thumby.display.update()\n"
         "assert thumby.buttonA.pressed()\n";
-    thumbulator_process_start start = { "test.py", source, sizeof(source) - 1, NULL, 0 };
+    static const char event_source[] = "X = 1\n";
+    static const uint8_t asset_data[] = { 0, 255 };
+    const thumbulator_process_file files[] = {
+        { "Games/TimePlanner/events.py", (const uint8_t *)event_source, sizeof(event_source) - 1 },
+        { "Games/TimePlanner/asset.bin", asset_data, sizeof(asset_data) }
+    };
+    thumbulator_process_start start = {
+        .name = "test.py", .source = source, .source_length = sizeof(source) - 1,
+        .files = files, .file_count = sizeof(files) / sizeof(files[0])
+    };
     thumbulator_process_child child;
     thumbulator_process_message type;
     uint8_t header[8], payload[512], button[4];

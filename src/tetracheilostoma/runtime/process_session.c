@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "process_session.h"
+#include "worker_files.h"
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 struct thumbulator_process_session {
@@ -11,38 +13,93 @@ struct thumbulator_process_session {
     thumbulator_process_transport transport;
     thumbulator_process_state state;
     int error;
+    char *filesystem_root;
 };
 
 int thumbulator_process_session_create(const char *worker, const thumbulator_process_start *start,
                                        thumbulator_process_session **out)
 {
     thumbulator_process_session *session;
+    thumbulator_process_start wire_start;
     uint8_t *payload;
     size_t size;
     int error;
     char *args[2];
+    char game_directory[64] = { 0 };
+    char import_path[512] = { 0 };
     if (out == NULL) return EINVAL;
     *out = NULL;
     if (worker == NULL || worker[0] == '\0' ||
         !thumbulator_process_start_size(start, &size)) return EINVAL;
+    error = thumbulator_worker_files_stage(start, game_directory, sizeof(game_directory));
+    if (error != 0) return error;
+    wire_start = *start;
+    if (game_directory[0] != '\0') {
+        thumbulator_process_file first_file;
+        const char *file_name;
+        const char *slash;
+        if (start->files != NULL) file_name = start->files[0].name;
+        else if (thumbulator_process_start_file(start, 0, &first_file)) file_name = first_file.name;
+        else {
+            thumbulator_worker_files_remove_directory(game_directory);
+            return EPROTO;
+        }
+        slash = strrchr(file_name, '/');
+        if (slash != NULL) {
+            size_t path_length = (size_t)(slash - file_name);
+            if (path_length + 2 > sizeof(import_path)) {
+                thumbulator_worker_files_remove_directory(game_directory);
+                return ENAMETOOLONG;
+            }
+            import_path[0] = '/';
+            memcpy(import_path + 1, file_name, path_length);
+            import_path[path_length + 1] = '\0';
+            wire_start.filesystem_import_path = import_path;
+        }
+        wire_start.files = NULL;
+        wire_start.file_count = 0;
+        wire_start.filesystem_root = game_directory;
+    }
+    if (!thumbulator_process_start_size(&wire_start, &size)) {
+        thumbulator_worker_files_remove_directory(game_directory);
+        return EINVAL;
+    }
     payload = malloc(size);
-    if (payload == NULL) return ENOMEM;
-    if (!thumbulator_process_start_write(start, payload, size)) {
+    if (payload == NULL) {
+        thumbulator_worker_files_remove_directory(game_directory);
+        return ENOMEM;
+    }
+    if (!thumbulator_process_start_write(&wire_start, payload, size)) {
         free(payload);
+        thumbulator_worker_files_remove_directory(game_directory);
         return EINVAL;
     }
     session = calloc(1, sizeof(*session));
     if (session == NULL) {
         free(payload);
+        thumbulator_worker_files_remove_directory(game_directory);
         return ENOMEM;
+    }
+    if (game_directory[0] != '\0') {
+        size_t root_length = strlen(game_directory) + 1;
+        session->filesystem_root = malloc(root_length);
+        if (session->filesystem_root == NULL) {
+            free(session);
+            free(payload);
+            thumbulator_worker_files_remove_directory(game_directory);
+            return ENOMEM;
+        }
+        memcpy(session->filesystem_root, game_directory, root_length);
     }
     session->transport.fd = -1;
     args[0] = "thumbulator-native-worker";
     args[1] = NULL;
     error = thumbulator_process_child_spawn(&session->child, worker, args);
     if (error != 0) {
+        free(session->filesystem_root);
         free(session);
         free(payload);
+        thumbulator_worker_files_remove_directory(game_directory);
         return error;
     }
     error = thumbulator_process_transport_init(&session->transport, session->child.socket_fd);
@@ -165,14 +222,21 @@ int thumbulator_process_session_close(thumbulator_process_session *session)
     error = thumbulator_process_child_close(&session->child);
     if (error != 0) return error;
     thumbulator_process_transport_deinit(&session->transport);
+    thumbulator_worker_files_remove_directory(session->filesystem_root);
+    free(session->filesystem_root);
     free(session);
     return 0;
 }
 
 int thumbulator_process_session_abandon(thumbulator_process_session *session)
 {
+    bool done = false;
     if (session == NULL) return EINVAL;
     (void)thumbulator_process_child_terminate(&session->child);
+    if (thumbulator_process_child_poll(&session->child, &done) == 0 && done) {
+        thumbulator_worker_files_remove_directory(session->filesystem_root);
+    }
+    free(session->filesystem_root);
     if (session->child.socket_fd >= 0) {
         (void)close(session->child.socket_fd);
         session->child.socket_fd = -1;

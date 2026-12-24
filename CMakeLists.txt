@@ -62,7 +62,7 @@ if(THUMBULATOR_NATIVE_DEV)
         VERBATIM)
     add_library(thumbulator_frontend STATIC src/tetracheilostoma/runtime/process_protocol.c src/tetracheilostoma/runtime/process_child.c
                 src/tetracheilostoma/runtime/process_transport.c src/tetracheilostoma/runtime/process_session.c src/shared/libretro/input.c
-                src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c)
+                src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c src/tetracheilostoma/libretro/game_files.c src/tetracheilostoma/runtime/worker_files.c)
     target_include_directories(thumbulator_frontend PUBLIC src/tetracheilostoma/runtime
                                src/tetracheilostoma/libretro src/shared/libretro)
     target_compile_features(thumbulator_frontend PUBLIC c_std_11)
@@ -381,6 +381,9 @@ if(BUILD_TESTING)
         add_executable(libretro_assets_tests tests/tetracheilostoma/libretro/assets_tests.c)
         target_link_libraries(libretro_assets_tests PRIVATE thumbulator_frontend)
         add_test(NAME libretro_assets COMMAND libretro_assets_tests)
+        add_executable(libretro_game_files_tests tests/tetracheilostoma/libretro/game_files_tests.c)
+        target_link_libraries(libretro_game_files_tests PRIVATE thumbulator_frontend)
+        add_test(NAME libretro_game_files COMMAND libretro_game_files_tests)
         add_executable(libretro_bridge_tests tests/tetracheilostoma/libretro/thread_bridge_tests.c)
         target_link_libraries(libretro_bridge_tests PRIVATE thumbulator_native)
         add_test(NAME libretro_bridge COMMAND libretro_bridge_tests)

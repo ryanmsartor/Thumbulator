@@ -54,6 +54,53 @@ int main(void)
         CHECK(!thumbulator_process_start_write(&start, payload, size - 1));
     }
     {
+        static const char source[] = "import events\n";
+        static const char module[] = "VALUE = 3\n";
+        static const uint8_t binary[] = { 0, 1, 255 };
+        static const uint8_t empty[] = { 0 };
+        const thumbulator_process_file files[] = {
+            { "Games/TimePlanner/events.py", (const uint8_t *)module, sizeof(module) - 1 },
+            { "Games/TimePlanner/asset.bin", binary, sizeof(binary) },
+            { "Games/TimePlanner/empty.txt", empty, 0 }
+        };
+        const thumbulator_process_start start = {
+            .name = "main.py", .source = source, .source_length = sizeof(source) - 1,
+            .files = files, .file_count = sizeof(files) / sizeof(files[0])
+        };
+        thumbulator_process_start decoded;
+        thumbulator_process_file file;
+        uint8_t payload[256];
+        size_t size;
+        CHECK(thumbulator_process_start_size(&start, &size) && size <= sizeof(payload));
+        CHECK(thumbulator_process_start_write(&start, payload, size));
+        CHECK(thumbulator_process_start_read(payload, size, &decoded) && decoded.file_count == 3);
+        CHECK(thumbulator_process_start_file(&decoded, 0, &file) &&
+              strcmp(file.name, "Games/TimePlanner/events.py") == 0 &&
+              file.length == sizeof(module) - 1 && memcmp(file.data, module, file.length) == 0);
+        CHECK(thumbulator_process_start_file(&decoded, 1, &file) &&
+              strcmp(file.name, "Games/TimePlanner/asset.bin") == 0 &&
+              file.length == sizeof(binary) && memcmp(file.data, binary, sizeof(binary)) == 0);
+        CHECK(thumbulator_process_start_file(&decoded, 2, &file) &&
+              strcmp(file.name, "Games/TimePlanner/empty.txt") == 0 && file.length == 0);
+        CHECK(!thumbulator_process_start_file(&decoded, 3, &file));
+    }
+    {
+        const thumbulator_process_start start = {
+            .name = "main.py", .source = "pass\n", .source_length = 5,
+            .filesystem_root = "/tmp/thumbulator-game-123-0",
+            .filesystem_import_path = "/Games/TimePlanner"
+        };
+        thumbulator_process_start decoded;
+        uint8_t payload[128];
+        size_t size;
+        CHECK(thumbulator_process_start_size(&start, &size) && size <= sizeof(payload));
+        CHECK(thumbulator_process_start_write(&start, payload, size));
+        CHECK(thumbulator_process_start_read(payload, size, &decoded));
+        CHECK(decoded.filesystem_root != NULL && strcmp(decoded.filesystem_root, start.filesystem_root) == 0);
+        CHECK(decoded.filesystem_import_path != NULL &&
+              strcmp(decoded.filesystem_import_path, start.filesystem_import_path) == 0);
+    }
+    {
         uint8_t legacy[20] = { 0 };
         thumbulator_process_start decoded;
         thumbulator_process_put_u32(legacy, 3);

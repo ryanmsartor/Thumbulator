@@ -333,10 +333,21 @@ hardware model from a native-only build.
   original. An optional 480-byte `font5x7.bin` in the system directory
   overrides it; the legacy `thumbulator/font5x7.bin` path is checked if the
   root override is absent. Invalid or unreadable overrides fail loading.
-- The startup payload, including source, filename and font, is limited to
-  1 MiB. No game filesystem is mounted, so games requiring local modules,
-  external data or persistent saves do not work as written. The filesystem
-  limitation does not restrict scripts as a security boundary.
+- The startup payload, including source, filename, font and companion files, is
+  limited to 1 MiB. When the content path names an existing regular file, the
+  core reads supported regular sibling `.py`, `.mpy`, `.bin`, `.txt`, `.json`,
+  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas` and `.ima` files. Hidden files,
+  symbolic links, directories and other extensions are skipped. At most 128
+  companion files are accepted, each no larger than 256 KiB. The worker mounts a
+  private temporary copy at `/`, stores files under
+  `/Games/<content-directory>`, adds that directory to Python's import path and
+  mirrors sibling files at the root for relative file reads. Writes stay in
+  that per-run copy and are discarded on reset or unload;
+  persistent game saves are not implemented. The parent removes staged files
+  after the worker is reaped; a worker that outlives final core teardown can
+  leave its temporary directory behind. Games without a usable content path
+  receive no companion files. This filesystem does not restrict trusted scripts
+  as a security boundary.
 - Reset restarts the script. Palette options are Default, Light Mode and
   Terminal. Timing is not cycle-accurate; queued audio events lack timestamps,
   and frontend backpressure may drop audio while tone time advances.
@@ -345,11 +356,15 @@ hardware model from a native-only build.
   filesystem access is disabled by default and unavailable via the session
   interface; enabling it grants the script host filesystem access.
 
-Selected local tests cover portions of 1nvader, Fifteen, Magic8Ball and
-TinyCalc, among others. A headless RetroArch trial reached Fifteen's title
-screen and unloaded; a user reported a windowed 1nvader trial. These do not
-establish broad compatibility or fully verify audio, interactive controls,
-reset and unload. Games and assets used for tests are not redistributed.
+Synthetic process and Libretro tests cover sibling-module imports and binary
+companion reads. Selected local tests cover portions of 1nvader, Fifteen,
+Magic8Ball and TinyCalc, among others. A headless RetroArch trial reached
+Fifteen's title screen and unloaded; a user reported a windowed 1nvader
+trial. These do not establish broad compatibility or fully verify audio,
+interactive controls, reset and unload. Games and assets used for tests are
+not redistributed.
+A local TimePlanner launch imported its sibling `events.py` and then stopped
+when it requested the unavailable system `/lib/font3x5.bin` font.
 
 ### Next milestones
 

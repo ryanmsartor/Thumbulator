@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "assets.h"
+#include "game_files.h"
 #include "input.h"
 #include "options.h"
 #include "process_bridge.h"
@@ -30,6 +31,7 @@ static thumbulator_process_session *session;
 static thumbulator_libretro_process_bridge bridge;
 static char *source_copy, *name_copy;
 static size_t source_length;
+static thumbulator_game_files game_files;
 static uint8_t font[THUMBULATOR_DEFAULT_FONT_SIZE];
 #ifndef THUMBULATOR_EMBEDDED_WORKER
 static char worker_path[CORE_PATH_SIZE];
@@ -164,7 +166,11 @@ static void reap_shutdown_session(void)
 
 static bool start_session(void)
 {
-    thumbulator_process_start start = { name_copy, source_copy, source_length, font, sizeof(font) };
+    thumbulator_process_start start = {
+        .name = name_copy, .source = source_copy, .source_length = source_length,
+        .font = font, .font_length = sizeof(font), .files = game_files.items,
+        .file_count = game_files.count
+    };
     int error;
 #ifdef THUMBULATOR_EMBEDDED_WORKER
     uintptr_t begin = (uintptr_t)thumbulator_worker_image_start;
@@ -240,6 +246,7 @@ RETRO_API void retro_unload_game(void)
         runtime_failed = true;
         return;
     }
+    thumbulator_game_files_free(&game_files);
     free(source_copy);
     free(name_copy);
     source_copy = name_copy = NULL;
@@ -255,6 +262,7 @@ RETRO_API void retro_deinit(void)
         if (error != 0) report(RETRO_LOG_ERROR, "could not release native worker resources", error);
         session = NULL;
         memset(&bridge, 0, sizeof(bridge));
+        thumbulator_game_files_free(&game_files);
         free(source_copy);
         free(name_copy);
         source_copy = name_copy = NULL;
@@ -351,9 +359,19 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     name = game->path != NULL && game->path[0] != '\0' ? game->path : "game.py";
-    start = (thumbulator_process_start){ name, game->data, game->size, font, sizeof(font) };
+    error = thumbulator_game_files_load(name, &game_files);
+    if (error != 0) {
+        report(RETRO_LOG_ERROR, "could not read game companion files", error);
+        return false;
+    }
+    start = (thumbulator_process_start){
+        .name = name, .source = game->data, .source_length = game->size,
+        .font = font, .font_length = sizeof(font), .files = game_files.items,
+        .file_count = game_files.count
+    };
     if (!thumbulator_process_start_size(&start, &start_size)) {
         report(RETRO_LOG_ERROR, "invalid or oversized Python source", 0);
+        thumbulator_game_files_free(&game_files);
         return false;
     }
     name_length = strlen(name);

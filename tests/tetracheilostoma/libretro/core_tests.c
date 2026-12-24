@@ -596,6 +596,49 @@ int main(int argc, char **argv)
         }
         retro_unload_game();
     }
+    if (!game_mode) {
+        static const char companion_source[] =
+            "import thumby\n"
+            "from sys import path\n"
+            "path.append('/Games/companion')\n"
+            "import events\n"
+            "with open('asset.bin', 'rb') as asset: assert asset.read() == b'\\x00\\xff'\n"
+            "thumby.display.setPixel(events.X, 0, 1)\n"
+            "thumby.display.update()\n"
+            "while True: thumby.display.update()\n";
+        static const char event_source[] = "X = 0\n";
+        static const uint8_t asset[] = { 0, 255 };
+        char game_directory[256], main_path[256], event_path[256], asset_path[256];
+        FILE *fixture;
+        struct retro_game_info companion_game;
+        CHECK(snprintf(game_directory, sizeof(game_directory), "%s/companion", system_dir) <
+              (int)sizeof(game_directory));
+        CHECK(mkdir(game_directory, 0700) == 0);
+        CHECK(snprintf(main_path, sizeof(main_path), "%s/main.py", game_directory) < (int)sizeof(main_path));
+        CHECK(snprintf(event_path, sizeof(event_path), "%s/events.py", game_directory) < (int)sizeof(event_path));
+        CHECK(snprintf(asset_path, sizeof(asset_path), "%s/asset.bin", game_directory) < (int)sizeof(asset_path));
+        fixture = fopen(main_path, "wb");
+        CHECK(fixture != NULL && fwrite(companion_source, 1, sizeof(companion_source) - 1, fixture) ==
+              sizeof(companion_source) - 1 && fclose(fixture) == 0);
+        fixture = fopen(event_path, "wb");
+        CHECK(fixture != NULL && fwrite(event_source, 1, sizeof(event_source) - 1, fixture) ==
+              sizeof(event_source) - 1 && fclose(fixture) == 0);
+        fixture = fopen(asset_path, "wb");
+        CHECK(fixture != NULL && fwrite(asset, 1, sizeof(asset), fixture) == sizeof(asset) && fclose(fixture) == 0);
+        companion_game = (struct retro_game_info){ main_path, companion_source, sizeof(companion_source) - 1, NULL };
+        palette_value = "Default";
+        shutdowns = 0;
+        first = false;
+        CHECK(retro_load_game(&companion_game));
+        for (i = 0; i < 3000 && !first && shutdowns == 0; ++i) {
+            retro_run();
+            if (!first) nanosleep(&delay, NULL);
+        }
+        CHECK(first && shutdowns == 0);
+        retro_unload_game();
+        CHECK(unlink(main_path) == 0 && unlink(event_path) == 0 && unlink(asset_path) == 0 &&
+              rmdir(game_directory) == 0);
+    }
     retro_deinit();
 #ifndef THUMBULATOR_EMBEDDED_WORKER
     CHECK(unlink(worker) == 0);

@@ -18,6 +18,7 @@
 
 #include "py/compile.h"
 #include "py/gc.h"
+#include "py/objlist.h"
 #include "py/runtime.h"
 #include "py/stackctrl.h"
 
@@ -66,13 +67,29 @@ thumbulator_native_status thumbulator_native_run_source(const thumbulator_native
     mp_init();
     thumbulator_vm_set_poll(config->poll, config->context);
     if (nlr_push(&nlr) == 0) {
-        if (config->allow_host_filesystem) {
+        if (config->filesystem_root != NULL) {
+            mp_obj_t root = mp_obj_new_str(config->filesystem_root, strlen(config->filesystem_root));
+            mp_obj_t mount_args[] = {
+                mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 1, 0, &root),
+                MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
+            };
+            mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
+            MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
+        } else if (config->allow_host_filesystem) {
             mp_obj_t mount_args[] = {
                 mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 0, 0, NULL),
                 MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
             };
             mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
             MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
+        }
+        if (config->filesystem_root != NULL) {
+            mp_obj_list_init(MP_OBJ_TO_PTR(mp_sys_path), 0);
+            mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_));
+        }
+        if (config->filesystem_import_path != NULL) {
+            mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
+                                                           strlen(config->filesystem_import_path)));
         }
         thumbulator_native_display_register(config);
         thumbulator_native_buttons_register(config);

@@ -31,6 +31,10 @@ typedef struct {
     thumbulator_native_poll_fn poll;
     /* Grants the script unrestricted host filesystem access; never enable for untrusted code. */
     bool allow_host_filesystem;
+    /* Optional root for a per-game filesystem mounted at /. */
+    const char *filesystem_root;
+    /* Optional absolute import directory inside filesystem_root. */
+    const char *filesystem_import_path;
     /* Optional ASCII-space-based 5x7 font, five bytes per glyph; borrowed for the run. */
     const uint8_t *default_font;
     size_t default_font_length;

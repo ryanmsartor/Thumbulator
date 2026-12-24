@@ -1,0 +1,113 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#define _POSIX_C_SOURCE 200809L
+#include "game_files.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static int write_file(const char *path, const void *data, size_t length)
+{
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    size_t done = 0;
+    if (fd < 0) return errno;
+    while (done < length) {
+        ssize_t count = write(fd, (const uint8_t *)data + done, length - done);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            int error = count == 0 ? EIO : errno;
+            close(fd);
+            return error;
+        }
+        done += (size_t)count;
+    }
+    return close(fd) == 0 ? 0 : errno;
+}
+
+static const thumbulator_process_file *find_file(const thumbulator_game_files *files, const char *name)
+{
+    size_t i;
+    size_t length = strlen(name);
+    for (i = 0; i < files->count; ++i) {
+        const char *candidate = files->items[i].name;
+        size_t candidate_length = strlen(candidate);
+        if (strcmp(candidate, name) == 0 ||
+            (candidate_length > length && candidate[candidate_length - length - 1] == '/' &&
+             strcmp(candidate + candidate_length - length, name) == 0)) return &files->items[i];
+    }
+    return NULL;
+}
+
+int main(void)
+{
+    static const char main_source[] = "import events\n";
+    static const char event_source[] = "VALUE = 42\n";
+    static const uint8_t asset[] = { 0, 1, 0xff };
+    char directory[] = "/tmp/thumbulator-game-files-XXXXXX";
+    char path[256], target[256];
+    uint8_t *large;
+    thumbulator_game_files files;
+    const thumbulator_process_file *file;
+    CHECK(mkdtemp(directory) != NULL);
+    CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
+    CHECK(write_file(path, main_source, sizeof(main_source) - 1) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));
+    CHECK(write_file(path, event_source, sizeof(event_source) - 1) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/asset.bin", directory) < (int)sizeof(path));
+    CHECK(write_file(path, asset, sizeof(asset)) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/ignored.md", directory) < (int)sizeof(path));
+    CHECK(write_file(path, "ignored", 7) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/empty.txt", directory) < (int)sizeof(path));
+    CHECK(write_file(path, "", 0) == 0);
+    CHECK(snprintf(target, sizeof(target), "%s/linked.py", directory) < (int)sizeof(target));
+    CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));
+    CHECK(symlink(path, target) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
+    CHECK(thumbulator_game_files_load(path, &files) == 0 && files.count == 3);
+    file = find_file(&files, "events.py");
+    CHECK(file != NULL && file->length == sizeof(event_source) - 1 &&
+          memcmp(file->data, event_source, file->length) == 0);
+    file = find_file(&files, "asset.bin");
+    CHECK(file != NULL && file->length == sizeof(asset) && memcmp(file->data, asset, sizeof(asset)) == 0);
+    file = find_file(&files, "empty.txt");
+    CHECK(file != NULL && file->length == 0);
+    CHECK(find_file(&files, "ignored.md") == NULL && find_file(&files, "linked.py") == NULL &&
+          find_file(&files, "main.py") == NULL);
+    thumbulator_game_files_free(&files);
+    CHECK(thumbulator_game_files_load(NULL, &files) == 0 && files.count == 0);
+    thumbulator_game_files_free(&files);
+    large = malloc(256 * 1024 + 1);
+    CHECK(large != NULL);
+    memset(large, 'x', 256 * 1024 + 1);
+    CHECK(snprintf(path, sizeof(path), "%s/large.bin", directory) < (int)sizeof(path));
+    CHECK(write_file(path, large, 256 * 1024 + 1) == 0);
+    free(large);
+    CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
+    CHECK(thumbulator_game_files_load(path, &files) == EFBIG && files.count == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
+    CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));
+    CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/asset.bin", directory) < (int)sizeof(path));
+    CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/ignored.md", directory) < (int)sizeof(path));
+    CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/empty.txt", directory) < (int)sizeof(path));
+    CHECK(unlink(path) == 0);
+    CHECK(unlink(target) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/large.bin", directory) < (int)sizeof(path));
+    CHECK(unlink(path) == 0 && rmdir(directory) == 0);
+    return 0;
+}
