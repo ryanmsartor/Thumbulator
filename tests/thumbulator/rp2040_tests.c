@@ -614,7 +614,6 @@ static int test_thumby_machine(void)
     CHECK(machine.chip.peripherals.timer_time == 2 && machine.chip.peripherals.divider.cycles_remaining == 4);
     CHECK(thumby_machine_run(&machine, 1, 0, &stopped, NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_advance(&machine, NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
-    CHECK(thumby_machine_set_experimental_dma(NULL, true) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA | RP2040_RESET_SPI0) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE, 7) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 0x10, 2) == RP2040_OK);
@@ -627,7 +626,6 @@ static int test_thumby_machine(void)
     CHECK(rp2040_write32(&machine.chip, RP2040_DMA_BASE + 0x430, 1) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.peripherals.dma[0].transfer_count == 2);
-    CHECK(thumby_machine_set_experimental_dma(&machine, true) == THUMBY_MACHINE_OK);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.peripherals.dma[0].transfer_count == 2);
     CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
@@ -637,7 +635,6 @@ static int test_thumby_machine(void)
     CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_CLOCK_ERROR);
     CHECK(machine.clock_status == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
-    CHECK(!machine.experimental_dma);
     machine.chip.peripherals.spi[0].tx_count = 1;
     CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_DISPLAY_ERROR && completed == 1);
     CHECK(machine.chip.cpu.registers[15] == 0x102 && machine.display_status == THUMBY_DISPLAY_SPI_ERROR);
@@ -4318,7 +4315,6 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
               machine.display.controller.com_remap && machine.display.controller.charge_pump == 0x14);
         CHECK(thumby_display_set_experimental_ssd1315_iref(&machine.display, true) == THUMBY_DISPLAY_OK);
         CHECK(thumby_display_poll(&machine.display, &machine.chip, 0) == THUMBY_DISPLAY_OK);
-        CHECK(thumby_machine_set_experimental_dma(&machine, true) == THUMBY_MACHINE_OK);
         CHECK(thumby_machine_advance(&machine, &tick) == THUMBY_MACHINE_OK);
         for (completed = 0; completed < 60000; ++completed) {
             status = thumby_machine_step(&machine, 0);

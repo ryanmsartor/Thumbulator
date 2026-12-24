@@ -30,7 +30,6 @@ typedef struct {
     rp2040_status clock_status;
     uint32_t gpio_levels;
     bool gpio_configured;
-    bool experimental_dma;
     bool core1_pending;
     bool core0_waiting;
     unsigned fault_core;
@@ -46,8 +45,6 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
  * The supplied levels persist across steps until changed. */
 thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32_t buttons,
                                                 uint32_t other_gpio_levels);
-/* Opt in to FIFO-readiness-based SPI DMA scheduling, not cycle-accurate DREQ. */
-thumby_machine_status thumby_machine_set_experimental_dma(thumby_machine *machine, bool enabled);
 /* Execute one step per enabled CPU, then service one display transfer, including
  * when all CPUs wait. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */

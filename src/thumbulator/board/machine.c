@@ -14,7 +14,6 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     machine->display_status = THUMBY_DISPLAY_OK;
     machine->clock_status = RP2040_OK;
     machine->gpio_configured = false;
-    machine->experimental_dma = false;
     machine->core1_pending = false;
     machine->core0_waiting = false;
     machine->fault_core = 0;
@@ -39,13 +38,6 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     machine->gpio_levels = levels;
     machine->gpio_configured = true;
-    return THUMBY_MACHINE_OK;
-}
-
-thumby_machine_status thumby_machine_set_experimental_dma(thumby_machine *machine, bool enabled)
-{
-    if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
-    machine->experimental_dma = enabled;
     return THUMBY_MACHINE_OK;
 }
 
@@ -92,10 +84,8 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     }
     machine->clock_status = rp2040_advance_time(&machine->chip, timing->timer_microseconds);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-    if (machine->experimental_dma) {
-        machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, timing->system_cycles);
-        if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-    }
+    machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, timing->system_cycles);
+    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     return machine->clock_status == RP2040_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_CLOCK_ERROR;
 }
 
