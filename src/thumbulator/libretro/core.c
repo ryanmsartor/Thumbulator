@@ -209,8 +209,6 @@ static bool configure_boot_inputs(thumby_machine *machine)
 static bool resolve_boot_input(thumby_machine *machine)
 {
     uint32_t address = machine->chip.fault_address;
-    rp2040_clock clock;
-    uint32_t source;
     if (address == RP2040_ROSC_BASE + 0x1c)
         return rp2040_set_rosc_random_bit(&machine->chip, false) == RP2040_OK;
     if (address == RP2040_RTC_BASE + 0x0c) {
@@ -221,12 +219,7 @@ static bool resolve_boot_input(thumby_machine *machine)
             return false;
         return rp2040_set_rtc_active(&machine->chip, (control & 1u) != 0) == RP2040_OK;
     }
-    if (address != RP2040_CLOCKS_BASE + 0x38 && address != RP2040_CLOCKS_BASE + 0x44)
-        return false;
-    clock = address == RP2040_CLOCKS_BASE + 0x38 ? RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
-    source = machine->chip.peripherals.clock_ctrl[clock] & (clock == RP2040_CLOCK_REF ? 3u : 1u);
-    if (clock == RP2040_CLOCK_REF && source == 3) return false;
-    return rp2040_set_clock_selected(&machine->chip, clock, 1u << source) == RP2040_OK;
+    return false;
 }
 
 static int system_file_path(const char *system_dir, const char *name, bool canonical,
@@ -500,11 +493,26 @@ RETRO_API void retro_run(void)
             }
             if (status != THUMBY_MACHINE_OK) {
                 if (status == THUMBY_MACHINE_CPU_ERROR) {
-                    snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
-                             status, session->machine.fault_core, session->machine.cpu_status,
-                             session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
-                                                                session->machine.chip.core1.registers[15],
-                             session->machine.chip.fault_address);
+                    if (session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ||
+                        session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44) {
+                        rp2040_clock clock = session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ?
+                                             RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
+                        snprintf(message, sizeof(message),
+                                 "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x, ctrl %08x, selected %08x, configured %u)",
+                                 status, session->machine.fault_core, session->machine.cpu_status,
+                                 session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
+                                                                    session->machine.chip.core1.registers[15],
+                                 session->machine.chip.fault_address,
+                                 session->machine.chip.peripherals.clock_ctrl[clock],
+                                 session->machine.chip.peripherals.clock_selected[clock],
+                                 session->machine.chip.peripherals.clock_selected_configured[clock]);
+                    } else {
+                        snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
+                                 status, session->machine.fault_core, session->machine.cpu_status,
+                                 session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
+                                                                    session->machine.chip.core1.registers[15],
+                                 session->machine.chip.fault_address);
+                    }
                 } else if (status == THUMBY_MACHINE_DISPLAY_ERROR) {
                     if (session->machine.display_status == THUMBY_DISPLAY_SPI_ERROR)
                         snprintf(message, sizeof(message), "machine stopped (status %d, display %d, SPI %d)",

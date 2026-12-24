@@ -179,7 +179,8 @@ It supplies:
 
 - Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status, disconnected USB,
   PLL and XOSC lock/STABLE status are derived from canonical control writes.
-  Clock selection and ROSC random
+  Clock-selected status is derived from CLK_REF_CTRL and CLK_SYS_CTRL writes.
+  ROSC random
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
@@ -238,6 +239,8 @@ libretro boot profile for the pinned editor image.
   instructions return errors; they are not modeled as hardware exceptions.
   RESET_DONE is derived immediately from the modeled reset-control register;
   reset timing and asynchronous reset completion are not yet modeled.
+  PLL LOCK is derived from enabled feedback-divider and power-control state;
+  startup delay and post-divider settling are not yet modeled.
   NMI and fault exception behavior, full interrupt priority/control-register
   coverage, real clock rates, PIO execution, and much of the peripheral set
   remain unimplemented. GPIO bank 0 models per-pin level and latched edge

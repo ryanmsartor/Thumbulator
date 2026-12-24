@@ -668,11 +668,16 @@ static int test_thumby_machine(void)
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x30, 2) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
-    CHECK(!machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_REF] &&
-          !machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_SYS]);
+    CHECK(machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_REF] &&
+          machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_SYS]);
+    CHECK(machine.chip.peripherals.clock_selected[RP2040_CLOCK_REF] == 4 &&
+          machine.chip.peripherals.clock_selected[RP2040_CLOCK_SYS] == 2);
     CHECK(thumby_machine_set_experimental_clock_mux(&machine, true) == THUMBY_MACHINE_OK);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK);
-    CHECK(!machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_REF]);
+    CHECK(machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_REF] &&
+          machine.chip.peripherals.clock_selected[RP2040_CLOCK_REF] == 4 &&
+          machine.chip.peripherals.clock_selected_configured[RP2040_CLOCK_SYS] &&
+          machine.chip.peripherals.clock_selected[RP2040_CLOCK_SYS] == 2);
     CHECK(thumby_machine_advance(&machine, &ticking) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.peripherals.clock_selected[RP2040_CLOCK_REF] == 4 &&
           machine.chip.peripherals.clock_selected[RP2040_CLOCK_SYS] == 2);
@@ -4001,8 +4006,8 @@ static int test_clock_mux_configuration(void)
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x34, &value) == RP2040_OK && value == 0x100);
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x3c, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x40, &value) == RP2040_OK && value == 0x100);
-    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_INPUT_UNAVAILABLE);
-    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_set_clock_selected(NULL, RP2040_CLOCK_SYS, 1) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_set_clock_selected(&chip, (rp2040_clock)2, 1) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 4) == RP2040_INVALID_ARGUMENT);
@@ -4029,7 +4034,7 @@ static int test_clock_mux_configuration(void)
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x1044, &value) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x44, 1) == RP2040_UNMAPPED_WRITE);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x40, &value) == RP2040_OK && value == 0x100);
     return 0;
 }

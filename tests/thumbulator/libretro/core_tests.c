@@ -394,6 +394,9 @@ int main(int argc, char **argv)
     uf2[32] ^= 1;
     CHECK(retro_load_game(&game));
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || logo_frames == 0)
+        fprintf(stderr, "firmware logo trace: frames %u, shutdowns %u, message %s\n",
+                i, shutdowns, last_message);
     CHECK(shutdowns == 1 && logo_frames != 0);
     menu_frames = 0;
     menu_start_frames = 0;

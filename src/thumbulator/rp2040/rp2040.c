@@ -1245,9 +1245,16 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         if (reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_REF] && next != previous) {
             chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = false;
+            if ((next & 3u) != 3u) {
+                chip->peripherals.clock_selected[RP2040_CLOCK_REF] = UINT32_C(1) << (next & 3u);
+                chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = true;
+            }
         }
         if (reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS] && next != previous) {
             chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = false;
+            chip->peripherals.clock_selected[RP2040_CLOCK_SYS] =
+                UINT32_C(1) << (next & 1u);
+            chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = true;
         }
         if ((address & ~UINT32_C(0x3fff)) == RP2040_PLL_SYS_BASE ||
             (address & ~UINT32_C(0x3fff)) == RP2040_PLL_USB_BASE) {
@@ -1395,10 +1402,10 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS] = 0;
     chip->peripherals.clock_div[RP2040_CLOCK_REF] = 0x100;
     chip->peripherals.clock_div[RP2040_CLOCK_SYS] = 0x100;
-    chip->peripherals.clock_selected[RP2040_CLOCK_REF] = 0;
-    chip->peripherals.clock_selected[RP2040_CLOCK_SYS] = 0;
-    chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = false;
-    chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = false;
+    chip->peripherals.clock_selected[RP2040_CLOCK_REF] = 1;
+    chip->peripherals.clock_selected[RP2040_CLOCK_SYS] = 1;
+    chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = true;
+    chip->peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = true;
     memset(chip->peripherals.peripheral_clock_ctrl, 0, sizeof(chip->peripherals.peripheral_clock_ctrl));
     chip->peripherals.peripheral_clock_div[0] = 0x100;
     chip->peripherals.peripheral_clock_div[1] = 0x100;
