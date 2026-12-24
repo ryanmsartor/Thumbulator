@@ -156,6 +156,7 @@ MicroPython `_thread` worker, synchronizes it with a lock, observes its result,
 and repeats after reset.
 Optional local 1nvader, Fifteen and TinyBlocks tests
 also exercise startup, input and reset with both cores active.
+The TinyBlocks test continues through game over and an in-game restart.
 The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
 instructions are fetched on each step.

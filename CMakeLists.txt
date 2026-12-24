@@ -227,7 +227,7 @@ if(BUILD_TESTING)
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" tinyblocks)
-            set_tests_properties(firmware_tinyblocks_game PROPERTIES TIMEOUT 120)
+            set_tests_properties(firmware_tinyblocks_game PROPERTIES TIMEOUT 300)
         endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)

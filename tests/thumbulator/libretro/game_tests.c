@@ -19,8 +19,10 @@ static const char *system_dir;
 static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static unsigned move_audio_frames, move_silent_frames;
+static unsigned game_over_frames, restart_frames;
 static uint32_t title_pixels[72 * 40];
-static bool physical_x, press_left, press_right, press_down, check_gameplay, check_move, fifteen, tinyblocks;
+static bool physical_x, press_left, press_right, press_down, check_gameplay, check_move, check_game_over;
+static bool check_restart, fifteen, tinyblocks;
 static unsigned blank_tile, expected_tile;
 static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static char last_error[256];
@@ -141,6 +143,18 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     const uint32_t *pixels = data;
     unsigned i, changed = 0, lit = 0;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
+    if (check_restart) {
+        if (memcmp(pixels, title_pixels, 24 * 72 * sizeof(*pixels)) == 0) ++restart_frames;
+        return;
+    }
+    if (check_game_over) {
+        if (has_text(pixels, "G", 11, 3) && has_text(pixels, "A", 11, 11) &&
+            has_text(pixels, "M", 11, 19) && has_text(pixels, "E", 11, 27) &&
+            has_text(pixels, "O", 20, 7) && has_text(pixels, "V", 20, 15) &&
+            has_text(pixels, "E", 20, 23) && has_text(pixels, "R", 20, 31))
+            ++game_over_frames;
+        return;
+    }
     if (check_move) {
         if (tinyblocks) {
             move_frames = tinyblocks_score_nonzero(pixels) ? move_frames + 1 : 0;
@@ -276,6 +290,25 @@ int main(int argc, char **argv)
         if (move_frames < 6 || move_audio_frames == 0 || shutdowns != 0)
             fprintf(stderr, "TinyBlocks drop trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
         CHECK(move_frames >= 6 && move_audio_frames != 0 && shutdowns == 0);
+        check_game_over = true;
+        for (i = 0; i < 10000 && game_over_frames == 0 && shutdowns == 0; ++i)
+            retro_run();
+        if (game_over_frames == 0 || shutdowns != 0)
+            fprintf(stderr, "TinyBlocks game-over trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+        CHECK(game_over_frames != 0 && shutdowns == 0);
+        press_down = false;
+        check_game_over = false;
+        check_move = false;
+        check_gameplay = false;
+        check_restart = true;
+        for (i = 0; i < 2000 && restart_frames == 0 && shutdowns == 0; ++i) {
+            physical_x = i % 20 >= 10;
+            retro_run();
+        }
+        if (restart_frames == 0 || shutdowns != 0)
+            fprintf(stderr, "TinyBlocks restart trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+        CHECK(restart_frames != 0 && shutdowns == 0);
+        check_restart = false;
     }
     physical_x = false;
     press_left = false;
