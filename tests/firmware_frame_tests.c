@@ -107,6 +107,18 @@ int main(int argc, char **argv)
     retro_unload_game();
     retro_run();
     CHECK(videos == 3 && polls == 3);
+    rom[0x100] = 0x40; rom[0x101] = 0xbf;
+    rom[0x102] = 0x20; rom[0x103] = 0xbf;
+    rom[0x104] = 0x20; rom[0x105] = 0xbf;
+    rom[0x106] = 0x00; rom[0x107] = 0xde;
+    file = fopen(path, "wb");
+    CHECK(file != NULL && fwrite(rom, 1, sizeof(rom), file) == sizeof(rom) && fclose(file) == 0);
+    CHECK(retro_load_game(&game));
+    retro_run();
+    retro_run();
+    CHECK(videos == 5 && polls == 5 && reads == 24 && audio_frames == 4000);
+    CHECK(errors == 0 && shutdowns == 0);
+    retro_unload_game();
     retro_deinit();
     CHECK(unlink(path) == 0 && rmdir(system_dir) == 0);
     return 0;

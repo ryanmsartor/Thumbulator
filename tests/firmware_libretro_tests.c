@@ -13,12 +13,13 @@
     } \
 } while (0)
 
-static unsigned errors, messages, shutdowns, videos, polls, input_reads;
+static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
 static char last_message[512];
 static uint8_t uf2[4u * 1024u * 1024u];
+static uint8_t logo[72 * 3];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -61,7 +62,17 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
 
 static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
 {
-    if (data != NULL && width == 72 && height == 40 && pitch == 72 * sizeof(uint32_t)) ++videos;
+    const uint32_t *pixels = data;
+    unsigned x, y;
+    if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(uint32_t)) return;
+    ++videos;
+    for (y = 0; y < 24; ++y) {
+        for (x = 0; x < 72; ++x) {
+            uint32_t expected = (logo[(y / 8) * 72 + x] & (1u << (y % 8))) != 0 ? 0x00ffffffu : 0;
+            if (pixels[y * 72 + x] != expected) return;
+        }
+    }
+    ++logo_frames;
 }
 
 static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
@@ -84,7 +95,10 @@ int main(int argc, char **argv)
     struct retro_game_info game = { NULL, uf2, sizeof(uf2), NULL };
     FILE *file;
     unsigned i;
-    CHECK(argc == 3);
+    CHECK(argc == 4);
+    file = fopen(argv[3], "rb");
+    CHECK(file != NULL && fread(logo, 1, sizeof(logo), file) == sizeof(logo));
+    CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
     file = fopen(argv[2], "rb");
     CHECK(file != NULL && fread(uf2, 1, sizeof(uf2), file) == sizeof(uf2));
     CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
@@ -122,8 +136,12 @@ int main(int argc, char **argv)
     CHECK(!retro_load_game(&game) && strstr(last_message, "pinned Code Editor") != NULL);
     uf2[32] ^= 1;
     CHECK(retro_load_game(&game));
-    for (i = 0; i < 100 && shutdowns == 1; ++i) retro_run();
-    CHECK(shutdowns == 2 && strstr(last_message, "address 4005c00c") != NULL);
+    for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == 1 && logo_frames != 0);
+    retro_reset();
+    logo_frames = 0;
+    for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == 1 && logo_frames != 0);
     retro_unload_game();
     retro_deinit();
     return 0;

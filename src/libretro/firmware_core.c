@@ -132,7 +132,9 @@ static bool configure_boot_inputs(thumby_machine *machine)
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
             rp2040_set_flash_unique_id(&machine->chip, test_id) == RP2040_OK &&
             rp2040_set_usb_disconnected(&machine->chip, true) == RP2040_OK &&
-            rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK);
+            rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK &&
+            thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&
+            thumby_machine_set_experimental_dma(machine, true) == THUMBY_MACHINE_OK);
 }
 
 static bool resolve_boot_input(thumby_machine *machine)
@@ -144,6 +146,14 @@ static bool resolve_boot_input(thumby_machine *machine)
         return rp2040_set_reset_done_inputs(&machine->chip, RP2040_RESET_BITS) == RP2040_OK;
     if (address == RP2040_XOSC_BASE + 4)
         return rp2040_set_xosc_status(&machine->chip, UINT32_C(0x80001000)) == RP2040_OK;
+    if (address == RP2040_RTC_BASE + 0x0c) {
+        uint32_t control = machine->chip.peripherals.rtc_ctrl;
+        if ((control & 0x10u) != 0 &&
+            rp2040_complete_rtc_load(&machine->chip, machine->chip.peripherals.rtc_setup[0],
+                                     machine->chip.peripherals.rtc_setup[1]) != RP2040_OK)
+            return false;
+        return rp2040_set_rtc_active(&machine->chip, (control & 1u) != 0) == RP2040_OK;
+    }
     if (address == RP2040_PLL_SYS_BASE || address == RP2040_PLL_USB_BASE)
         return rp2040_set_pll_locked(&machine->chip,
                                      address == RP2040_PLL_SYS_BASE ? RP2040_PLL_SYS : RP2040_PLL_USB,
@@ -263,6 +273,12 @@ RETRO_API void retro_run(void)
     do {
         status = thumby_machine_run(&session->machine, remaining, 0, &timing, &completed);
         remaining -= completed;
+        if (status == THUMBY_MACHINE_WAITING) {
+            const thumby_machine_timing wait_timing = { remaining, remaining * 2, remaining };
+            status = thumby_machine_advance(&session->machine, &wait_timing);
+            remaining = 0;
+            break;
+        }
         if (status != THUMBY_MACHINE_CPU_ERROR || session->machine.cpu_status != RP2040_INPUT_UNAVAILABLE ||
             !approximate_boot || !resolve_boot_input(&session->machine))
             break;

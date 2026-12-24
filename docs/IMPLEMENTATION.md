@@ -41,6 +41,13 @@ the pinned Code Editor ROM and decoded firmware, identified using non-security
 FNV-1a fingerprints. It supplies synthetic QSPI levels and flash ID, assumes
 quad-enable is set and USB is disconnected, and immediately supplies reset
 completion, XOSC stability, PLL lock and clock mux selection when requested.
+RTC active/load status is supplied from its control and setup registers, SPI
+DMA is paced by FIFO readiness, and the unverified SSD1315 IREF interpretation
+is enabled. While the CPU waits, remaining per-frame clock budget is advanced
+before execution resumes on a later frame, so wakeups can be delayed to the
+next frame. With the pinned images and these assumptions, the libretro test
+observes the top 24 rows of the firmware startup logo, including after reset;
+this is not evidence that a game runs.
 The reserved clock slot reads zero and ignores writes; the USB slot accepts
 only a zero write. These are exploratory assumptions, not an electrical or
 clock-timing model. Other unsupported accesses still stop execution.
