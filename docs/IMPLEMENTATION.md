@@ -154,7 +154,8 @@ and divider state, inter-core FIFOs, SEV/WFE, event-on-pending, WFI and core-1 r
 boot ROM handshake and a core-1 SRAM program are tested. FIFO reads while empty
 set the error flag and return zero as an approximation. Scheduling and peripheral
 interrupts are not cycle-accurate. A firmware integration test starts a
-MicroPython `_thread` worker, observes its result, and repeats after reset.
+MicroPython `_thread` worker, synchronizes it with a lock, observes its result,
+and repeats after reset.
 Optional local 1nvader and Fifteen tests
 also exercise startup, input and reset with both cores enabled.
 The instruction model treats DMB, DSB and ISB as ordering barriers without
