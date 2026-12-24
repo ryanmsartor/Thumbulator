@@ -142,7 +142,8 @@ parent directory as the game directory even when the entrypoint has a
 different name. This permits games with nonstandard entrypoints but may stage
 supported files elsewhere in that directory. The option is sampled on load.
 
-Both cores provide the `Palette` option: Default, Light Mode, and Terminal.
+Both cores provide the `Palette` option: Default, Light Mode, Terminal,
+Virtual, and Blue Raspberry.
 Changes apply while content is running. Thumbulator maps intermediate
 grayscale intensities between the selected background and foreground colors;
 this does not make the experimental grayscale model more accurate.
@@ -415,8 +416,8 @@ hardware model from a native-only build.
   leave its temporary directory behind. Games without a usable content path
   receive no companion files. This filesystem does not restrict trusted scripts
   as a security boundary.
-- Reset restarts the script. Palette options are Default, Light Mode and
-  Terminal. Timing is not cycle-accurate; queued audio events lack timestamps,
+- Reset restarts the script. Palette options are Default, Light Mode, Terminal,
+  Virtual and Blue Raspberry. Timing is not cycle-accurate; queued audio events lack timestamps,
   and frontend backpressure may drop audio while tone time advances.
 - The low-level runner's stop request is cooperative and cannot forcibly stop
   blocking native calls or code that catches interrupts. Its optional host

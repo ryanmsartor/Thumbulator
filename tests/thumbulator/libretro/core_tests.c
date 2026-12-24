@@ -94,6 +94,8 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[0].default_value, "Default") == 0 &&
             strcmp(definition[0].values[1].value, "Light Mode") == 0 &&
             strcmp(definition[0].values[2].value, "Terminal") == 0 &&
+            strcmp(definition[0].values[3].value, "Virtual") == 0 &&
+            strcmp(definition[0].values[4].value, "Blue Raspberry") == 0 &&
             strcmp(definition[1].key, "thumbulator_approximate_boot") == 0 &&
             strcmp(definition[1].default_value, "Disabled") == 0 &&
             strcmp(definition[2].key, "thumbulator_use_parent") == 0 &&
@@ -108,7 +110,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) boot = true;
             if (strcmp(variable->key, "thumbulator_use_parent") == 0) parent = true;
             if (strcmp(variable->key, "thumbulator_palette") == 0 &&
-                strcmp(variable->value, "Palette; Default|Light Mode|Terminal") == 0) palette = true;
+                strcmp(variable->value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0) palette = true;
             if (strcmp(variable->key, "thumbulator_multicore") == 0) multicore = true;
         }
         core_options_valid = boot && parent && palette && !multicore;

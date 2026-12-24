@@ -74,13 +74,15 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition->values[0].value, "Default") == 0 &&
             strcmp(definition->values[1].value, "Light Mode") == 0 &&
             strcmp(definition->values[2].value, "Terminal") == 0 &&
-            definition->values[3].value == NULL && definition[1].key == NULL;
+            strcmp(definition->values[3].value, "Virtual") == 0 &&
+            strcmp(definition->values[4].value, "Blue Raspberry") == 0 &&
+            definition->values[5].value == NULL && definition[1].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
         const struct retro_variable *variables = data;
         legacy_options_valid = strcmp(variables[0].key, "thumbulator_palette") == 0 &&
-            strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal") == 0 &&
+            strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0 &&
             variables[1].key == NULL;
         return true;
     }
@@ -418,11 +420,19 @@ int main(int argc, char **argv)
         palette_value = "Terminal";
         variable_changed = true;
         retro_run();
-        CHECK(first_pixel == 0x0080ff80 && second_pixel == 0x00000000);
+        CHECK(first_pixel == 0x0000ff00 && second_pixel == 0x00000000);
+        palette_value = "Virtual";
+        variable_changed = true;
+        retro_run();
+        CHECK(first_pixel == 0x00ff0000 && second_pixel == 0x00000000);
+        palette_value = "Blue Raspberry";
+        variable_changed = true;
+        retro_run();
+        CHECK(first_pixel == 0x000000ff && second_pixel == 0x00000000);
         palette_value = "invalid";
         variable_changed = true;
         retro_run();
-        CHECK(first_pixel == 0x0080ff80 && second_pixel == 0x00000000 && warnings == previous_warnings + 1);
+        CHECK(first_pixel == 0x000000ff && second_pixel == 0x00000000 && warnings == previous_warnings + 1);
         palette_value = "Default";
         variable_changed = true;
         retro_run();

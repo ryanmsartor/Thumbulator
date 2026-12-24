@@ -72,10 +72,25 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     }
     for (i = 0; i < width * height; ++i) {
         uint32_t value = pixels[i];
-        unsigned intensity = (value >> 8) & 255u;
-        unsigned side = strcmp(palette_value, "Terminal") == 0 ?
-                        (intensity * 128u + 127u) / 255u : intensity;
-        if (value != (side << 16 | intensity << 8 | side)) {
+        unsigned intensity;
+        uint32_t expected;
+        if (strcmp(palette_value, "Terminal") == 0) {
+            intensity = (value >> 8) & 255u;
+            expected = intensity << 8;
+        } else if (strcmp(palette_value, "Virtual") == 0) {
+            intensity = (value >> 16) & 255u;
+            expected = intensity << 16;
+        } else if (strcmp(palette_value, "Blue Raspberry") == 0) {
+            intensity = value & 255u;
+            expected = intensity;
+        } else if (strcmp(palette_value, "Light Mode") == 0) {
+            intensity = 255u - (value & 255u);
+            expected = (255u - intensity) * UINT32_C(0x00010101);
+        } else {
+            intensity = value & 255u;
+            expected = intensity * UINT32_C(0x00010101);
+        }
+        if (value != expected) {
             ++invalid_frames;
             return;
         }
@@ -136,10 +151,22 @@ int main(int argc, char **argv)
     for (; frame_number < 5600 && rich_frames < 10 && shutdowns == 0; ++frame_number)
         retro_run();
     CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
-    palette_value = "Light Mode";
+    palette_value = "Virtual";
+    variable_changed = true;
+    rich_frames = 0;
+    for (; frame_number < 5650 && rich_frames < 10 && shutdowns == 0; ++frame_number)
+        retro_run();
+    CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
+    palette_value = "Blue Raspberry";
     variable_changed = true;
     rich_frames = 0;
     for (; frame_number < 5700 && rich_frames < 10 && shutdowns == 0; ++frame_number)
+        retro_run();
+    CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
+    palette_value = "Light Mode";
+    variable_changed = true;
+    rich_frames = 0;
+    for (; frame_number < 5750 && rich_frames < 10 && shutdowns == 0; ++frame_number)
         retro_run();
     CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
     retro_reset();

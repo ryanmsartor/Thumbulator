@@ -10,7 +10,9 @@
 typedef enum {
     THUMBULATOR_PALETTE_DEFAULT,
     THUMBULATOR_PALETTE_LIGHT,
-    THUMBULATOR_PALETTE_TERMINAL
+    THUMBULATOR_PALETTE_TERMINAL,
+    THUMBULATOR_PALETTE_VIRTUAL,
+    THUMBULATOR_PALETTE_BLUE_RASPBERRY
 } thumbulator_palette;
 
 void thumbulator_libretro_options_register(retro_environment_t environment);

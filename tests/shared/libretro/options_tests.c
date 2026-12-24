@@ -19,15 +19,20 @@ int main(void)
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LIGHT, 0) == 0x00ffffff);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LIGHT, 255) == 0);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_TERMINAL, 0) == 0);
-    CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_TERMINAL, 255) == 0x0080ff80);
+    CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_TERMINAL, 255) == 0x0000ff00);
+    CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_VIRTUAL, 255) == 0x00ff0000);
+    CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_BLUE_RASPBERRY, 255) == 0x000000ff);
     for (intensity = 0; intensity < 256; ++intensity) {
-        uint32_t green = (intensity * 128u + 127u) / 255u;
         CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_DEFAULT, intensity) ==
               intensity * UINT32_C(0x00010101));
         CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LIGHT, intensity) ==
               (255u - intensity) * UINT32_C(0x00010101));
         CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_TERMINAL, intensity) ==
-              ((green << 16) | (intensity << 8) | green));
+              (intensity << 8));
+        CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_VIRTUAL, intensity) ==
+              (intensity << 16));
+        CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_BLUE_RASPBERRY, intensity) ==
+              intensity);
     }
     return 0;
 }

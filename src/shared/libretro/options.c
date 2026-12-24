@@ -11,7 +11,8 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
             .key = "thumbulator_palette",
             .desc = "Palette",
             .info = "Select the display colors.",
-            .values = { { "Default", NULL }, { "Light Mode", NULL }, { "Terminal", NULL }, { NULL, NULL } },
+            .values = { { "Default", NULL }, { "Light Mode", NULL }, { "Terminal", NULL },
+                        { "Virtual", NULL }, { "Blue Raspberry", NULL }, { NULL, NULL } },
             .default_value = "Default"
         },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
@@ -34,7 +35,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
     };
     static struct retro_core_options_v2 options = { NULL, definitions };
     static struct retro_variable legacy[] = {
-        { "thumbulator_palette", "Palette; Default|Light Mode|Terminal" },
+        { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry" },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         { "thumbulator_approximate_boot", "Experimental boot inputs; Disabled|Enabled" },
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
@@ -57,6 +58,8 @@ bool thumbulator_libretro_options_read(retro_environment_t environment, thumbula
     if (strcmp(variable.value, "Default") == 0) *palette = THUMBULATOR_PALETTE_DEFAULT;
     else if (strcmp(variable.value, "Light Mode") == 0) *palette = THUMBULATOR_PALETTE_LIGHT;
     else if (strcmp(variable.value, "Terminal") == 0) *palette = THUMBULATOR_PALETTE_TERMINAL;
+    else if (strcmp(variable.value, "Virtual") == 0) *palette = THUMBULATOR_PALETTE_VIRTUAL;
+    else if (strcmp(variable.value, "Blue Raspberry") == 0) *palette = THUMBULATOR_PALETTE_BLUE_RASPBERRY;
     else return false;
     return true;
 }
@@ -65,7 +68,9 @@ void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *
 {
     *background = palette == THUMBULATOR_PALETTE_LIGHT ? 0x00ffffff : 0x00000000;
     *foreground = palette == THUMBULATOR_PALETTE_LIGHT ? 0x00000000 :
-                  palette == THUMBULATOR_PALETTE_TERMINAL ? 0x0080ff80 : 0x00ffffff;
+                  palette == THUMBULATOR_PALETTE_TERMINAL ? 0x0000ff00 :
+                  palette == THUMBULATOR_PALETTE_VIRTUAL ? 0x00ff0000 :
+                  palette == THUMBULATOR_PALETTE_BLUE_RASPBERRY ? 0x000000ff : 0x00ffffff;
 }
 
 uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t intensity)
