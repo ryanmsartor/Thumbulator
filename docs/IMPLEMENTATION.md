@@ -178,7 +178,8 @@ Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
 It supplies:
 
 - Synthetic QSPI levels and flash ID, unprotected flash status, quad-enable status, disconnected USB,
-  XOSC stability, PLL lock and clock selection. ROSC random
+  PLL lock and clock selection. XOSC STABLE is derived from the canonical
+  enabled control value. ROSC random
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
@@ -291,6 +292,13 @@ core-1 behavior, ROSC and PWM as needed by the measured path. Defer unrelated
 hardware until needed, while retaining explicit failure for unsupported
 operations. Eventually investigate grayscale support, which needs multicore
 and display timing beyond the current model.
+
+Deferred display optimization: benchmark an opt-in HLE display mode that
+replaces the experimental grayscale exposure sampler with a 2-bit/4-shade
+framebuffer and frame-at-a-time snapshots. The accurate SSD1306/SPI model
+should remain the default; the HLE mode should be justified by measured
+grayscale-path gains, preserve palette mapping and retain explicit unsupported
+behavior for display configurations outside its reduced model.
 
 ## Tetracheilostoma: native MicroPython
 

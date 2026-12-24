@@ -1220,9 +1220,20 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if (reg == &chip->peripherals.watchdog_tick_control && *reg != previous) {
             chip->peripherals.watchdog_tick_status_configured = false;
         }
-        if ((reg == &chip->peripherals.xosc_ctrl || reg == &chip->peripherals.xosc_startup) &&
-            next != previous) {
+        if (reg == &chip->peripherals.xosc_ctrl && next != previous) {
             chip->peripherals.xosc_status_configured = false;
+        } else if (reg == &chip->peripherals.xosc_startup && next != previous &&
+                   chip->peripherals.xosc_ctrl != UINT32_C(0xfabaa0)) {
+            chip->peripherals.xosc_status_configured = false;
+        }
+        if (reg == &chip->peripherals.xosc_ctrl) {
+            if (next == UINT32_C(0xfabaa0)) {
+                chip->peripherals.xosc_status = UINT32_C(0x80001000);
+                chip->peripherals.xosc_status_configured = true;
+            } else if (next == UINT32_C(0x000aa0)) {
+                chip->peripherals.xosc_status = 0;
+                chip->peripherals.xosc_status_configured = true;
+            }
         }
         if (reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_REF] && next != previous) {
             chip->peripherals.clock_selected_configured[RP2040_CLOCK_REF] = false;
