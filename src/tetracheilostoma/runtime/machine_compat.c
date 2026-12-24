@@ -178,6 +178,25 @@ static mp_obj_t spi_write_readinto(mp_obj_t self, mp_obj_t write_buffer, mp_obj_
 }
 static MP_DEFINE_CONST_FUN_OBJ_3(spi_write_readinto_obj, spi_write_readinto);
 
+static mp_int_t machine_frequency_hz = 125000000;
+
+static mp_obj_t machine_freq(size_t n_args, const mp_obj_t *args)
+{
+    if (n_args == 1) {
+        mp_int_t frequency = mp_obj_get_int(args[0]);
+        if (frequency != 48000000 && frequency != 100000000 &&
+            frequency != 125000000 && frequency != 133000000 &&
+            frequency != 200000000 && frequency != 220000000 &&
+            frequency != 250000000 && frequency != 270000000 &&
+            frequency != 280000000 && frequency != 300000000)
+            mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("cannot change frequency"));
+        machine_frequency_hz = frequency;
+        return mp_const_none;
+    }
+    return MP_OBJ_NEW_SMALL_INT(machine_frequency_hz);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(machine_freq_obj, 0, 1, machine_freq);
+
 static void dict_set(mp_obj_t dict, const char *key, mp_obj_t value)
 {
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(qstr_from_str(key)), value);
@@ -185,6 +204,7 @@ static void dict_set(mp_obj_t dict, const char *key, mp_obj_t value)
 
 void thumbulator_native_machine_compat_register(void)
 {
+    machine_frequency_hz = 125000000;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
                                        MP_OBJ_NEW_SMALL_INT(0));
     mp_obj_t machine = mp_obj_new_module(qstr_from_str("machine"));
@@ -226,4 +246,5 @@ void thumbulator_native_machine_compat_register(void)
     thumbulator_native_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
     thumbulator_native_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
     thumbulator_native_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
+    thumbulator_native_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
 }

@@ -166,6 +166,27 @@ int main(void)
     CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
     CHECK(result == THUMBULATOR_NATIVE_OK);
     CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    {
+        static const char freq_source[] =
+            "import machine\n"
+            "assert machine.freq() == 125000000\n"
+            "assert machine.freq(125000000) is None\n"
+            "assert machine.freq(48000000) is None\n"
+            "assert machine.freq() == 48000000\n"
+            "assert machine.freq(125000000) is None\n"
+            "try:\n"
+            "    machine.freq(123456789)\n"
+            "except ValueError:\n"
+            "    pass\n"
+            "else:\n"
+            "    assert False\n";
+        CHECK(thumbulator_session_create("freq.py", freq_source, sizeof(freq_source) - 1, &session) ==
+              THUMBULATOR_SESSION_OK);
+        CHECK(thumbulator_session_resume(session, 0) == THUMBULATOR_SESSION_OK);
+        CHECK(wait_for(session, THUMBULATOR_SESSION_FINISHED, &result) == 0);
+        CHECK(result == THUMBULATOR_NATIVE_OK);
+        CHECK(thumbulator_session_destroy(session) == THUMBULATOR_SESSION_OK);
+    }
     CHECK(thumbulator_session_create_with_font("text.py", text_source, sizeof(text_source) - 1,
                                               font, sizeof(font) - 1, &session) ==
           THUMBULATOR_SESSION_INVALID_ARGUMENT);

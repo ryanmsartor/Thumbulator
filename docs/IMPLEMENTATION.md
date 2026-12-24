@@ -320,7 +320,9 @@ The fork's compiler accepts `@micropython.native` and `@micropython.viper` on
 builds without a machine-code emitter by compiling those functions as regular
 bytecode. They do not gain native or Viper execution semantics: Viper pointer
 casts and direct hardware access remain unsupported.
-The runtime adds a `machine.Pin` value stub and inert `machine.SPI` methods so
+The runtime adds `machine.freq()` compatibility reporting 125 MHz and
+rejecting unsupported frequency changes. Setter calls preserve the emulated
+system frequency rather than changing host CPU performance. It adds a `machine.Pin` value stub and inert `machine.SPI` methods so
 games can use these APIs without touching host GPIO or SPI devices. Pin values
 are local to each object; SPI writes have no hardware effect. `machine.mem32`
 and other direct peripheral access are not emulated.
