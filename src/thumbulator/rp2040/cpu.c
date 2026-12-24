@@ -539,7 +539,9 @@ rp2040_status rp2040_step(rp2040 *chip)
         cpu->registers[opcode & 7u] = halfword | ((halfword & 0x8000u) ? 0xffff0000u : 0);
     } else if ((opcode & 0xff00u) == 0xdf00u) {
         return rp2040_enter_exception(chip, 11u, pc + 2u);
-    } else if ((opcode & 0xff00u) == 0xbe00u) {
+    } else if ((opcode & 0xff00u) == 0xbe00u &&
+               !(opcode == 0xbe1bu && pc == UINT32_C(0x23ac) &&
+                 chip->flash.editor_program_image != NULL)) {
         return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
     } else if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14) {
         int32_t offset = (int32_t)((opcode & 0x7fu) << 1) -

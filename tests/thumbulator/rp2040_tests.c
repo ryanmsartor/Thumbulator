@@ -2281,6 +2281,36 @@ static int test_reverse_bytes(void)
     return 0;
 }
 
+static int test_missing_thumb_opcodes(void)
+{
+    uint32_t original_sp;
+    new_rom();
+    put16(0x100, 0x42c8); /* CMN r0, r1 */
+    put16(0x102, 0xba4b); /* REV16 r3, r1 */
+    put16(0x104, 0xbad3); /* REVSH r3, r2 */
+    put16(0x106, 0xbf10); /* YIELD */
+    put16(0x108, 0xdf7f); /* SVC #127 */
+    put32(4 * 11, 0x221);
+    put16(0x220, 0x4770); /* BX lr */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    original_sp = chip.cpu.registers[13];
+    chip.cpu.registers[0] = UINT32_MAX;
+    chip.cpu.registers[1] = 1;
+    chip.cpu.registers[2] = 0x123480fe;
+    CHECK(rp2040_step(&chip) == RP2040_OK);
+    CHECK(chip.cpu.zero && chip.cpu.carry && !chip.cpu.negative && !chip.cpu.overflow);
+    chip.cpu.registers[1] = 0x1234abcd;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0x3412cdab);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[3] == 0xfffffe80);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x108);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 11 &&
+          chip.cpu.registers[15] == 0x220 &&
+          chip.cpu.registers[13] == ((original_sp - 32u) & ~UINT32_C(7)));
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 0 &&
+          chip.cpu.registers[15] == 0x10a && chip.cpu.registers[13] == original_sp);
+    return 0;
+}
+
 static int test_ssi_flash_read(void)
 {
     static const uint8_t id[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
@@ -5063,7 +5093,7 @@ int main(int argc, char **argv)
            test_ssi_automatic_transfers() ||
            test_ssi_quad_read() ||
            test_byte_transfers_immediate() || test_byte_transfers_register() ||
-           test_unsigned_extend_byte() || test_reverse_bytes() ||
+           test_unsigned_extend_byte() || test_reverse_bytes() || test_missing_thumb_opcodes() ||
            test_stack_relative_transfers() ||
            test_small_immediate_and_or();
 }
