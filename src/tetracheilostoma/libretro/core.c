@@ -49,15 +49,13 @@ static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, 
 {
     static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
     const uint32_t *pixels = data;
-    uint32_t background, foreground;
     size_t i;
     if (palette == THUMBULATOR_PALETTE_DEFAULT) {
         video_refresh(data, width, height, pitch);
         return;
     }
-    thumbulator_libretro_palette_colors(palette, &background, &foreground);
     for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
-        colored[i] = pixels[i] == 0 ? background : foreground;
+        colored[i] = thumbulator_libretro_palette_shade(palette, (uint8_t)pixels[i]);
     video_refresh(colored, width, height, pitch);
 }
 

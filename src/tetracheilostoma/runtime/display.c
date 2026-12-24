@@ -20,7 +20,9 @@ static bool has_last_update;
 
 static mp_obj_t display_fill(mp_obj_t color)
 {
-    thumby_framebuffer_fill(active_config->framebuffer, mp_obj_get_int(color) != 0);
+    mp_int_t value = mp_obj_get_int(color);
+    if (value >= THUMBY_COLOR_BLACK && value <= THUMBY_COLOR_LIGHTGRAY)
+        thumby_framebuffer_fill(active_config->framebuffer, (int)value);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(display_fill_obj, display_fill);
@@ -31,7 +33,7 @@ static mp_obj_t display_set_pixel(mp_obj_t x, mp_obj_t y, mp_obj_t color)
     mp_int_t y_value = mp_obj_get_int(y);
     mp_int_t color_value = mp_obj_get_int(color);
     if (x_value >= 0 && x_value < THUMBY_WIDTH && y_value >= 0 && y_value < THUMBY_HEIGHT &&
-        (color_value == 0 || color_value == 1)) {
+        color_value >= THUMBY_COLOR_BLACK && color_value <= THUMBY_COLOR_LIGHTGRAY) {
         thumby_framebuffer_set(active_config->framebuffer, (int)x_value, (int)y_value, (int)color_value);
     }
     return mp_const_none;
@@ -58,7 +60,7 @@ static mp_obj_t display_fill_rect(size_t count, const mp_obj_t *args)
     int height = thumbulator_native_int(args[3]);
     mp_int_t color = mp_obj_get_int(args[4]);
     (void)count;
-    if (color == 0 || color == 1)
+    if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
         thumby_framebuffer_fill_rect(active_config->framebuffer, x, y, width, height, (int)color);
     return mp_const_none;
 }
@@ -70,7 +72,7 @@ static mp_obj_t display_line(size_t count, const mp_obj_t *args)
     int x2 = thumbulator_native_int(args[2]), y2 = thumbulator_native_int(args[3]);
     mp_int_t color = mp_obj_get_int(args[4]);
     (void)count;
-    if (color == 0 || color == 1)
+    if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
         thumby_framebuffer_line(active_config->framebuffer, x1, y1, x2, y2, (int)color);
     return mp_const_none;
 }
@@ -82,7 +84,7 @@ static mp_obj_t display_rect(size_t count, const mp_obj_t *args)
     int width = thumbulator_native_int(args[2]), height = thumbulator_native_int(args[3]);
     mp_int_t color = mp_obj_get_int(args[4]);
     (void)count;
-    if (color == 0 || color == 1)
+    if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
         thumby_framebuffer_rect(active_config->framebuffer, x, y, width, height, (int)color);
     return mp_const_none;
 }
@@ -195,9 +197,11 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
     int x = thumbulator_native_int(args[1]), y = thumbulator_native_int(args[2]);
     mp_int_t color = mp_obj_get_int(args[3]);
     (void)count;
+    if (color < THUMBY_COLOR_BLACK || color > THUMBY_COLOR_LIGHTGRAY)
+        mp_raise_ValueError(MP_ERROR_TEXT("display color must be from 0 to 3"));
     if (stream != mp_const_none) {
         display_draw_stream_text(display, stream, text, length, width, height, spacing,
-                                 glyph_count, x, y, color == 0 ? 0 : 1);
+                                 glyph_count, x, y, (int)color);
         return mp_const_none;
     }
     if (font == NULL)
@@ -206,7 +210,7 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font metadata"));
     if (!thumby_framebuffer_text(active_config->framebuffer, font, (size_t)glyph_count * (size_t)width,
                                  width, height, spacing, text, length,
-                                 x, y, color == 0 ? 0 : 1))
+                                 x, y, (int)color))
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font"));
     return mp_const_none;
 }
@@ -328,6 +332,10 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     has_last_update = false;
     thumbulator_native_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
     thumbulator_native_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
+    thumbulator_native_add_attribute(display, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));
+    thumbulator_native_add_attribute(display, "WHITE", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_WHITE));
+    thumbulator_native_add_attribute(display, "DARKGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_DARKGRAY));
+    thumbulator_native_add_attribute(display, "LIGHTGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_LIGHTGRAY));
     thumbulator_native_add_attribute(display, "textWidth", MP_OBJ_NEW_SMALL_INT(5));
     thumbulator_native_add_attribute(display, "textHeight", MP_OBJ_NEW_SMALL_INT(7));
     thumbulator_native_add_attribute(display, "textSpaceWidth", MP_OBJ_NEW_SMALL_INT(1));
@@ -353,6 +361,9 @@ void thumbulator_native_display_register(const thumbulator_native_config *config
     thumbulator_native_add_attribute(panel, "buffer",
                                      mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
                                                                  config->framebuffer->pixels));
+    thumbulator_native_add_attribute(panel, "shading",
+                                     mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
+                                                                 config->framebuffer->shading));
     thumbulator_native_add_attribute(display, "display", panel);
     thumbulator_native_add_attribute(thumby, "display", display);
     thumbulator_native_add_attribute(graphics, "display", display);

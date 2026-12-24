@@ -113,6 +113,7 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
     const ssd1306 *controller;
     unsigned page, column;
     if (display == NULL || frame == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    thumby_framebuffer_fill(&result, 0);
     controller = &display->controller;
     if (!controller->display_on) {
         thumby_framebuffer_fill(&result, 0);

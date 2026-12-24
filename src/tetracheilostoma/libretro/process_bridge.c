@@ -41,7 +41,8 @@ int thumbulator_libretro_process_bridge_step(thumbulator_libretro_process_bridge
             if (!success) return EPROTO;
         } else if (event.type == THUMBULATOR_PROCESS_FRAME) {
             thumby_framebuffer frame;
-            memcpy(frame.pixels, event.payload, sizeof(frame.pixels));
+            memcpy(frame.pixels, event.payload, THUMBY_FRAMEBUFFER_SIZE);
+            memcpy(frame.shading, event.payload + THUMBY_FRAMEBUFFER_SIZE, THUMBY_FRAMEBUFFER_SIZE);
             if (!thumby_framebuffer_xrgb8888(&frame, bridge->pixels, THUMBY_WIDTH,
                                              THUMBY_WIDTH * THUMBY_HEIGHT)) return EPROTO;
             break;

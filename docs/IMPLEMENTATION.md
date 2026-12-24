@@ -312,9 +312,12 @@ unsupported.
 
 The display adapter provides fill, pixels, lines, rectangles, bitmap and
 sprite blits, text, frame updates and FPS pacing. It exposes the live
-framebuffer through `display.display.buffer`; `display.display.show()`
-presents without pacing. Font streams must support seeking and reading, and
-truncated glyphs fail. Button adapters provide held and edge-triggered
+2bpp framebuffer through `display.display.buffer` and `display.display.shading`;
+`display.display.show()` presents without pacing. Pixel colors are BLACK=0,
+WHITE=1, DARKGRAY=2 and LIGHTGRAY=3. The two 1bpp planes preserve standard
+buffer layout while allowing four levels through pixel, shape and text drawing.
+Bitmap and sprite blits remain 1bpp. Font streams must support seeking and
+reading, and truncated glyphs fail. Button adapters provide held and edge-triggered
 states. Audio adapters support nonblocking play/stop and blocking play;
 session tone requests are bounded and untimestamped. Missing or unsupported
 adapter behavior is reported rather than silently simulated.

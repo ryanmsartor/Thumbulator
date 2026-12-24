@@ -27,7 +27,7 @@ static bool valid_header(uint32_t type, uint32_t length)
     case THUMBULATOR_PROCESS_FINISH:
         return length == 4;
     case THUMBULATOR_PROCESS_FRAME:
-        return length == THUMBY_FRAMEBUFFER_SIZE;
+        return length == THUMBY_FRAMEBUFFER_2BPP_SIZE;
     case THUMBULATOR_PROCESS_TONE:
         return length == 9;
     default:

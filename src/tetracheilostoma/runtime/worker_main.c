@@ -89,8 +89,10 @@ static bool receive_resume(worker_context *context)
 
 static bool present(void *context, const thumby_framebuffer *buffer)
 {
-    return send_message(THUMBULATOR_PROCESS_FRAME, buffer->pixels, THUMBY_FRAMEBUFFER_SIZE) &&
-           receive_resume(context);
+    uint8_t payload[THUMBY_FRAMEBUFFER_2BPP_SIZE];
+    memcpy(payload, buffer->pixels, THUMBY_FRAMEBUFFER_SIZE);
+    memcpy(payload + THUMBY_FRAMEBUFFER_SIZE, buffer->shading, THUMBY_FRAMEBUFFER_SIZE);
+    return send_message(THUMBULATOR_PROCESS_FRAME, payload, sizeof(payload)) && receive_resume(context);
 }
 
 static bool buttons(void *context, uint32_t *value)

@@ -9,13 +9,19 @@
 #include <stdint.h>
 
 enum { THUMBY_WIDTH = 72, THUMBY_HEIGHT = 40,
-       THUMBY_FRAMEBUFFER_SIZE = THUMBY_WIDTH * THUMBY_HEIGHT / 8 };
+       THUMBY_FRAMEBUFFER_SIZE = THUMBY_WIDTH * THUMBY_HEIGHT / 8,
+       THUMBY_FRAMEBUFFER_2BPP_SIZE = THUMBY_FRAMEBUFFER_SIZE * 2,
+       THUMBY_COLOR_BLACK = 0, THUMBY_COLOR_WHITE = 1,
+       THUMBY_COLOR_DARKGRAY = 2, THUMBY_COLOR_LIGHTGRAY = 3 };
 
 typedef struct {
+    /* Low bitplane retained as the standard Thumby display.buffer layout. */
     uint8_t pixels[THUMBY_FRAMEBUFFER_SIZE];
+    /* High bitplane; together with pixels this stores four shades per pixel. */
+    uint8_t shading[THUMBY_FRAMEBUFFER_SIZE];
 } thumby_framebuffer;
 
-/* Coordinates outside the display are clipped; set accepts colors 0 and 1. */
+/* Coordinates outside the display are clipped; colors use the four THUMBY_COLOR_* values. */
 bool thumby_framebuffer_fill(thumby_framebuffer *buffer, int color);
 bool thumby_framebuffer_set(thumby_framebuffer *buffer, int x, int y, int color);
 bool thumby_framebuffer_get(const thumby_framebuffer *buffer, int x, int y, int *color);

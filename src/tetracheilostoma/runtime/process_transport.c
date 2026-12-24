@@ -92,7 +92,7 @@ int thumbulator_process_transport_flush(thumbulator_process_transport *transport
 int thumbulator_process_transport_receive(thumbulator_process_transport *transport,
                                           thumbulator_process_event *event, bool *available)
 {
-    uint8_t buffer[THUMBY_FRAMEBUFFER_SIZE];
+    uint8_t buffer[THUMBY_FRAMEBUFFER_2BPP_SIZE];
     if (transport == NULL || transport->fd < 0 || event == NULL || available == NULL) return EINVAL;
     *available = false;
     for (;;) {

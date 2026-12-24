@@ -12,13 +12,13 @@ typedef struct {
     size_t out_length;
     size_t out_offset;
     thumbulator_process_reader reader;
-    uint8_t payload[THUMBY_FRAMEBUFFER_SIZE];
+    uint8_t payload[THUMBY_FRAMEBUFFER_2BPP_SIZE];
 } thumbulator_process_transport;
 
 typedef struct {
     thumbulator_process_message type;
     uint32_t length;
-    uint8_t payload[THUMBY_FRAMEBUFFER_SIZE];
+    uint8_t payload[THUMBY_FRAMEBUFFER_2BPP_SIZE];
 } thumbulator_process_event;
 
 /* All calls return zero or an errno value. The caller retains ownership of fd. */

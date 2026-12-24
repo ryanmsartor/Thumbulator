@@ -9,21 +9,26 @@
 bool thumby_framebuffer_fill(thumby_framebuffer *buffer, int color)
 {
     if (buffer == NULL) return false;
-    memset(buffer->pixels, color == 0 ? 0 : 0xff, sizeof(buffer->pixels));
+    if (color < THUMBY_COLOR_BLACK || color > THUMBY_COLOR_LIGHTGRAY) return true;
+    memset(buffer->pixels, (color & 1) != 0 ? 0xff : 0, sizeof(buffer->pixels));
+    memset(buffer->shading, (color & 2) != 0 ? 0xff : 0, sizeof(buffer->shading));
     return true;
 }
 
 bool thumby_framebuffer_set(thumby_framebuffer *buffer, int x, int y, int color)
 {
-    uint8_t *pixel;
+    uint8_t *pixel, *shade;
     uint8_t mask;
     if (buffer == NULL) return false;
     if (x < 0 || x >= THUMBY_WIDTH || y < 0 || y >= THUMBY_HEIGHT ||
-        (color != 0 && color != 1)) return true;
+        color < THUMBY_COLOR_BLACK || color > THUMBY_COLOR_LIGHTGRAY) return true;
     pixel = &buffer->pixels[(y / 8) * THUMBY_WIDTH + x];
+    shade = &buffer->shading[(y / 8) * THUMBY_WIDTH + x];
     mask = (uint8_t)(1u << (y % 8));
-    if (color == 1) *pixel |= mask;
+    if ((color & 1) != 0) *pixel |= mask;
     else *pixel &= (uint8_t)~mask;
+    if ((color & 2) != 0) *shade |= mask;
+    else *shade &= (uint8_t)~mask;
     return true;
 }
 
@@ -33,7 +38,10 @@ bool thumby_framebuffer_get(const thumby_framebuffer *buffer, int x, int y, int 
     if (x < 0 || x >= THUMBY_WIDTH || y < 0 || y >= THUMBY_HEIGHT) {
         *color = 0;
     } else {
-        *color = (buffer->pixels[(y / 8) * THUMBY_WIDTH + x] >> (y % 8)) & 1u;
+        size_t offset = (size_t)(y / 8) * THUMBY_WIDTH + (size_t)x;
+        unsigned mask = 1u << (y % 8);
+        *color = ((buffer->pixels[offset] & mask) != 0 ? 1 : 0) |
+                 ((buffer->shading[offset] & mask) != 0 ? 2 : 0);
     }
     return true;
 }
@@ -44,7 +52,8 @@ bool thumby_framebuffer_fill_rect(thumby_framebuffer *buffer, int x, int y, int 
     int64_t right = left + width, bottom = top + height;
     int64_t px, py;
     if (buffer == NULL) return false;
-    if (width <= 0 || height <= 0 || (color != 0 && color != 1)) return true;
+    if (width <= 0 || height <= 0 || color < THUMBY_COLOR_BLACK || color > THUMBY_COLOR_LIGHTGRAY)
+        return true;
     if (left < 0) left = 0;
     if (top < 0) top = 0;
     if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
@@ -90,7 +99,8 @@ static void draw_line(thumby_framebuffer *buffer, int64_t x1, int64_t y1, int64_
 bool thumby_framebuffer_line(thumby_framebuffer *buffer, int x1, int y1, int x2, int y2, int color)
 {
     if (buffer == NULL) return false;
-    if (color == 0 || color == 1) draw_line(buffer, x1, y1, x2, y2, color);
+    if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY)
+        draw_line(buffer, x1, y1, x2, y2, color);
     return true;
 }
 
@@ -99,7 +109,7 @@ bool thumby_framebuffer_rect(thumby_framebuffer *buffer, int x, int y, int width
     int64_t right = (int64_t)x + width - 1;
     int64_t bottom = (int64_t)y + height - 1;
     if (buffer == NULL) return false;
-    if (color == 0 || color == 1) {
+    if (color >= THUMBY_COLOR_BLACK && color <= THUMBY_COLOR_LIGHTGRAY) {
         draw_line(buffer, x, y, right, y, color);
         draw_line(buffer, right, y, right, bottom, color);
         draw_line(buffer, x, y, x, bottom, color);
@@ -161,6 +171,7 @@ bool thumby_framebuffer_text(thumby_framebuffer *buffer, const uint8_t *font, si
     int64_t position = x, step = (int64_t)width + spacing;
     size_t i;
     if (buffer == NULL || font == NULL || width <= 0 || height <= 0 || height > 8 ||
+        color < THUMBY_COLOR_BLACK || color > THUMBY_COLOR_LIGHTGRAY ||
         font_length == 0 || font_length % (size_t)width != 0 ||
         (text == NULL && text_length != 0)) return false;
     for (i = 0; i < text_length && text[i] != 0; ++i) {
@@ -178,7 +189,7 @@ bool thumby_framebuffer_text(thumby_framebuffer *buffer, const uint8_t *font, si
             for (py = top; py < bottom; ++py)
                 for (px = left; px < right; ++px)
                     if ((font[glyph * (size_t)width + (size_t)(px - position)] >> (py - y)) & 1u)
-                        thumby_framebuffer_set(buffer, (int)px, (int)py, color == 0 ? 0 : 1);
+                        thumby_framebuffer_set(buffer, (int)px, (int)py, color);
         }
         if (step > 0 && position > INT64_MAX - step) position = INT64_MAX;
         else if (step < 0 && position < INT64_MIN - step) position = INT64_MIN;
@@ -196,8 +207,13 @@ bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *out
         capacity < pitch * (THUMBY_HEIGHT - 1) + THUMBY_WIDTH) return false;
     for (y = 0; y < THUMBY_HEIGHT; ++y) {
         for (x = 0; x < THUMBY_WIDTH; ++x) {
-            bool on = (buffer->pixels[(y / 8) * THUMBY_WIDTH + x] & (1u << (y % 8))) != 0;
-            output[y * pitch + x] = on ? UINT32_C(0x00ffffff) : 0;
+            size_t offset = (y / 8) * THUMBY_WIDTH + x;
+            uint8_t mask = (uint8_t)(1u << (y % 8));
+            unsigned color = ((buffer->pixels[offset] & mask) != 0 ? 1u : 0u) |
+                             ((buffer->shading[offset] & mask) != 0 ? 2u : 0u);
+            static const uint8_t intensity[4] = { 0, 255, 85, 170 };
+            uint32_t value = intensity[color];
+            output[y * pitch + x] = value * UINT32_C(0x00010101);
         }
     }
     return true;
