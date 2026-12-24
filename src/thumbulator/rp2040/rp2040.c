@@ -833,9 +833,15 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
             return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
         }
-        chip->peripherals.rtc_ctrl = (chip->peripherals.rtc_ctrl & 0x10u) | (value & 0x111u);
-        chip->peripherals.rtc_active_configured = false;
-        chip->peripherals.rtc_calendar_configured = false;
+        chip->peripherals.rtc_ctrl = value & UINT32_C(0x111);
+        if ((value & 0x10u) != 0) {
+            chip->peripherals.rtc_calendar[0] = chip->peripherals.rtc_setup[0];
+            chip->peripherals.rtc_calendar[1] = chip->peripherals.rtc_setup[1];
+            chip->peripherals.rtc_calendar_configured = true;
+            chip->peripherals.rtc_ctrl &= ~UINT32_C(0x10);
+        }
+        chip->peripherals.rtc_active = (value & 1u) != 0;
+        chip->peripherals.rtc_active_configured = true;
         return RP2040_OK;
     }
     if (address == RP2040_USBCTRL_REGS_BASE + 0x104c ||

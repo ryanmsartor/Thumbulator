@@ -211,14 +211,6 @@ static bool resolve_boot_input(thumby_machine *machine)
     uint32_t address = machine->chip.fault_address;
     if (address == RP2040_ROSC_BASE + 0x1c)
         return rp2040_set_rosc_random_bit(&machine->chip, false) == RP2040_OK;
-    if (address == RP2040_RTC_BASE + 0x0c) {
-        uint32_t control = machine->chip.peripherals.rtc_ctrl;
-        if ((control & 0x10u) != 0 &&
-            rp2040_complete_rtc_load(&machine->chip, machine->chip.peripherals.rtc_setup[0],
-                                     machine->chip.peripherals.rtc_setup[1]) != RP2040_OK)
-            return false;
-        return rp2040_set_rtc_active(&machine->chip, (control & 1u) != 0) == RP2040_OK;
-    }
     return false;
 }
 

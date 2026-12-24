@@ -182,7 +182,7 @@ It supplies:
   Clock-selected status is derived from CLK_REF_CTRL and CLK_SYS_CTRL writes.
   ROSC random
   reads are supplied a fixed zero bit; this is not entropy.
-- RTC active/load completion based on control and setup registers, approximate
+- RTC setup load and active status derive from control and setup registers; approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
 - Undocumented short display multiplex values are recorded for grayscale
   initialization. An offscreen parked display is approximated as black;

@@ -1,0 +1,44 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "rp2040.h"
+
+#include <stdint.h>
+#include <stdio.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+int main(void)
+{
+    uint8_t rom[RP2040_BOOTROM_SIZE] = { 0 };
+    rp2040 chip;
+    uint32_t value;
+
+    rom[0] = 0;
+    rom[1] = 0;
+    rom[2] = 0;
+    rom[3] = 0x20;
+    rom[4] = 1;
+    rom[5] = 1;
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_RTC) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 4, 0x00202401) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 8, 0x01020304) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, UINT32_C(0x11)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK &&
+          value == UINT32_C(0x3));
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x18, &value) == RP2040_OK &&
+          value == UINT32_C(0x00202401));
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_OK &&
+          value == UINT32_C(0x01020304));
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_PERIPHERAL_IN_RESET);
+    return 0;
+}
