@@ -62,6 +62,8 @@ must not be committed. Optional native game test paths include
 `THUMBULATOR_COIN_FILE`, `THUMBULATOR_FONT_FILE`, and
 `THUMBULATOR_FONT8_FILE`; see [CMakeLists.txt](../CMakeLists.txt) for
 which combinations enable tests.
+Set `THUMBULATOR_FIRMWARE_1NVADER_SOURCE` to a local 1nvader Python file to
+exercise its title screen through the firmware core and libretro interface.
 
 ## Thumbulator: hardware emulation
 

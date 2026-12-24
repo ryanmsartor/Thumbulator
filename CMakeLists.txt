@@ -177,6 +177,18 @@ if(BUILD_TESTING)
             add_test(NAME firmware_frame COMMAND firmware_frame_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         endif()
+        set(THUMBULATOR_FIRMWARE_1NVADER_SOURCE "" CACHE FILEPATH
+            "Optional local 1nvader source for firmware compatibility testing")
+        if(THUMBULATOR_FIRMWARE_1NVADER_SOURCE)
+            add_executable(firmware_1nvader_tests tests/thumbulator/libretro/1nvader_tests.c)
+            target_include_directories(firmware_1nvader_tests PRIVATE src/shared/libretro)
+            target_link_libraries(firmware_1nvader_tests PRIVATE thumbulator_libretro)
+            add_test(NAME firmware_1nvader_title COMMAND firmware_1nvader_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_1NVADER_SOURCE}"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
+            set_tests_properties(firmware_1nvader_title PROPERTIES TIMEOUT 120)
+        endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)
         option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
