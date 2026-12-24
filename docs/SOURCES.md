@@ -29,6 +29,12 @@ image does not itself establish permission to redistribute its contents.
 
 ## Implementation references
 
+The Thumbulator RP2040 GPIO interrupt registers, IRQ routing, NVIC priorities,
+and exception entry/return behavior are implemented from the hardware
+descriptions in the [RP2040 datasheet](https://datasheets.raspberrypi.org/rp2040/rp2040-datasheet.pdf),
+particularly sections 2.3, 2.4, and 2.19. This is a documentation reference;
+no implementation code was copied or translated from it.
+
 The native development build embeds the pinned Code Editor's
 [`thumbySprite.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py),
 copyright Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits and

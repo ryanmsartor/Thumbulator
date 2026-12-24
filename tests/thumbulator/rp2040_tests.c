@@ -354,21 +354,26 @@ static int test_gpio_irq_inactive(void)
     memset(rom, 0, sizeof(rom));
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
     put32(4, 0x101);
+    put32(4 * (16 + 13), 0x201);
+    put16(0x200, 0x4770); /* BX lr */
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_gpio_irq_inactive(NULL, true) == RP2040_INVALID_ARGUMENT);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_UNMAPPED_WRITE);
-    CHECK(rp2040_set_experimental_gpio_irq_inactive(&chip, true) == RP2040_OK);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_OK);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x310c, 0xff) == RP2040_OK);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x100, 0) == RP2040_OK);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x100, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x2100, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x10f0, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
-    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xf0, &value) == RP2040_UNMAPPED_READ);
-    CHECK(rp2040_set_experimental_gpio_irq_inactive(&chip, false) == RP2040_OK);
-    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x100, 8) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISER, UINT32_C(1) << 13) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xf0, &value) == RP2040_OK && value == 0x1111111a);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x120, &value) == RP2040_OK && value == 8);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 29 && chip.cpu.registers[15] == 0x200);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xf0, &value) == RP2040_OK && value == 0x11111112);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 0 && chip.cpu.registers[15] == 0x100);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xf0, &value) == RP2040_OK && value == 0x11111115);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x1000 + 0x100, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x100, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x2100, 8) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x100, &value) == RP2040_OK && value == 8);
     return 0;
 }
 
@@ -884,6 +889,32 @@ static int test_interrupt_entry_and_return(void)
     CHECK(chip.cpu.negative && chip.cpu.carry && !chip.cpu.zero && !chip.cpu.overflow);
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x102);
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[2] == 0);
+    return 0;
+}
+
+static int test_nested_interrupts(void)
+{
+    uint32_t nested_sp;
+    new_rom();
+    put32(4 * (16 + 13), 0x201);
+    put32(4 * (16 + 5), 0x221);
+    put16(0x200, 0x4770); /* BX lr */
+    put16(0x220, 0x4770); /* BX lr */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_IPR_BASE + 12, 0x0000c000) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISER, (UINT32_C(1) << 13) | (UINT32_C(1) << 5)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISPR, UINT32_C(1) << 13) == RP2040_OK);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 29 &&
+          chip.cpu.registers[15] == 0x200);
+    nested_sp = chip.cpu.registers[13];
+    CHECK(rp2040_write32(&chip, RP2040_NVIC_ISPR, UINT32_C(1) << 5) == RP2040_OK);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 21 &&
+          chip.cpu.registers[15] == 0x220 && chip.cpu.registers[13] < nested_sp);
+    CHECK(chip.cpu.registers[14] == UINT32_C(0xfffffff1));
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 29 &&
+          chip.cpu.registers[15] == 0x200 && chip.cpu.registers[13] == nested_sp);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.active_exception == 0 &&
+          chip.cpu.registers[15] == 0x100);
     return 0;
 }
 
@@ -5066,6 +5097,7 @@ int main(int argc, char **argv)
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||
+           test_nested_interrupts() ||
            test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
            test_register_lsl() || test_register_lsr() || test_register_asr() || test_register_ror() ||

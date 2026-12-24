@@ -88,6 +88,7 @@ rp2040_status rp2040_step(rp2040 *chip)
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
     rp2040_timer_update_irq(chip);
+    rp2040_gpio_irq_update(chip);
     rp2040_dma_update_irq(chip);
     rp2040_intercore_update_irq(chip);
     status = rp2040_service_interrupt(chip, &exception_taken);
@@ -336,7 +337,8 @@ rp2040_status rp2040_step(rp2040 *chip)
         if (include_pc) {
             status = rp2040_read32(chip, address, &value);
             if (status != RP2040_OK) return status;
-            if (value == UINT32_C(0xfffffff9) && cpu->active_exception != 0) {
+            if ((value == UINT32_C(0xfffffff9) || value == UINT32_C(0xfffffff1)) &&
+                cpu->active_exception != 0) {
                 return rp2040_exception_return(chip, address + 4);
             }
             if (value >= UINT32_C(0xfffffff0) && cpu->active_exception != 0) {
@@ -416,7 +418,8 @@ rp2040_status rp2040_step(rp2040 *chip)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
         value = cpu->registers[source];
-        if (value == UINT32_C(0xfffffff9) && cpu->active_exception != 0 &&
+        if ((value == UINT32_C(0xfffffff9) || value == UINT32_C(0xfffffff1)) &&
+            cpu->active_exception != 0 &&
             (opcode & 0x80u) == 0) {
             return rp2040_exception_return(chip, cpu->registers[REG_SP]);
         }

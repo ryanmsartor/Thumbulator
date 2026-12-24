@@ -212,8 +212,12 @@ libretro boot profile for the pinned editor image.
   a subset of Thumb instructions and portions of GPIO, reset, clocks, SPI,
   DMA, timer, USB, RTC and other peripherals. Unsupported accesses and
   instructions return errors; they are not modeled as hardware exceptions.
-  Complete interrupt/preemption behavior, real clock rates,
-  PIO execution, and much of the peripheral set remain unimplemented.
+  NMI and fault exception behavior, full interrupt priority/control-register
+  coverage, real clock rates, PIO execution, and much of the peripheral set
+  remain unimplemented. GPIO bank 0 models per-pin level and latched edge
+  events, per-core enable/force/status registers, NVIC routing, and nested
+  priority-based exception entry and return. GPIO input levels still come
+  from the caller-supplied board inputs.
 - Timer counters, alarms and timer interrupts advance from caller-supplied
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses

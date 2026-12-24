@@ -234,6 +234,9 @@ typedef struct {
     uint32_t gpio_sio_out;
     uint32_t gpio_sio_oe;
     uint32_t gpio_input_levels;
+    uint32_t gpio_irq_edges[4];
+    uint32_t gpio_irq_enable[2][4];
+    uint32_t gpio_irq_force[2][4];
     bool gpio_inputs_configured;
     uint32_t io_qspi_ctrl[6];
     uint32_t pads_qspi[7];

@@ -377,6 +377,9 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
+        (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
+        return rp2040_gpio_irq_read(chip, address, value);
     if (chip->experimental_pwm_silent && address >= RP2040_PWM_BASE &&
         address <= RP2040_PWM_BASE + 0xa0)
         return rp2040_pwm_read(chip, address, value);
@@ -762,6 +765,9 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
+        (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
+        return rp2040_gpio_irq_write(chip, address, value);
     if (chip->experimental_pwm_silent && (address & ~UINT32_C(0x3fff)) == RP2040_PWM_BASE &&
         (address & 0xfffu) <= 0xa0)
         return rp2040_pwm_write(chip, address, value);
@@ -799,10 +805,6 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         chip->peripherals.psm_force_off = next;
         return RP2040_OK;
     }
-    if (chip->experimental_gpio_irq_inactive &&
-        (address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
-        (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x10c)
-        return rp2040_gpio_irq_inactive_write(chip, address, value);
     if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
         chip->reserved_write != NULL) {
         rp2040_status status;
