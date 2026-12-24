@@ -160,6 +160,13 @@ if(BUILD_TESTING)
         add_test(NAME firmware_session COMMAND firmware_session_tests
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
+        if(UNIX)
+            add_executable(firmware_frame_tests tests/firmware_frame_tests.c)
+            target_include_directories(firmware_frame_tests PRIVATE src/libretro)
+            target_link_libraries(firmware_frame_tests PRIVATE thumbulator_libretro)
+            add_test(NAME firmware_frame COMMAND firmware_frame_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
+        endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)
         option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
