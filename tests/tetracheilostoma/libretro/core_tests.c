@@ -440,6 +440,7 @@ int main(int argc, char **argv)
         nanosleep(&delay, NULL);
     }
     CHECK(!second && shutdowns == 0);
+    physical_x = false;
     physical_binding_a = RETRO_DEVICE_ID_JOYPAD_X;
     hold_r2 = true;
     retro_run();
@@ -454,6 +455,7 @@ int main(int argc, char **argv)
     CHECK(!second && shutdowns == 0);
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     CHECK(descriptor_updates == 3);
+    physical_x = true;
     for (i = 0; i < 3000 && !second; ++i) {
         retro_run();
         if (!second) nanosleep(&delay, NULL);
