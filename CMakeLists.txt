@@ -182,15 +182,26 @@ if(BUILD_TESTING)
         endif()
         set(THUMBULATOR_FIRMWARE_1NVADER_SOURCE "" CACHE FILEPATH
             "Optional local 1nvader source for firmware compatibility testing")
+        set(THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE "" CACHE FILEPATH
+            "Optional local Fifteen source for firmware compatibility testing")
+        if(THUMBULATOR_FIRMWARE_1NVADER_SOURCE OR THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE)
+            add_executable(firmware_game_tests tests/thumbulator/libretro/game_tests.c)
+            target_include_directories(firmware_game_tests PRIVATE src/shared/libretro)
+            target_link_libraries(firmware_game_tests PRIVATE thumbulator_libretro)
+        endif()
         if(THUMBULATOR_FIRMWARE_1NVADER_SOURCE)
-            add_executable(firmware_1nvader_tests tests/thumbulator/libretro/1nvader_tests.c)
-            target_include_directories(firmware_1nvader_tests PRIVATE src/shared/libretro)
-            target_link_libraries(firmware_1nvader_tests PRIVATE thumbulator_libretro)
-            add_test(NAME firmware_1nvader_game COMMAND firmware_1nvader_tests
+            add_test(NAME firmware_1nvader_game COMMAND firmware_game_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_1NVADER_SOURCE}"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" 1nvader)
             set_tests_properties(firmware_1nvader_game PROPERTIES TIMEOUT 120)
+        endif()
+        if(THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE)
+            add_test(NAME firmware_fifteen_title COMMAND firmware_game_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE}"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" fifteen)
+            set_tests_properties(firmware_fifteen_title PROPERTIES TIMEOUT 120)
         endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)

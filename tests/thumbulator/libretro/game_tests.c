@@ -19,7 +19,7 @@ static const char *system_dir;
 static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, shutdowns;
 static uint32_t title_pixels[72 * 40];
-static bool press_a, check_gameplay;
+static bool press_a, check_gameplay, fifteen;
 static char last_error[256];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -56,28 +56,41 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     return false;
 }
 
+static bool has_text(const uint32_t *pixels, const char *text, unsigned left, unsigned top)
+{
+    unsigned c, x, y;
+    for (c = 0; text[c] != '\0'; ++c) {
+        for (x = 0; x < 5; ++x) {
+            uint8_t column = font[((unsigned char)text[c] - 32u) * 5u + x];
+            for (y = 0; y < 7; ++y) {
+                if ((column & (1u << y)) != 0 &&
+                    pixels[(top + y) * 72u + left + c * 6u + x] != 0x00ffffffu)
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
 static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
 {
-    static const char prompt[] = "Press Start";
     const uint32_t *pixels = data;
-    unsigned c, x, y, changed = 0, lit = 0;
+    unsigned i, changed = 0, lit = 0;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
     if (check_gameplay) {
-        for (c = 0; c < 72 * 40; ++c) {
-            if (pixels[c] != title_pixels[c]) ++changed;
-            if (pixels[c] != 0) ++lit;
+        for (i = 0; i < 72 * 40; ++i) {
+            if (pixels[i] != title_pixels[i]) ++changed;
+            if (pixels[i] != 0) ++lit;
         }
         gameplay_frames = changed >= 100 && lit >= 50 ? gameplay_frames + 1 : 0;
         return;
     }
-    for (c = 0; c < sizeof(prompt) - 1; ++c) {
-        for (x = 0; x < 5; ++x) {
-            uint8_t column = font[((unsigned char)prompt[c] - 32u) * 5u + x];
-            for (y = 0; y < 7; ++y) {
-                if ((column & (1u << y)) != 0 && pixels[(25u + y) * 72u + 5u + c * 6u + x] != 0x00ffffffu)
-                    return;
-            }
-        }
+    if (fifteen) {
+        if (!has_text(pixels, "Fifteen", 15, 2) ||
+            !has_text(pixels, "A Start", 15, 24) ||
+            !has_text(pixels, "B Reset", 15, 32)) return;
+    } else if (!has_text(pixels, "Press Start", 5, 25)) {
+        return;
     }
     ++title_frames;
     memcpy(title_pixels, pixels, sizeof(title_pixels));
@@ -102,7 +115,8 @@ int main(int argc, char **argv)
     long length;
     char *source;
     unsigned i;
-    CHECK(argc == 4);
+    CHECK(argc == 5 && (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0));
+    fifteen = strcmp(argv[4], "fifteen") == 0;
     system_dir = argv[1];
     file = fopen(argv[3], "rb");
     CHECK(file != NULL && fread(font, 1, sizeof(font), file) == sizeof(font));
@@ -126,8 +140,14 @@ int main(int argc, char **argv)
     CHECK(retro_load_game(&game));
     for (i = 0; i < 4000 && title_frames == 0 && shutdowns == 0; ++i) retro_run();
     if (title_frames == 0 || shutdowns != 0)
-        fprintf(stderr, "1nvader trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+        fprintf(stderr, "%s trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
     CHECK(title_frames != 0 && shutdowns == 0);
+    if (fifteen) {
+        retro_unload_game();
+        retro_deinit();
+        free(source);
+        return 0;
+    }
     check_gameplay = true;
     for (i = 0; i < 1000 && gameplay_frames < 6 && shutdowns == 0; ++i) {
         press_a = i < 12;

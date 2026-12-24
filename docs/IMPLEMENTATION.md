@@ -64,7 +64,8 @@ must not be committed. Optional native game test paths include
 which combinations enable tests.
 Set `THUMBULATOR_FIRMWARE_1NVADER_SOURCE` to a local 1nvader Python file to
 exercise its title screen and start-button transition through the firmware
-core and libretro interface.
+core and libretro interface. Set `THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE` to
+exercise Fifteen's title screen through the same path.
 
 ## Thumbulator: hardware emulation
 
@@ -134,9 +135,10 @@ These are exploratory assumptions, not validated electrical or timing
 behavior. With this profile, the libretro frontend test observes the top 24
 rows of the pinned TinyCircuits startup logo, including after reset. A
 synthetic Python game also renders after loading and reset, and a local
-1nvader test reaches its title prompt and responds to the start button. These
-are not evidence of general compatibility or verified gameplay. The strict
-profile does not silently apply these assumptions.
+1nvader test reaches its title prompt and responds to the start button, while
+Fifteen reaches its title with silent PWM. These are not evidence of general
+compatibility or verified gameplay. The strict profile does not silently
+apply these assumptions.
 
 If display RAM is temporarily unknown during initialization, the core logs a
 warning and repeats its last fully known frame (or black if none exists)
