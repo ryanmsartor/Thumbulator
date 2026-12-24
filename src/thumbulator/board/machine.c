@@ -88,7 +88,6 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
 {
-    unsigned clock;
     if (machine == NULL || !machine->initialized || timing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
     machine->clock_status = rp2040_advance_ssi(&machine->chip, timing->ssi_cycles);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
@@ -103,19 +102,6 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     if (machine->experimental_dma) {
         machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, timing->system_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-    }
-    if (machine->experimental_clock_mux && timing->system_cycles != 0) {
-        for (clock = RP2040_CLOCK_REF; clock <= RP2040_CLOCK_SYS; ++clock) {
-            uint32_t mask = clock == RP2040_CLOCK_REF ? 3u : 1u;
-            uint32_t source = machine->chip.peripherals.clock_ctrl[clock] & mask;
-            if (machine->chip.peripherals.clock_selected_configured[clock]) continue;
-            if (clock == RP2040_CLOCK_REF && source == 3) {
-                machine->clock_status = RP2040_UNSUPPORTED_PERIPHERAL;
-                return THUMBY_MACHINE_CLOCK_ERROR;
-            }
-            machine->clock_status = rp2040_set_clock_selected(&machine->chip, (rp2040_clock)clock, 1u << source);
-            if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-        }
     }
     return machine->clock_status == RP2040_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_CLOCK_ERROR;
 }
