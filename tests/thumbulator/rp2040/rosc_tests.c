@@ -26,10 +26,19 @@ int main(void)
     rom[4] = 1;
     rom[5] = 1;
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 0);
+    {
+        unsigned i;
+        bool saw_zero = false, saw_one = false;
+        for (i = 0; i < 64; ++i) {
+            CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK);
+            saw_zero |= value == 0;
+            saw_one |= value == 1;
+        }
+        CHECK(saw_zero && saw_one);
+    }
     CHECK(rp2040_set_rosc_random_bit(&chip, true) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 1);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
-    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_read32(&chip, RP2040_ROSC_BASE + 0x1c, &value) == RP2040_OK);
     return 0;
 }

@@ -221,6 +221,7 @@ typedef struct {
     bool xosc_status_configured;
     bool rosc_random_bit;
     bool rosc_random_bit_configured;
+    uint32_t rosc_random_state;
     rp2040_pll_state pll[2];
     uint32_t nmi_mask[2];
     uint32_t chip_reset_status;
@@ -408,7 +409,7 @@ rp2040_status rp2040_send_event(rp2040 *chip);
 rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32_t selected);
 /* Supply XOSC STABLE, BADWRITE and ENABLED bits; configuration changes and reset invalidate them. */
 rp2040_status rp2040_set_xosc_status(rp2040 *chip, uint32_t status);
-/* Supply the ROSC output bit; reset invalidates it. No entropy is generated. */
+/* Supply the ROSC output bit for test injection; reset restores PRNG behavior. No entropy is generated. */
 rp2040_status rp2040_set_rosc_random_bit(rp2040 *chip, bool bit);
 /* Supply PLL lock status; changes to PLL configuration invalidate it. */
 rp2040_status rp2040_set_pll_locked(rp2040 *chip, rp2040_pll pll, bool locked);

@@ -125,6 +125,13 @@ static void reset_rtc(rp2040 *chip)
     chip->peripherals.rtc_calendar_configured = false;
 }
 
+static void reset_rosc(rp2040 *chip)
+{
+    chip->peripherals.rosc_random_bit = false;
+    chip->peripherals.rosc_random_bit_configured = false;
+    chip->peripherals.rosc_random_state = UINT32_C(0xa5a5a5a5);
+}
+
 static void reset_usb(rp2040 *chip)
 {
     memset(chip->peripherals.usb_addr_endp, 0, sizeof(chip->peripherals.usb_addr_endp));
@@ -473,7 +480,18 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         return RP2040_OK;
     }
     if (address == RP2040_ROSC_BASE + 0x1c) {
-        *value = chip->peripherals.rosc_random_bit ? 1u : 0u;
+        if (chip->peripherals.rosc_random_bit_configured) {
+            *value = chip->peripherals.rosc_random_bit ? 1u : 0u;
+        } else {
+            uint32_t state = chip->peripherals.rosc_random_state;
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            if (state == 0) state = UINT32_C(0xa5a5a5a5);
+            chip->peripherals.rosc_random_state = state;
+            chip->peripherals.rosc_random_bit = (state & 1u) != 0;
+            *value = chip->peripherals.rosc_random_bit ? 1u : 0u;
+        }
         return RP2040_OK;
     }
     if (address == RP2040_XIP_CTRL_BASE + 4) {
@@ -1429,8 +1447,6 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.xosc_startup = 0xc4;
     chip->peripherals.xosc_status = 0;
     chip->peripherals.xosc_status_configured = false;
-    chip->peripherals.rosc_random_bit = false;
-    chip->peripherals.rosc_random_bit_configured = true;
     chip->peripherals.nmi_mask[0] = 0;
     chip->peripherals.nmi_mask[1] = 0;
     chip->peripherals.chip_reset_status = 0;
@@ -1449,6 +1465,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     reset_pads_qspi(chip);
     reset_timer(chip);
     reset_rtc(chip);
+    reset_rosc(chip);
     rp2040_pio_reset(chip, 0);
     rp2040_pio_reset(chip, 1);
     rp2040_spi_reset(chip, 0);
