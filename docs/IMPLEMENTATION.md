@@ -141,15 +141,13 @@ supported files elsewhere in that directory. The option is sampled on load.
 Strict behavior is the default: unavailable hardware inputs and unsupported
 operations stop execution and report an error. Frame scheduling is an
 approximation: up to 50,000 scheduling steps, one SSI cycle, two system cycles
-and one timer microsecond per scheduling step. With experimental core 1 enabled,
-each step attempts one instruction on each runnable processor. When both
-processors wait (or the only enabled processor waits), remaining clocks in the
+and one timer microsecond per scheduling step. Each step attempts one instruction
+on each runnable processor. When both processors wait, remaining clocks in the
 current audio sample advance before execution is retried in the next sample.
 Button pins are supplied, while other GPIO inputs are currently supplied
 as zero rather than electrically modeled.
 
-The disabled-by-default `Experimental core 1` option is sampled on load and
-retained over reset. It runs both CPUs against shared memory, with separate CPU
+Core 1 runs automatically, including after reset. Both CPUs use shared memory, with separate CPU
 and divider state, inter-core FIFOs, SEV/WFE, event-on-pending, WFI and core-1 reset. The pinned
 boot ROM handshake and a core-1 SRAM program are tested. FIFO reads while empty
 set the error flag and return zero as an approximation. Scheduling and peripheral
@@ -157,7 +155,7 @@ interrupts are not cycle-accurate. A firmware integration test starts a
 MicroPython `_thread` worker, synchronizes it with a lock, observes its result,
 and repeats after reset.
 Optional local 1nvader and Fifteen tests
-also exercise startup, input and reset with both cores enabled.
+also exercise startup, input and reset with both cores active.
 The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
 instructions are fetched on each step.

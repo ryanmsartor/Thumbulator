@@ -21,7 +21,6 @@ static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static unsigned move_audio_frames, move_silent_frames;
 static uint32_t title_pixels[72 * 40];
 static bool physical_x, press_left, press_right, check_gameplay, check_move, fifteen;
-static bool multicore;
 static unsigned blank_tile, expected_tile;
 static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static char last_error[256];
@@ -51,8 +50,6 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         struct retro_variable *variable = data;
         if (strcmp(variable->key, "thumbulator_approximate_boot") == 0)
             variable->value = "Enabled";
-        else if (strcmp(variable->key, "thumbulator_multicore") == 0)
-            variable->value = multicore ? "Enabled" : "Disabled";
         else
             return false;
         return true;
@@ -176,9 +173,8 @@ int main(int argc, char **argv)
     long length;
     char *source;
     unsigned i;
-    CHECK((argc == 5 || (argc == 6 && strcmp(argv[5], "multicore") == 0)) &&
+    CHECK(argc == 5 &&
           (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0));
-    multicore = argc == 6;
     fifteen = strcmp(argv[4], "fifteen") == 0;
     system_dir = argv[1];
     file = fopen(argv[3], "rb");

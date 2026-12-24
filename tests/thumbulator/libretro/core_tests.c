@@ -23,14 +23,14 @@
 static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
 static unsigned saved_frames, restored_frames;
 static unsigned descriptor_updates;
-static bool controller_info_valid;
+static bool controller_info_valid, core_options_valid;
+static unsigned obsolete_multicore_queries;
 static bool measure_audio, audio_stereo = true, press_a;
 static unsigned audio_samples, audio_nonzero, audio_transitions;
 static int16_t last_audio_sample;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
-static const char *multicore_option = "Disabled";
 static const char *parent_option = "Disabled";
 static char last_message[512];
 static uint8_t uf2[4u * 1024u * 1024u];
@@ -53,6 +53,17 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         if (descriptors != NULL && descriptors[0].id == RETRO_DEVICE_ID_JOYPAD_A &&
             descriptors[0].description != NULL && strcmp(descriptors[0].description, "A") == 0)
             ++descriptor_updates;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
+        const struct retro_variable *variable = data;
+        bool boot = false, parent = false, multicore = false;
+        for (; variable != NULL && variable->key != NULL; ++variable) {
+            if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) boot = true;
+            if (strcmp(variable->key, "thumbulator_use_parent") == 0) parent = true;
+            if (strcmp(variable->key, "thumbulator_multicore") == 0) multicore = true;
+        }
+        core_options_valid = boot && parent && !multicore;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
@@ -80,7 +91,10 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
         if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) variable->value = boot_option;
-        else if (strcmp(variable->key, "thumbulator_multicore") == 0) variable->value = multicore_option;
+        else if (strcmp(variable->key, "thumbulator_multicore") == 0) {
+            ++obsolete_multicore_queries;
+            return false;
+        }
         else if (strcmp(variable->key, "thumbulator_use_parent") == 0) variable->value = parent_option;
         else return false;
         return true;
@@ -250,7 +264,7 @@ int main(int argc, char **argv)
     retro_set_input_poll(poll);
     retro_set_input_state(input);
     retro_init();
-    CHECK(descriptor_updates == 1);
+    CHECK(descriptor_updates == 1 && core_options_valid);
     retro_set_controller_port_device(1, RETRO_DEVICE_NONE);
     CHECK(descriptor_updates == 1);
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
@@ -295,7 +309,6 @@ int main(int argc, char **argv)
     retro_unload_game();
     free(save);
     uf2[32] ^= 1;
-    multicore_option = "Enabled";
     CHECK(retro_load_game(&game));
     CHECK(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) == NULL &&
           retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
@@ -327,7 +340,6 @@ int main(int argc, char **argv)
     for (i = 0; i < 6000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && white_frames != 0);
     retro_unload_game();
-    multicore_option = "Disabled";
     game.path = "test.py";
     game.data = invalid_python;
     game.size = sizeof(invalid_python) - 1;
@@ -476,5 +488,6 @@ int main(int argc, char **argv)
     CHECK(shutdowns == 2 && strstr(last_message, "could not restore Python game filesystem") != NULL);
     retro_unload_game();
     retro_deinit();
+    CHECK(obsolete_multicore_queries == 0);
     return 0;
 }

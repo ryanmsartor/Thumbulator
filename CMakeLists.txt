@@ -211,11 +211,6 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_1NVADER_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" 1nvader)
             set_tests_properties(firmware_1nvader_game PROPERTIES TIMEOUT 120)
-            add_test(NAME firmware_1nvader_multicore COMMAND firmware_game_tests
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
-                     "${THUMBULATOR_FIRMWARE_1NVADER_SOURCE}"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" 1nvader multicore)
-            set_tests_properties(firmware_1nvader_multicore PROPERTIES TIMEOUT 120)
         endif()
         if(THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE)
             add_test(NAME firmware_fifteen_game COMMAND firmware_game_tests
@@ -223,11 +218,6 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" fifteen)
             set_tests_properties(firmware_fifteen_game PROPERTIES TIMEOUT 120)
-            add_test(NAME firmware_fifteen_multicore COMMAND firmware_game_tests
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
-                     "${THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE}"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" fifteen multicore)
-            set_tests_properties(firmware_fifteen_multicore PROPERTIES TIMEOUT 120)
         endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)
