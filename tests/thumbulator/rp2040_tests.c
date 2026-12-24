@@ -374,6 +374,16 @@ static int test_gpio_irq_events(void)
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x100, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x2100, 8) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x100, &value) == RP2040_OK && value == 8);
+    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x14c, 1) == RP2040_OK);
+    chip.cpu.interrupt_pending = 0;
+    chip.core1.interrupt_pending = 0;
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK((chip.cpu.interrupt_pending & (1u << 13)) == 0);
+    CHECK((chip.core1.interrupt_pending & (1u << 13)) != 0);
+    CHECK(rp2040_set_gpio_inputs(&chip, UINT32_C(1) << 29) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xfc, &value) == RP2040_OK &&
+          (value & 0x00f00000u) == 0x00a00000u);
     return 0;
 }
 

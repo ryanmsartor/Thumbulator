@@ -69,7 +69,8 @@ rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels)
     if (chip == NULL || (levels & ~UINT32_C(0x3fffffff)) != 0) {
         return RP2040_INVALID_ARGUMENT;
     }
-    if (chip->peripherals.gpio_inputs_configured) {
+    if (chip->peripherals.gpio_inputs_configured &&
+        chip->peripherals.gpio_input_levels != levels) {
         changed = chip->peripherals.gpio_input_levels ^ levels;
         for (pin = 0; pin < 30; ++pin) {
             uint32_t pin_mask = UINT32_C(1) << pin;
@@ -114,9 +115,12 @@ void rp2040_gpio_irq_update(rp2040 *chip)
         bool active = false;
         if (core == 1 && !chip->experimental_multicore) continue;
         for (word = 0; word < 4; ++word) {
-            uint32_t status = (gpio_irq_raw(chip, word) & chip->peripherals.gpio_irq_enable[core][word]) |
-                              chip->peripherals.gpio_irq_force[core][word];
-            active |= status != 0;
+            uint32_t enabled = chip->peripherals.gpio_irq_enable[core][word];
+            if (chip->peripherals.gpio_irq_force[core][word] != 0 ||
+                (enabled != 0 && (gpio_irq_raw(chip, word) & enabled) != 0)) {
+                active = true;
+                break;
+            }
         }
         chip->peripherals.gpio_irq_active[core] = active;
         if (active) cpu->interrupt_pending |= UINT32_C(1) << 13;
