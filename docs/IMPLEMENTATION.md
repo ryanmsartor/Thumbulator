@@ -195,8 +195,8 @@ It supplies:
   contrast as a linear intensity. This is an experimental approximation, not
   an OLED scan, analog brightness, or flicker model; a mid-frame activation
   averages only the samples after activation.
-- The pinned editor ROM's flash-program hook copies bytes into session flash
-  rather than executing hardware page-program transactions.
+- Flash writes use the modeled SPI flash erase and page-program transactions;
+  the pinned editor ROM's old copy hook is no longer installed.
 - Approximate PWM configuration and buzzer audio. Phase correction, input gating
   and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
