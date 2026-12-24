@@ -52,7 +52,7 @@ By default the core stops on unavailable hardware inputs. Its disabled-by-defaul
 `Experimental boot inputs` option applies assumptions only to the pinned
 Code Editor images. A synthetic Python game renders under that profile; a
 local 1nvader test reaches its title and responds to the start button, and
-Fifteen reaches its title with silent PWM.
+Fifteen reaches its puzzle grid with silent PWM.
 Hardware support and game compatibility remain incomplete.
 
 ### Tetracheilostoma

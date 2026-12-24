@@ -72,6 +72,19 @@ static bool has_text(const uint32_t *pixels, const char *text, unsigned left, un
     return true;
 }
 
+static bool has_fifteen_grid(const uint32_t *pixels)
+{
+    unsigned x, y;
+    for (y = 0; y < 40; ++y) {
+        for (x = 0; x < 72; ++x) {
+            if ((y % 10 == 0 || y % 10 == 9 || x % 18 == 0 || x % 18 == 17) &&
+                pixels[y * 72 + x] != 0x00ffffffu)
+                return false;
+        }
+    }
+    return true;
+}
+
 static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     const uint32_t *pixels = data;
@@ -82,7 +95,8 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
             if (pixels[i] != title_pixels[i]) ++changed;
             if (pixels[i] != 0) ++lit;
         }
-        gameplay_frames = changed >= 100 && lit >= 50 ? gameplay_frames + 1 : 0;
+        gameplay_frames = (fifteen ? has_fifteen_grid(pixels) : changed >= 100 && lit >= 50) ?
+                          gameplay_frames + 1 : 0;
         return;
     }
     if (fifteen) {
@@ -142,19 +156,13 @@ int main(int argc, char **argv)
     if (title_frames == 0 || shutdowns != 0)
         fprintf(stderr, "%s trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
     CHECK(title_frames != 0 && shutdowns == 0);
-    if (fifteen) {
-        retro_unload_game();
-        retro_deinit();
-        free(source);
-        return 0;
-    }
     check_gameplay = true;
     for (i = 0; i < 1000 && gameplay_frames < 6 && shutdowns == 0; ++i) {
         press_a = i < 12;
         retro_run();
     }
     if (gameplay_frames < 6 || shutdowns != 0)
-        fprintf(stderr, "1nvader start trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+        fprintf(stderr, "%s start trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
     CHECK(gameplay_frames >= 6 && shutdowns == 0);
     retro_unload_game();
     retro_deinit();
