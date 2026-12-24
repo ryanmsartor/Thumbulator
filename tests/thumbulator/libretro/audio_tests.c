@@ -21,6 +21,10 @@ int main(void)
     int16_t previous = 0, sample;
     unsigned i, transitions = 0;
     chip.experimental_pwm_silent = true;
+    chip.peripherals.clock_selected_configured[RP2040_CLOCK_SYS] = true;
+    chip.peripherals.clock_selected[RP2040_CLOCK_SYS] = 2;
+    chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] = 0x21;
+    chip.peripherals.clock_div[RP2040_CLOCK_SYS] = 0x100;
     chip.peripherals.gpio_ctrl[28] = 4;
     slice->control = 1;
     slice->divider = 32;

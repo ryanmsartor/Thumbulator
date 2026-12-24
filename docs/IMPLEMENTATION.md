@@ -257,8 +257,8 @@ libretro boot profile for the pinned editor image.
   cycles; fractional dividers use averaged timing rather than cycle-accurate
   sigma-delta timing. A zero integer divider reports an unavailable counter.
   The libretro buzzer renderer samples the GP28 PWM settings throughout each
-  frame and assumes a fixed 125 MHz system clock, independent of the slower
-  emulated counter. It uses the programmed TOP and compare immediately, not
+  frame and derives the system clock from CLK_SYS selected source and divider.
+  It uses the programmed TOP and compare immediately, not
   their hardware-buffered timing, and does not model analog filtering; clock
   changes, phase and high-frequency aliasing can therefore sound incorrect.
   Constant output levels are silent. Frontend audio backpressure can drop

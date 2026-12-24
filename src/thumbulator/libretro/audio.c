@@ -3,7 +3,7 @@
 
 #include "audio.h"
 
-enum { AUDIO_RATE = 48000, SYSTEM_CLOCK_HZ = 125000000, BUZZER_PIN = 28, BUZZER_SLICE = 6 };
+enum { AUDIO_RATE = 48000, BUZZER_PIN = 28, BUZZER_SLICE = 6 };
 
 int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, const rp2040 *chip)
 {
@@ -15,6 +15,7 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     uint32_t compare = slice->compare & 0xffffu;
     bool high;
     int16_t sample = 0;
+    uint64_t system_clock_hz = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_SYS);
     if (!chip->experimental_pwm_silent ||
         (chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||
         (slice->control & 1u) == 0 || (slice->divider >> 4) == 0 || !slice->counter_known)
@@ -28,7 +29,7 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
         if (output_override == 1) high = !high;
         sample = high ? 8192 : -8192;
     }
-    audio->phase += (double)SYSTEM_CLOCK_HZ * 16.0 /
+    audio->phase += (double)system_clock_hz * 16.0 /
                     ((double)AUDIO_RATE * slice->divider * period);
     audio->phase -= (unsigned)audio->phase;
     return sample;
