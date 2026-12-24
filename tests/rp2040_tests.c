@@ -2607,6 +2607,45 @@ static int test_dma_interrupts(void)
     return 0;
 }
 
+static int test_dma_spi_bytes(void)
+{
+    uint32_t value;
+    uint16_t output;
+    new_rom();
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA | RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 4, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x24, 3) == RP2040_OK);
+    chip.sram[0] = 0x12;
+    chip.sram[1] = 0x34;
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE, RP2040_SRAM_BASE) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 4, RP2040_SPI0_BASE + 8) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 8, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x10, 0x80011) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x40, RP2040_SPI0_BASE + 8) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x44, RP2040_SRAM_BASE + 4) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x48, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x50, 0x88821) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x404, 3) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 3) == RP2040_OK);
+    CHECK(rp2040_dma_transfer_byte(&chip, 1) == RP2040_INPUT_UNAVAILABLE);
+    CHECK(rp2040_dma_transfer_byte(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x12);
+    CHECK(rp2040_spi_exchange(&chip, 0, 0xa5) == RP2040_OK);
+    CHECK(rp2040_dma_transfer_byte(&chip, 1) == RP2040_OK && chip.sram[4] == 0xa5);
+    CHECK(rp2040_dma_transfer_byte(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_spi_peek(&chip, 0, &output) == RP2040_OK && output == 0x34);
+    CHECK(rp2040_spi_exchange(&chip, 0, 0x5a) == RP2040_OK);
+    CHECK(rp2040_dma_transfer_byte(&chip, 1) == RP2040_OK && chip.sram[5] == 0x5a);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x400, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x0c, &value) == RP2040_OK && (value & 0x01000000) == 0);
+    CHECK((chip.cpu.interrupt_pending & (1u << 11)) != 0);
+    CHECK(rp2040_dma_transfer_byte(&chip, 0) == RP2040_UNSUPPORTED_PERIPHERAL);
+    return 0;
+}
+
 static int test_thumby_display(void)
 {
     thumby_display display;
@@ -4374,7 +4413,7 @@ int main(int argc, char **argv)
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
            test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
-           test_thumby_button_gpio() || test_dma_addresses() || test_dma_interrupts() ||
+           test_thumby_button_gpio() || test_dma_addresses() || test_dma_interrupts() || test_dma_spi_bytes() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||

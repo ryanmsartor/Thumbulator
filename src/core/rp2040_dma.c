@@ -144,3 +144,56 @@ rp2040_status rp2040_dma_irq_write(rp2040 *chip, uint32_t address, uint32_t valu
     rp2040_dma_update_irq(chip);
     return RP2040_OK;
 }
+
+rp2040_status rp2040_dma_transfer_byte(rp2040 *chip, unsigned index)
+{
+    rp2040_dma_channel *channel;
+    rp2040_spi_state *spi;
+    uint32_t request, spi_base, sram_address, value;
+    unsigned spi_index;
+    bool transmit;
+    rp2040_status status;
+    if (chip == NULL || index >= 12) return RP2040_INVALID_ARGUMENT;
+    if ((chip->peripherals.reset_control & RP2040_RESET_DMA) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_DMA_BASE);
+    channel = &chip->peripherals.dma[index];
+    if ((channel->control & UINT32_C(0x01000001)) != UINT32_C(0x01000001))
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, RP2040_DMA_BASE + index * 0x40u);
+    request = (channel->control >> 15) & 0x3fu;
+    if (request < 16 || request > 19 || (channel->control & UINT32_C(0x00c007cc)) != 0 ||
+        ((channel->control >> 11) & 15u) != index)
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, RP2040_DMA_BASE + index * 0x40u);
+    spi_index = (request - 16u) / 2u;
+    transmit = (request & 1u) == 0;
+    spi_base = spi_index ? RP2040_SPI1_BASE : RP2040_SPI0_BASE;
+    sram_address = transmit ? channel->read_addr : channel->write_addr;
+    if ((transmit ? channel->write_addr : channel->read_addr) != spi_base + 8 ||
+        sram_address < RP2040_SRAM_BASE || sram_address - RP2040_SRAM_BASE >= RP2040_SRAM_SIZE)
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, RP2040_DMA_BASE + index * 0x40u);
+    if ((chip->peripherals.reset_control & (spi_index ? RP2040_RESET_SPI1 : RP2040_RESET_SPI0)) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, spi_base);
+    spi = &chip->peripherals.spi[spi_index];
+    if (!rp2040_spi_can_enable(chip, spi_index, chip->peripherals.spi_ctrl1[spi_index]) ||
+        (spi->dma_control & (transmit ? 2u : 1u)) == 0)
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, spi_base);
+    if (transmit) {
+        if (spi->tx_count == 8) return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, spi_base + 8);
+        value = chip->sram[sram_address - RP2040_SRAM_BASE];
+        status = rp2040_spi_fifo_write(chip, spi_base + 8, value);
+    } else {
+        if (spi->rx_count == 0) return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, spi_base + 8);
+        status = rp2040_spi_fifo_read(chip, spi_base + 8, &value);
+        if (status == RP2040_OK) chip->sram[sram_address - RP2040_SRAM_BASE] = (uint8_t)value;
+    }
+    if (status != RP2040_OK) return status;
+    if ((channel->control & 0x10u) != 0) ++channel->read_addr;
+    if ((channel->control & 0x20u) != 0) ++channel->write_addr;
+    if (--channel->transfer_count == 0) {
+        channel->control &= ~UINT32_C(0x01000000);
+        if ((channel->control & UINT32_C(0x00200000)) == 0) {
+            chip->peripherals.dma_interrupt_raw |= 1u << index;
+            rp2040_dma_update_irq(chip);
+        }
+    }
+    return RP2040_OK;
+}

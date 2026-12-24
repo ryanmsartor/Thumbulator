@@ -274,7 +274,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
 - The Pico SDK's RP2040
   [DMA register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/dma.h)
   document channel registers and reset values. The model is original; no
-  implementation was copied. **License:** BSD-3-Clause.
+  implementation was copied. Its [DREQ definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/dreq.h)
+  identify SPI transfer requests. **License:** BSD-3-Clause.
 - [RP2040 boot ROM source](https://github.com/raspberrypi/pico-bootrom/tree/ef22cd8ede5bc007f81d7f2416b48db90f313434)
   documents the boot-time
   [flash initialization and SPI transfers](https://github.com/raspberrypi/pico-bootrom/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/bootrom/program_flash_generic.c).
