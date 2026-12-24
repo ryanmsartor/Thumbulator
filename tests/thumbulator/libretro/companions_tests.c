@@ -63,6 +63,7 @@ int main(void)
     char directory[] = "/tmp/thumbulator-companion-unit-XXXXXX";
     char path[128], text_path[128], json_path[128], ujson_path[128], actual[6];
     char nested_dir[128], nested_path[128], link_path[128];
+    char new_path[128];
     static const char *formats[] = { "mpy", "dat", "ch8", "mid", "tsh", "bas", "ima" };
     char format_paths[sizeof(formats) / sizeof(formats[0])][128], target[128];
     struct lfs2_info info;
@@ -151,10 +152,23 @@ int main(void)
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0);
     CHECK(lfs2_file_open(&fs, &file, "/Game/sub/Game.py", LFS2_O_RDONLY) == 0);
     CHECK(lfs2_file_read(&fs, &file, actual, 6) == 6 && memcmp(actual, "nested", 6) == 0);
-    CHECK(lfs2_file_close(&fs, &file) == 0 && lfs2_unmount(&fs) == 0);
+    CHECK(lfs2_file_close(&fs, &file) == 0);
+    CHECK(lfs2_remove(&fs, "/Game/test.mpy") == 0);
+    CHECK(lfs2_unmount(&fs) == 0 && lfs2_mount(&fs, &config) == 0);
+    CHECK(snprintf(new_path, sizeof(new_path), "%s/new.bin", directory) > 0);
+    host = fopen(new_path, "wb");
+    CHECK(host != NULL && fwrite("new", 1, 3, host) == 3 && fclose(host) == 0);
+    preserved = false;
+    CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && preserved);
+    CHECK(lfs2_stat(&fs, "/Game/test.mpy", &info) == LFS2_ERR_NOENT);
+    CHECK(lfs2_stat(&fs, "/Game/new.bin", &info) == 0 && info.size == 3);
+    CHECK(lfs2_file_open(&fs, &file, "/.thumbulator-companions", LFS2_O_WRONLY | LFS2_O_TRUNC) == 0);
+    CHECK(lfs2_file_write(&fs, &file, "bad!", 4) == 4 && lfs2_file_close(&fs, &file) == 0);
+    CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == LFS2_ERR_CORRUPT);
+    CHECK(lfs2_unmount(&fs) == 0);
     for (i = 0; i < sizeof(formats) / sizeof(formats[0]); ++i) CHECK(unlink(format_paths[i]) == 0);
     CHECK(unlink(path) == 0 && unlink(text_path) == 0 && unlink(json_path) == 0 &&
-          unlink(ujson_path) == 0 && unlink(nested_path) == 0 &&
+          unlink(ujson_path) == 0 && unlink(new_path) == 0 && unlink(nested_path) == 0 &&
           rmdir(nested_dir) == 0 && rmdir(directory) == 0);
     return 0;
 }

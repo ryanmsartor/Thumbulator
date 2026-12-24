@@ -124,7 +124,9 @@ staged. Each companion is limited to 1 MiB, with at most 256 files, 64
 subdirectories and eight directory levels; errors fail loading. Companion files are
 restaged after save RAM restoration, without rewriting identical files, but
 files modified by the game or lacking a staging baseline are preserved with a
-warning rather than overwritten. Baselines use non-security fingerprints.
+warning rather than overwritten. A hidden filesystem manifest also preserves
+game deletions of previously staged files; snapshots made before the manifest
+cannot identify earlier deletions. Baselines use non-security fingerprints.
 Files removed on the host may remain in an older filesystem snapshot. Other
 host platforms currently do not stage
 companion files and log a warning. The core executes the game

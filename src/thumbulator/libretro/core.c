@@ -86,9 +86,9 @@ static void report_preserved_companions(void)
 {
     if (!session->companion_preserved || session->companion_warning_reported) return;
     if (logger != NULL)
-        logger(RETRO_LOG_WARN, "Thumbulator: preserved game-modified or untracked companion files\n");
+        logger(RETRO_LOG_WARN, "Thumbulator: preserved game-modified, deleted or untracked companion files\n");
     else
-        fprintf(stderr, "Thumbulator: preserved game-modified or untracked companion files\n");
+        fprintf(stderr, "Thumbulator: preserved game-modified, deleted or untracked companion files\n");
     session->companion_warning_reported = true;
 }
 

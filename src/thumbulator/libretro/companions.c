@@ -17,13 +17,96 @@
 
 enum { MAX_COMPANION_FILES = 256, MAX_COMPANION_SIZE = 1024 * 1024,
        MAX_COMPANION_DIRS = 64, MAX_COMPANION_DEPTH = 8, MAX_GUEST_PATH = 4096,
+       MAX_MANIFEST_SIZE = 256 * 1024, MAX_MANIFEST_RECORDS = 4096,
        BASELINE_ATTRIBUTE = 0x74, BASELINE_SIZE = 13 };
+
+static const char manifest_path[] = "/.thumbulator-companions";
+static const uint8_t manifest_magic[] = { 'T', 'C', 'M', 1 };
 
 typedef struct {
     unsigned files;
     unsigned directories;
     bool *preserved;
 } companion_context;
+
+static int manifest_contains(lfs2_t *fs, const char *path, bool *found, size_t *record_count)
+{
+    uint8_t header[2], magic[sizeof(manifest_magic)];
+    char entry[MAX_GUEST_PATH];
+    lfs2_file_t file;
+    lfs2_ssize_t count;
+    lfs2_soff_t size;
+    size_t records = 0, length;
+    int status, close_status;
+    *found = false;
+    *record_count = 0;
+    status = lfs2_file_open(fs, &file, manifest_path, LFS2_O_RDONLY);
+    if (status == LFS2_ERR_NOENT) return 0;
+    if (status < 0) return status;
+    size = lfs2_file_size(fs, &file);
+    if (size < 0 || size > MAX_MANIFEST_SIZE) {
+        status = size < 0 ? (int)size : LFS2_ERR_CORRUPT;
+        lfs2_file_close(fs, &file);
+        return status;
+    }
+    count = lfs2_file_read(fs, &file, magic, sizeof(magic));
+    if (count < 0) status = (int)count;
+    else if (count != sizeof(magic) || memcmp(magic, manifest_magic, sizeof(magic)) != 0)
+        status = LFS2_ERR_CORRUPT;
+    while (status == 0) {
+        count = lfs2_file_read(fs, &file, header, sizeof(header));
+        if (count < 0) { status = (int)count; break; }
+        if (count == 0) break;
+        if (count != sizeof(header) || ++records > MAX_MANIFEST_RECORDS) {
+            status = LFS2_ERR_CORRUPT;
+            break;
+        }
+        length = (size_t)header[0] | ((size_t)header[1] << 8);
+        if (length == 0 || length >= sizeof(entry)) { status = LFS2_ERR_CORRUPT; break; }
+        count = lfs2_file_read(fs, &file, entry, (lfs2_size_t)length);
+        if (count < 0) { status = (int)count; break; }
+        if ((size_t)count != length || memchr(entry, '\0', length) != NULL) {
+            status = LFS2_ERR_CORRUPT;
+            break;
+        }
+        entry[length] = '\0';
+        if (strcmp(entry, path) == 0) *found = true;
+    }
+    close_status = lfs2_file_close(fs, &file);
+    *record_count = records;
+    return status < 0 ? status : close_status;
+}
+
+static int manifest_add(lfs2_t *fs, const char *path)
+{
+    size_t length = strlen(path);
+    uint8_t header[2] = { (uint8_t)length, (uint8_t)(length >> 8) };
+    lfs2_file_t file;
+    lfs2_soff_t size;
+    lfs2_ssize_t count;
+    int status, close_status;
+    status = lfs2_file_open(fs, &file, manifest_path, LFS2_O_WRONLY | LFS2_O_CREAT | LFS2_O_APPEND);
+    if (status < 0) return status;
+    size = lfs2_file_size(fs, &file);
+    if (size < 0) status = (int)size;
+    else if ((size_t)size + (size == 0 ? sizeof(manifest_magic) : 0) +
+             sizeof(header) + length > MAX_MANIFEST_SIZE)
+        status = LFS2_ERR_FBIG;
+    if (status == 0 && size == 0) {
+        count = lfs2_file_write(fs, &file, manifest_magic, sizeof(manifest_magic));
+        if (count != sizeof(manifest_magic)) status = count < 0 ? (int)count : LFS2_ERR_IO;
+    }
+    if (status == 0) {
+        count = lfs2_file_write(fs, &file, header, sizeof(header));
+        if (count != sizeof(header)) status = count < 0 ? (int)count : LFS2_ERR_IO;
+    }
+    if (status == 0) {
+        count = lfs2_file_write(fs, &file, path, (lfs2_size_t)length);
+        if (count != (lfs2_ssize_t)length) status = count < 0 ? (int)count : LFS2_ERR_IO;
+    }
+    close_status = lfs2_file_close(fs, &file);
+    return status < 0 ? status : close_status;
+}
 
 static uint64_t update_fingerprint(uint64_t value, const void *data, size_t size)
 {
@@ -226,7 +309,9 @@ static int copy_directory(lfs2_t *fs, int fd, const char *game_dir, const char *
     if (dir == NULL) { close(fd); return LFS2_ERR_IO; }
     for (;;) {
         char child[MAX_GUEST_PATH];
-        size_t length;
+        struct lfs2_info guest_info;
+        bool tracked;
+        size_t length, records;
         int child_fd, written;
         errno = 0;
         entry = readdir(dir);
@@ -270,8 +355,27 @@ static int copy_directory(lfs2_t *fs, int fd, const char *game_dir, const char *
             tolower((unsigned char)entry->d_name[length - 2]) == 'p' &&
             tolower((unsigned char)entry->d_name[length - 1]) == 'y') continue;
         if (++context->files > MAX_COMPANION_FILES) { status = LFS2_ERR_FBIG; break; }
+        written = snprintf(child, sizeof(child), "%s/%s", game_dir, entry->d_name);
+        if (written < 0 || (size_t)written >= sizeof(child)) {
+            status = LFS2_ERR_NAMETOOLONG;
+            break;
+        }
+        status = manifest_contains(fs, child, &tracked, &records);
+        if (status < 0) break;
+        status = lfs2_stat(fs, child, &guest_info);
+        if (status == LFS2_ERR_NOENT && tracked) {
+            *context->preserved = true;
+            status = 0;
+            continue;
+        }
+        if (status < 0 && status != LFS2_ERR_NOENT) break;
+        if (!tracked && records >= MAX_MANIFEST_RECORDS) { status = LFS2_ERR_FBIG; break; }
         status = copy_file(fs, fd, entry->d_name, game_dir, context->preserved);
         if (status < 0) break;
+        if (!tracked) {
+            status = manifest_add(fs, child);
+            if (status < 0) break;
+        }
     }
     if (closedir(dir) != 0 && status == 0) status = LFS2_ERR_IO;
     return status;
