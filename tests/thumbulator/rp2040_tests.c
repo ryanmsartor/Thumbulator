@@ -2595,7 +2595,7 @@ static int test_ssi_flash_read(void)
           chip.flash.status2_configured && chip.flash.status2 == 0x02 &&
           chip.flash.unique_id_configured && memcmp(chip.flash.unique_id, id, sizeof(id)) == 0);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK &&
-          !chip.flash.unique_id_configured);
+          chip.flash.unique_id_configured);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK && chip.flash.image == NULL &&
           !chip.flash.unique_id_configured);
     return 0;

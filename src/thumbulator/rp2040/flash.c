@@ -38,7 +38,11 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     chip->flash.status2 = 2;
     chip->flash.status1_configured = true;
     chip->flash.status2_configured = true;
-    chip->flash.unique_id_configured = false;
+    {
+        static const uint8_t test_id[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        memcpy(chip->flash.unique_id, test_id, sizeof(test_id));
+        chip->flash.unique_id_configured = true;
+    }
     chip->flash.quad_continuous = false;
     chip->flash.phase = FLASH_COMMAND;
     chip->flash.write_enabled = false;

@@ -187,14 +187,12 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
 
 static bool configure_boot_inputs(thumby_machine *machine)
 {
-    static const uint8_t test_id[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
     return rp2040_set_experimental_multicore(&machine->chip, true) == RP2040_OK &&
            (!approximate_boot || (
             rp2040_set_experimental_editor_flash_program(&machine->chip,
                                                          machine->chip.flash.writable_image,
                                                          RP2040_FLASH_SIZE) == RP2040_OK &&
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
-            rp2040_set_flash_unique_id(&machine->chip, test_id) == RP2040_OK &&
             rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK &&
             rp2040_set_experimental_pwm_silent(&machine->chip, true) == RP2040_OK &&
             thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&
