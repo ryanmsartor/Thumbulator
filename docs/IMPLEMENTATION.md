@@ -435,6 +435,9 @@ for supported channel configurations. An optional approximate scheduler
 advances at most one byte per active channel per supplied cycle whenever its
 FIFO can accept or provide data. It does not model DREQ credit, SPI clock
 timing, bus contention or DMA arbitration; it is not automatically enabled.
+The machine can opt in via `thumby_machine_set_experimental_dma`, using the
+caller-supplied system-cycle count. Scheduling failures are returned as clock
+errors.
 Other transfer configurations and registers are not yet modeled;
 zero-length enabled starts are explicitly unsupported.
 The board accepts button states on the original Thumby's active-low GPIO pins
