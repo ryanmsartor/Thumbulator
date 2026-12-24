@@ -432,8 +432,10 @@ the display is unchanged. With further explicit PLL lock inputs, the test
 subsequently reaches a frame matching the pinned Thumby logo at the position
 used by the menu's startup animation, followed by its "Start" text rendered
 with the pinned font. Pressing A sets the firmware's launch scratch register
-and reaches an unimplemented GPIO interrupt-register write during soft reset;
-the game has not yet started. The test reads the assets from the submodule;
+and reaches an unimplemented GPIO interrupt-register write during soft reset.
+With the inactive-GPIO-IRQ approximation enabled, cleanup advances to a
+power-state-machine write requesting a core-1 reset; the game has not yet
+started. The test reads the assets from the submodule;
 they are not copied into the project. These remain startup hypotheses, not a
 verified board timing model.
 For experiments, `rp2040_set_experimental_gpio_irq_inactive` assumes no GPIO

@@ -3938,6 +3938,13 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
                   machine.chip.fault_address == RP2040_IO_BANK0_BASE + 0xf0 &&
                   machine.chip.peripherals.watchdog_scratch[0] == 1);
+            CHECK(rp2040_set_experimental_gpio_irq_inactive(&machine.chip, true) == RP2040_OK);
+            CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
+            status = thumby_machine_run(&machine, 100000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
+                  machine.chip.fault_address == UINT32_C(0x40012004) &&
+                  machine.chip.cpu.registers[3] == UINT32_C(0x10000) &&
+                  machine.chip.peripherals.watchdog_scratch[0] == 1);
         }
     }
     return 0;
