@@ -111,7 +111,8 @@ if(BUILD_TESTING)
              COMMAND rp2040_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/TClogo.bin")
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/TClogo.bin"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyLogo.bin")
     if(THUMBULATOR_NATIVE_DEV)
         option(THUMBULATOR_CHECKPOINT_PROTOTYPE "Build the isolated MicroPython suspension experiment" OFF)
         if(THUMBULATOR_CHECKPOINT_PROTOTYPE)

@@ -306,6 +306,10 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   bounded clipping while preserving the reference's rasterization; its test
   oracle adapts the GPL-3.0-or-later graphics routine by Mason Watmough, Jason
   Marcum, and Ben Rose.
+  The firmware boot test reads the pinned `TClogo.bin` and `thumbyLogo.bin`
+  assets to verify startup frames, and references `main.py` and `menu.py` for
+  their placement; it does not copy these assets into Thumbulator. Their
+  individual distribution terms still require verification.
   The native input adapter follows the public pressed-state API in
   [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py).
   The native tone callback follows the nonblocking `play` interface in

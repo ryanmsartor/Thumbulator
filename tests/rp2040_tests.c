@@ -3601,7 +3601,7 @@ static int test_sio_divider(void)
     return 0;
 }
 
-static int test_machine_bootrom(const char *logo_path)
+static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_path)
 {
     static thumby_machine machine;
     static const uint8_t test_id[8] = {0, 1, 2, 3, 4, 5, 6, 7};
@@ -3852,12 +3852,45 @@ static int test_machine_bootrom(const char *logo_path)
                 CHECK(thumby_display_snapshot(&machine.display, &later) == THUMBY_DISPLAY_OK);
                 CHECK(memcmp(frame.pixels, later.pixels, sizeof(frame.pixels)) == 0);
             }
+            status = thumby_machine_run(&machine, 70000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                  machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+            CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+            status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                  machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+            CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+            status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                  machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+            CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+            status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                  machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+            CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+            status = thumby_machine_run(&machine, 10000000, 0, &tick, &completed);
+            CHECK(status == THUMBY_MACHINE_OK && completed == 10000000);
+            {
+                uint8_t logo[THUMBY_WIDTH * 3];
+                thumby_framebuffer expected_logo, actual;
+                FILE *file = fopen(thumby_logo_path, "rb");
+                CHECK(file != NULL);
+                CHECK(fread(logo, 1, sizeof(logo), file) == sizeof(logo));
+                CHECK(fgetc(file) == EOF && !ferror(file));
+                CHECK(fclose(file) == 0);
+                CHECK(thumby_framebuffer_fill(&expected_logo, 0));
+                CHECK(thumby_framebuffer_blit(&expected_logo, logo, sizeof(logo), 0, 5, THUMBY_WIDTH, 24,
+                                              -1, false, false));
+                CHECK(thumby_display_snapshot(&machine.display, &actual) == THUMBY_DISPLAY_OK);
+                CHECK(memcmp(actual.pixels, expected_logo.pixels, sizeof(actual.pixels)) == 0);
+            }
         }
     }
     return 0;
 }
 
-static int test_bootrom(const char *path, const char *firmware_path, const char *logo_path)
+static int test_bootrom(const char *path, const char *firmware_path, const char *logo_path,
+                        const char *thumby_logo_path)
 {
     thumby_display display;
     FILE *file = fopen(path, "rb");
@@ -3875,7 +3908,7 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
     CHECK(fclose(file) == 0);
     CHECK(thumby_firmware_decode_uf2(firmware_uf2, sizeof(firmware_uf2),
                                      flash_image, sizeof(flash_image)) == THUMBY_FIRMWARE_OK);
-    CHECK(test_machine_bootrom(logo_path) == 0);
+    CHECK(test_machine_bootrom(logo_path, thumby_logo_path) == 0);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(chip.cpu.registers[13] == 0x20041f00);
     CHECK(chip.cpu.registers[15] == 0xea);
@@ -4573,11 +4606,11 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
 
 int main(int argc, char **argv)
 {
-    if (argc == 4) {
-        return test_bootrom(argv[1], argv[2], argv[3]);
+    if (argc == 5) {
+        return test_bootrom(argv[1], argv[2], argv[3], argv[4]);
     }
     if (argc != 1) {
-        fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2 TClogo.bin]\n", argv[0]);
+        fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2 TClogo.bin thumbyLogo.bin]\n", argv[0]);
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
