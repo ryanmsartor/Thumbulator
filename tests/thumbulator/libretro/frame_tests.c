@@ -21,6 +21,9 @@ static char system_dir[] = "/tmp/thumbulator-firmware-XXXXXX";
 static unsigned videos, polls, reads, audio_frames, errors, warnings, shutdowns;
 static unsigned fastforward_updates;
 static bool hold_r2, fastforwarding, partial_audio;
+static bool variable_changed;
+static const char *palette_value = "Light Mode";
+static uint32_t expected_pixel = 0x00ffffff;
 static uint8_t uf2[4u * 1024u * 1024u];
 static char last_error[256];
 
@@ -73,6 +76,17 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     }
     if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
         return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *variable = data;
+        if (strcmp(variable->key, "thumbulator_palette") != 0) return false;
+        variable->value = palette_value;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
+        *(bool *)data = variable_changed;
+        variable_changed = false;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_GET_FASTFORWARDING) {
         *(bool *)data = fastforwarding;
         return true;
@@ -95,7 +109,7 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     const uint32_t *pixels = data;
     size_t i;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
-    for (i = 0; i < 72 * 40; ++i) if (pixels[i] != 0) return;
+    for (i = 0; i < 72 * 40; ++i) if (pixels[i] != expected_pixel) return;
     ++videos;
 }
 
@@ -142,14 +156,21 @@ int main(int argc, char **argv)
     CHECK(retro_load_game(&game));
     retro_run();
     CHECK(videos == 1 && polls == 1 && reads == 7 && audio_frames == 800);
+    palette_value = "invalid";
+    variable_changed = true;
     retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
     retro_run();
-    CHECK(videos == 2 && polls == 2 && reads == 7 && audio_frames == 1600);
+    CHECK(videos == 2 && polls == 2 && reads == 7 && audio_frames == 1600 && warnings == 1);
+    palette_value = "Terminal";
+    variable_changed = true;
+    expected_pixel = 0;
     retro_reset();
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     retro_run();
     CHECK(videos == 3 && polls == 3 && reads == 14 && audio_frames == 2400);
     CHECK(errors == 0 && shutdowns == 0);
+    palette_value = "Default";
+    variable_changed = true;
     hold_r2 = true;
     retro_run();
     CHECK(fastforwarding && fastforward_updates == 1);
@@ -181,7 +202,7 @@ int main(int argc, char **argv)
     partial_audio = true;
     retro_run();
     retro_run();
-    CHECK(warnings == 1 && shutdowns == 0);
+    CHECK(warnings == 2 && shutdowns == 0);
     partial_audio = false;
     CHECK(videos == 10 && polls == 10 && reads == 63 && audio_frames == 8000);
     CHECK(errors == 0 && shutdowns == 0);

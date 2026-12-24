@@ -87,7 +87,7 @@ if(THUMBULATOR_NATIVE_DEV)
         target_link_options(thumbulator_native_worker PRIVATE -static)
     endif()
     if(THUMBULATOR_NATIVE_LIBRETRO_EXPERIMENTAL)
-        add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c src/tetracheilostoma/libretro/options.c)
+        add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c src/shared/libretro/options.c)
         add_custom_target(thumbulator_native_libretro DEPENDS tetracheilostoma_libretro)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             enable_language(ASM)
@@ -118,8 +118,9 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
     endif()
     add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/display_exposure.c src/thumbulator/libretro/image_files.c
                 src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c
-                src/thumbulator/libretro/companions.c src/shared/libretro/input.c
+                src/thumbulator/libretro/companions.c src/shared/libretro/input.c src/shared/libretro/options.c
                 deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
+    target_compile_definitions(thumbulator_libretro PRIVATE THUMBULATOR_LIBRETRO_HARDWARE=1)
     target_include_directories(thumbulator_libretro PRIVATE src/thumbulator/libretro src/shared/libretro
                                deps/micropython/lib/littlefs)
     target_link_libraries(thumbulator_libretro PRIVATE thumbulator_core)
@@ -137,6 +138,9 @@ if(BUILD_TESTING)
     target_include_directories(libretro_input_tests PRIVATE src/shared/libretro)
     target_link_libraries(libretro_input_tests PRIVATE thumby_shared)
     add_test(NAME libretro_input COMMAND libretro_input_tests)
+    add_executable(libretro_options_tests tests/shared/libretro/options_tests.c src/shared/libretro/options.c)
+    target_include_directories(libretro_options_tests PRIVATE src/shared/libretro)
+    add_test(NAME libretro_options COMMAND libretro_options_tests)
     if(THUMBULATOR_BUILD_HARDWARE)
         if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
             add_executable(display_exposure_tests tests/thumbulator/libretro/display_exposure_tests.c
@@ -293,7 +297,7 @@ if(BUILD_TESTING)
             set_tests_properties(libretro_core PROPERTIES TIMEOUT 10)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
                 add_executable(libretro_core_alloc_tests tests/tetracheilostoma/libretro/core_tests.c src/tetracheilostoma/libretro/core.c
-                               src/tetracheilostoma/libretro/options.c)
+                               src/shared/libretro/options.c)
                 target_sources(libretro_core_alloc_tests PRIVATE $<TARGET_OBJECTS:thumbulator_worker_image>)
                 target_link_libraries(libretro_core_alloc_tests PRIVATE thumbulator_frontend)
                 target_compile_definitions(libretro_core_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1

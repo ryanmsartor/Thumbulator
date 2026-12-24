@@ -141,6 +141,11 @@ parent directory as the game directory even when the entrypoint has a
 different name. This permits games with nonstandard entrypoints but may stage
 supported files elsewhere in that directory. The option is sampled on load.
 
+Both cores provide the `Palette` option: Default, Light Mode, and Terminal.
+Changes apply while content is running. Thumbulator maps intermediate
+grayscale intensities between the selected background and foreground colors;
+this does not make the experimental grayscale model more accurate.
+
 Strict behavior is the default: unavailable hardware inputs and unsupported
 operations stop execution and report an error. Frame scheduling is an
 approximation: up to 50,000 scheduling steps, one SSI cycle, two system cycles

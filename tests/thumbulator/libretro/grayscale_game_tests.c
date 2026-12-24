@@ -17,6 +17,8 @@
 
 static const char *system_dir;
 static unsigned frame_number, rich_frames, invalid_frames, shutdowns;
+static const char *palette_value = "Default";
+static bool variable_changed;
 static char last_error[256];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -42,8 +44,14 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
-        if (strcmp(variable->key, "thumbulator_approximate_boot") != 0) return false;
-        variable->value = "Enabled";
+        if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) variable->value = "Enabled";
+        else if (strcmp(variable->key, "thumbulator_palette") == 0) variable->value = palette_value;
+        else return false;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE) {
+        *(bool *)data = variable_changed;
+        variable_changed = false;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
@@ -64,8 +72,10 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     }
     for (i = 0; i < width * height; ++i) {
         uint32_t value = pixels[i];
-        unsigned intensity = value & 255u;
-        if (value != intensity * UINT32_C(0x00010101)) {
+        unsigned intensity = (value >> 8) & 255u;
+        unsigned side = strcmp(palette_value, "Terminal") == 0 ?
+                        (intensity * 128u + 127u) / 255u : intensity;
+        if (value != (side << 16 | intensity << 8 | side)) {
             ++invalid_frames;
             return;
         }
@@ -118,6 +128,18 @@ int main(int argc, char **argv)
     retro_init();
     CHECK(retro_load_game(&game));
     for (frame_number = 0; frame_number < 5500 && rich_frames < 10 && shutdowns == 0; ++frame_number)
+        retro_run();
+    CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
+    palette_value = "Terminal";
+    variable_changed = true;
+    rich_frames = 0;
+    for (; frame_number < 5600 && rich_frames < 10 && shutdowns == 0; ++frame_number)
+        retro_run();
+    CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
+    palette_value = "Light Mode";
+    variable_changed = true;
+    rich_frames = 0;
+    for (; frame_number < 5700 && rich_frames < 10 && shutdowns == 0; ++frame_number)
         retro_run();
     CHECK(shutdowns == 0 && invalid_frames == 0 && rich_frames >= 10);
     retro_reset();

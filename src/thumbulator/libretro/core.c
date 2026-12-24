@@ -8,6 +8,7 @@
 #include "python_game.h"
 #include "session.h"
 #include "input.h"
+#include "options.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -29,6 +30,7 @@ static thumbulator_firmware_session *session;
 static bool runtime_failed, joypad_connected, approximate_boot;
 static bool fastforward_warning;
 static thumbulator_libretro_fastforward fastforward;
+static thumbulator_palette palette;
 
 static uint64_t image_fingerprint(const uint8_t *data, size_t size)
 {
@@ -131,13 +133,8 @@ static void fail_display_snapshot(thumby_display_status status)
 
 RETRO_API void retro_set_environment(retro_environment_t cb)
 {
-    static struct retro_variable variables[] = {
-        { "thumbulator_approximate_boot", "Experimental boot inputs; Disabled|Enabled" },
-        { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
-        { NULL, NULL }
-    };
     environment = cb;
-    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_VARIABLES, variables);
+    thumbulator_libretro_options_register(cb);
 }
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
 RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
@@ -149,6 +146,7 @@ RETRO_API void retro_init(void)
 {
     struct retro_log_callback callback = { 0 };
     logger = NULL;
+    palette = THUMBULATOR_PALETTE_DEFAULT;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
@@ -370,6 +368,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         session->python_restage_pending = true;
     }
     runtime_failed = false;
+    palette = THUMBULATOR_PALETTE_DEFAULT;
+    if (!thumbulator_libretro_options_read(environment, &palette)) {
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
+        else fprintf(stderr, "Thumbulator: unknown palette option\n");
+    }
     thumbulator_libretro_publish_controller_info(environment);
     thumbulator_libretro_publish_input_descriptors(environment);
     return true;
@@ -415,8 +418,14 @@ RETRO_API void retro_run(void)
     size_t completed, remaining, i;
     unsigned retries = 0;
     bool exposure_started = false, exposure_unknown = false, saw_short = false;
+    bool options_updated = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) &&
+        options_updated && !thumbulator_libretro_options_read(environment, &palette)) {
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
+        else fprintf(stderr, "Thumbulator: unknown palette option\n");
+    }
     if (session->python_restage_pending) {
         int error = thumbulator_firmware_restage_game(session, session->python_source,
                                                      session->python_source_size);
@@ -547,7 +556,14 @@ RETRO_API void retro_run(void)
         session->machine.display.controller.display_offset == 0 &&
         session->machine.display.controller.start_line == 0)
         session->display_exposure_active = false;
-    video_refresh(session->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(session->pixels[0]));
+    if (palette == THUMBULATOR_PALETTE_DEFAULT) {
+        video_refresh(session->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(session->pixels[0]));
+    } else {
+        static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
+        for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
+            colored[i] = thumbulator_libretro_palette_shade(palette, (uint8_t)session->pixels[i]);
+        video_refresh(colored, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(colored[0]));
+    }
     if (audio_batch != NULL) {
         size_t written = audio_batch(samples, CORE_AUDIO_FRAMES);
         if (written > CORE_AUDIO_FRAMES) {

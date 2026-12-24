@@ -24,6 +24,8 @@ static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_fr
 static unsigned saved_frames, restored_frames;
 static unsigned descriptor_updates;
 static bool controller_info_valid, core_options_valid;
+static bool modern_options_valid;
+static unsigned options_version;
 static unsigned obsolete_multicore_queries;
 static bool measure_audio, audio_stereo = true, press_a;
 static unsigned audio_samples, audio_nonzero, audio_transitions;
@@ -55,15 +57,36 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             ++descriptor_updates;
         return true;
     }
+    if (command == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
+        *(unsigned *)data = options_version;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2) {
+        const struct retro_core_option_v2_definition *definition =
+            ((const struct retro_core_options_v2 *)data)->definitions;
+        modern_options_valid =
+            strcmp(definition[0].key, "thumbulator_palette") == 0 &&
+            strcmp(definition[0].default_value, "Default") == 0 &&
+            strcmp(definition[0].values[1].value, "Light Mode") == 0 &&
+            strcmp(definition[0].values[2].value, "Terminal") == 0 &&
+            strcmp(definition[1].key, "thumbulator_approximate_boot") == 0 &&
+            strcmp(definition[1].default_value, "Disabled") == 0 &&
+            strcmp(definition[2].key, "thumbulator_use_parent") == 0 &&
+            strcmp(definition[2].default_value, "Disabled") == 0 &&
+            definition[3].key == NULL;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
         const struct retro_variable *variable = data;
-        bool boot = false, parent = false, multicore = false;
+        bool boot = false, parent = false, palette = false, multicore = false;
         for (; variable != NULL && variable->key != NULL; ++variable) {
             if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) boot = true;
             if (strcmp(variable->key, "thumbulator_use_parent") == 0) parent = true;
+            if (strcmp(variable->key, "thumbulator_palette") == 0 &&
+                strcmp(variable->value, "Palette; Default|Light Mode|Terminal") == 0) palette = true;
             if (strcmp(variable->key, "thumbulator_multicore") == 0) multicore = true;
         }
-        core_options_valid = boot && parent && !multicore;
+        core_options_valid = boot && parent && palette && !multicore;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
@@ -259,6 +282,10 @@ int main(int argc, char **argv)
     CHECK(file != NULL && fread(uf2, 1, sizeof(uf2), file) == sizeof(uf2));
     CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
     retro_set_environment(environment);
+    CHECK(core_options_valid);
+    options_version = 2;
+    retro_set_environment(environment);
+    CHECK(modern_options_valid);
     retro_set_video_refresh(video);
     retro_set_audio_sample_batch(audio);
     retro_set_input_poll(poll);
