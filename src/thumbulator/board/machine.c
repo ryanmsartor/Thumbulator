@@ -74,7 +74,10 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
 {
     if (machine == NULL || !machine->initialized || timing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
-    machine->clock_status = rp2040_advance_ssi(&machine->chip, timing->ssi_cycles);
+    uint64_t ssi_cycles = timing->ssi_cycles *
+                          rp2040_clock_cycles_per_step(&machine->chip, RP2040_CLOCK_SYS);
+    if (ssi_cycles == 0) ssi_cycles = timing->ssi_cycles;
+    machine->clock_status = rp2040_advance_ssi(&machine->chip, ssi_cycles);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     uint64_t divider_cycles = timing->system_cycles *
                               rp2040_clock_cycles_per_step(&machine->chip, RP2040_CLOCK_SYS);
