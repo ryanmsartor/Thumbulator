@@ -13,7 +13,7 @@
     } \
 } while (0)
 
-static unsigned errors, messages, shutdowns, videos;
+static unsigned errors, messages, shutdowns, videos, polls, input_reads;
 static const char *system_dir;
 static bool accept_format = true;
 static char last_message[512];
@@ -62,6 +62,14 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
     return samples != NULL ? frames : 0;
 }
 
+static void RETRO_CALLCONV poll(void) { ++polls; }
+static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+    (void)port; (void)device; (void)index; (void)id;
+    ++input_reads;
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     struct retro_system_info info;
@@ -76,6 +84,8 @@ int main(int argc, char **argv)
     retro_set_environment(environment);
     retro_set_video_refresh(video);
     retro_set_audio_sample_batch(audio);
+    retro_set_input_poll(poll);
+    retro_set_input_state(input);
     retro_init();
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
@@ -94,7 +104,8 @@ int main(int argc, char **argv)
     CHECK(retro_load_game(&game));
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
-    CHECK(shutdowns == 1 && strstr(last_message, "machine stopped") != NULL);
+    CHECK(shutdowns == 1 && polls != 0 && input_reads == polls * 6 &&
+          strstr(last_message, "machine stopped") != NULL);
     retro_run();
     CHECK(shutdowns == 1);
     CHECK(retro_serialize_size() == 0);

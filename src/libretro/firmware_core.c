@@ -5,6 +5,7 @@
 #include "framebuffer.h"
 #include "firmware_files.h"
 #include "firmware_session.h"
+#include "input.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -18,8 +19,10 @@ static retro_log_printf_t logger;
 static retro_video_refresh_t video_refresh;
 static retro_audio_sample_t audio_sample;
 static retro_audio_sample_batch_t audio_batch;
+static retro_input_poll_t input_poll;
+static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
-static bool runtime_failed;
+static bool runtime_failed, joypad_connected;
 
 static void report(const char *message)
 {
@@ -41,8 +44,8 @@ RETRO_API void retro_set_environment(retro_environment_t cb) { environment = cb;
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
 RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
 RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
-RETRO_API void retro_set_input_poll(retro_input_poll_t cb) { (void)cb; }
-RETRO_API void retro_set_input_state(retro_input_state_t cb) { (void)cb; }
+RETRO_API void retro_set_input_poll(retro_input_poll_t cb) { input_poll = cb; }
+RETRO_API void retro_set_input_state(retro_input_state_t cb) { input_state = cb; }
 
 RETRO_API void retro_init(void)
 {
@@ -50,6 +53,7 @@ RETRO_API void retro_init(void)
     logger = NULL;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
+    joypad_connected = true;
 }
 
 RETRO_API void retro_deinit(void)
@@ -60,6 +64,8 @@ RETRO_API void retro_deinit(void)
     video_refresh = NULL;
     audio_sample = NULL;
     audio_batch = NULL;
+    input_poll = NULL;
+    input_state = NULL;
 }
 RETRO_API unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 
@@ -120,7 +126,10 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     return true;
 }
 
-RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device) { (void)port; (void)device; }
+RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
+{
+    if (port == 0) joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+}
 RETRO_API void retro_reset(void)
 {
     thumby_machine *machine;
@@ -141,11 +150,19 @@ RETRO_API void retro_run(void)
     static uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
     thumby_framebuffer frame;
     thumby_machine_status status;
+    uint32_t buttons = 0;
     size_t completed, i;
     char message[160];
     if (session == NULL || runtime_failed) return;
-    if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL)) {
-        fail_runtime("frontend video or audio callback is unavailable");
+    if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL) ||
+        input_poll == NULL || input_state == NULL) {
+        fail_runtime("frontend video, audio or input callback is unavailable");
+        return;
+    }
+    input_poll();
+    if ((joypad_connected && !thumbulator_libretro_buttons(input_state, &buttons)) ||
+        thumby_machine_set_buttons(&session->machine, buttons, 0) != THUMBY_MACHINE_OK) {
+        fail_runtime("could not update board inputs");
         return;
     }
     status = thumby_machine_run(&session->machine, CORE_STEPS, 0, &timing, &completed);

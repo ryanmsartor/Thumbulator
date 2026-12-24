@@ -33,7 +33,9 @@ user-supplied 16 KiB `bootrom.bin` from the frontend system directory, then
 executes bounded batches of firmware instructions. It currently stops and
 reports unavailable hardware inputs rather than applying the test-only boot
 assumptions automatically. Its instruction and clock pacing is approximate;
-audio is silent and frontend input is not yet connected. They have separate metadata and build targets, with
+audio is silent. Frontend buttons are mapped to active-low board GPIOs; other
+GPIO input levels are currently supplied as zero, not electrically modeled.
+They have separate metadata and build targets, with
 shared framebuffer and tone utilities. Actual performance and compatibility
 differences must be measured. Keep reusable RP2040 components separate from
 Thumby board wiring and devices.

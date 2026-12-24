@@ -115,7 +115,7 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
         message(FATAL_ERROR "The Thumbulator libretro core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
     add_library(thumbulator_libretro SHARED src/libretro/firmware_core.c src/libretro/firmware_files.c
-                src/libretro/firmware_session.c)
+                src/libretro/firmware_session.c src/libretro/input.c)
     target_include_directories(thumbulator_libretro PRIVATE src/libretro)
     target_link_libraries(thumbulator_libretro PRIVATE thumbulator_core)
     set_target_properties(thumbulator_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
