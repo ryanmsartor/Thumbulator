@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "assets.h"
+#include "input.h"
 #include "options.h"
 #include "process_bridge.h"
 #ifdef THUMBULATOR_EMBEDDED_WORKER
@@ -53,38 +54,12 @@ static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, 
     video_refresh(colored, width, height, pitch);
 }
 
-static void publish_controller_info(void)
-{
-    static const struct retro_controller_description types[] = {
-        { "Thumby", RETRO_DEVICE_JOYPAD }
-    };
-    static struct retro_controller_info ports[] = {
-        { types, 1 },
-        { NULL, 0 }
-    };
-    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, ports);
-}
-
 static size_t RETRO_CALLCONV core_audio_output(const int16_t *samples, size_t frames)
 {
     size_t i;
     if (audio_batch != NULL) return audio_batch(samples, frames);
     for (i = 0; i < frames; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
     return frames;
-}
-
-static void publish_input_descriptors(void)
-{
-    static struct retro_input_descriptor descriptors[] = {
-        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "A" },
-        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "B" },
-        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Up" },
-        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Down" },
-        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Left" },
-        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Right" },
-        { 0, 0, 0, 0, NULL }
-    };
-    if (environment != NULL) environment(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, descriptors);
 }
 
 static int16_t RETRO_CALLCONV core_input_state(unsigned port, unsigned device, unsigned index, unsigned id)
@@ -212,7 +187,7 @@ RETRO_API void retro_init(void)
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
-    publish_input_descriptors();
+    thumbulator_libretro_publish_input_descriptors(environment);
 }
 
 RETRO_API void retro_unload_game(void)
@@ -261,7 +236,7 @@ RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
     joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
     if (!joypad_connected && device != RETRO_DEVICE_NONE)
         report(RETRO_LOG_WARN, "unsupported controller; input disabled", 0);
-    publish_input_descriptors();
+    thumbulator_libretro_publish_input_descriptors(environment);
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
@@ -341,7 +316,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     palette = THUMBULATOR_PALETTE_DEFAULT;
     if (!thumbulator_libretro_options_read(environment, &palette))
         report(RETRO_LOG_WARN, "unknown palette option", 0);
-    publish_controller_info();
+    thumbulator_libretro_publish_controller_info(environment);
+    thumbulator_libretro_publish_input_descriptors(environment);
     return true;
 }
 

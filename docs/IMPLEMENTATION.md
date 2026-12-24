@@ -32,8 +32,9 @@ The common [`framebuffer`](../src/shared/thumby/framebuffer.h) stores pixels in
 vertical pages, supports drawing and conversion to XRGB8888, and is used by
 the native display adapters and firmware display snapshots. The common
 [input adapter](../src/shared/libretro/input.c) maps libretro buttons to Thumby
-buttons. The shared [tone renderer](../src/shared/thumby/tone.c) is used by the
-native core; the firmware core does not yet generate hardware audio.
+buttons and publishes the same controller and input descriptors for frontend
+remapping in both cores. The shared [tone renderer](../src/shared/thumby/tone.c)
+is used by the native core; the firmware core does not yet generate hardware audio.
 
 Shared utilities do not imply shared execution, filesystems, controller
 semantics, or state. Keep RP2040-specific components separate from the

@@ -14,6 +14,8 @@
 } while (0)
 
 static unsigned errors, messages, shutdowns, videos, polls, input_reads, logo_frames, white_frames;
+static unsigned descriptor_updates;
+static bool controller_info_valid;
 static const char *system_dir;
 static bool accept_format = true;
 static const char *boot_option = "Disabled";
@@ -31,6 +33,21 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
 {
     if (command == RETRO_ENVIRONMENT_GET_LOG_INTERFACE) {
         ((struct retro_log_callback *)data)->log = log_message;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS) {
+        const struct retro_input_descriptor *descriptors = data;
+        if (descriptors != NULL && descriptors[0].id == RETRO_DEVICE_ID_JOYPAD_A &&
+            descriptors[0].description != NULL && strcmp(descriptors[0].description, "A") == 0)
+            ++descriptor_updates;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
+        const struct retro_controller_info *ports = data;
+        controller_info_valid = ports[0].num_types == 1 && ports[0].types != NULL &&
+            ports[0].types[0].id == RETRO_DEVICE_JOYPAD &&
+            strcmp(ports[0].types[0].desc, "Thumby") == 0 &&
+            ports[1].types == NULL && ports[1].num_types == 0;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_MESSAGE) {
@@ -118,6 +135,11 @@ int main(int argc, char **argv)
     retro_set_input_poll(poll);
     retro_set_input_state(input);
     retro_init();
+    CHECK(descriptor_updates == 1);
+    retro_set_controller_port_device(1, RETRO_DEVICE_NONE);
+    CHECK(descriptor_updates == 1);
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    CHECK(descriptor_updates == 2);
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
     CHECK(strcmp(info.library_name, "Thumbulator (Experimental)") == 0);
@@ -133,6 +155,7 @@ int main(int argc, char **argv)
     CHECK(!retro_load_game(&game) && errors == 3);
     game.size++;
     CHECK(retro_load_game(&game));
+    CHECK(controller_info_valid && descriptor_updates == 3);
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && polls != 0 && input_reads == polls * 6 &&

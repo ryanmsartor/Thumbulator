@@ -110,6 +110,7 @@ RETRO_API void retro_init(void)
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
+    thumbulator_libretro_publish_input_descriptors(environment);
 }
 
 RETRO_API void retro_deinit(void)
@@ -285,12 +286,16 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         }
     }
     runtime_failed = false;
+    thumbulator_libretro_publish_controller_info(environment);
+    thumbulator_libretro_publish_input_descriptors(environment);
     return true;
 }
 
 RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
 {
-    if (port == 0) joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+    if (port != 0) return;
+    joypad_connected = (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_JOYPAD;
+    thumbulator_libretro_publish_input_descriptors(environment);
 }
 RETRO_API void retro_reset(void)
 {

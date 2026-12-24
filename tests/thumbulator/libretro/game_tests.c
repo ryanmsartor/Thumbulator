@@ -19,8 +19,9 @@ static const char *system_dir;
 static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static uint32_t title_pixels[72 * 40];
-static bool press_a, press_left, press_right, check_gameplay, check_move, fifteen;
+static bool physical_x, press_left, press_right, check_gameplay, check_move, fifteen;
 static unsigned blank_tile, expected_tile;
+static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static char last_error[256];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
@@ -147,7 +148,7 @@ static void RETRO_CALLCONV poll(void) {}
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
     if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0) return 0;
-    return (press_a && id == RETRO_DEVICE_ID_JOYPAD_A) ||
+    return (physical_x && physical_binding_a == RETRO_DEVICE_ID_JOYPAD_X && id == RETRO_DEVICE_ID_JOYPAD_A) ||
            (press_left && id == RETRO_DEVICE_ID_JOYPAD_LEFT) ||
            (press_right && id == RETRO_DEVICE_ID_JOYPAD_RIGHT);
 }
@@ -186,9 +187,14 @@ int main(int argc, char **argv)
     if (title_frames == 0 || shutdowns != 0)
         fprintf(stderr, "%s trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
     CHECK(title_frames != 0 && shutdowns == 0);
+    physical_x = true;
+    title_frames = 0;
+    for (i = 0; i < 30 && shutdowns == 0; ++i) retro_run();
+    CHECK(title_frames != 0 && shutdowns == 0);
+    physical_binding_a = RETRO_DEVICE_ID_JOYPAD_X;
     check_gameplay = true;
     for (i = 0; i < 1000 && gameplay_frames < 6 && shutdowns == 0; ++i) {
-        press_a = i < 12;
+        physical_x = i < 12;
         retro_run();
     }
     if (gameplay_frames < 6 || shutdowns != 0)
@@ -199,7 +205,7 @@ int main(int argc, char **argv)
         expected_tile = blank_tile % 4 == 0 ? blank_tile + 1 : blank_tile - 1;
         check_move = true;
         for (i = 0; i < 1000 && move_frames < 6 && shutdowns == 0; ++i) {
-            press_a = false;
+            physical_x = false;
             press_left = i < 12 && previous_tile % 4 != 0;
             press_right = i < 12 && previous_tile % 4 == 0;
             retro_run();
@@ -208,7 +214,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "Fifteen move trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
         CHECK(move_frames >= 6 && shutdowns == 0);
     }
-    press_a = false;
+    physical_x = false;
     press_left = false;
     press_right = false;
     check_gameplay = false;

@@ -38,12 +38,14 @@ void *__wrap_malloc(size_t size)
 #endif
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
-static bool pressed, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
+static bool physical_x, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
 static bool invader_mode;
 static bool accept_format = true, single_positive, single_negative, single_stereo = true;
 static bool variable_changed, modern_options_valid, legacy_options_valid;
 static bool hold_audio, held_tone, audio_drained, silence_after_drain;
 static unsigned shutdowns, polls, errors, warnings, videos, audio_calls, single_samples, options_version;
+static unsigned descriptor_updates;
+static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static unsigned system_dir_mode;
 static const char *palette_value = "Default";
 static uint32_t first_pixel, second_pixel;
@@ -110,6 +112,13 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             ports[1].types == NULL && ports[1].num_types == 0;
         return true;
     }
+    if (command == RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS) {
+        const struct retro_input_descriptor *descriptors = data;
+        if (descriptors != NULL && descriptors[0].id == RETRO_DEVICE_ID_JOYPAD_A &&
+            descriptors[0].description != NULL && strcmp(descriptors[0].description, "A") == 0)
+            ++descriptor_updates;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_SET_MESSAGE) {
         const struct retro_message *message = data;
         if (message->frames != 0 && message->msg != NULL)
@@ -173,7 +182,7 @@ static void RETRO_CALLCONV poll_input(void) { ++polls; }
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
     return port == 0 && device == RETRO_DEVICE_JOYPAD && index == 0 &&
-           id == RETRO_DEVICE_ID_JOYPAD_A && pressed;
+           id == RETRO_DEVICE_ID_JOYPAD_A && physical_binding_a == RETRO_DEVICE_ID_JOYPAD_X && physical_x;
 }
 
 static int check_loaded_font(const uint8_t glyph[5], const uint8_t arrow[5], bool reset)
@@ -265,6 +274,11 @@ int main(int argc, char **argv)
     retro_set_input_poll(poll_input);
     retro_set_input_state(input);
     retro_init();
+    CHECK(descriptor_updates == 1);
+    retro_set_controller_port_device(1, RETRO_DEVICE_NONE);
+    CHECK(descriptor_updates == 1);
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    CHECK(descriptor_updates == 2);
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
     CHECK(strcmp(info.valid_extensions, "py") == 0 && !info.need_fullpath);
@@ -361,8 +375,9 @@ int main(int argc, char **argv)
         shutdowns = 0;
     }
 #endif
+    descriptor_updates = 0;
     CHECK(retro_load_game(&game));
-    CHECK(controller_info_valid);
+    CHECK(controller_info_valid && descriptor_updates == 1);
     free(game_source);
     free(game_font);
     retro_get_system_av_info(&av);
@@ -399,20 +414,28 @@ int main(int argc, char **argv)
         CHECK(single_samples == 800 && shutdowns == 0);
         retro_set_audio_sample_batch(audio);
     }
-    pressed = true;
+    physical_x = true;
+    for (i = 0; i < 30; ++i) {
+        retro_run();
+        nanosleep(&delay, NULL);
+    }
+    CHECK(!second && shutdowns == 0);
+    physical_binding_a = RETRO_DEVICE_ID_JOYPAD_X;
     retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
+    CHECK(descriptor_updates == 2);
     for (i = 0; i < 30; ++i) {
         retro_run();
         nanosleep(&delay, NULL);
     }
     CHECK(!second && shutdowns == 0);
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    CHECK(descriptor_updates == 3);
     for (i = 0; i < 3000 && !second; ++i) {
         retro_run();
         if (!second) nanosleep(&delay, NULL);
     }
     CHECK(second && shutdowns == 0);
-    pressed = false;
+    physical_x = false;
     first = second = sound = false;
     if (game_mode && !invader_mode) {
         retro_set_audio_sample(single_audio);

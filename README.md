@@ -55,6 +55,13 @@ local 1nvader test reaches its title and responds to the start button, and
 Fifteen reaches its puzzle grid and moves a tile with silent PWM.
 Hardware support and game compatibility remain incomplete.
 
+### Controls
+
+Both cores expose Thumby's directional buttons and A/B to libretro frontends.
+Use the frontend's control-remapping menu to change their bindings; by default
+they correspond to the same libretro joypad buttons on port 1. Remap settings
+are managed by the frontend.
+
 ### Tetracheilostoma
 
 Build the experimental native core on a Unix host, independently of the
