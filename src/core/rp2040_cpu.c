@@ -489,6 +489,19 @@ rp2040_status rp2040_step(rp2040 *chip)
         unsigned dest = opcode & 7u;
         cpu->registers[dest] = sub_borrow_flags(cpu, cpu->registers[dest],
                                                 cpu->registers[source], cpu->carry ? 0u : 1u);
+    } else if ((opcode & 0xffc0u) == 0x41c0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        unsigned amount = cpu->registers[source] & 0xffu;
+        unsigned rotation = amount & 31u;
+        value = cpu->registers[dest];
+        if (amount != 0) {
+            if (rotation != 0)
+                value = (value >> rotation) | (value << (32u - rotation));
+            cpu->carry = (value >> 31) != 0;
+        }
+        cpu->registers[dest] = value;
+        set_nz(cpu, value);
     } else if ((opcode & 0xffc0u) == 0x4200u) {
         unsigned source = (opcode >> 3) & 7u;
         unsigned dest = opcode & 7u;

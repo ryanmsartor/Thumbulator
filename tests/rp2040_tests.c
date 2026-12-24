@@ -1200,6 +1200,43 @@ static int test_register_asr(void)
     return 0;
 }
 
+static int test_register_ror(void)
+{
+    static const struct {
+        uint32_t value, shift, result;
+        bool carry_in, carry_out;
+    } cases[] = {
+        {0x80000001, 0, 0x80000001, false, false},
+        {0x80000001, 1, 0xc0000000, false, true},
+        {0x80000001, 31, 3, true, false},
+        {0x80000001, 32, 0x80000001, false, true},
+        {0x80000001, 33, 0xc0000000, false, true},
+        {0x80000001, 255, 3, true, false},
+        {0, 256, 0, true, true}
+    };
+    size_t i;
+    new_rom();
+    put16(0x100, 0x41fe); /* RORS r6, r7 */
+    put16(0x102, 0x41c9); /* RORS r1, r1 */
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        chip.cpu.registers[15] = 0x100;
+        chip.cpu.registers[6] = cases[i].value;
+        chip.cpu.registers[7] = cases[i].shift;
+        chip.cpu.carry = cases[i].carry_in;
+        chip.cpu.overflow = true;
+        CHECK(rp2040_step(&chip) == RP2040_OK);
+        CHECK(chip.cpu.registers[6] == cases[i].result && chip.cpu.registers[7] == cases[i].shift);
+        CHECK(chip.cpu.carry == cases[i].carry_out && chip.cpu.overflow);
+        CHECK(chip.cpu.zero == (cases[i].result == 0));
+        CHECK(chip.cpu.negative == ((cases[i].result >> 31) != 0));
+        CHECK(chip.cpu.registers[15] == 0x102);
+    }
+    chip.cpu.registers[1] = 3;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[1] == UINT32_C(0x60000000));
+    return 0;
+}
+
 static int test_unsigned_extend_halfword(void)
 {
     new_rom();
@@ -4074,6 +4111,29 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
                   machine.chip.fault_address == RP2040_ROSC_BASE + 0x1c &&
                   machine.chip.peripherals.watchdog_scratch[0] == 0);
+            CHECK(rp2040_set_rosc_random_bit(&machine.chip, false) == RP2040_OK);
+            {
+                unsigned i;
+                uint32_t fingerprint = UINT32_C(2166136261);
+                thumby_framebuffer actual;
+                for (i = 0; i < 2; ++i) {
+                    status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
+                    CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
+                          machine.chip.fault_address == RP2040_PLL_SYS_BASE);
+                    CHECK(rp2040_set_pll_locked(&machine.chip, RP2040_PLL_SYS, true) == RP2040_OK);
+                }
+                status = thumby_machine_run(&machine, 100000000, 0, &tick, &completed);
+                CHECK(status == THUMBY_MACHINE_OK && completed == 100000000);
+                CHECK(thumby_display_snapshot(&machine.display, &actual) == THUMBY_DISPLAY_OK);
+                for (i = 0; i < THUMBY_WIDTH * 3; ++i) {
+                    fingerprint = (fingerprint ^ actual.pixels[i]) * UINT32_C(16777619);
+                }
+                CHECK(fingerprint == UINT32_C(0x62208791));
+                CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_A, 0) == THUMBY_MACHINE_OK);
+                status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
+                CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
+                      machine.chip.fault_address == UINT32_C(0x4005007c));
+            }
         }
     }
     return 0;
@@ -4816,7 +4876,7 @@ int main(int argc, char **argv)
            test_interrupt_entry_and_return() || test_data_memory_barrier() ||
            test_write_main_stack_pointer() ||
            test_load_store_and_flags() || test_subtract_with_carry() || test_add_with_carry() || test_multiply() ||
-           test_register_lsl() || test_register_lsr() || test_register_asr() ||
+           test_register_lsl() || test_register_lsr() || test_register_asr() || test_register_ror() ||
            test_unsigned_extend_halfword() || test_signed_extend() || test_high_register_compare() ||
            test_cpu_events() ||
            test_branches_and_faults() || test_high_register_moves() || test_high_register_add() ||

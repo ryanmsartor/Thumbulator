@@ -97,6 +97,9 @@ The optional Fifteen test reads `Fifteen/Fifteen.py` locally without
 redistribution; its individual licensing terms should be verified before reuse.
 An exploratory run used local `Langton/Langton.py` from the same games checkout
 without redistributing it.
+The firmware trace's title-screen fingerprint was checked against the first 24
+rows of `TinyBlocks/TinyBlocks.py` in that local checkout. The game and bitmap
+are not copied into this repository; verify its terms before redistribution.
 
 ### Default 5x7 font provenance
 

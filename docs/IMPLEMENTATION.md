@@ -441,10 +441,13 @@ hook, and the editor's rp2040js implements it as a host flash copy. This ROM
 therefore cannot be treated as an unmodified hardware boot ROM for that path.
 With the editor hook enabled on an in-memory writable copy, the firmware
 completes a 256-byte flash copy, clears the launch scratch flag, and later
-reaches a ROSC random-bit read for which the test has not supplied an input.
-The register accepts a caller-supplied bit, but does not generate entropy or
-simulate the oscillator. A game has not yet been
-identified as running. The test reads the assets from the submodule;
+reaches a ROSC random-bit read. With a fixed zero bit supplied, the trace
+reaches the TinyBlocks title screen: its top 24 rows match the local game's
+bitmap, and the test checks their fingerprint. Holding A then reaches an
+unmapped PWM write at `0x4005007c`, before gameplay is visible. The ROSC
+register does not generate entropy or simulate the oscillator. This is an
+experimental test path, not yet a playable firmware libretro core. The test
+reads the other assets from the submodule;
 they are not copied into the project. These remain startup hypotheses, not a
 verified board timing model.
 For experiments, `rp2040_set_experimental_gpio_irq_inactive` assumes no GPIO
@@ -763,6 +766,8 @@ Unimplemented accesses and instructions return errors rather than being
 modeled as hardware exceptions.
 `MULS` retains the low 32 product bits,
 updates N and Z, and preserves C and V; CPU instruction timing is not modeled.
+Register `RORS` uses the low byte of the shift register, preserves carry for
+zero, and updates carry from the rotated result otherwise.
 Register-offset word loads use the same memory and alignment checks as other
 word loads. Register-offset byte and halfword transfers, including signed
 loads, use the existing memory and alignment rules. Register-controlled logical shifts use the low eight shift-count
