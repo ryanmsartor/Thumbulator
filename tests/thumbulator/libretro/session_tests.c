@@ -39,6 +39,7 @@ int main(int argc, char **argv)
     CHECK(thumbulator_firmware_create(rom, sizeof(rom), uf2, sizeof(uf2), &session) ==
           THUMBULATOR_FIRMWARE_OK && session != NULL);
     CHECK(session->machine.chip.flash.image == session->flash);
+    CHECK(session->machine.chip.flash.writable_image == session->flash);
     CHECK(session->machine.chip.cpu.registers[15] == UINT32_C(0xea));
     CHECK(thumby_machine_run(&session->machine, 19, 0, &timing, &completed) == THUMBY_MACHINE_OK);
     CHECK(completed == 19 && session->machine.chip.cpu.registers[15] == UINT32_C(0xf8));

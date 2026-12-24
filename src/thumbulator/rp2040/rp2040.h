@@ -134,6 +134,7 @@ typedef struct {
 
 typedef struct {
     const uint8_t *image;
+    uint8_t *writable_image;
     uint8_t *editor_program_image;
     uint32_t address;
     unsigned phase;
@@ -321,6 +322,8 @@ rp2040_status rp2040_set_reserved_handlers(rp2040 *chip, rp2040_reserved_read_fn
                                           rp2040_reserved_write_fn write_handler, void *context);
 /* Attach a caller-owned 2 MiB read-only image, which must remain valid while attached. */
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size);
+/* Permit writes to the attached caller-owned image, which must be writable and remain valid. */
+rp2040_status rp2040_set_flash_writable(rp2040 *chip, uint8_t *image, size_t size);
 /* Supply status register 1's nonvolatile bits; BUSY and WEL are modeled separately. */
 rp2040_status rp2040_set_flash_status1(rp2040 *chip, uint8_t value);
 /* Supply the attached flash's status register 2, which is not stored in the image. */

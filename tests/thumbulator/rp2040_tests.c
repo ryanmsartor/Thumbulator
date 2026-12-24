@@ -405,6 +405,13 @@ static int test_editor_flash_program(void)
     put16(0x23ae, 0x4770);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_flash_writable(NULL, flash_image, sizeof(flash_image)) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_flash_writable(&chip, NULL, sizeof(flash_image)) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_flash_writable(&chip, flash_image, sizeof(flash_image) - 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_flash_writable(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(chip.flash.writable_image == flash_image);
+    CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(chip.flash.writable_image == NULL);
     CHECK(rp2040_set_experimental_editor_flash_program(NULL, flash_image, sizeof(flash_image)) ==
           RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image)) ==

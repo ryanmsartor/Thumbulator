@@ -28,7 +28,9 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
                                                        THUMBULATOR_FIRMWARE_INVALID_ARGUMENT;
     }
     if (thumby_machine_init(&session->machine, bootrom, bootrom_size,
-                            session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK) {
+                            session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK ||
+        rp2040_set_flash_writable(&session->machine.chip, session->flash,
+                                  sizeof(session->flash)) != RP2040_OK) {
         free(session);
         return THUMBULATOR_FIRMWARE_MACHINE_ERROR;
     }

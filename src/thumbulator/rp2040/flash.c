@@ -28,6 +28,7 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
     chip->flash.image = image;
+    chip->flash.writable_image = NULL;
     chip->flash.editor_program_image = NULL;
     chip->flash.status1_configured = false;
     chip->flash.status2_configured = false;
@@ -36,6 +37,17 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     chip->flash.phase = FLASH_COMMAND;
     chip->flash.write_enabled = false;
     rp2040_flash_deselect(chip);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_flash_writable(rp2040 *chip, uint8_t *image, size_t size)
+{
+    if (chip == NULL || image == NULL || size != RP2040_FLASH_SIZE || chip->flash.image != image)
+        return RP2040_INVALID_ARGUMENT;
+    if (chip->peripherals.ssi.tx_active || chip->flash.phase != FLASH_COMMAND ||
+        chip->flash.quad_continuous)
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    chip->flash.writable_image = image;
     return RP2040_OK;
 }
 

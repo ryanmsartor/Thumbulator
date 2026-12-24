@@ -322,6 +322,8 @@ RETRO_API void retro_reset(void)
     machine = &session->machine;
     if (thumby_machine_init(machine, machine->chip.bootrom, sizeof(machine->chip.bootrom),
                             session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK ||
+        rp2040_set_flash_writable(&machine->chip, session->flash,
+                                 sizeof(session->flash)) != RP2040_OK ||
         !configure_boot_inputs(machine)) {
         fail_runtime("could not reset firmware machine");
         return;
