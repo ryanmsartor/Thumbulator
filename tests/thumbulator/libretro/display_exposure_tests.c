@@ -45,5 +45,7 @@ int main(void)
     CHECK(!thumbulator_display_exposure_add(&exposure, &frame, 1, 1));
     CHECK(thumbulator_display_exposure_render(&exposure, pixels, THUMBY_WIDTH * THUMBY_HEIGHT));
     CHECK(pixels[THUMBY_WIDTH] == UINT32_C(0x00ffffff));
+    exposure.duration = UINT32_MAX;
+    CHECK(!thumbulator_display_exposure_add(&exposure, &frame, 255, 1));
     return 0;
 }

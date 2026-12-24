@@ -21,6 +21,7 @@ typedef struct {
     bool reset_asserted;
     bool experimental_ssd1315_iref;
     bool experimental_short_multiplex;
+    bool short_multiplex_seen;
     rp2040_status spi_status;
     uint16_t rejected_frame;
 } thumby_display;

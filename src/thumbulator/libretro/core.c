@@ -3,6 +3,7 @@
 
 #include "libretro.h"
 #include "framebuffer.h"
+#include "display_exposure.h"
 #include "image_files.h"
 #include "python_game.h"
 #include "session.h"
@@ -110,6 +111,22 @@ static void fail_runtime(const char *message)
     update_fastforward(false);
     report(message);
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+}
+
+static void fail_display_snapshot(thumby_display_status status)
+{
+    char message[160];
+    if (status == THUMBY_DISPLAY_UNSUPPORTED) {
+        const ssd1306 *controller = &session->machine.display.controller;
+        snprintf(message, sizeof(message),
+                 "display snapshot unsupported (mux %u, offset %u, start %u, COM %02x, remap %u/%u)",
+                 (unsigned)controller->multiplex, (unsigned)controller->display_offset,
+                 (unsigned)controller->start_line, (unsigned)controller->com_pins,
+                 (unsigned)controller->segment_remap, (unsigned)controller->com_remap);
+    } else {
+        snprintf(message, sizeof(message), "display snapshot failed (status %d)", status);
+    }
+    fail_runtime(message);
 }
 
 RETRO_API void retro_set_environment(retro_environment_t cb)
@@ -379,6 +396,7 @@ RETRO_API void retro_reset(void)
     }
     runtime_failed = false;
     session->display_wait_reported = false;
+    session->display_exposure_active = false;
     session->audio_backpressure = false;
     session->audio = (thumbulator_firmware_audio){ 0 };
     memset(session->pixels, 0, sizeof(session->pixels));
@@ -387,6 +405,7 @@ RETRO_API void retro_reset(void)
 RETRO_API void retro_run(void)
 {
     static const thumby_machine_timing timing = { 1, 2, 1 };
+    thumbulator_display_exposure exposure;
     int16_t samples[CORE_AUDIO_FRAMES * 2];
     thumby_framebuffer frame;
     thumby_display_status display_status;
@@ -394,6 +413,7 @@ RETRO_API void retro_run(void)
     uint32_t buttons = 0;
     size_t completed, remaining, i;
     unsigned retries = 0;
+    bool exposure_started = false, exposure_unknown = false, saw_short = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
     if (session->python_restage_pending) {
@@ -423,7 +443,8 @@ RETRO_API void retro_run(void)
     }
     for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
         bool waiting = false;
-        remaining = (i + 1) * CORE_STEPS / CORE_AUDIO_FRAMES - i * CORE_STEPS / CORE_AUDIO_FRAMES;
+        size_t slice = (i + 1) * CORE_STEPS / CORE_AUDIO_FRAMES - i * CORE_STEPS / CORE_AUDIO_FRAMES;
+        remaining = slice;
         do {
             if (waiting) {
                 const thumby_machine_timing wait_timing = { remaining, remaining * 2, remaining };
@@ -472,8 +493,33 @@ RETRO_API void retro_run(void)
         } while (remaining != 0);
         samples[2 * i] = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
         samples[2 * i + 1] = samples[2 * i];
+        if (session->machine.display.short_multiplex_seen) {
+            session->machine.display.short_multiplex_seen = false;
+            session->display_exposure_active = true;
+            saw_short = true;
+        }
+        if (session->display_exposure_active) {
+            if (!exposure_started) {
+                thumbulator_display_exposure_reset(&exposure);
+                exposure_started = true;
+            }
+            display_status = thumby_display_snapshot(&session->machine.display, &frame);
+            if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
+                exposure_unknown = true;
+            } else if (display_status != THUMBY_DISPLAY_OK) {
+                fail_display_snapshot(display_status);
+                return;
+            } else if (!thumbulator_display_exposure_add(&exposure, &frame,
+                                                         session->machine.display.controller.contrast,
+                                                         (uint32_t)slice)) {
+                fail_runtime("could not accumulate display exposure");
+                return;
+            }
+        }
     }
     display_status = thumby_display_snapshot(&session->machine.display, &frame);
+    if (display_status == THUMBY_DISPLAY_OK && exposure_unknown)
+        display_status = THUMBY_DISPLAY_INPUT_UNAVAILABLE;
     if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
         if (!session->display_wait_reported) {
             if (logger != NULL)
@@ -483,19 +529,23 @@ RETRO_API void retro_run(void)
             session->display_wait_reported = true;
         }
     } else if (display_status == THUMBY_DISPLAY_UNSUPPORTED) {
-        const ssd1306 *controller = &session->machine.display.controller;
-        snprintf(message, sizeof(message),
-                 "display snapshot unsupported (mux %u, offset %u, start %u, COM %02x, remap %u/%u)",
-                 (unsigned)controller->multiplex, (unsigned)controller->display_offset,
-                 (unsigned)controller->start_line, (unsigned)controller->com_pins,
-                 (unsigned)controller->segment_remap, (unsigned)controller->com_remap);
-        fail_runtime(message);
+        fail_display_snapshot(display_status);
         return;
-    } else if (display_status != THUMBY_DISPLAY_OK ||
+    } else if (display_status != THUMBY_DISPLAY_OK) {
+        fail_display_snapshot(display_status);
+        return;
+    } else if (exposure_started ?
+               !thumbulator_display_exposure_render(&exposure, session->pixels, THUMBY_WIDTH * THUMBY_HEIGHT) :
                !thumby_framebuffer_xrgb8888(&frame, session->pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT)) {
-        fail_runtime("display snapshot is unavailable");
+        fail_runtime("could not render display snapshot");
         return;
     }
+    if (session->display_exposure_active && !saw_short &&
+        session->machine.display.controller.display_on &&
+        session->machine.display.controller.multiplex == THUMBY_HEIGHT - 1 &&
+        session->machine.display.controller.display_offset == 0 &&
+        session->machine.display.controller.start_line == 0)
+        session->display_exposure_active = false;
     video_refresh(session->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(session->pixels[0]));
     if (audio_batch != NULL) {
         size_t written = audio_batch(samples, CORE_AUDIO_FRAMES);

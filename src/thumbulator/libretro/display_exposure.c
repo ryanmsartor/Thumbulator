@@ -17,6 +17,7 @@ bool thumbulator_display_exposure_add(thumbulator_display_exposure *exposure,
     unsigned x, y;
     uint32_t light;
     if (exposure == NULL || frame == NULL || duration == 0 ||
+        exposure->duration > UINT32_MAX / UINT8_MAX ||
         duration > UINT32_MAX / UINT8_MAX - exposure->duration) return false;
     light = (uint32_t)intensity * duration;
     for (y = 0; y < THUMBY_HEIGHT; ++y)

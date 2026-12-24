@@ -29,6 +29,7 @@ thumby_display_status thumby_display_init(thumby_display *display)
     display->reset_asserted = false;
     display->experimental_ssd1315_iref = false;
     display->experimental_short_multiplex = false;
+    display->short_multiplex_seen = false;
     display->spi_status = RP2040_OK;
     display->rejected_frame = 0;
     return ssd1306_reset(&display->controller) == SSD1306_OK ?
@@ -81,9 +82,14 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
         return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
     if ((chip->peripherals.spi_ctrl0[0] & 0xffu) != 7u)
         return THUMBY_DISPLAY_UNSUPPORTED;
-    if (reset && !cs && ssd1306_write(&display->controller, dc, (uint8_t)frame) != SSD1306_OK) {
-        display->rejected_frame = frame;
-        return THUMBY_DISPLAY_UNSUPPORTED;
+    if (reset && !cs) {
+        if (ssd1306_write(&display->controller, dc, (uint8_t)frame) != SSD1306_OK) {
+            display->rejected_frame = frame;
+            return THUMBY_DISPLAY_UNSUPPORTED;
+        }
+        if (display->controller.experimental_short_multiplex &&
+            display->controller.multiplex < 15 && display->controller.display_on)
+            display->short_multiplex_seen = true;
     }
     display->spi_status = rp2040_spi_exchange(chip, 0, spi_input);
     return display->spi_status == RP2040_OK ? THUMBY_DISPLAY_OK : THUMBY_DISPLAY_SPI_ERROR;

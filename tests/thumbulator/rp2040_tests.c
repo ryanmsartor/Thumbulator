@@ -3254,6 +3254,16 @@ static int test_thumby_display(void)
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
     CHECK(display.controller.ssd1315_iref_enabled && display.controller.ssd1315_iref == 0);
     CHECK(display.controller.experimental_short_multiplex && display.controller.multiplex == 63);
+    CHECK(!display.short_multiplex_seen);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, 1u << 20) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xa8) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 1) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(!display.short_multiplex_seen);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaf) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(display.short_multiplex_seen);
     return 0;
 }
 

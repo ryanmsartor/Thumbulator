@@ -30,6 +30,7 @@ typedef struct {
     char python_file[THUMBULATOR_GAME_NAME_MAX + 1];
     char python_host_dir[4096];
     bool display_wait_reported;
+    bool display_exposure_active;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
