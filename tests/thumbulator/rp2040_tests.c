@@ -193,6 +193,17 @@ static int test_ssd1306_addressing(void)
     CHECK(ssd1306_write(&display, false, 0x20) == SSD1306_OK && display.ssd1315_iref == 0x20);
     CHECK(ssd1306_write(&display, false, 0xad) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK && display.ssd1315_iref == 0);
+    CHECK(ssd1306_write(&display, false, 0xa8) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 14) == SSD1306_UNSUPPORTED);
+    CHECK(display.arguments_remaining == 1 && display.multiplex == 63);
+    display.experimental_short_multiplex = true;
+    CHECK(ssd1306_write(&display, false, 64) == SSD1306_UNSUPPORTED);
+    CHECK(ssd1306_write(&display, false, 1) == SSD1306_OK && display.multiplex == 1);
+    CHECK(ssd1306_write(&display, false, 0xa8) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK && display.multiplex == 0);
+    display.experimental_short_multiplex = false;
+    CHECK(ssd1306_write(&display, false, 0xa8) == SSD1306_OK);
+    CHECK(ssd1306_write(&display, false, 15) == SSD1306_OK && display.multiplex == 15);
     CHECK(ssd1306_write(&display, false, 0xaf) == SSD1306_OK && display.display_on);
     CHECK(ssd1306_reset(&display) == SSD1306_OK && !display.ram_valid[0][28]);
     return 0;
@@ -211,6 +222,17 @@ static int test_thumby_display_snapshot(void)
     CHECK(ssd1306_write(&display.controller, false, 0x10) == SSD1306_OK);
     CHECK(thumby_display_set_experimental_ssd1315_iref(&display, false) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xad) == SSD1306_UNSUPPORTED);
+    CHECK(thumby_display_set_experimental_short_multiplex(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
+    CHECK(thumby_display_set_experimental_short_multiplex(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(ssd1306_write(&display.controller, false, 1) == SSD1306_OK);
+    CHECK(thumby_display_set_experimental_short_multiplex(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(ssd1306_write(&display.controller, false, 0xaf) == SSD1306_OK);
+    memset(&frame, 0xaa, sizeof(frame));
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(frame.pixels[0] == 0xaa && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0xaa);
+    CHECK(ssd1306_write(&display.controller, false, 0xae) == SSD1306_OK);
     memset(&frame, 0xaa, sizeof(frame));
     CHECK(thumby_display_snapshot(NULL, &frame) == THUMBY_DISPLAY_INVALID_ARGUMENT);
     CHECK(thumby_display_snapshot(&display, NULL) == THUMBY_DISPLAY_INVALID_ARGUMENT);
@@ -220,6 +242,7 @@ static int test_thumby_display_snapshot(void)
     CHECK(ssd1306_write(&display.controller, false, 0xc8) == SSD1306_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
     CHECK(ssd1306_write(&display.controller, false, 39) == SSD1306_OK);
+    CHECK(thumby_display_set_experimental_short_multiplex(&display, false) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xaf) == SSD1306_OK);
     memset(&frame, 0xaa, sizeof(frame));
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
@@ -3167,9 +3190,11 @@ static int test_thumby_display(void)
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x30) == RP2040_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
     CHECK(display.controller.ssd1315_iref == 0x30);
+    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
     CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 1u << 20) == RP2040_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
     CHECK(display.controller.ssd1315_iref_enabled && display.controller.ssd1315_iref == 0);
+    CHECK(display.controller.experimental_short_multiplex && display.controller.multiplex == 63);
     return 0;
 }
 

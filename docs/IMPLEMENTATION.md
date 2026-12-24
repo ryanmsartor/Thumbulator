@@ -173,6 +173,9 @@ It supplies:
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
+- Undocumented short display multiplex values are recorded for grayscale
+  initialization. Their visual effects are not modeled; a noncanonical
+  display-on snapshot remains unsupported.
 - The pinned editor ROM's flash-program hook copies bytes into session flash
   rather than executing hardware page-program transactions.
 - Approximate PWM configuration and buzzer audio. Phase correction, input gating

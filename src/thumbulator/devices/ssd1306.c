@@ -73,7 +73,8 @@ static ssd1306_status argument(ssd1306 *display, uint8_t value)
         display->charge_pump = value;
         break;
     case 0xa8:
-        if (value < 15 || value > 63) return SSD1306_UNSUPPORTED;
+        if (value > 63 || (value < 15 && !display->experimental_short_multiplex))
+            return SSD1306_UNSUPPORTED;
         display->multiplex = value;
         break;
     case 0xad:
