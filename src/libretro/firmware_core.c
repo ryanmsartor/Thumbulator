@@ -99,6 +99,27 @@ static bool configure_boot_inputs(thumby_machine *machine)
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK);
 }
 
+static bool resolve_boot_input(thumby_machine *machine)
+{
+    uint32_t address = machine->chip.fault_address;
+    rp2040_clock clock;
+    uint32_t source;
+    if (address == RP2040_RESETS_BASE + 8)
+        return rp2040_set_reset_done_inputs(&machine->chip, RP2040_RESET_BITS) == RP2040_OK;
+    if (address == RP2040_XOSC_BASE + 4)
+        return rp2040_set_xosc_status(&machine->chip, UINT32_C(0x80001000)) == RP2040_OK;
+    if (address == RP2040_PLL_SYS_BASE || address == RP2040_PLL_USB_BASE)
+        return rp2040_set_pll_locked(&machine->chip,
+                                     address == RP2040_PLL_SYS_BASE ? RP2040_PLL_SYS : RP2040_PLL_USB,
+                                     true) == RP2040_OK;
+    if (address != RP2040_CLOCKS_BASE + 0x38 && address != RP2040_CLOCKS_BASE + 0x44)
+        return false;
+    clock = address == RP2040_CLOCKS_BASE + 0x38 ? RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
+    source = machine->chip.peripherals.clock_ctrl[clock] & (clock == RP2040_CLOCK_REF ? 3u : 1u);
+    if (clock == RP2040_CLOCK_REF && source == 3) return false;
+    return rp2040_set_clock_selected(&machine->chip, clock, 1u << source) == RP2040_OK;
+}
+
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
@@ -182,7 +203,8 @@ RETRO_API void retro_run(void)
     thumby_framebuffer frame;
     thumby_machine_status status;
     uint32_t buttons = 0;
-    size_t completed, i;
+    size_t completed, remaining = CORE_STEPS, i;
+    unsigned retries = 0;
     char message[160];
     if (session == NULL || runtime_failed) return;
     if (video_refresh == NULL || (audio_batch == NULL && audio_sample == NULL) ||
@@ -196,7 +218,17 @@ RETRO_API void retro_run(void)
         fail_runtime("could not update board inputs");
         return;
     }
-    status = thumby_machine_run(&session->machine, CORE_STEPS, 0, &timing, &completed);
+    do {
+        status = thumby_machine_run(&session->machine, remaining, 0, &timing, &completed);
+        remaining -= completed;
+        if (status != THUMBY_MACHINE_CPU_ERROR || session->machine.cpu_status != RP2040_INPUT_UNAVAILABLE ||
+            !approximate_boot || !resolve_boot_input(&session->machine))
+            break;
+        if (++retries > 64) {
+            fail_runtime("experimental boot input retry limit exceeded");
+            return;
+        }
+    } while (remaining != 0);
     if (status != THUMBY_MACHINE_OK) {
         snprintf(message, sizeof(message), "machine stopped (status %d, CPU %d, PC %08x, address %08x)",
                  status, session->machine.cpu_status, session->machine.chip.cpu.registers[15],

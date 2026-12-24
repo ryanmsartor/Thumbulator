@@ -120,7 +120,7 @@ int main(int argc, char **argv)
     boot_option = "Enabled";
     CHECK(retro_load_game(&game));
     for (i = 0; i < 100 && shutdowns == 1; ++i) retro_run();
-    CHECK(shutdowns == 2 && strstr(last_message, "address 4000c008") != NULL);
+    CHECK(shutdowns == 2 && strstr(last_message, "address 4000804c") != NULL);
     retro_unload_game();
     retro_deinit();
     return 0;
