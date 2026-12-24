@@ -76,13 +76,14 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     if (chip->peripherals.spi[0].tx_count == 0) return THUMBY_DISPLAY_OK;
     display->spi_status = rp2040_spi_peek(chip, 0, &frame);
     if (display->spi_status != RP2040_OK) return THUMBY_DISPLAY_SPI_ERROR;
-    if (!reset_known || !sio_output(chip, DISPLAY_CS, &cs) ||
-        !sio_output(chip, DISPLAY_DC, &dc) ||
-        !spi_output(chip, DISPLAY_SCK) || !spi_output(chip, DISPLAY_MOSI))
-        return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
-    if ((chip->peripherals.spi_ctrl0[0] & 0xffu) != 7u)
-        return THUMBY_DISPLAY_UNSUPPORTED;
+    if (!reset_known) return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
+    if (reset && !sio_output(chip, DISPLAY_CS, &cs)) return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
     if (reset && !cs) {
+        if (!sio_output(chip, DISPLAY_DC, &dc) ||
+            !spi_output(chip, DISPLAY_SCK) || !spi_output(chip, DISPLAY_MOSI))
+            return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
+        if ((chip->peripherals.spi_ctrl0[0] & 0xffu) != 7u)
+            return THUMBY_DISPLAY_UNSUPPORTED;
         if (ssd1306_write(&display->controller, dc, (uint8_t)frame) != SSD1306_OK) {
             display->rejected_frame = frame;
             return THUMBY_DISPLAY_UNSUPPORTED;

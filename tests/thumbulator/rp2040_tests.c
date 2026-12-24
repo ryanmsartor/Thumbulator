@@ -3304,6 +3304,49 @@ static int test_thumby_display(void)
     return 0;
 }
 
+static int test_thumby_display_unselected_spi(void)
+{
+    thumby_display display;
+    uint32_t value;
+    new_rom();
+    CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0 | RP2040_RESET_SPI0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 15) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 4, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 20 * 8 + 4, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x24, 1u << 20) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x1234) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0xabcd) == THUMBY_DISPLAY_OK);
+    CHECK(display.reset_asserted && chip.peripherals.spi[0].tx_count == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 8, &value) == RP2040_OK && value == 0xabcd);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 16 * 8 + 4, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x24, 1u << 16) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, (1u << 20) | (1u << 16)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xbeef) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0x1234) == THUMBY_DISPLAY_OK);
+    CHECK(!display.controller.display_on && chip.peripherals.spi[0].tx_count == 0);
+    CHECK(rp2040_read32(&chip, RP2040_SPI0_BASE + 8, &value) == RP2040_OK && value == 0x1234);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 1u << 16) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaf) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
+    CHECK(chip.peripherals.spi[0].tx_count == 1);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 17 * 8 + 4, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 18 * 8 + 4, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 19 * 8 + 4, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x24, 1u << 17) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(chip.peripherals.spi[0].tx_count == 1 && !display.controller.display_on);
+    CHECK(rp2040_spi_exchange(&chip, 0, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE, 7) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xaf) == RP2040_OK);
+    CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
+    CHECK(display.controller.display_on);
+    return 0;
+}
+
 static int test_spi_exchange(void)
 {
     uint32_t value;
@@ -5314,7 +5357,7 @@ int main(int argc, char **argv)
            test_store_register_offset() || test_load_register_offset() || test_register_offset_halfword_and_signed_loads() ||
            test_xip_control() || test_usb_endpoint_registers() || test_usb_disconnected() || test_rtc_divider() ||
            test_pio_instruction_memory() || test_gpio_control() || test_spi_prescaler() ||
-           test_thumby_display() || test_spi_exchange() ||
+           test_thumby_display() || test_thumby_display_unselected_spi() || test_spi_exchange() ||
            test_ssi_registers() ||
            test_ssi_deselected_transfers() || test_ssi_flash_read() || test_ssi_flash_sector_erase() ||
            test_ssi_flash_page_program() ||
