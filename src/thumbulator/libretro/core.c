@@ -61,23 +61,6 @@ static bool is_python_content(const struct retro_game_info *game)
     return memchr(data, '\0', game->size) == NULL;
 }
 
-static rp2040_status editor_slot_read(void *context, uint32_t address, uint32_t *value)
-{
-    (void)context;
-    if (address != RP2040_CLOCKS_BASE + 0x4c) return RP2040_UNMAPPED_READ;
-    *value = 0;
-    return RP2040_OK;
-}
-
-static rp2040_status editor_slot_write(void *context, uint32_t address, uint32_t value)
-{
-    (void)context;
-    if (address == RP2040_CLOCKS_BASE + 0x4c ||
-        (address == RP2040_USBCTRL_REGS_BASE + 0x88 && value == 0))
-        return RP2040_OK;
-    return RP2040_UNMAPPED_WRITE;
-}
-
 static void report(const char *message)
 {
     struct retro_message notice = { message, CORE_FPS * 5 };
@@ -193,7 +176,6 @@ static bool configure_boot_inputs(thumby_machine *machine)
                                                          machine->chip.flash.writable_image,
                                                          RP2040_FLASH_SIZE) == RP2040_OK &&
             rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
-            rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK &&
             rp2040_set_experimental_pwm_silent(&machine->chip, true) == RP2040_OK &&
             thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&
             thumby_display_set_experimental_short_multiplex(&machine->display, true) == THUMBY_DISPLAY_OK &&

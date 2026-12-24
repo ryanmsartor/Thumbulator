@@ -414,6 +414,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         status = chip->reserved_read(chip->reserved_context, address, value);
         return status == RP2040_OK ? status : rp2040_fault(chip, status, address);
     }
+    if (address == RP2040_CLOCKS_BASE + 0x4c && chip->reserved_read == NULL) {
+        *value = 0;
+        return RP2040_OK;
+    }
     if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI0_BASE + 0x0c ||
         address == RP2040_SPI1_BASE + 8 || address == RP2040_SPI1_BASE + 0x0c) {
         return rp2040_spi_fifo_read(chip, address, value);
@@ -813,6 +817,12 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         status = chip->reserved_write(chip->reserved_context, address, value);
         return status == RP2040_OK ? status : rp2040_fault(chip, status, address);
     }
+    if (address == RP2040_CLOCKS_BASE + 0x4c && chip->reserved_write == NULL)
+        return RP2040_OK;
+    if (address == RP2040_USBCTRL_REGS_BASE + 0x88 && value == 0 &&
+        (chip->peripherals.reset_control & RP2040_RESET_USBCTRL) == 0 &&
+        chip->reserved_write == NULL)
+        return RP2040_OK;
     if (address == RP2040_SPI0_BASE + 8 || address == RP2040_SPI1_BASE + 8) {
         return rp2040_spi_fifo_write(chip, address, value);
     }
