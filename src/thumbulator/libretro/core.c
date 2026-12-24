@@ -446,11 +446,25 @@ RETRO_API void retro_run(void)
                 }
             }
             if (status != THUMBY_MACHINE_OK) {
-                snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
-                         status, session->machine.fault_core, session->machine.cpu_status,
-                         session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
-                                                            session->machine.chip.core1.registers[15],
-                         session->machine.chip.fault_address);
+                if (status == THUMBY_MACHINE_CPU_ERROR) {
+                    snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
+                             status, session->machine.fault_core, session->machine.cpu_status,
+                             session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
+                                                                session->machine.chip.core1.registers[15],
+                             session->machine.chip.fault_address);
+                } else if (status == THUMBY_MACHINE_DISPLAY_ERROR) {
+                    if (session->machine.display_status == THUMBY_DISPLAY_SPI_ERROR)
+                        snprintf(message, sizeof(message), "machine stopped (status %d, display %d, SPI %d)",
+                                 status, session->machine.display_status, session->machine.display.spi_status);
+                    else
+                        snprintf(message, sizeof(message), "machine stopped (status %d, display %d)",
+                                 status, session->machine.display_status);
+                } else if (status == THUMBY_MACHINE_CLOCK_ERROR) {
+                    snprintf(message, sizeof(message), "machine stopped (status %d, clock %d)",
+                             status, session->machine.clock_status);
+                } else {
+                    snprintf(message, sizeof(message), "machine stopped (status %d)", status);
+                }
                 fail_runtime(message);
                 return;
             }

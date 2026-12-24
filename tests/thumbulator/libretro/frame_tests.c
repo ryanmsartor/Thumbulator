@@ -201,6 +201,27 @@ int main(int argc, char **argv)
     retro_run();
     CHECK(errors == 2 && shutdowns == 1 && strstr(last_error, "PC 00000180") != NULL);
     retro_unload_game();
+    put16(rom, 0x100, 0x4817); put16(rom, 0x102, 0x4918);
+    put16(rom, 0x104, 0x6001); put16(rom, 0x106, 0x4818);
+    put16(rom, 0x108, 0x2107); put16(rom, 0x10a, 0x6001);
+    put16(rom, 0x10c, 0x4817); put16(rom, 0x10e, 0x2102);
+    put16(rom, 0x110, 0x6001); put16(rom, 0x112, 0x4817);
+    put16(rom, 0x114, 0x6001); put16(rom, 0x116, 0x4817);
+    put16(rom, 0x118, 0x21af); put16(rom, 0x11a, 0x6001);
+    put16(rom, 0x11c, 0xe7fe);
+    put32(rom, 0x160, UINT32_C(0x4000f000));
+    put32(rom, 0x164, UINT32_C(0x00010000));
+    put32(rom, 0x168, UINT32_C(0x4003c000));
+    put32(rom, 0x16c, UINT32_C(0x4003c010));
+    put32(rom, 0x170, UINT32_C(0x4003c004));
+    put32(rom, 0x174, UINT32_C(0x4003c008));
+    file = fopen(path, "wb");
+    CHECK(file != NULL && fwrite(rom, 1, sizeof(rom), file) == sizeof(rom) && fclose(file) == 0);
+    CHECK(retro_load_game(&game));
+    retro_run();
+    CHECK(errors == 3 && shutdowns == 2 && strstr(last_error, "display 2") != NULL &&
+          strstr(last_error, "CPU") == NULL && strstr(last_error, "address") == NULL);
+    retro_unload_game();
     retro_deinit();
     CHECK(unlink(path) == 0 && rmdir(system_dir) == 0);
     return 0;
