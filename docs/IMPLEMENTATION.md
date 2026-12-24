@@ -28,7 +28,8 @@ execute it directly.
   recognized build, with unsupported cases reported rather than silently faked.
 Neither core is complete. Tetracheilostoma currently exists as an opt-in
 experimental native libretro core; Thumbulator's firmware machine is not yet
-connected to libretro. They have separate metadata and build targets, with
+connected to its opt-in `THUMBULATOR_LIBRETRO_EXPERIMENTAL` libretro shell,
+which explicitly rejects content until loading is implemented. They have separate metadata and build targets, with
 shared framebuffer and tone utilities. Actual performance and compatibility
 differences must be measured. Keep reusable RP2040 components separate from
 Thumby board wiring and devices.
