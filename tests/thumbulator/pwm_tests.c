@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "rp2040.h"
+#include "machine.h"
 
 #include <stdio.h>
 
@@ -13,6 +14,8 @@
 } while (0)
 
 static rp2040 chip;
+static thumby_machine machine;
+static uint8_t flash[RP2040_FLASH_SIZE];
 static uint8_t rom[RP2040_BOOTROM_SIZE] = { [3] = 0x20, [4] = 1 };
 
 int main(void)
@@ -53,7 +56,37 @@ int main(void)
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_PWM) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x7c, &value) == RP2040_OK && value == 0x10);
+    CHECK(rp2040_advance_pwm(NULL, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 4, 0x20) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 3) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 7) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_advance_pwm(&chip, 6) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 0) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, UINT64_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 4, 0x10) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 3) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, UINT64_MAX) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 3);
     CHECK(rp2040_set_experimental_pwm_silent(&chip, false) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_UNMAPPED_READ);
+    {
+        const thumby_machine_timing timing = { 0, 5, 0 };
+        CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+        CHECK(rp2040_set_experimental_pwm_silent(&machine.chip, true) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_PWM_BASE + 16, 2) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+        CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
+        CHECK(rp2040_read32(&machine.chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
+    }
     return 0;
 }

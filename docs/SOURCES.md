@@ -273,8 +273,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   identify SPI transfer requests. **License:** BSD-3-Clause.
 - The Pico SDK's RP2040
   [PWM register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/pwm.h)
-  inform the original, configuration-only PWM approximation. No implementation
-  was copied. **License:** BSD-3-Clause.
+  and [PWM API](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_pwm/include/hardware/pwm.h)
+  inform the original, silent PWM approximation. No implementation was copied.
+  **License:** BSD-3-Clause.
 - The Pico SDK's RP2040
   [PSM register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/psm.h)
   and [core-1 reset sequence](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/pico_multicore/multicore.c)

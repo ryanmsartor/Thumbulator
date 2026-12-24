@@ -127,8 +127,8 @@ It supplies:
   reads are supplied a fixed zero bit; this is not entropy.
 - RTC active/load completion based on control and setup registers, approximate
   SPI DMA paced by FIFO readiness, and an unverified SSD1315 IREF command.
-- Configuration-only PWM with silent output. Counter progression, PWM audio,
-  phase correction, input gating and phase adjustment are not emulated.
+- Silent PWM configuration. PWM audio, phase correction, input gating and
+  phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.
 
@@ -167,10 +167,10 @@ boot profile.
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
-- An opt-in configuration-only PWM register model is enabled by the
-  experimental libretro boot profile. It does not generate
-  output or advance counters; counter reads after enabling a slice report
-  unavailable until the counter is rewritten while disabled.
+- An opt-in silent PWM register model is enabled by the experimental libretro
+  boot profile. The board scheduler advances integer-divider counters with its
+  approximate system cycles. Fractional-divider counters report unavailable,
+  and no PWM output is generated.
 - The display adapter models SPI transfers to an SSD1306-style controller and
   extracts the 72x40 RAM window. Its SPI exchange is frame-level, not
   electrical or clock-accurate. The fitted controller and the optional IREF

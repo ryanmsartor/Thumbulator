@@ -191,6 +191,8 @@ typedef struct {
     uint32_t counter;
     uint32_t compare;
     uint32_t top;
+    uint32_t active_top;
+    uint32_t clock_remainder;
     bool counter_known;
 } rp2040_pwm_slice;
 
@@ -252,6 +254,7 @@ typedef struct {
     rp2040_spi_state spi[2];
     rp2040_dma_channel dma[12];
     rp2040_pwm_slice pwm[8];
+    uint32_t pwm_enabled;
     uint32_t dma_interrupt_raw;
     uint32_t dma_interrupt_enable[2];
     uint32_t dma_interrupt_force[2];
@@ -341,6 +344,9 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
 rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
 /* Advance the SIO divider by externally supplied system clock cycles. */
 rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles);
+/* Advance opt-in PWM counters by supplied system cycles. Fractional divider
+ * timing is not modeled and makes an enabled slice's counter unavailable. */
+rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles);
 /* Perform one externally scheduled byte transfer for a supported SPI DMA
  * channel. Call only when its peripheral request is known to be asserted. */
 rp2040_status rp2040_dma_transfer_byte(rp2040 *chip, unsigned channel);
@@ -363,8 +369,8 @@ rp2040_status rp2040_set_experimental_gpio_irq_inactive(rp2040 *chip, bool enabl
 /* Assume core 1 is dormant; expose only its PSM force-off control.
  * Core-1 execution, boot handshake, and mailbox behavior are not modeled. */
 rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled);
-/* Opt in to configuration-only PWM. Outputs are silent and counters become
- * unknown when enabled; phase adjustment and input-gated modes are unsupported. */
+/* Opt in to silent PWM. Integer-divider counters require explicit clock
+ * advancement; phase adjustment and input-gated modes are unsupported. */
 rp2040_status rp2040_set_experimental_pwm_silent(rp2040 *chip, bool enabled);
 /* Inspect and complete queued master SPI frames. The caller supplies the input
  * and determines transfer completion; the SPI timing is not modeled. */

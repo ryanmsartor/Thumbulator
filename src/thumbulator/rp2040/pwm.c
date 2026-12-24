@@ -9,9 +9,11 @@ void rp2040_pwm_reset(rp2040 *chip)
 {
     unsigned i;
     memset(chip->peripherals.pwm, 0, sizeof(chip->peripherals.pwm));
+    chip->peripherals.pwm_enabled = 0;
     for (i = 0; i < 8; ++i) {
         chip->peripherals.pwm[i].divider = 0x10;
         chip->peripherals.pwm[i].top = 0xffff;
+        chip->peripherals.pwm[i].active_top = 0xffff;
         chip->peripherals.pwm[i].counter_known = true;
     }
 }
@@ -23,13 +25,50 @@ rp2040_status rp2040_set_experimental_pwm_silent(rp2040 *chip, bool enabled)
     return RP2040_OK;
 }
 
-static uint32_t enabled_slices(const rp2040 *chip)
+static void set_control(rp2040 *chip, unsigned index, uint32_t value)
 {
-    uint32_t enabled = 0;
+    rp2040_pwm_slice *slice = &chip->peripherals.pwm[index];
+    bool was_enabled = (slice->control & 1u) != 0;
+    slice->control = value;
+    chip->peripherals.pwm_enabled =
+        (chip->peripherals.pwm_enabled & ~(1u << index)) | ((value & 1u) << index);
+    if ((value & 1u) == 0 && was_enabled) slice->active_top = slice->top;
+    if ((value & 1u) != 0 &&
+        ((slice->divider & 15u) != 0 || (slice->divider >> 4) == 0))
+        slice->counter_known = false;
+}
+
+rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
+{
     unsigned i;
-    for (i = 0; i < 8; ++i)
-        enabled |= (chip->peripherals.pwm[i].control & 1u) << i;
-    return enabled;
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    if (!chip->experimental_pwm_silent || (chip->peripherals.reset_control & RP2040_RESET_PWM) != 0)
+        return RP2040_OK;
+    for (i = 0; i < 8; ++i) {
+        rp2040_pwm_slice *slice = &chip->peripherals.pwm[i];
+        uint64_t ticks, remainder, until_wrap;
+        uint32_t divisor;
+        if ((slice->control & 1u) == 0 || !slice->counter_known) continue;
+        divisor = slice->divider >> 4;
+        if ((slice->divider & 15u) != 0 || divisor == 0) {
+            slice->counter_known = false;
+            continue;
+        }
+        ticks = cycles / divisor;
+        remainder = cycles % divisor + slice->clock_remainder;
+        ticks += remainder / divisor;
+        slice->clock_remainder = (uint32_t)(remainder % divisor);
+        until_wrap = slice->counter <= slice->active_top ?
+                     slice->active_top - slice->counter + 1u : 0x10000u - slice->counter;
+        if (ticks >= until_wrap) {
+            ticks -= until_wrap;
+            slice->active_top = slice->top;
+            slice->counter = (uint32_t)(ticks % (slice->active_top + 1u));
+        } else {
+            slice->counter += (uint32_t)ticks;
+        }
+    }
+    return RP2040_OK;
 }
 
 rp2040_status rp2040_pwm_read(rp2040 *chip, uint32_t address, uint32_t *value)
@@ -39,7 +78,7 @@ rp2040_status rp2040_pwm_read(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0)
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
     if (offset == 0xa0) {
-        *value = enabled_slices(chip);
+        *value = chip->peripherals.pwm_enabled;
         return RP2040_OK;
     }
     slice = &chip->peripherals.pwm[offset / 0x14];
@@ -67,11 +106,10 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
     if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0)
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
     if (offset == 0xa0) {
-        next = rp2040_atomic_write_value(enabled_slices(chip), value, address) & 0xffu;
+        next = rp2040_atomic_write_value(chip->peripherals.pwm_enabled, value, address) & 0xffu;
         for (i = 0; i < 8; ++i) {
-            chip->peripherals.pwm[i].control =
-                (chip->peripherals.pwm[i].control & ~1u) | ((next >> i) & 1u);
-            if ((next & (1u << i)) != 0) chip->peripherals.pwm[i].counter_known = false;
+            set_control(chip, i,
+                        (chip->peripherals.pwm[i].control & ~1u) | ((next >> i) & 1u));
         }
         return RP2040_OK;
     }
@@ -88,8 +126,20 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
     next = rp2040_atomic_write_value(*reg, value, address) & mask;
     if (reg == &slice->control && (next & 0xf2u) != 0)
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
-    *reg = next;
-    if (reg == &slice->control && (next & 1u) != 0) slice->counter_known = false;
-    if (reg == &slice->counter) slice->counter_known = (slice->control & 1u) == 0;
+    if (reg == &slice->control) {
+        set_control(chip, offset / 0x14, next);
+    } else {
+        *reg = next;
+        if (reg == &slice->divider) {
+            slice->clock_remainder = 0;
+            if ((slice->control & 1u) != 0 && ((next & 15u) != 0 || (next >> 4) == 0))
+                slice->counter_known = false;
+        } else if (reg == &slice->counter) {
+            slice->counter_known = (slice->control & 1u) == 0 ||
+                                   ((slice->divider & 15u) == 0 && (slice->divider >> 4) != 0);
+        } else if (reg == &slice->top && (slice->control & 1u) == 0) {
+            slice->active_top = next;
+        }
+    }
     return RP2040_OK;
 }
