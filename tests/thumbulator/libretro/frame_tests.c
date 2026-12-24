@@ -239,6 +239,7 @@ int main(int argc, char **argv)
         size_t pc = 0x100, literals = 0x300;
         unsigned pin;
         memset(rom + 0x100, 0, sizeof(rom) - 0x100);
+        emit_write(rom, &pc, &literals, UINT32_C(0x40012004), UINT32_C(0x00010000));
         emit_write(rom, &pc, &literals, UINT32_C(0x4000f000), UINT32_C(0x00010120));
         emit_write(rom, &pc, &literals, UINT32_C(0x4003c000), 7);
         emit_write(rom, &pc, &literals, UINT32_C(0x4003c010), 2);
@@ -248,14 +249,19 @@ int main(int argc, char **argv)
                        pin == 18 || pin == 19 ? 1 : 5);
         emit_write(rom, &pc, &literals, UINT32_C(0xd0000024), UINT32_C(0x00130000));
         emit_write(rom, &pc, &literals, UINT32_C(0xd0000014), UINT32_C(0x00100000));
+        emit_write(rom, &pc, &literals, UINT32_C(0x4003c008), 0xda);
+        emit_write(rom, &pc, &literals, UINT32_C(0x4003c008), 0x02);
         emit_write(rom, &pc, &literals, UINT32_C(0x4003c008), 0xaf);
         put16(rom, pc, 0xe7fe);
         file = fopen(path, "wb");
         CHECK(file != NULL && fwrite(rom, 1, sizeof(rom), file) == sizeof(rom) && fclose(file) == 0);
         CHECK(retro_load_game(&game));
         retro_run();
+        if (errors != 4 || shutdowns != 3 ||
+            strstr(last_error, "display snapshot unsupported (mux 63, offset 0, start 0, COM 02") == NULL)
+            fprintf(stderr, "display snapshot trace: errors %u shutdowns %u %s\n", errors, shutdowns, last_error);
         CHECK(errors == 4 && shutdowns == 3 &&
-              strstr(last_error, "display snapshot unsupported (mux 63, offset 0, start 0") != NULL);
+              strstr(last_error, "display snapshot unsupported (mux 63, offset 0, start 0, COM 02") != NULL);
         retro_unload_game();
     }
     retro_deinit();

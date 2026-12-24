@@ -105,7 +105,7 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
     if (!controller->display_on) {
         thumby_framebuffer_fill(&result, 0);
     } else {
-        if (controller->com_pins != 0x12 || !controller->segment_remap)
+        if (controller->com_pins != 0x12)
             return THUMBY_DISPLAY_UNSUPPORTED;
         if (controller->multiplex < 15) {
             unsigned y;
@@ -138,10 +138,12 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
                 row = (row + controller->start_line) & 63u;
                 for (column = 0; column < THUMBY_WIDTH; ++column) {
                     bool lit = true;
+                    unsigned ram_column = controller->segment_remap ? column + 28 :
+                                          99 - column;
                     if (!controller->entire_display_on) {
-                        if (!controller->ram_valid[row / 8][column + 28])
+                        if (!controller->ram_valid[row / 8][ram_column])
                             return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
-                        lit = ((controller->ram[row / 8][column + 28] >> (row % 8)) & 1u) != 0;
+                        lit = ((controller->ram[row / 8][ram_column] >> (row % 8)) & 1u) != 0;
                         if (controller->inverse) lit = !lit;
                     }
                     if (lit) result.pixels[(y / 8) * THUMBY_WIDTH + column] |= (uint8_t)(1u << (y % 8));
@@ -153,9 +155,11 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
         for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
             for (column = 0; column < THUMBY_WIDTH; ++column) {
                 uint8_t value = UINT8_MAX;
+                unsigned ram_column = controller->segment_remap ? column + 28 :
+                                      99 - column;
                 if (!controller->entire_display_on) {
-                    if (!controller->ram_valid[page][column + 28]) return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
-                    value = controller->ram[page][column + 28];
+                    if (!controller->ram_valid[page][ram_column]) return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
+                    value = controller->ram[page][ram_column];
                     if (controller->inverse) value = (uint8_t)~value;
                 }
                 result.pixels[page * THUMBY_WIDTH + column] = value;

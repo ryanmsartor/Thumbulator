@@ -262,7 +262,14 @@ static int test_thumby_display_snapshot(void)
     display.controller.ram_valid[0][28] = false;
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK && frame.pixels[0] == 0xff);
     CHECK(ssd1306_write(&display.controller, false, 0xa0) == SSD1306_OK);
-    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_UNSUPPORTED && frame.pixels[0] == 0xff);
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK && frame.pixels[0] == 0xff);
+    CHECK(ssd1306_write(&display.controller, false, 0xa4) == SSD1306_OK);
+    memset(&frame, 0xaa, sizeof(frame));
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
+    CHECK(frame.pixels[0] == 0xaa);
+    display.controller.ram_valid[0][28] = true;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[0] == (uint8_t)~71 && frame.pixels[THUMBY_WIDTH - 1] == 0xff);
     return 0;
 }
 
@@ -308,6 +315,11 @@ static int test_thumby_display_mapping(void)
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
     CHECK(frame.pixels[0] == 1 && frame.pixels[4 * THUMBY_WIDTH] == 0x80);
     CHECK(frame.pixels[THUMBY_WIDTH + 1] == 0 && frame.pixels[3 * THUMBY_WIDTH + 1] == 0x80);
+    display.controller.segment_remap = false;
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK(frame.pixels[3 * THUMBY_WIDTH + THUMBY_WIDTH - 2] == 0x80 &&
+          frame.pixels[3 * THUMBY_WIDTH + 1] == 0);
+    display.controller.segment_remap = true;
     CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
     display.controller.com_remap = true;
     display.controller.multiplex = 1;

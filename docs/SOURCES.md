@@ -245,7 +245,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   identifies the six button GPIO pins and pull-ups; [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py)
   confirms their active-low behavior. The GPIO mapping is an original implementation.
 - [SSD1306 controller datasheet](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf)
-  documents display commands, graphics RAM addressing and COM offset/remapping
+  documents display commands, graphics RAM addressing, segment remapping and COM offset/remapping
   (tables 10-1 and 10-2), used in the original controller and static panel
   mapping models; no implementation was copied. **License:** copyright 2008
   Solomon Systech Limited; no redistribution license was identified.
