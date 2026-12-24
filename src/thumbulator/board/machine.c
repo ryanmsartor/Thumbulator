@@ -59,6 +59,7 @@ thumby_machine_status thumby_machine_set_experimental_clock_mux(thumby_machine *
 
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
 {
+    bool waiting;
     if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
     if (machine->gpio_configured) {
         machine->cpu_status = rp2040_set_gpio_inputs(&machine->chip, machine->gpio_levels);
@@ -77,13 +78,12 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
         if (machine->cpu_status != RP2040_OK && machine->cpu_status != RP2040_WAITING_EVENT)
             return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending = false;
-        if (machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT)
-            return THUMBY_MACHINE_WAITING;
-    } else if (machine->core0_waiting) {
-        return THUMBY_MACHINE_WAITING;
-    }
+        waiting = machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT;
+    } else
+        waiting = machine->core0_waiting;
     machine->display_status = thumby_display_poll(&machine->display, &machine->chip, spi_input);
-    return machine->display_status == THUMBY_DISPLAY_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_DISPLAY_ERROR;
+    if (machine->display_status != THUMBY_DISPLAY_OK) return THUMBY_MACHINE_DISPLAY_ERROR;
+    return waiting ? THUMBY_MACHINE_WAITING : THUMBY_MACHINE_OK;
 }
 
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
@@ -130,7 +130,9 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
     *completed = 0;
     for (i = 0; i < budget; ++i) {
         thumby_machine_status status = thumby_machine_step(machine, spi_input);
-        if (status == THUMBY_MACHINE_OK || status == THUMBY_MACHINE_DISPLAY_ERROR) ++*completed;
+        if (status == THUMBY_MACHINE_OK ||
+            (status == THUMBY_MACHINE_DISPLAY_ERROR &&
+             !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) ++*completed;
         if (status != THUMBY_MACHINE_OK) return status;
         status = thumby_machine_advance(machine, timing);
         if (status != THUMBY_MACHINE_OK) return status;

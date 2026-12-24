@@ -708,6 +708,8 @@ static int test_machine_display_path(void)
     put16(pc + 10, 0xe001); /* b end */
     put16(pc + 12, 0x20a5); /* pressed: movs r0, #0xa5 */
     put16(pc + 14, 0x6008); /* str r0, [r1] */
+    put16(pc + 16, 0xbf20); /* wfe */
+    put16(pc + 18, 0xbf00); /* nop */
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
                          RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0 | RP2040_RESET_SPI0) == RP2040_OK);
@@ -746,6 +748,29 @@ static int test_machine_display_path(void)
     CHECK(thumby_framebuffer_xrgb8888(&frame, pixels, THUMBY_WIDTH, THUMBY_WIDTH * THUMBY_HEIGHT));
     for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
         CHECK(pixels[i] == ((i / THUMBY_WIDTH) % 8 == 7 ? UINT32_C(0x00ffffff) : 0));
+    CHECK(rp2040_send_event(&machine.chip) == RP2040_OK);
+    machine.chip.cpu.registers[15] = input_program + 16;
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK);
+    machine.chip.cpu.registers[15] = input_program + 16;
+    CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 8, 0xa5) == RP2040_OK);
+    CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_WAITING);
+    CHECK(completed == 0 && machine.display.controller.entire_display_on &&
+          machine.chip.peripherals.spi[0].tx_count == 0);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 8, 0x3e) == RP2040_OK);
+    CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_DISPLAY_ERROR);
+    CHECK(completed == 0 && machine.display.rejected_frame == 0x3e &&
+          machine.chip.peripherals.spi[0].tx_count == 1);
+    CHECK(rp2040_spi_exchange(&machine.chip, 0, 0) == RP2040_OK);
+    CHECK(rp2040_set_experimental_multicore(&machine.chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 8, 0xa4) == RP2040_OK);
+    CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_WAITING);
+    CHECK(completed == 0 && !machine.display.controller.entire_display_on);
+    machine.chip.cpu.event_pending = true;
+    CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 8, 0x3e) == RP2040_OK);
+    CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_DISPLAY_ERROR);
+    CHECK(completed == 1 && machine.display.rejected_frame == 0x3e);
     return 0;
 }
 

@@ -51,8 +51,8 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
 thumby_machine_status thumby_machine_set_experimental_dma(thumby_machine *machine, bool enabled);
 /* Opt in to immediate clock mux selection without checking source readiness. */
 thumby_machine_status thumby_machine_set_experimental_clock_mux(thumby_machine *machine, bool enabled);
-/* Execute one step per enabled CPU, then service one display transfer. A display error
- * occurs after the CPU step. The caller supplies the SPI input;
+/* Execute one step per enabled CPU, then service one display transfer, including
+ * when all CPUs wait. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);
 /* Advance SSI, divider, timer, optional approximate DMA, then clock muxes.
@@ -60,7 +60,8 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing);
 /* Run at most budget CPU steps, advancing the supplied clocks after each
  * successful step. completed includes a step followed by a display or clock
- * error, but not a waiting or failed CPU step. Clock ratios are caller policy,
+ * error, but not a waiting or failed CPU step, including a display error while
+ * waiting. Clock ratios are caller policy,
  * not a cycle-accurate CPU model. */
 thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                                          uint16_t spi_input, const thumby_machine_timing *timing,
