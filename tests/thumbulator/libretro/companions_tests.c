@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define CHECK(condition) do { \
@@ -61,6 +62,7 @@ int main(void)
     };
     char directory[] = "/tmp/thumbulator-companion-unit-XXXXXX";
     char path[128], text_path[128], json_path[128], ujson_path[128], actual[6];
+    char nested_dir[128], nested_path[128], link_path[128];
     lfs2_t fs;
     lfs2_file_t file;
     FILE *host;
@@ -123,8 +125,22 @@ int main(void)
     CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0 && !preserved);
     CHECK(lfs2_file_open(&fs, &file, "/Game/asset.bin", LFS2_O_RDONLY) == 0);
     CHECK(lfs2_file_read(&fs, &file, actual, 5) == 5 && memcmp(actual, "final", 5) == 0);
+    CHECK(lfs2_file_close(&fs, &file) == 0);
+    CHECK(snprintf(nested_dir, sizeof(nested_dir), "%s/sub", directory) > 0);
+    CHECK(snprintf(nested_path, sizeof(nested_path), "%s/sub/Game.py", directory) > 0);
+    CHECK(snprintf(link_path, sizeof(link_path), "%s/linked", directory) > 0);
+    CHECK(mkdir(nested_dir, 0700) == 0);
+    host = fopen(nested_path, "wb");
+    CHECK(host != NULL && fwrite("nested", 1, 6, host) == 6 && fclose(host) == 0);
+    CHECK(symlink("sub", link_path) == 0);
+    CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == LFS2_ERR_INVAL);
+    CHECK(unlink(link_path) == 0);
+    CHECK(thumbulator_stage_companions(&fs, directory, "/Game", "Game", &preserved) == 0);
+    CHECK(lfs2_file_open(&fs, &file, "/Game/sub/Game.py", LFS2_O_RDONLY) == 0);
+    CHECK(lfs2_file_read(&fs, &file, actual, 6) == 6 && memcmp(actual, "nested", 6) == 0);
     CHECK(lfs2_file_close(&fs, &file) == 0 && lfs2_unmount(&fs) == 0);
     CHECK(unlink(path) == 0 && unlink(text_path) == 0 && unlink(json_path) == 0 &&
-          unlink(ujson_path) == 0 && rmdir(directory) == 0);
+          unlink(ujson_path) == 0 && unlink(nested_path) == 0 &&
+          rmdir(nested_dir) == 0 && rmdir(directory) == 0);
     return 0;
 }

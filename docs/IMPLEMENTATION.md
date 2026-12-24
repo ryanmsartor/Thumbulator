@@ -112,10 +112,11 @@ frontends that persist it can restore saves on the next load. The currently
 selected source is restaged before the first frame after frontend restoration.
 The snapshot includes the entire filesystem, not just `/Saves`; incompatible
 or corrupt snapshots can prevent loading. UF2 content has no save RAM yet.
-On Unix, sibling `.py`, `.bin`, `.txt`, `.json`, and `.ujson` files are staged
-from a same-named game directory, without following symbolic links. Other extensions, nested
-directories and pathless content are not staged. Each companion is limited to
-1 MiB and there may be at most 256; errors fail loading. Companion files are
+On Unix, `.py`, `.bin`, `.txt`, `.json`, and `.ujson` files are staged
+recursively from a same-named game directory. Hidden entries are skipped and
+symbolic links are rejected. Other extensions and pathless content are not
+staged. Each companion is limited to 1 MiB, with at most 256 files, 64
+subdirectories and eight directory levels; errors fail loading. Companion files are
 restaged after save RAM restoration, without rewriting identical files, but
 files modified by the game or lacking a staging baseline are preserved with a
 warning rather than overwritten. Baselines use non-security fingerprints.

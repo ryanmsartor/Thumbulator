@@ -16,7 +16,14 @@
 #include <unistd.h>
 
 enum { MAX_COMPANION_FILES = 256, MAX_COMPANION_SIZE = 1024 * 1024,
+       MAX_COMPANION_DIRS = 64, MAX_COMPANION_DEPTH = 8, MAX_GUEST_PATH = 4096,
        BASELINE_ATTRIBUTE = 0x74, BASELINE_SIZE = 13 };
+
+typedef struct {
+    unsigned files;
+    unsigned directories;
+    bool *preserved;
+} companion_context;
 
 static uint64_t update_fingerprint(uint64_t value, const void *data, size_t size)
 {
@@ -115,7 +122,7 @@ static int file_matches(lfs2_t *fs, const char *path, int fd, size_t size, bool 
 
 static int copy_file(lfs2_t *fs, int directory, const char *name, const char *game_dir, bool *preserved)
 {
-    char target[LFS2_NAME_MAX + 120], buffer[1024];
+    char target[MAX_GUEST_PATH], buffer[1024];
     struct stat info;
     lfs2_file_t file;
     size_t total = 0;
@@ -205,38 +212,77 @@ static int copy_file(lfs2_t *fs, int directory, const char *name, const char *ga
     return status;
 }
 
-int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
-                                const char *game_dir, const char *game_name, bool *preserved)
+static int copy_directory(lfs2_t *fs, int fd, const char *game_dir, const char *game_name,
+                          unsigned depth, companion_context *context)
 {
     struct dirent *entry;
+    struct stat info;
     DIR *dir;
-    int fd, status = 0;
-    unsigned files = 0;
-    if (host_dir[0] == '\0') return 0;
-    fd = open(host_dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
-    if (fd < 0) return LFS2_ERR_IO;
+    int status = 0;
     dir = fdopendir(fd);
     if (dir == NULL) { close(fd); return LFS2_ERR_IO; }
     for (;;) {
+        char child[MAX_GUEST_PATH];
         size_t length;
+        int child_fd, written;
         errno = 0;
         entry = readdir(dir);
         if (entry == NULL) {
             if (errno != 0) status = LFS2_ERR_IO;
             break;
         }
+        if (entry->d_name[0] == '.') continue;
+        if (fstatat(fd, entry->d_name, &info, AT_SYMLINK_NOFOLLOW) != 0) {
+            status = LFS2_ERR_IO;
+            break;
+        }
+        if (S_ISLNK(info.st_mode)) { status = LFS2_ERR_INVAL; break; }
+        if (S_ISDIR(info.st_mode)) {
+            if (depth >= MAX_COMPANION_DEPTH || ++context->directories > MAX_COMPANION_DIRS) {
+                status = LFS2_ERR_FBIG;
+                break;
+            }
+            written = snprintf(child, sizeof(child), "%s/%s", game_dir, entry->d_name);
+            if (written < 0 || (size_t)written >= sizeof(child)) {
+                status = LFS2_ERR_NAMETOOLONG;
+                break;
+            }
+            child_fd = openat(fd, entry->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+            if (child_fd < 0) { status = LFS2_ERR_IO; break; }
+            status = lfs2_mkdir(fs, child);
+            if (status == LFS2_ERR_EXIST) {
+                struct lfs2_info guest_info;
+                status = lfs2_stat(fs, child, &guest_info);
+                if (status == 0 && guest_info.type != LFS2_TYPE_DIR) status = LFS2_ERR_NOTDIR;
+            }
+            if (status < 0) { close(child_fd); break; }
+            status = copy_directory(fs, child_fd, child, game_name, depth + 1, context);
+            if (status < 0) break;
+            continue;
+        }
         if (!supported_file(entry->d_name)) continue;
         length = strlen(entry->d_name);
-        if (length == strlen(game_name) + 3 && entry->d_name[length - 3] == '.' &&
+        if (depth == 0 && length == strlen(game_name) + 3 && entry->d_name[length - 3] == '.' &&
             memcmp(entry->d_name, game_name, length - 3) == 0 &&
             tolower((unsigned char)entry->d_name[length - 2]) == 'p' &&
             tolower((unsigned char)entry->d_name[length - 1]) == 'y') continue;
-        if (++files > MAX_COMPANION_FILES) { status = LFS2_ERR_FBIG; break; }
-        status = copy_file(fs, fd, entry->d_name, game_dir, preserved);
+        if (++context->files > MAX_COMPANION_FILES) { status = LFS2_ERR_FBIG; break; }
+        status = copy_file(fs, fd, entry->d_name, game_dir, context->preserved);
         if (status < 0) break;
     }
     if (closedir(dir) != 0 && status == 0) status = LFS2_ERR_IO;
     return status;
+}
+
+int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
+                                const char *game_dir, const char *game_name, bool *preserved)
+{
+    companion_context context = { 0, 0, preserved };
+    int fd;
+    if (host_dir[0] == '\0') return 0;
+    fd = open(host_dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (fd < 0) return LFS2_ERR_IO;
+    return copy_directory(fs, fd, game_dir, game_name, 0, &context);
 }
 #else
 int thumbulator_stage_companions(lfs2_t *fs, const char *host_dir,
