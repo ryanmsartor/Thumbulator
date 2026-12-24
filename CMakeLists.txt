@@ -200,7 +200,10 @@ if(BUILD_TESTING)
             "Optional local 1nvader source for firmware compatibility testing")
         set(THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE "" CACHE FILEPATH
             "Optional local Fifteen source for firmware compatibility testing")
-        if(THUMBULATOR_FIRMWARE_1NVADER_SOURCE OR THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE)
+        set(THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE "" CACHE FILEPATH
+            "Optional local TinyBlocks source for firmware compatibility testing")
+        if(THUMBULATOR_FIRMWARE_1NVADER_SOURCE OR THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE OR
+           THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE)
             add_executable(firmware_game_tests tests/thumbulator/libretro/game_tests.c)
             target_include_directories(firmware_game_tests PRIVATE src/shared/libretro)
             target_link_libraries(firmware_game_tests PRIVATE thumbulator_libretro)
@@ -218,6 +221,13 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" fifteen)
             set_tests_properties(firmware_fifteen_game PROPERTIES TIMEOUT 120)
+        endif()
+        if(THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE)
+            add_test(NAME firmware_tinyblocks_game COMMAND firmware_game_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" tinyblocks)
+            set_tests_properties(firmware_tinyblocks_game PROPERTIES TIMEOUT 120)
         endif()
     endif()
     if(THUMBULATOR_NATIVE_DEV)

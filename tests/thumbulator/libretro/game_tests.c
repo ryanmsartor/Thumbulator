@@ -20,7 +20,7 @@ static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static unsigned move_audio_frames, move_silent_frames;
 static uint32_t title_pixels[72 * 40];
-static bool physical_x, press_left, press_right, check_gameplay, check_move, fifteen;
+static bool physical_x, press_left, press_right, press_down, check_gameplay, check_move, fifteen, tinyblocks;
 static unsigned blank_tile, expected_tile;
 static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static char last_error[256];
@@ -77,6 +77,31 @@ static bool has_text(const uint32_t *pixels, const char *text, unsigned left, un
     return true;
 }
 
+static bool tinyblocks_score_nonzero(const uint32_t *pixels)
+{
+    unsigned digit, candidate, x, y;
+    bool nonzero = false;
+    for (digit = 0; digit < 5; ++digit) {
+        for (candidate = 0; candidate < 10; ++candidate) {
+            bool match = true;
+            for (x = 0; x < 5 && match; ++x) {
+                uint8_t column = font[('0' + candidate - 32u) * 5u + x];
+                for (y = 0; y < 7; ++y) {
+                    bool expected = (column & (1u << y)) != 0;
+                    if ((pixels[(4 + y) * 72u + 38 + digit * 6 + x] != 0) != expected) {
+                        match = false;
+                        break;
+                    }
+                }
+            }
+            if (match) break;
+        }
+        if (candidate == 10) return false;
+        nonzero |= candidate != 0;
+    }
+    return nonzero;
+}
+
 static bool has_fifteen_grid(const uint32_t *pixels)
 {
     unsigned x, y;
@@ -117,8 +142,12 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     unsigned i, changed = 0, lit = 0;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
     if (check_move) {
-        move_frames = has_fifteen_grid(pixels) && fifteen_blank_tile(pixels) == expected_tile ?
-                      move_frames + 1 : 0;
+        if (tinyblocks) {
+            move_frames = tinyblocks_score_nonzero(pixels) ? move_frames + 1 : 0;
+        } else {
+            move_frames = has_fifteen_grid(pixels) && fifteen_blank_tile(pixels) == expected_tile ?
+                          move_frames + 1 : 0;
+        }
         return;
     }
     if (check_gameplay) {
@@ -128,6 +157,7 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         }
         if (fifteen && has_fifteen_grid(pixels)) blank_tile = fifteen_blank_tile(pixels);
         gameplay_frames = (fifteen ? has_fifteen_grid(pixels) && blank_tile < 16 :
+                           tinyblocks ? has_text(pixels, "00000", 38, 4) :
                            changed >= 100 && lit >= 50) ? gameplay_frames + 1 : 0;
         return;
     }
@@ -135,7 +165,8 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         if (!has_text(pixels, "Fifteen", 15, 2) ||
             !has_text(pixels, "A Start", 15, 24) ||
             !has_text(pixels, "B Reset", 15, 32)) return;
-    } else if (!has_text(pixels, "Press Start", 5, 25)) {
+    } else if (tinyblocks ? !has_text(pixels, "START", 22, 26) :
+               !has_text(pixels, "Press Start", 5, 25)) {
         return;
     }
     ++title_frames;
@@ -163,7 +194,8 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
     if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0) return 0;
     return (physical_x && physical_binding_a == RETRO_DEVICE_ID_JOYPAD_X && id == RETRO_DEVICE_ID_JOYPAD_A) ||
            (press_left && id == RETRO_DEVICE_ID_JOYPAD_LEFT) ||
-           (press_right && id == RETRO_DEVICE_ID_JOYPAD_RIGHT);
+           (press_right && id == RETRO_DEVICE_ID_JOYPAD_RIGHT) ||
+           (press_down && id == RETRO_DEVICE_ID_JOYPAD_DOWN);
 }
 
 int main(int argc, char **argv)
@@ -174,8 +206,10 @@ int main(int argc, char **argv)
     char *source;
     unsigned i;
     CHECK(argc == 5 &&
-          (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0));
+          (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0 ||
+           strcmp(argv[4], "tinyblocks") == 0));
     fifteen = strcmp(argv[4], "fifteen") == 0;
+    tinyblocks = strcmp(argv[4], "tinyblocks") == 0;
     system_dir = argv[1];
     file = fopen(argv[3], "rb");
     CHECK(file != NULL && fread(font, 1, sizeof(font), file) == sizeof(font));
@@ -233,9 +267,20 @@ int main(int argc, char **argv)
         }
         CHECK(move_audio_frames != 0 && move_silent_frames >= 3 && shutdowns == 0);
     }
+    if (tinyblocks) {
+        check_move = true;
+        physical_x = false;
+        press_down = true;
+        for (i = 0; i < 1000 && (move_frames < 6 || move_audio_frames == 0) && shutdowns == 0; ++i)
+            retro_run();
+        if (move_frames < 6 || move_audio_frames == 0 || shutdowns != 0)
+            fprintf(stderr, "TinyBlocks drop trace: frames %u, shutdowns %u, %s\n", i, shutdowns, last_error);
+        CHECK(move_frames >= 6 && move_audio_frames != 0 && shutdowns == 0);
+    }
     physical_x = false;
     press_left = false;
     press_right = false;
+    press_down = false;
     check_gameplay = false;
     check_move = false;
     title_frames = 0;

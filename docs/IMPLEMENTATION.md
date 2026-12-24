@@ -154,7 +154,7 @@ set the error flag and return zero as an approximation. Scheduling and periphera
 interrupts are not cycle-accurate. A firmware integration test starts a
 MicroPython `_thread` worker, synchronizes it with a lock, observes its result,
 and repeats after reset.
-Optional local 1nvader and Fifteen tests
+Optional local 1nvader, Fifteen and TinyBlocks tests
 also exercise startup, input and reset with both cores active.
 The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
