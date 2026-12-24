@@ -24,6 +24,8 @@ int main(int argc, char **argv)
     thumbulator_firmware_session *session = NULL;
     FILE *file;
     size_t completed;
+    uint8_t *backup, *oversized;
+    const size_t storage_size = RP2040_FLASH_SIZE - THUMBULATOR_STORAGE_OFFSET;
     const thumby_machine_timing timing = { 1, 2, 0 };
     CHECK(argc == 3 && thumbulator_read_bootrom(argv[1], rom) == 0);
     file = fopen(argv[2], "rb");
@@ -51,6 +53,15 @@ int main(int argc, char **argv)
     CHECK(strcmp(session->python_host_dir, "C:\\Games\\Example") == 0);
     CHECK(thumbulator_firmware_set_game_path(session, "Example.PY"));
     CHECK(thumbulator_firmware_stage_game(session, "x = 2\n", 6) == 0);
+    backup = malloc(storage_size);
+    oversized = malloc(storage_size);
+    CHECK(backup != NULL && oversized != NULL);
+    memcpy(backup, session->flash + THUMBULATOR_STORAGE_OFFSET, storage_size);
+    memset(oversized, 'x', storage_size);
+    CHECK(thumbulator_firmware_restage_game(session, oversized, storage_size) != 0);
+    CHECK(memcmp(backup, session->flash + THUMBULATOR_STORAGE_OFFSET, storage_size) == 0);
+    free(oversized);
+    free(backup);
     thumbulator_firmware_destroy(session);
     return 0;
 }

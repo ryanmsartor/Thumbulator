@@ -384,8 +384,8 @@ RETRO_API void retro_run(void)
     char message[160];
     if (session == NULL || runtime_failed) return;
     if (session->python_restage_pending) {
-        int error = thumbulator_firmware_stage_game(session, session->python_source,
-                                                   session->python_source_size);
+        int error = thumbulator_firmware_restage_game(session, session->python_source,
+                                                     session->python_source_size);
         if (error != 0) {
             char message[128];
             snprintf(message, sizeof(message), "could not restore Python game filesystem (status %d)", error);

@@ -13,5 +13,8 @@ bool thumbulator_firmware_set_game_path(thumbulator_firmware_session *session, c
 /* Stages one game in the session-owned flash. Discard the session on failure. */
 int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,
                                    const void *source, size_t size);
+/* Restaging rolls back all filesystem changes if it fails. */
+int thumbulator_firmware_restage_game(thumbulator_firmware_session *session,
+                                     const void *source, size_t size);
 
 #endif

@@ -6,6 +6,7 @@
 #include "lfs2.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { BLOCK_SIZE = 4096,
@@ -179,4 +180,20 @@ int thumbulator_firmware_stage_game(thumbulator_firmware_session *session,
     if (status == 0) status = update_main(&fs, game_path);
     unmount_status = lfs2_unmount(&fs);
     return status < 0 ? status : unmount_status;
+}
+
+int thumbulator_firmware_restage_game(thumbulator_firmware_session *session,
+                                     const void *source, size_t size)
+{
+    const size_t storage_size = RP2040_FLASH_SIZE - THUMBULATOR_STORAGE_OFFSET;
+    uint8_t *backup;
+    int status;
+    if (session == NULL) return LFS2_ERR_INVAL;
+    backup = malloc(storage_size);
+    if (backup == NULL) return LFS2_ERR_NOMEM;
+    memcpy(backup, session->flash + THUMBULATOR_STORAGE_OFFSET, storage_size);
+    status = thumbulator_firmware_stage_game(session, source, size);
+    if (status != 0) memcpy(session->flash + THUMBULATOR_STORAGE_OFFSET, backup, storage_size);
+    free(backup);
+    return status;
 }

@@ -110,6 +110,8 @@ not hardware flash programming, and the original UF2 is not modified.
 The filesystem region is exposed as libretro save RAM for Python content;
 frontends that persist it can restore saves on the next load. The currently
 selected source is restaged before the first frame after frontend restoration.
+If restaging fails, the restored filesystem bytes are rolled back before the
+core reports an error.
 The snapshot includes the entire filesystem, not just `/Saves`; incompatible
 or corrupt snapshots can prevent loading. UF2 content has no save RAM yet.
 On Unix, `.py`, `.mpy`, `.bin`, `.txt`, `.json`, `.ujson`, `.dat`, `.ch8`,
