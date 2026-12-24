@@ -442,6 +442,10 @@ For experiments, `rp2040_set_experimental_gpio_irq_inactive` assumes no GPIO
 interrupts are active and accepts edge acknowledgments and writes that leave
 PROC0 GPIO interrupts disabled. It rejects attempts to enable them; GPIO IRQ
 reads and actual interrupt behavior are not modeled. It is off by default.
+Another opt-in experiment, `rp2040_set_experimental_core1_dormant`, exposes
+the processor-1 PSM force-off control while assuming that core remains dormant.
+Other PSM control bits are rejected. Releasing this bit does not execute core 1
+or implement its boot handshake; this is not multicore support.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.

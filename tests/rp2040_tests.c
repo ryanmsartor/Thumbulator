@@ -372,6 +372,30 @@ static int test_gpio_irq_inactive(void)
     return 0;
 }
 
+static int test_core1_dormant_reset(void)
+{
+    uint32_t value;
+    memset(rom, 0, sizeof(rom));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, 0x101);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_core1_dormant(NULL, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_set_experimental_core1_dormant(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0x10000);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 4, 0x8000) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0x10000);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x1004, 0x10000) == RP2040_OK);
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_set_experimental_core1_dormant(&chip, false) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_UNMAPPED_READ);
+    return 0;
+}
+
 static int test_thumby_machine(void)
 {
     static thumby_machine machine;
@@ -4676,7 +4700,8 @@ int main(int argc, char **argv)
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
            test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
-           test_thumby_button_gpio() || test_gpio_irq_inactive() || test_dma_addresses() ||
+           test_thumby_button_gpio() || test_gpio_irq_inactive() || test_core1_dormant_reset() ||
+           test_dma_addresses() ||
            test_dma_interrupts() || test_dma_spi_bytes() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||

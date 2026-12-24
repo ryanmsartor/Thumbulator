@@ -61,6 +61,7 @@
 #define RP2040_RESET_TIMER UINT32_C(0x00200000)
 #define RP2040_RESET_USBCTRL UINT32_C(0x01000000)
 #define RP2040_RESET_BITS UINT32_C(0x01ffffff)
+#define RP2040_PSM_BASE UINT32_C(0x40010000)
 
 typedef enum {
     RP2040_OK,
@@ -201,6 +202,7 @@ typedef struct {
     uint32_t reset_control;
     uint32_t reset_done_inputs;
     bool reset_done_inputs_configured;
+    uint32_t psm_force_off;
     uint32_t pads_bank0[33];
     uint32_t gpio_ctrl[30];
     uint32_t gpio_sio_out;
@@ -277,6 +279,7 @@ typedef struct {
     bool qspi_inputs_configured;
     bool usb_disconnected;
     bool experimental_gpio_irq_inactive;
+    bool experimental_core1_dormant;
     rp2040_reserved_read_fn reserved_read;
     rp2040_reserved_write_fn reserved_write;
     void *reserved_context;
@@ -337,6 +340,9 @@ rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
 /* Assume GPIO interrupts are inactive; only acknowledgments and writes that
  * keep PROC0 GPIO interrupts disabled are accepted. */
 rp2040_status rp2040_set_experimental_gpio_irq_inactive(rp2040 *chip, bool enabled);
+/* Assume core 1 is dormant; expose only its PSM force-off control.
+ * Core-1 execution, boot handshake, and mailbox behavior are not modeled. */
+rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled);
 /* Inspect and complete queued master SPI frames. The caller supplies the input
  * and determines transfer completion; the SPI timing is not modeled. */
 rp2040_status rp2040_spi_peek(rp2040 *chip, unsigned spi, uint16_t *output);

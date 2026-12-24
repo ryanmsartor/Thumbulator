@@ -433,6 +433,10 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_read32(chip, address, value);
     }
+    if (address == RP2040_PSM_BASE + 4 && chip->experimental_core1_dormant) {
+        *value = chip->peripherals.psm_force_off;
+        return RP2040_OK;
+    }
     if (address == RP2040_XIP_CTRL_BASE + 4) {
         *value = 0;
         return RP2040_OK;
@@ -728,6 +732,14 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
         address != RP2040_DMA_BASE + 0x410)
         return rp2040_dma_irq_write(chip, address, value);
+    if (chip->experimental_core1_dormant &&
+        (address & ~UINT32_C(0x3fff)) == RP2040_PSM_BASE &&
+        (address & UINT32_C(0xfff)) == 4) {
+        if ((value & ~UINT32_C(0x10000)) != 0)
+            return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+        chip->peripherals.psm_force_off = atomic_write_value(chip->peripherals.psm_force_off, value, address);
+        return RP2040_OK;
+    }
     if (chip->experimental_gpio_irq_inactive &&
         (address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x10c)
@@ -1297,6 +1309,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->peripherals.chip_reset_status = 0;
     chip->peripherals.xip_ctrl = 3;
     chip->peripherals.reset_control = RP2040_RESET_BITS;
+    chip->peripherals.psm_force_off = 0;
     reset_usb(chip);
     chip->peripherals.reset_done_inputs = 0;
     chip->peripherals.reset_done_inputs_configured = false;
@@ -1523,6 +1536,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->qspi_inputs_configured = false;
     chip->usb_disconnected = false;
     chip->experimental_gpio_irq_inactive = false;
+    chip->experimental_core1_dormant = false;
     chip->reserved_read = NULL;
     chip->reserved_write = NULL;
     chip->reserved_context = NULL;
@@ -1543,5 +1557,12 @@ rp2040_status rp2040_set_reserved_handlers(rp2040 *chip, rp2040_reserved_read_fn
     chip->reserved_read = read_handler;
     chip->reserved_write = write_handler;
     chip->reserved_context = context;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled)
+{
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    chip->experimental_core1_dormant = enabled;
     return RP2040_OK;
 }
