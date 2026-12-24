@@ -72,7 +72,7 @@ static int update_main(lfs2_t *fs)
     static const char original[] = "import menu\n";
     static const char replacement[] = "__import__('/Games/ThumbulatorContent/ThumbulatorContent.py')\n";
     char source[MAIN_LIMIT + sizeof(replacement)];
-    char *found;
+    char *found, *staged;
     lfs2_file_t file;
     lfs2_ssize_t length, extra;
     int status;
@@ -87,6 +87,12 @@ static int update_main(lfs2_t *fs)
         return status < 0 ? status : LFS2_ERR_INVAL;
     source[length] = '\0';
     found = strstr(source, original);
+    staged = strstr(source, replacement);
+    if (staged != NULL) {
+        if (found != NULL || strstr(staged + sizeof(replacement) - 1, replacement) != NULL ||
+            (staged != source && staged[-1] != '\n')) return LFS2_ERR_INVAL;
+        return 0;
+    }
     if (found == NULL || strstr(found + sizeof(original) - 1, original) != NULL ||
         (found != source && found[-1] != '\n')) return LFS2_ERR_INVAL;
     memmove(found + sizeof(replacement) - 1, found + sizeof(original) - 1,

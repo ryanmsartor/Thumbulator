@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "image_files.h"
+#include "python_game.h"
 #include "session.h"
 
 #include <stdio.h>
@@ -43,6 +44,8 @@ int main(int argc, char **argv)
     CHECK(session->machine.chip.cpu.registers[15] == UINT32_C(0xea));
     CHECK(thumby_machine_run(&session->machine, 19, 0, &timing, &completed) == THUMBY_MACHINE_OK);
     CHECK(completed == 19 && session->machine.chip.cpu.registers[15] == UINT32_C(0xf8));
+    CHECK(thumbulator_firmware_stage_game(session, "x = 1\n", 6) == 0);
+    CHECK(thumbulator_firmware_stage_game(session, "x = 2\n", 6) == 0);
     thumbulator_firmware_destroy(session);
     return 0;
 }

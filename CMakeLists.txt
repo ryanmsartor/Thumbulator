@@ -171,8 +171,10 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/tests/thumbulator/rp2040_tests.c"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         add_executable(firmware_session_tests tests/thumbulator/libretro/session_tests.c
-                       src/thumbulator/libretro/image_files.c src/thumbulator/libretro/session.c)
-        target_include_directories(firmware_session_tests PRIVATE src/thumbulator/libretro)
+                       src/thumbulator/libretro/image_files.c src/thumbulator/libretro/session.c
+                       src/thumbulator/libretro/python_game.c
+                       deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
+        target_include_directories(firmware_session_tests PRIVATE src/thumbulator/libretro deps/micropython/lib/littlefs)
         target_link_libraries(firmware_session_tests PRIVATE thumbulator_core)
         add_test(NAME firmware_session COMMAND firmware_session_tests
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
