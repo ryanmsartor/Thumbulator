@@ -436,6 +436,10 @@ and reaches an unimplemented GPIO interrupt-register write during soft reset;
 the game has not yet started. The test reads the assets from the submodule;
 they are not copied into the project. These remain startup hypotheses, not a
 verified board timing model.
+For experiments, `rp2040_set_experimental_gpio_irq_inactive` assumes no GPIO
+interrupts are active and accepts edge acknowledgments and writes that leave
+PROC0 GPIO interrupts disabled. It rejects attempts to enable them; GPIO IRQ
+reads and actual interrupt behavior are not modeled. It is off by default.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.

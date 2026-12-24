@@ -32,6 +32,7 @@ rp2040_status rp2040_divider_write32(rp2040 *chip, uint32_t address, uint32_t va
 void rp2040_pio_reset(rp2040 *chip, unsigned pio);
 rp2040_status rp2040_pio_write_instruction(rp2040 *chip, uint32_t address, uint32_t value);
 void rp2040_gpio_reset(rp2040 *chip);
+rp2040_status rp2040_gpio_irq_inactive_write(rp2040 *chip, uint32_t address, uint32_t value);
 void rp2040_gpio_sio_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_gpio_sio_read_inputs(rp2040 *chip, uint32_t *value);
 void rp2040_spi_reset(rp2040 *chip, unsigned spi);

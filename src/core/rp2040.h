@@ -276,6 +276,7 @@ typedef struct {
     uint32_t qspi_input_levels;
     bool qspi_inputs_configured;
     bool usb_disconnected;
+    bool experimental_gpio_irq_inactive;
     rp2040_reserved_read_fn reserved_read;
     rp2040_reserved_write_fn reserved_write;
     void *reserved_context;
@@ -333,6 +334,9 @@ rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time
 /* Complete a pending RTC load with externally supplied calendar values. */
 rp2040_status rp2040_complete_rtc_load(rp2040 *chip, uint32_t date, uint32_t time);
 rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
+/* Assume GPIO interrupts are inactive; only acknowledgments and writes that
+ * keep PROC0 GPIO interrupts disabled are accepted. */
+rp2040_status rp2040_set_experimental_gpio_irq_inactive(rp2040 *chip, bool enabled);
 /* Inspect and complete queued master SPI frames. The caller supplies the input
  * and determines transfer completion; the SPI timing is not modeled. */
 rp2040_status rp2040_spi_peek(rp2040 *chip, unsigned spi, uint16_t *output);

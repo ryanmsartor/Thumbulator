@@ -3,6 +3,24 @@
 
 #include "rp2040_internal.h"
 
+rp2040_status rp2040_set_experimental_gpio_irq_inactive(rp2040 *chip, bool enabled)
+{
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    chip->experimental_gpio_irq_inactive = enabled;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_gpio_irq_inactive_write(rp2040 *chip, uint32_t address, uint32_t value)
+{
+    uint32_t offset = address & UINT32_C(0xfff);
+    uint32_t alias = address & UINT32_C(0x3000);
+    if ((chip->peripherals.reset_control & RP2040_RESET_IO_BANK0) != 0)
+        return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
+    if (offset >= 0xf0 && offset <= 0xfc && alias == 0) return RP2040_OK;
+    if (offset >= 0x100 && offset <= 0x10c && (alias == 0x3000 || value == 0)) return RP2040_OK;
+    return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
+}
+
 void rp2040_gpio_reset(rp2040 *chip)
 {
     unsigned i;

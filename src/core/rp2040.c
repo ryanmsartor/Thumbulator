@@ -728,6 +728,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     if (address >= RP2040_DMA_BASE + 0x400 && address <= RP2040_DMA_BASE + 0x41c &&
         address != RP2040_DMA_BASE + 0x410)
         return rp2040_dma_irq_write(chip, address, value);
+    if (chip->experimental_gpio_irq_inactive &&
+        (address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
+        (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x10c)
+        return rp2040_gpio_irq_inactive_write(chip, address, value);
     if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
         chip->reserved_write != NULL) {
         rp2040_status status;
@@ -1518,6 +1522,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->qspi_input_levels = 0;
     chip->qspi_inputs_configured = false;
     chip->usb_disconnected = false;
+    chip->experimental_gpio_irq_inactive = false;
     chip->reserved_read = NULL;
     chip->reserved_write = NULL;
     chip->reserved_context = NULL;

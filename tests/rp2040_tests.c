@@ -348,6 +348,30 @@ static int test_reserved_handlers(void)
     return 0;
 }
 
+static int test_gpio_irq_inactive(void)
+{
+    uint32_t value;
+    memset(rom, 0, sizeof(rom));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, 0x101);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_gpio_irq_inactive(NULL, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_UNMAPPED_WRITE);
+    CHECK(rp2040_set_experimental_gpio_irq_inactive(&chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_PERIPHERAL_IN_RESET);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x310c, 0xff) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x100, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x100, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x2100, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x10f0, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0xf0, &value) == RP2040_UNMAPPED_READ);
+    CHECK(rp2040_set_experimental_gpio_irq_inactive(&chip, false) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0xf0, 0xf) == RP2040_UNMAPPED_WRITE);
+    return 0;
+}
+
 static int test_thumby_machine(void)
 {
     static thumby_machine machine;
@@ -4645,7 +4669,8 @@ int main(int argc, char **argv)
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
            test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
-           test_thumby_button_gpio() || test_dma_addresses() || test_dma_interrupts() || test_dma_spi_bytes() ||
+           test_thumby_button_gpio() || test_gpio_irq_inactive() || test_dma_addresses() ||
+           test_dma_interrupts() || test_dma_spi_bytes() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
            test_interrupt_pending() || test_interrupt_enable() || test_interrupt_mask() ||
