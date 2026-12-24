@@ -3765,26 +3765,15 @@ static int test_machine_bootrom(void)
             CHECK(status == THUMBY_MACHINE_OK && completed == 1000000);
             CHECK((machine.chip.peripherals.dma[0].control & UINT32_C(0x01000000)) != 0 &&
                   (machine.chip.peripherals.dma[1].control & UINT32_C(0x01000000)) != 0);
-            {
-                unsigned step, tx_bytes = 0, rx_bytes = 0;
-                for (step = 0; step < 2000000; ++step) {
-                    status = thumby_machine_step(&machine, 0);
-                    if (status != THUMBY_MACHINE_OK) break;
-                    if ((machine.chip.peripherals.dma[0].control & UINT32_C(0x01000001)) ==
-                            UINT32_C(0x01000001) && machine.chip.peripherals.spi[0].tx_count < 8) {
-                        CHECK(rp2040_dma_transfer_byte(&machine.chip, 0) == RP2040_OK);
-                        ++tx_bytes;
-                    }
-                    if ((machine.chip.peripherals.dma[1].control & UINT32_C(0x01000001)) ==
-                            UINT32_C(0x01000001) && machine.chip.peripherals.spi[0].rx_count != 0) {
-                        CHECK(rp2040_dma_transfer_byte(&machine.chip, 1) == RP2040_OK);
-                        ++rx_bytes;
-                    }
-                    CHECK(thumby_machine_advance(&machine, &tick) == THUMBY_MACHINE_OK);
-                }
-                CHECK(status == THUMBY_MACHINE_OK && step == 2000000);
-                CHECK(tx_bytes == 360 && rx_bytes == 360);
-            }
+            CHECK(thumby_machine_set_experimental_dma(&machine, true) == THUMBY_MACHINE_OK);
+            status = thumby_machine_run(&machine, 2000000, 0, &tick, &completed);
+            if (status != THUMBY_MACHINE_OK)
+                fprintf(stderr, "machine DMA: status %d cpu %d display %d clock %d pc %08x address %08x steps %zu\n",
+                        status, machine.cpu_status, machine.display_status, machine.clock_status,
+                        machine.chip.cpu.registers[15], machine.chip.fault_address, completed);
+            CHECK(status == THUMBY_MACHINE_OK && completed == 2000000);
+            CHECK(machine.chip.peripherals.dma[0].transfer_count == 0 &&
+                  machine.chip.peripherals.dma[1].transfer_count == 0);
         }
     }
     return 0;
