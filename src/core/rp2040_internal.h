@@ -41,6 +41,8 @@ rp2040_status rp2040_dma_count_read(rp2040 *chip, uint32_t address, uint32_t *va
 rp2040_status rp2040_dma_count_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_dma_control_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_dma_control_write(rp2040 *chip, uint32_t address, uint32_t value);
+rp2040_status rp2040_dma_trigger_read(rp2040 *chip, uint32_t address, uint32_t *value);
+rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t value);
 uint32_t *rp2040_spi_register(rp2040 *chip, uint32_t address, uint32_t *mask);
 rp2040_status rp2040_spi_fifo_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_spi_fifo_write(rp2040 *chip, uint32_t address, uint32_t value);

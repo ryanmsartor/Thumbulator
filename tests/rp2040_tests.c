@@ -2560,6 +2560,16 @@ static int test_dma_addresses(void)
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x20, &value) == RP2040_OK && value == 0x00123451);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x0c, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
     CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x0c, &value) == RP2040_OK && value == 0x00123451);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x50, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 3) == RP2040_UNSUPPORTED_PERIPHERAL);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 8, &value) == RP2040_OK && value == 123);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x0c, &value) == RP2040_OK && value == 0x01123451);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x10, 0) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x0c, &value) == RP2040_OK && value == 0x01000000);
+    CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x430, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_DMA_BASE + 0x430, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 12 * 0x40, 0) == RP2040_UNMAPPED_WRITE);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x2000, RP2040_RESET_DMA) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
@@ -3596,16 +3606,17 @@ static int test_machine_bootrom(void)
               machine.display.controller.com_remap && machine.display.controller.charge_pump == 0x14);
         CHECK(thumby_display_set_experimental_ssd1315_iref(&machine.display, true) == THUMBY_DISPLAY_OK);
         CHECK(thumby_display_poll(&machine.display, &machine.chip, 0) == THUMBY_DISPLAY_OK);
-        status = thumby_machine_run(&machine, 10000000, 0, &tick, &completed);
-        if (status != THUMBY_MACHINE_CPU_ERROR || machine.cpu_status != RP2040_UNMAPPED_WRITE ||
-            machine.chip.fault_address != RP2040_DMA_BASE + 0x430)
+        status = thumby_machine_run(&machine, 60000, 0, &tick, &completed);
+        if (status != THUMBY_MACHINE_OK)
             fprintf(stderr, "experimental IREF trace: status %d cpu %d display %d pc %08x address %08x steps %zu\n",
                     status, machine.cpu_status, machine.display_status, machine.chip.cpu.registers[15],
                     machine.chip.fault_address, completed);
         CHECK(machine.display.controller.ssd1315_iref == 0x30);
-        CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
-              machine.chip.cpu.registers[15] == UINT32_C(0x100277f2) &&
-              machine.chip.fault_address == RP2040_DMA_BASE + 0x430);
+        CHECK(status == THUMBY_MACHINE_OK && completed == 60000);
+        CHECK((machine.chip.peripherals.dma[0].control & UINT32_C(0x01000000)) != 0 &&
+              (machine.chip.peripherals.dma[1].control & UINT32_C(0x01000000)) != 0 &&
+              machine.chip.peripherals.dma[0].transfer_count == 360 &&
+              machine.chip.peripherals.dma[1].transfer_count == 360);
     }
     return 0;
 }
