@@ -450,6 +450,10 @@ Another opt-in experiment, `rp2040_set_experimental_core1_dormant`, exposes
 the processor-1 PSM force-off control while assuming that core remains dormant.
 Other PSM control bits are rejected. Releasing this bit does not execute core 1
 or implement its boot handshake; this is not multicore support.
+The optional `rp2040_set_experimental_editor_flash_program` hook supports that
+specific editor ROM's flash-copy breakpoint with a caller-owned writable image.
+It validates both ROM signature and guest ranges, and is disabled by default.
+This direct copy is not SPI flash program or erase emulation.
 This is not a faithful boot or timing model. The
 fitted display controller has not been established; IREF's analog brightness
 effect is not modeled.

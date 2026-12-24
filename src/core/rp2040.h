@@ -131,6 +131,7 @@ typedef struct {
 
 typedef struct {
     const uint8_t *image;
+    uint8_t *editor_program_image;
     uint32_t address;
     unsigned phase;
     unsigned address_bytes;
@@ -302,6 +303,9 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
 rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
 /* Supply the attached flash's eight-byte factory unique ID, in wire order. */
 rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8]);
+/* Enable the pinned Code Editor ROM's BKPT 27 flash-copy hook on the attached
+ * writable image; pass NULL and size zero to disable. Not hardware emulation. */
+rp2040_status rp2040_set_experimental_editor_flash_program(rp2040 *chip, uint8_t *image, size_t size);
 /* Supply USB SIE status; USB reset invalidates it. */
 rp2040_status rp2040_set_usb_sie_status(rp2040 *chip, uint32_t status);
 /* Supply USB endpoint abort-completion bits; reset or abort changes invalidate them. */

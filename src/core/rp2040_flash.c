@@ -25,10 +25,44 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
     chip->flash.image = image;
+    chip->flash.editor_program_image = NULL;
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
     rp2040_flash_deselect(chip);
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_set_experimental_editor_flash_program(rp2040 *chip, uint8_t *image, size_t size)
+{
+    static const uint8_t table_entry[] = { 'R', 'P', 0xad, 0x23 };
+    static const uint8_t hook[] = { 0x1b, 0xbe, 0x70, 0x47 };
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    if (image == NULL && size == 0) {
+        chip->flash.editor_program_image = NULL;
+        return RP2040_OK;
+    }
+    if (image == NULL || size != RP2040_FLASH_SIZE || chip->flash.image != image)
+        return RP2040_INVALID_ARGUMENT;
+    if (memcmp(chip->bootrom + 0xb6, table_entry, sizeof(table_entry)) != 0 ||
+        memcmp(chip->bootrom + 0x23ac, hook, sizeof(hook)) != 0)
+        return RP2040_UNSUPPORTED_PERIPHERAL;
+    chip->flash.editor_program_image = image;
+    return RP2040_OK;
+}
+
+rp2040_status rp2040_editor_flash_program(rp2040 *chip)
+{
+    uint32_t offset = chip->cpu.registers[0];
+    uint32_t source = chip->cpu.registers[1];
+    uint32_t count = chip->cpu.registers[2];
+    if (chip->flash.editor_program_image == NULL || offset > RP2040_FLASH_SIZE ||
+        count > RP2040_FLASH_SIZE - offset || source < RP2040_SRAM_BASE ||
+        source - RP2040_SRAM_BASE > RP2040_SRAM_SIZE ||
+        count > RP2040_SRAM_SIZE - (source - RP2040_SRAM_BASE))
+        return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, chip->cpu.registers[REG_PC]);
+    memmove(chip->flash.editor_program_image + offset,
+            chip->sram + (source - RP2040_SRAM_BASE), count);
     return RP2040_OK;
 }
 

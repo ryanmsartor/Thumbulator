@@ -581,6 +581,10 @@ rp2040_status rp2040_step(rp2040 *chip)
         offset = (int32_t)(encoded & 0xffffffu) - (int32_t)(encoded & 0x1000000u);
         cpu->registers[REG_LR] = (pc + 4) | 1u;
         next_pc = pc + 4 + (uint32_t)offset;
+    } else if (opcode == 0xbe1bu && pc == UINT32_C(0x23ac) &&
+               chip->flash.editor_program_image != NULL) {
+        status = rp2040_editor_flash_program(chip);
+        if (status != RP2040_OK) return status;
     } else if (opcode != 0xbf00u) {
         return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
     }

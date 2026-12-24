@@ -396,6 +396,52 @@ static int test_core1_dormant_reset(void)
     return 0;
 }
 
+static int test_editor_flash_program(void)
+{
+    memset(rom, 0, sizeof(rom));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, 0x101);
+    put16(0x23ac, 0xbe1b);
+    put16(0x23ae, 0x4770);
+    CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_experimental_editor_flash_program(NULL, flash_image, sizeof(flash_image)) ==
+          RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image)) ==
+          RP2040_UNSUPPORTED_PERIPHERAL);
+    chip.bootrom[0xb6] = 'R';
+    chip.bootrom[0xb7] = 'P';
+    chip.bootrom[0xb8] = 0xad;
+    chip.bootrom[0xb9] = 0x23;
+    CHECK(rp2040_set_experimental_editor_flash_program(&chip, NULL, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image) - 1) ==
+          RP2040_INVALID_ARGUMENT);
+    chip.cpu.registers[15] = 0x23ac;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    chip.sram[0] = 0x12;
+    chip.sram[1] = 0x34;
+    flash_image[0x100] = 0;
+    flash_image[0x101] = 0;
+    chip.cpu.registers[0] = 0x100;
+    chip.cpu.registers[1] = RP2040_SRAM_BASE;
+    chip.cpu.registers[2] = 2;
+    chip.cpu.registers[14] = 0x101;
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x23ae);
+    CHECK(flash_image[0x100] == 0x12 && flash_image[0x101] == 0x34);
+    CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x100);
+    chip.cpu.registers[15] = 0x23ac;
+    chip.cpu.registers[0] = RP2040_FLASH_SIZE - 1;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_PERIPHERAL && chip.cpu.registers[15] == 0x23ac);
+    chip.cpu.registers[0] = 0x100;
+    chip.cpu.registers[1] = RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 1;
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_PERIPHERAL && flash_image[0x100] == 0x12);
+    CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(rp2040_set_experimental_editor_flash_program(&chip, NULL, 0) == RP2040_OK);
+    return 0;
+}
+
 static int test_thumby_machine(void)
 {
     static thumby_machine machine;
@@ -4709,7 +4755,7 @@ int main(int argc, char **argv)
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
            test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
            test_thumby_button_gpio() || test_gpio_irq_inactive() || test_core1_dormant_reset() ||
-           test_dma_addresses() ||
+           test_editor_flash_program() || test_dma_addresses() ||
            test_dma_interrupts() || test_dma_spi_bytes() ||
            test_firmware_uf2() ||
            test_reset_and_memory() || test_vector_table_offset() || test_interrupt_priorities() ||
