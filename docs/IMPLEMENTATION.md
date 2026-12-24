@@ -189,7 +189,9 @@ boot profile.
   not fully modeled.
 - Flash status, ID and physical QSPI inputs must be supplied; direct XIP
   reads depend on the modeled configuration. General flash writes and erases,
-  USB traffic and physical pin feedback remain unsupported. RTC calendar
+  USB traffic and physical pin feedback remain unsupported. Write-enable and
+  write-disable instructions update a latch on chip-select deassertion.
+  RTC calendar
   progression is not modeled.
 
 Detailed behavior and fault cases are documented by the model interfaces and

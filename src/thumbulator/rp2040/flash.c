@@ -13,7 +13,9 @@ enum {
     FLASH_IGNORE,
     FLASH_QUAD_EXIT,
     FLASH_ID_DUMMY,
-    FLASH_ID_READ
+    FLASH_ID_READ,
+    FLASH_WRITE_ENABLE,
+    FLASH_WRITE_DISABLE
 };
 
 rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t size)
@@ -29,6 +31,8 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
+    chip->flash.phase = FLASH_COMMAND;
+    chip->flash.write_enabled = false;
     rp2040_flash_deselect(chip);
     return RP2040_OK;
 }
@@ -100,6 +104,10 @@ void rp2040_flash_deselect(rp2040 *chip)
 {
     if (chip->flash.phase == FLASH_QUAD_EXIT) {
         chip->flash.quad_continuous = false;
+    } else if (chip->flash.phase == FLASH_WRITE_ENABLE) {
+        chip->flash.write_enabled = true;
+    } else if (chip->flash.phase == FLASH_WRITE_DISABLE) {
+        chip->flash.write_enabled = false;
     }
     chip->flash.phase = FLASH_COMMAND;
     chip->flash.address = 0;
@@ -145,6 +153,10 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
                 return RP2040_INPUT_UNAVAILABLE;
             }
             flash->phase = FLASH_ID_DUMMY;
+        } else if (output == 0x06) {
+            flash->phase = FLASH_WRITE_ENABLE;
+        } else if (output == 0x04) {
+            flash->phase = FLASH_WRITE_DISABLE;
         } else if (output == 0xff) {
             flash->phase = FLASH_IGNORE;
         } else {
@@ -187,6 +199,10 @@ rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high
         *driven = true;
         break;
     case FLASH_IGNORE:
+        break;
+    case FLASH_WRITE_ENABLE:
+    case FLASH_WRITE_DISABLE:
+        flash->phase = FLASH_IGNORE;
         break;
     default:
         return RP2040_UNSUPPORTED_PERIPHERAL;

@@ -287,7 +287,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   **License:** [BSD-3-Clause](https://github.com/raspberrypi/pico-bootrom/blob/ef22cd8ede5bc007f81d7f2416b48db90f313434/LICENSE.TXT)
   for that source file; the repository has separately licensed files.
 - [Winbond W25Q16JV-DTR datasheet](https://www.winbond.com/resource-files/W25Q16JV_DTR%20RevI%2005252026%20Plus.pdf)
-  describes the 2 MiB device, its SPI read command, and signal behavior.
+  describes the 2 MiB device, SPI instructions, status, and signal behavior.
   **License:** copyrighted manufacturer documentation; no redistribution
   license was identified. Check applicability to the exact fitted variant.
 - [rp2040js](https://github.com/wokwi/rp2040js) is an existing RP2040 emulator

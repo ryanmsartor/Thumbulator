@@ -1572,6 +1572,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
+    chip->flash.write_enabled = false;
+    chip->flash.phase = 0;
     chip->fault_address = 0;
     chip->fault_instruction = 0;
     rp2040_ssi_reset(chip);
