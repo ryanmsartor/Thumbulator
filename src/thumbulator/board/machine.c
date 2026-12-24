@@ -76,7 +76,10 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     if (machine == NULL || !machine->initialized || timing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
     machine->clock_status = rp2040_advance_ssi(&machine->chip, timing->ssi_cycles);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-    machine->clock_status = rp2040_advance_divider(&machine->chip, timing->system_cycles);
+    uint64_t divider_cycles = timing->system_cycles *
+                              rp2040_clock_cycles_per_step(&machine->chip, RP2040_CLOCK_SYS);
+    if (divider_cycles == 0) divider_cycles = timing->system_cycles;
+    machine->clock_status = rp2040_advance_divider(&machine->chip, divider_cycles);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     if (machine->chip.peripherals.pwm_enabled != 0) {
         uint64_t pwm_cycles = timing->system_cycles *
