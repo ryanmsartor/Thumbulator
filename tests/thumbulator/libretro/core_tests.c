@@ -183,6 +183,17 @@ int main(int argc, char **argv)
         "thumby.display.fill(1)\n"
         "while not thumby.buttonA.pressed(): thumby.display.update()\n"
         "thumby.audio.stop()\nwhile True: pass\n";
+    static const char python_thread[] =
+        "import _thread, thumby\n"
+        "done = False\n"
+        "def worker():\n"
+        " global done\n"
+        " done = True\n"
+        "_thread.start_new_thread(worker, ())\n"
+        "while not done: pass\n"
+        "thumby.display.fill(1)\n"
+        "thumby.display.update()\n"
+        "while True: pass\n";
     static const char python_restored[] =
         "import thumby\n"
         "s = thumby.saveData\n"
@@ -291,6 +302,20 @@ int main(int argc, char **argv)
     logo_frames = 0;
     for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
     CHECK(shutdowns == 1 && logo_frames != 0);
+    retro_unload_game();
+    game.path = "thread.py";
+    game.data = python_thread;
+    game.size = sizeof(python_thread) - 1;
+    CHECK(retro_load_game(&game));
+    white_frames = 0;
+    for (i = 0; i < 6000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    if (shutdowns != 1 || white_frames == 0)
+        fprintf(stderr, "Core 1 thread trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+    CHECK(shutdowns == 1 && white_frames != 0);
+    retro_reset();
+    white_frames = 0;
+    for (i = 0; i < 6000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == 1 && white_frames != 0);
     retro_unload_game();
     multicore_option = "Disabled";
     game.path = "test.py";
