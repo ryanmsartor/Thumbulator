@@ -36,12 +36,14 @@ assumptions automatically. Its instruction and clock pacing is approximate;
 audio is silent. Frontend buttons are mapped to active-low board GPIOs; other
 GPIO input levels are currently supplied as zero, not electrically modeled.
 The `Experimental boot inputs` core option is disabled by default and takes
-effect when content is loaded; reset retains that selection. When enabled, it supplies synthetic QSPI
-levels and assumes the attached flash has its quad-enable status bit set;
-it also immediately supplies reset completion, XOSC stability, PLL lock and
-clock mux selection when requested. These values are not derived from the
-image or an electrical or clock-timing model. Other unsupported accesses still
-stop execution.
+effect when content is loaded; reset retains that selection. It accepts only
+the pinned Code Editor ROM and decoded firmware, identified using non-security
+FNV-1a fingerprints. It supplies synthetic QSPI levels and flash ID, assumes
+quad-enable is set and USB is disconnected, and immediately supplies reset
+completion, XOSC stability, PLL lock and clock mux selection when requested.
+The reserved clock slot reads zero and ignores writes; the USB slot accepts
+only a zero write. These are exploratory assumptions, not an electrical or
+clock-timing model. Other unsupported accesses still stop execution.
 They have separate metadata and build targets, with
 shared framebuffer and tone utilities. Actual performance and compatibility
 differences must be measured. Keep reusable RP2040 components separate from

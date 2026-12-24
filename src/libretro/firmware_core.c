@@ -24,6 +24,38 @@ static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
 static bool runtime_failed, joypad_connected, approximate_boot;
 
+static uint64_t image_fingerprint(const uint8_t *data, size_t size)
+{
+    uint64_t value = UINT64_C(14695981039346656037);
+    size_t i;
+    for (i = 0; i < size; ++i) value = (value ^ data[i]) * UINT64_C(1099511628211);
+    return value;
+}
+
+static bool is_pinned_editor_image(const thumbulator_firmware_session *candidate)
+{
+    return image_fingerprint(candidate->machine.chip.bootrom, RP2040_BOOTROM_SIZE) ==
+               UINT64_C(0xa3b32ceea4a3c11d) &&
+           image_fingerprint(candidate->flash, sizeof(candidate->flash)) == UINT64_C(0x3ea207def6e68d3b);
+}
+
+static rp2040_status editor_slot_read(void *context, uint32_t address, uint32_t *value)
+{
+    (void)context;
+    if (address != RP2040_CLOCKS_BASE + 0x4c) return RP2040_UNMAPPED_READ;
+    *value = 0;
+    return RP2040_OK;
+}
+
+static rp2040_status editor_slot_write(void *context, uint32_t address, uint32_t value)
+{
+    (void)context;
+    if (address == RP2040_CLOCKS_BASE + 0x4c ||
+        (address == RP2040_USBCTRL_REGS_BASE + 0x88 && value == 0))
+        return RP2040_OK;
+    return RP2040_UNMAPPED_WRITE;
+}
+
 static void report(const char *message)
 {
     struct retro_message notice = { message, CORE_FPS * 5 };
@@ -94,9 +126,13 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
 
 static bool configure_boot_inputs(thumby_machine *machine)
 {
+    static const uint8_t test_id[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
     return !approximate_boot ||
            (rp2040_set_flash_status2(&machine->chip, 2) == RP2040_OK &&
-            rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK);
+            rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
+            rp2040_set_flash_unique_id(&machine->chip, test_id) == RP2040_OK &&
+            rp2040_set_usb_disconnected(&machine->chip, true) == RP2040_OK &&
+            rp2040_set_reserved_handlers(&machine->chip, editor_slot_read, editor_slot_write, NULL) == RP2040_OK);
 }
 
 static bool resolve_boot_input(thumby_machine *machine)
@@ -165,6 +201,12 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     if (status != THUMBULATOR_FIRMWARE_OK) {
         snprintf(message, sizeof(message), "could not initialize firmware (status %d)", status);
         report(message);
+        return false;
+    }
+    if (approximate_boot && !is_pinned_editor_image(session)) {
+        thumbulator_firmware_destroy(session);
+        session = NULL;
+        report("experimental boot inputs require the pinned Code Editor ROM and firmware");
         return false;
     }
     if (!configure_boot_inputs(&session->machine)) {

@@ -118,9 +118,12 @@ int main(int argc, char **argv)
     CHECK(retro_serialize_size() == 0);
     retro_unload_game();
     boot_option = "Enabled";
+    uf2[32] ^= 1;
+    CHECK(!retro_load_game(&game) && strstr(last_message, "pinned Code Editor") != NULL);
+    uf2[32] ^= 1;
     CHECK(retro_load_game(&game));
     for (i = 0; i < 100 && shutdowns == 1; ++i) retro_run();
-    CHECK(shutdowns == 2 && strstr(last_message, "address 4000804c") != NULL);
+    CHECK(shutdowns == 2 && strstr(last_message, "address 4005c00c") != NULL);
     retro_unload_game();
     retro_deinit();
     return 0;
