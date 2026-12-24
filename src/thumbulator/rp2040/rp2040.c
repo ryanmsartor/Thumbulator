@@ -1248,6 +1248,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         if (next != previous && ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE ||
                                  (address & ~UINT32_C(0x3fff)) == RP2040_PADS_BANK0_BASE)) {
             chip->peripherals.gpio_inputs_configured = false;
+            if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE)
+                rp2040_gpio_irq_update(chip);
         }
         if (reg == &chip->peripherals.xip_ctrl && (*reg & 8u) != 0) {
             *reg &= ~UINT32_C(1);
@@ -1640,7 +1642,6 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->qspi_input_levels = 0;
     chip->qspi_inputs_configured = false;
     chip->usb_disconnected = false;
-    chip->experimental_gpio_irq_inactive = false;
     chip->experimental_core1_dormant = false;
     chip->experimental_multicore = false;
     chip->experimental_pwm_silent = false;

@@ -348,7 +348,7 @@ static int test_reserved_handlers(void)
     return 0;
 }
 
-static int test_gpio_irq_inactive(void)
+static int test_gpio_irq_events(void)
 {
     uint32_t value;
     memset(rom, 0, sizeof(rom));
@@ -4285,9 +4285,9 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
             CHECK(thumby_machine_set_buttons(&machine, THUMBULATOR_BUTTON_A, 0) == THUMBY_MACHINE_OK);
             status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
-                  machine.chip.fault_address == RP2040_IO_BANK0_BASE + 0xf0 &&
+                  machine.chip.fault_address == RP2040_PSM_BASE + 0x2004 &&
+                  machine.chip.cpu.registers[3] == UINT32_C(0x10000) &&
                   machine.chip.peripherals.watchdog_scratch[0] == 1);
-            CHECK(rp2040_set_experimental_gpio_irq_inactive(&machine.chip, true) == RP2040_OK);
             CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
             status = thumby_machine_run(&machine, 100000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNMAPPED_WRITE &&
@@ -5090,7 +5090,7 @@ int main(int argc, char **argv)
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||
            test_thumby_display_snapshot() || test_reserved_handlers() || test_thumby_machine() || test_machine_display_path() ||
-           test_thumby_button_gpio() || test_gpio_irq_inactive() || test_core1_dormant_reset() ||
+           test_thumby_button_gpio() || test_gpio_irq_events() || test_core1_dormant_reset() ||
            test_editor_flash_program() || test_dma_addresses() ||
            test_dma_interrupts() || test_dma_spi_bytes() ||
            test_firmware_uf2() ||

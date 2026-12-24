@@ -237,6 +237,7 @@ typedef struct {
     uint32_t gpio_irq_edges[4];
     uint32_t gpio_irq_enable[2][4];
     uint32_t gpio_irq_force[2][4];
+    bool gpio_irq_active[2];
     bool gpio_inputs_configured;
     uint32_t io_qspi_ctrl[6];
     uint32_t pads_qspi[7];
@@ -321,7 +322,6 @@ typedef struct {
     uint32_t qspi_input_levels;
     bool qspi_inputs_configured;
     bool usb_disconnected;
-    bool experimental_gpio_irq_inactive;
     bool experimental_core1_dormant;
     bool experimental_pwm_silent;
     rp2040_reserved_read_fn reserved_read;
@@ -397,7 +397,6 @@ rp2040_status rp2040_complete_rtc_load(rp2040 *chip, uint32_t date, uint32_t tim
 rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
 /* Assume GPIO interrupts are inactive; only acknowledgments and writes that
  * keep PROC0 GPIO interrupts disabled are accepted. */
-rp2040_status rp2040_set_experimental_gpio_irq_inactive(rp2040 *chip, bool enabled);
 /* Assume core 1 is dormant; expose only its PSM force-off control.
  * Core-1 execution, boot handshake, and mailbox behavior are not modeled. */
 rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled);
