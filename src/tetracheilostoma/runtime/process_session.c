@@ -4,6 +4,7 @@
 #include "process_session.h"
 #include <errno.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 struct thumbulator_process_session {
     thumbulator_process_child child;
@@ -147,12 +148,35 @@ int thumbulator_process_session_wait(thumbulator_process_session *session, int *
     return error;
 }
 
+int thumbulator_process_session_wait_timeout(thumbulator_process_session *session, unsigned timeout_ms,
+                                             int *wait_status)
+{
+    int error;
+    if (session == NULL || wait_status == NULL) return EINVAL;
+    error = thumbulator_process_child_wait_timeout(&session->child, timeout_ms);
+    if (error == 0) *wait_status = session->child.wait_status;
+    return error;
+}
+
 int thumbulator_process_session_close(thumbulator_process_session *session)
 {
     int error;
     if (session == NULL || !session->child.reaped) return EINVAL;
     error = thumbulator_process_child_close(&session->child);
     if (error != 0) return error;
+    thumbulator_process_transport_deinit(&session->transport);
+    free(session);
+    return 0;
+}
+
+int thumbulator_process_session_abandon(thumbulator_process_session *session)
+{
+    if (session == NULL) return EINVAL;
+    (void)thumbulator_process_child_terminate(&session->child);
+    if (session->child.socket_fd >= 0) {
+        (void)close(session->child.socket_fd);
+        session->child.socket_fd = -1;
+    }
     thumbulator_process_transport_deinit(&session->transport);
     free(session);
     return 0;

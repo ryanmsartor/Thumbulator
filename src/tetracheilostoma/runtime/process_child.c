@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 extern char **environ;
@@ -18,13 +19,10 @@ extern char **environ;
 int thumbulator_process_child_spawn(thumbulator_process_child *child, const char *path, char *const argv[])
 {
     posix_spawn_file_actions_t actions;
-    struct sigaction sigchld;
     int sockets[2], error, flags, i;
     pid_t pid;
     if (child == NULL || path == NULL || path[0] == '\0' || argv == NULL || argv[0] == NULL)
         return EINVAL;
-    if (sigaction(SIGCHLD, NULL, &sigchld) != 0) return errno;
-    if (sigchld.sa_handler == SIG_IGN || (sigchld.sa_flags & SA_NOCLDWAIT) != 0) return ENOTSUP;
 #ifdef SOCK_CLOEXEC
     if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets) != 0) return errno;
 #else
@@ -111,6 +109,31 @@ int thumbulator_process_child_wait(thumbulator_process_child *child)
     }
     child->reaped = true;
     return 0;
+}
+
+int thumbulator_process_child_wait_timeout(thumbulator_process_child *child, unsigned timeout_ms)
+{
+    const struct timespec delay = { 0, 1000000L };
+    struct timespec deadline, now;
+    bool done;
+    int error;
+    if (child == NULL || child->pid <= 0 || child->socket_fd < 0) return EINVAL;
+    if (clock_gettime(CLOCK_MONOTONIC, &deadline) != 0) return errno;
+    deadline.tv_sec += (time_t)(timeout_ms / 1000u);
+    deadline.tv_nsec += (long)(timeout_ms % 1000u) * 1000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        ++deadline.tv_sec;
+        deadline.tv_nsec -= 1000000000L;
+    }
+    for (;;) {
+        error = thumbulator_process_child_poll(child, &done);
+        if (error != 0) return error;
+        if (done) return 0;
+        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return errno;
+        if (now.tv_sec > deadline.tv_sec ||
+            (now.tv_sec == deadline.tv_sec && now.tv_nsec >= deadline.tv_nsec)) return ETIMEDOUT;
+        while (nanosleep(&delay, NULL) != 0 && errno == EINTR) {}
+    }
 }
 
 int thumbulator_process_child_terminate(thumbulator_process_child *child)

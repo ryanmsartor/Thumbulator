@@ -294,10 +294,13 @@ session tone requests are bounded and untimestamped. Missing or unsupported
 adapter behavior is reported rather than silently simulated.
 
 **Run trusted code only.** Process isolation is not a sandbox and does not
-restrict OS permissions. Unload and reset wait for the killed child and
-**can block indefinitely**. The host must not reap the child or change
-`SIGCHLD` handling concurrently; automatic child reaping is rejected. This
-core is not ready for general distribution.
+restrict OS permissions. Reset and unload send SIGKILL and wait for at most
+250 ms for the worker. A timed-out worker is retained for nonblocking reaping
+on later frames; final core teardown closes parent resources and leaves the
+killed child for the host to reap. A child that remains alive past the bound
+can outlive the core until the host reaps it or exits. External reaping and
+`SIGCHLD` auto-reap are supported, but make the exit status unavailable. The
+core remains experimental and is not ready for general distribution.
 
 ### Frontend behavior and limitations
 

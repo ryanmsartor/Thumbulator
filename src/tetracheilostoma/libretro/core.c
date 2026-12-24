@@ -17,6 +17,7 @@
 #include <string.h>
 
 enum { CORE_RATE = 48000, CORE_FPS = 60, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS, CORE_PATH_SIZE = 4096 };
+enum { WORKER_SHUTDOWN_WAIT_MS = 250 };
 
 static retro_environment_t environment;
 static retro_video_refresh_t video_refresh;
@@ -124,11 +125,14 @@ static bool close_session(void)
         report(RETRO_LOG_ERROR, "could not terminate native worker", error);
         return false;
     }
-    if (error != ECHILD) error = thumbulator_process_session_wait(session, &status);
+    if (error != ECHILD)
+        error = thumbulator_process_session_wait_timeout(session, WORKER_SHUTDOWN_WAIT_MS, &status);
     if (error == ECHILD) {
         report(RETRO_LOG_ERROR, "native worker was reaped externally; exit status unavailable", error);
     } else if (error != 0) {
-        report(RETRO_LOG_ERROR, "could not reap native worker", error);
+        report(RETRO_LOG_ERROR, error == ETIMEDOUT ?
+               "timed out waiting for native worker; cleanup will be retried" :
+               "could not reap native worker", error);
         return false;
     }
     error = thumbulator_process_session_close(session);
@@ -139,6 +143,23 @@ static bool close_session(void)
     session = NULL;
     memset(&bridge, 0, sizeof(bridge));
     return true;
+}
+
+static void reap_shutdown_session(void)
+{
+    bool done = false;
+    int status, error;
+    if (session == NULL) return;
+    error = thumbulator_process_session_reap(session, &done, &status);
+    if ((error == 0 || error == ECHILD) && done) {
+        error = thumbulator_process_session_close(session);
+        if (error == 0) {
+            session = NULL;
+            memset(&bridge, 0, sizeof(bridge));
+        }
+    } else if (error != 0 && error != ECHILD && error != EINTR) {
+        report(RETRO_LOG_ERROR, "could not poll native worker shutdown", error);
+    }
 }
 
 static bool start_session(void)
@@ -215,7 +236,10 @@ RETRO_API void retro_init(void)
 RETRO_API void retro_unload_game(void)
 {
     update_fastforward(false);
-    if (!close_session()) return;
+    if (!close_session()) {
+        runtime_failed = true;
+        return;
+    }
     free(source_copy);
     free(name_copy);
     source_copy = name_copy = NULL;
@@ -226,6 +250,16 @@ RETRO_API void retro_unload_game(void)
 RETRO_API void retro_deinit(void)
 {
     retro_unload_game();
+    if (session != NULL) {
+        int error = thumbulator_process_session_abandon(session);
+        if (error != 0) report(RETRO_LOG_ERROR, "could not release native worker resources", error);
+        session = NULL;
+        memset(&bridge, 0, sizeof(bridge));
+        free(source_copy);
+        free(name_copy);
+        source_copy = name_copy = NULL;
+        source_length = 0;
+    }
     logger = NULL;
     environment = NULL;
     video_refresh = NULL;
@@ -356,6 +390,7 @@ RETRO_API void retro_run(void)
     thumbulator_libretro_audio_status audio_status;
     bool options_updated = false;
     int error;
+    if (runtime_failed) reap_shutdown_session();
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) &&
         options_updated && !thumbulator_libretro_options_read(environment, &palette))
         report(RETRO_LOG_WARN, "unknown palette option", 0);

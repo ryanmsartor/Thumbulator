@@ -32,7 +32,14 @@ static bool wait_state(thumbulator_process_session *session, thumbulator_process
     *got = false;
     for (i = 0; i < 3000; ++i) {
         bool available;
-        if (thumbulator_process_session_pump(session, event, &available) != 0) return false;
+        {
+            int error = thumbulator_process_session_pump(session, event, &available);
+            if (error != 0) {
+                fprintf(stderr, "process pump error=%d state=%d expected=%d\n", error,
+                        thumbulator_process_session_state(session), expected);
+                return false;
+            }
+        }
         if (available) *got = true;
         if (thumbulator_process_session_state(session) == expected) return true;
         if (available) return false;
@@ -64,12 +71,10 @@ static int forced_stop(const char *worker, const char *source)
         nanosleep(&settle, NULL);
         CHECK(thumbulator_process_session_reap(session, &done, &status) == 0 && !done);
     }
+    CHECK(thumbulator_process_session_wait_timeout(session, 10, &status) == ETIMEDOUT);
     CHECK(thumbulator_process_session_stop(session) == 0);
-    for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(thumbulator_process_session_reap(session, &done, &status) == 0);
-        if (!done) nanosleep(&delay, NULL);
-    }
-    CHECK(done && WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
+    CHECK(thumbulator_process_session_wait_timeout(session, 3000, &status) == 0);
+    CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
     CHECK(thumbulator_process_session_close(session) == 0);
     return 0;
 }

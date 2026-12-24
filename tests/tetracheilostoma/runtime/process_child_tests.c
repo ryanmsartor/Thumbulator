@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -36,12 +37,10 @@ int main(int argc, char **argv)
     }
     CHECK(ready == 'R');
     CHECK(thumbulator_process_child_close(&child) == EINVAL);
+    CHECK(thumbulator_process_child_wait_timeout(&child, 10) == ETIMEDOUT);
     CHECK(thumbulator_process_child_terminate(&child) == 0);
-    for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(thumbulator_process_child_poll(&child, &done) == 0);
-        if (!done) nanosleep(&delay, NULL);
-    }
-    CHECK(done && WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
+    CHECK(thumbulator_process_child_wait_timeout(&child, 3000) == 0);
+    CHECK(child.reaped && WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
     CHECK(thumbulator_process_child_close(&child) == 0);
     CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
     CHECK(thumbulator_process_child_terminate(&child) == 0);
@@ -49,6 +48,27 @@ int main(int argc, char **argv)
     CHECK(thumbulator_process_child_poll(&child, &done) == 0 && done);
     CHECK(WIFSIGNALED(child.wait_status) && WTERMSIG(child.wait_status) == SIGKILL);
     CHECK(thumbulator_process_child_close(&child) == 0);
+    {
+        struct sigaction previous, ignored;
+        memset(&ignored, 0, sizeof(ignored));
+        ignored.sa_handler = SIG_IGN;
+        sigemptyset(&ignored.sa_mask);
+        CHECK(sigaction(SIGCHLD, NULL, &previous) == 0);
+        CHECK(sigaction(SIGCHLD, &ignored, NULL) == 0);
+        CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
+        ready = 0;
+        for (i = 0; i < 3000 && ready != 'R'; ++i) {
+            ssize_t n = read(child.socket_fd, &ready, 1);
+            CHECK(n == 1 || (n < 0 && (errno == EAGAIN || errno == EINTR)));
+            if (n < 0) nanosleep(&delay, NULL);
+        }
+        CHECK(ready == 'R');
+        CHECK(thumbulator_process_child_terminate(&child) == 0);
+        CHECK(thumbulator_process_child_wait_timeout(&child, 3000) == ECHILD);
+        CHECK(child.reaped && child.reaped_elsewhere);
+        CHECK(thumbulator_process_child_close(&child) == 0);
+        CHECK(sigaction(SIGCHLD, &previous, NULL) == 0);
+    }
     CHECK(thumbulator_process_child_spawn(&child, argv[1], args) == 0);
     CHECK(thumbulator_process_child_terminate(&child) == 0);
     {
