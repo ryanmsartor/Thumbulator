@@ -7,7 +7,7 @@
 #include "rp2040.h"
 
 typedef struct {
-    double phase;
+    uint32_t phase;
 } thumbulator_firmware_audio;
 
 /* Approximate the GP28 piezo at the pinned firmware's nominal system clock. */

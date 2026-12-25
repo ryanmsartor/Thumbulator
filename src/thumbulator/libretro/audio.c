@@ -20,7 +20,7 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||
         (slice->control & 1u) == 0 || (slice->divider >> 4) == 0 || !slice->counter_known)
         return 0;
-    high = audio->phase < (double)compare / period;
+    high = ((uint64_t)audio->phase * period >> 16) < compare;
     if ((ctrl & 0x1fu) == 4 && output_override < 2 && enable_override != 2 &&
         (chip->peripherals.reset_control & (RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0)) == 0 &&
         (chip->peripherals.pads_bank0[BUZZER_PIN + 1] & 0x80u) == 0 &&
@@ -30,8 +30,12 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
         if (output_override == 1) high = !high;
         sample = high ? 8192 : -8192;
     }
-    audio->phase += (double)system_clock_hz * 16.0 /
-                    ((double)AUDIO_RATE * slice->divider * period);
-    audio->phase -= (unsigned)audio->phase;
+    {
+        uint64_t numerator = system_clock_hz * UINT64_C(16) * UINT64_C(65536);
+        uint64_t denominator = (uint64_t)AUDIO_RATE * slice->divider * period;
+        uint64_t increment = denominator != 0 ? numerator / denominator : 0;
+        audio->phase = (uint32_t)((uint64_t)audio->phase + increment);
+        audio->phase &= UINT32_C(0xffff);
+    }
     return sample;
 }
