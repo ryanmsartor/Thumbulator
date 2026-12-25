@@ -60,5 +60,13 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
 thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                                          uint16_t spi_input, const thumby_machine_timing *timing,
                                          size_t *completed);
+/* First save-state format: a fixed-size, versioned machine checkpoint.
+ * External flash backing is included; boot ROM, flash identity and architecture
+ * metadata are validated before a restore can commit. */
+size_t thumby_machine_save_size(const thumby_machine *machine);
+thumby_machine_status thumby_machine_save(const thumby_machine *machine,
+                                         uint8_t *data, size_t size);
+thumby_machine_status thumby_machine_load(thumby_machine *machine,
+                                         const uint8_t *data, size_t size);
 
 #endif

@@ -8,7 +8,7 @@ set_target_properties(thumby_shared PROPERTIES POSITION_INDEPENDENT_CODE ON C_VI
 
 option(THUMBULATOR_BUILD_HARDWARE "Build the Thumbulator hardware-emulation model" ON)
 if(THUMBULATOR_BUILD_HARDWARE)
-    add_library(thumbulator_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
+    add_library(thumbulator_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/save_state.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
     target_include_directories(thumbulator_core PUBLIC src/thumbulator/rp2040 src/thumbulator/board src/thumbulator/devices)
     target_compile_features(thumbulator_core PUBLIC c_std_11)
     target_link_libraries(thumbulator_core PUBLIC thumby_shared)
