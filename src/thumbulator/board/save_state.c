@@ -9,7 +9,8 @@
 enum {
     THUMBY_SAVE_HEADER_SIZE = 64,
     THUMBY_SAVE_VERSION = 1,
-    THUMBY_SAVE_MAGIC_SIZE = 8
+    THUMBY_SAVE_MAGIC_SIZE = 8,
+    THUMBY_SAVE_CPU_SIZE = 152
 };
 
 static const uint8_t thumby_save_magic[THUMBY_SAVE_MAGIC_SIZE] = {
@@ -64,6 +65,27 @@ static void write_u32(thumby_save_writer *writer, uint32_t value)
     writer->offset += 4;
 }
 
+static void write_cpu(thumby_save_writer *writer, const rp2040_cpu *cpu)
+{
+    unsigned i;
+    for (i = 0; i < 16; ++i) write_u32(writer, cpu->registers[i]);
+    write_u32(writer, cpu->vector_table_offset);
+    write_u32(writer, cpu->system_control);
+    for (i = 0; i < 8; ++i) write_u32(writer, cpu->interrupt_priority[i]);
+    write_u32(writer, cpu->interrupt_pending);
+    write_u32(writer, cpu->interrupt_enabled);
+    write_u32(writer, cpu->active_exception);
+    write_u32(writer, cpu->primask ? 1u : 0u);
+    write_u32(writer, cpu->negative ? 1u : 0u);
+    write_u32(writer, cpu->zero ? 1u : 0u);
+    write_u32(writer, cpu->carry ? 1u : 0u);
+    write_u32(writer, cpu->overflow ? 1u : 0u);
+    write_u32(writer, cpu->event_pending ? 1u : 0u);
+    write_u32(writer, cpu->event_state_known ? 1u : 0u);
+    write_u32(writer, cpu->waiting_for_event ? 1u : 0u);
+    write_u32(writer, cpu->waiting_for_interrupt ? 1u : 0u);
+}
+
 static uint32_t checksum(const uint8_t *bytes, size_t size)
 {
     uint32_t value = UINT32_C(2166136261);
@@ -98,7 +120,7 @@ size_t thumby_machine_save_size(const thumby_machine *machine)
     if (flash_image_size(machine) != RP2040_FLASH_SIZE) return 0;
     size += RP2040_FLASH_SIZE;
     size += RP2040_SRAM_SIZE;
-    size += sizeof(rp2040_cpu) * 2;
+    size += THUMBY_SAVE_CPU_SIZE * 2;
     size += sizeof(rp2040_peripherals);
     size += sizeof(rp2040_divider_state);
     size += sizeof(rp2040_intercore_fifo) * 2;
@@ -146,7 +168,7 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     machine_state_size = payload_size;
     put_u32_le(data + 44, machine_state_size);
     put_u32_le(data + 48, UINT32_C(1));
-    put_u32_le(data + 52, (uint32_t)sizeof(rp2040_cpu));
+    put_u32_le(data + 52, THUMBY_SAVE_CPU_SIZE);
     put_u32_le(data + 56, (uint32_t)sizeof(rp2040_peripherals));
     put_u32_le(data + 60, (uint32_t)sizeof(ssd1306));
 
@@ -156,8 +178,8 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     write_bytes(&writer, machine->chip.bootrom, RP2040_BOOTROM_SIZE);
     write_bytes(&writer, flash, RP2040_FLASH_SIZE);
     write_bytes(&writer, machine->chip.sram, RP2040_SRAM_SIZE);
-    write_bytes(&writer, &machine->chip.cpu, sizeof(rp2040_cpu));
-    write_bytes(&writer, &machine->chip.core1, sizeof(rp2040_cpu));
+    write_cpu(&writer, &machine->chip.cpu);
+    write_cpu(&writer, &machine->chip.core1);
     write_bytes(&writer, &machine->chip.peripherals, sizeof(rp2040_peripherals));
     write_bytes(&writer, &machine->chip.core1_divider, sizeof(rp2040_divider_state));
     write_bytes(&writer, &machine->chip.intercore_fifo, sizeof(rp2040_intercore_fifo) * 2);
@@ -237,6 +259,28 @@ static uint32_t read_u32(thumby_save_reader *reader)
     return bytes != NULL ? get_u32_le(bytes) : 0;
 }
 
+static thumby_save_reader *read_cpu(thumby_save_reader *reader, rp2040_cpu *cpu)
+{
+    unsigned i;
+    for (i = 0; i < 16; ++i) cpu->registers[i] = read_u32(reader);
+    cpu->vector_table_offset = read_u32(reader);
+    cpu->system_control = read_u32(reader);
+    for (i = 0; i < 8; ++i) cpu->interrupt_priority[i] = read_u32(reader);
+    cpu->interrupt_pending = read_u32(reader);
+    cpu->interrupt_enabled = read_u32(reader);
+    cpu->active_exception = read_u32(reader);
+    cpu->primask = read_u32(reader) != 0;
+    cpu->negative = read_u32(reader) != 0;
+    cpu->zero = read_u32(reader) != 0;
+    cpu->carry = read_u32(reader) != 0;
+    cpu->overflow = read_u32(reader) != 0;
+    cpu->event_pending = read_u32(reader) != 0;
+    cpu->event_state_known = read_u32(reader) != 0;
+    cpu->waiting_for_event = read_u32(reader) != 0;
+    cpu->waiting_for_interrupt = read_u32(reader) != 0;
+    return reader;
+}
+
 thumby_machine_status thumby_machine_load(thumby_machine *machine,
                                          const uint8_t *data, size_t size)
 {
@@ -264,7 +308,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     machine_state_size = get_u32_le(data + 44);
     if (payload_size != size - THUMBY_SAVE_HEADER_SIZE ||
         machine_state_size != payload_size ||
-        get_u32_le(data + 52) != sizeof(rp2040_cpu) ||
+        get_u32_le(data + 52) != THUMBY_SAVE_CPU_SIZE ||
         get_u32_le(data + 56) != sizeof(rp2040_peripherals) ||
         get_u32_le(data + 60) != sizeof(ssd1306))
         return THUMBY_MACHINE_INVALID_ARGUMENT;
@@ -300,12 +344,8 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     if (section == NULL) goto invalid;
     memcpy(temp.chip.sram, section, RP2040_SRAM_SIZE);
 
-    section = read_bytes(&reader, sizeof(rp2040_cpu));
-    if (section == NULL) goto invalid;
-    memcpy(&temp.chip.cpu, section, sizeof(rp2040_cpu));
-    section = read_bytes(&reader, sizeof(rp2040_cpu));
-    if (section == NULL) goto invalid;
-    memcpy(&temp.chip.core1, section, sizeof(rp2040_cpu));
+    read_cpu(&reader, &temp.chip.cpu);
+    read_cpu(&reader, &temp.chip.core1);
     section = read_bytes(&reader, sizeof(rp2040_peripherals));
     if (section == NULL) goto invalid;
     memcpy(&temp.chip.peripherals, section, sizeof(rp2040_peripherals));
