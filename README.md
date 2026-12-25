@@ -75,10 +75,11 @@ native test suite, ARM64 and ARMHF libretro cores, and a deterministic
 Actions -> Build draft release -> Run workflow
 ```
 
-Supply a release tag such as `v0.1.0` and an optional title. The workflow
-validates the tag against `version.txt`, checks ARM/aarch64 architecture and
-glibc floors, runs focused reset/save-state/flash/audio/libretro tests, and
-creates or replaces a draft GitHub release. The package includes:
+Supply a release tag such as `v0.1.0-beta` and an optional title. The workflow
+validates the tag against `version.txt`, allowing an optional prerelease suffix,
+checks ARM/aarch64 architecture and glibc floors, runs focused
+reset/save-state/flash/audio/libretro tests, and creates or replaces a draft
+GitHub release. The package includes:
 
 - `cores/thumbulator_libretro.so` for ARMHF
 - `cores64/thumbulator_libretro.so` for ARM64

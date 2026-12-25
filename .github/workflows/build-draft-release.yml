@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Tag to create or replace (for example, v0.1.0)
+        description: Tag to create or replace (for example, v0.1.0-beta)
         required: true
         type: string
       release_name:
@@ -42,7 +42,7 @@ jobs:
           version=$(tr -d '\r\n' < version.txt)
           printf 'Version: %s\nRelease tag: %s\n' "$version" "$RELEASE_TAG"
           case "$RELEASE_TAG" in
-            v"$version"|"$version") ;;
+            v"$version"|"$version"|v"$version"-*|"$version"-*) ;;
             *) echo "::error::Release tag $RELEASE_TAG does not match version $version" >&2; exit 1 ;;
           esac
 
