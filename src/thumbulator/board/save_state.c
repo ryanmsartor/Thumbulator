@@ -339,6 +339,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     temp.chip.flash.quad_continuous = read_u32(&reader) != 0;
     temp.chip.flash.write_enabled = read_u32(&reader) != 0;
     temp.chip.flash.program_has_data = read_u32(&reader) != 0;
+    (void)read_u32(&reader);
     temp.chip.flash.writable_image = temp_flash;
     temp.chip.flash.editor_program_image =
         read_u32(&reader) != 0 ? temp_flash : NULL;

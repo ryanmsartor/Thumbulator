@@ -10,7 +10,7 @@ has two independently buildable, experimental libretro cores:
 | Runtime | Emulated CPU and peripherals in the core | MicroPython in a separate worker process |
 | Display and sound | Emulated SPI display; experimental approximate PWM audio | High-level framebuffer and approximate synthesized tones |
 | Current milestone | Conditional startup logo and selected Python game frames | Selected game paths run; compatibility is incomplete |
-| Save states | Unsupported | Unsupported |
+| Save states | Versioned Thumbulator machine checkpoints | Unsupported |
 
 Neither core is a substitute for the other. The native core does not boot
 firmware or emulate hardware accesses, timing, native/Viper code, inline
@@ -32,8 +32,9 @@ support is implemented.
 
 Both cores target libretro, accept port-zero joypad directions and A/B, and
 output a 72x40 XRGB8888 image at 60 Hz and 48 kHz audio. Both report errors
-for unsupported execution rather than claiming broad compatibility, and
-neither currently supports save states or cheats.
+for unsupported execution rather than claiming broad compatibility. Thumbulator
+supports versioned machine checkpoints; Tetracheilostoma does not support save
+states or cheats.
 
 The common [`framebuffer`](../src/shared/thumby/framebuffer.h) stores pixels in
 vertical pages, supports drawing and conversion to XRGB8888, and is used by
@@ -96,6 +97,18 @@ peripherals, interrupts, multicore and timing. A faster functional model may
 use cheaper approximations, but firmware-specific shortcuts must remain
 explicitly identified and gated, with unsupported cases reported. There
 are not currently separate accurate and fast core modes.
+
+Thumbulator save states use a fixed-size, versioned machine checkpoint. The
+record contains boot ROM and flash images, SRAM, CPU and core-1 registers,
+peripherals, inter-core state, flash transaction state, display controller
+state, machine scheduling flags and fixed-point firmware-audio phase. A second
+section preserves the firmware session's display/audio and restaging flags.
+The format validates a boot-ROM fingerprint, header and payload sizes, native
+architecture fields, and an FNV checksum before any state is committed.
+States do not include host pointers, reserved-handler context, Python source
+buffers, frontend palette, or backend-specific session resources. The first
+format has no migration layer and is not a cross-architecture or
+cross-implementation compatibility guarantee.
 
 The opt-in `THUMBULATOR_LIBRETRO_EXPERIMENTAL` build produces
 `thumbulator_libretro`. It requires `bootrom.bin` of exactly 16 KiB in
