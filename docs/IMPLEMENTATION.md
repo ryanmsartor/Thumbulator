@@ -105,6 +105,8 @@ state, machine scheduling flags and fixed-point firmware-audio phase. A second
 section preserves the firmware session's display/audio and restaging flags.
 The format validates a boot-ROM fingerprint, header and payload sizes, native
 architecture fields, and an FNV checksum before any state is committed.
+It rejects mismatched boot ROMs and flash images, peripheral ABI sizes, active
+core values, and invalid flash transaction ranges before replacing live state.
 States do not include host pointers, reserved-handler context, Python source
 buffers, frontend palette, or backend-specific session resources. The first
 format has no migration layer and is not a cross-architecture or
