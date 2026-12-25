@@ -198,8 +198,9 @@ It supplies:
   averages only the samples after activation.
 - Flash writes use the modeled SPI flash erase and page-program transactions;
   the pinned editor ROM's old copy hook is no longer installed.
-- PWM configuration and buzzer audio use averaged phase timing. Phase correction, input gating
-  and phase adjustment are not emulated.
+- PWM configuration and buzzer audio use averaged phase timing. Channel A/B
+  compare levels and channel-B enable are modeled; phase correction, input
+  gating and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.
 
@@ -226,8 +227,9 @@ configurations still stop execution.
 A separate in-process firmware test proceeds further with additional
 assumptions, including GPIO interrupt and dormant-core approximations and a
 fixed ROSC bit. It reaches the
-TinyBlocks title screen, then encounters an unimplemented PWM write when A is
-held. This is a test trace, not an end-to-end libretro gameplay result. The
+TinyBlocks title screen and exercises PWM channel-B enable/compare behavior
+when A is held. Remaining PWM phase and DIVMODE cases are unsupported. This is
+a test trace, not an end-to-end libretro gameplay result. The
 editor-specific flash hook directly copies to writable memory and is not
 hardware flash program emulation; it is enabled only by the experimental
 libretro boot profile for the pinned editor image.
@@ -258,6 +260,9 @@ libretro boot profile for the pinned editor image.
 - The PWM register model is enabled by default. The board scheduler advances counters with approximate system
   cycles; fractional dividers use averaged timing rather than cycle-accurate
   sigma-delta timing. A zero integer divider reports an unavailable counter.
+  Channel B enable and channel-A/B compare levels are modeled for register
+  reads, writes and GP28 buzzer output. Phase correction and phase adjustment
+  remain unimplemented.
   The libretro buzzer renderer samples the GP28 PWM settings throughout each
   frame and derives the system clock from CLK_SYS selected source and divider.
   It uses the programmed TOP and compare immediately, not

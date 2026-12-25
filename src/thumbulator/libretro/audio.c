@@ -12,7 +12,8 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     uint32_t output_override = (ctrl >> 8) & 3u;
     uint32_t enable_override = (ctrl >> 12) & 3u;
     uint32_t period = slice->top + 1u;
-    uint32_t compare = slice->compare & 0xffffu;
+    bool channel_b = (slice->control & 64u) != 0;
+    uint32_t compare = channel_b ? (slice->compare >> 16) : (slice->compare & 0xffffu);
     bool high;
     int16_t sample = 0;
     uint64_t system_clock_hz = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_SYS);
@@ -24,7 +25,8 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
         (chip->peripherals.reset_control & (RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0)) == 0 &&
         (chip->peripherals.pads_bank0[BUZZER_PIN + 1] & 0x80u) == 0 &&
         compare != 0 && compare < period) {
-        if (((slice->control >> 2) & 1u) != 0) high = !high;
+        uint32_t invert = channel_b ? (slice->control >> 3) : (slice->control >> 2);
+        if ((invert & 1u) != 0) high = !high;
         if (output_override == 1) high = !high;
         sample = high ? 8192 : -8192;
     }

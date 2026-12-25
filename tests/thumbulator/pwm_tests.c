@@ -87,6 +87,11 @@ int main(void)
     CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 65) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE, &value) == RP2040_OK && value == 65);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 12, UINT32_C(0x12345678)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 12, &value) == RP2040_OK &&
+          value == UINT32_C(0x12345678));
     {
         const thumby_machine_timing timing = { 0, 5, 0 };
         CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);

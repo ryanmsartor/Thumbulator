@@ -30,6 +30,15 @@ int main(void)
     slice->top = 62499;
     slice->compare = 31250;
     slice->counter_known = true;
+    audio.phase = 0;
+    slice->control = 64 | 1;
+    slice->compare = (31250u << 16) | 10000u;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 8192);
+    audio.phase = 0;
+    slice->control |= 8;
+    CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);
+    slice->control = 1;
+    slice->compare = 31250u;
     for (i = 0; i < 4800; ++i) {
         sample = thumbulator_firmware_audio_sample(&audio, &chip);
         CHECK(sample == 8192 || sample == -8192);

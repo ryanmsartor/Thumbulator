@@ -117,7 +117,7 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
     if (reg == &slice->counter && !slice->counter_known && (address & 0x3000u) != 0)
         return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
     next = rp2040_atomic_write_value(*reg, value, address) & mask;
-    if (reg == &slice->control && (next & 0xf2u) != 0)
+    if (reg == &slice->control && (next & ~0x4du) != 0)
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     if (reg == &slice->control) {
         set_control(chip, offset / 0x14, next);
