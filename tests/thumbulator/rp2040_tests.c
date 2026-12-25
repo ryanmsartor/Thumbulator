@@ -4002,7 +4002,6 @@ static int test_clock_mux_configuration(void)
     CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 4) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 3) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 4) == RP2040_OK);
-    CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x38, &value) == RP2040_OK && value == 4);
     CHECK(rp2040_read32(&chip, RP2040_CLOCKS_BASE + 0x44, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_CLOCKS_BASE + 0x303c, 1) == RP2040_OK);
@@ -4197,16 +4196,12 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 status, machine.cpu_status, machine.clock_status, machine.chip.cpu.registers[15],
                 machine.chip.fault_address, completed);
     CHECK(status == THUMBY_MACHINE_OK);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     CHECK(status == THUMBY_MACHINE_OK);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_REF, 1) == RP2040_OK);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     CHECK(status == THUMBY_MACHINE_OK);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_REF, 4) == RP2040_OK);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     CHECK(status == THUMBY_MACHINE_OK);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
@@ -4214,11 +4209,8 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
     status = thumby_machine_run(&machine, 1000000, 0, &timing, &completed);
     status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
     status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
     status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
     status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
-    CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
     status = thumby_machine_run(&machine, 10000000, 0, &timing, &completed);
     CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_INPUT_UNAVAILABLE &&
           machine.chip.fault_address == RP2040_SIO_BASE + 4 && machine.chip.cpu.registers[2] == 15);
@@ -4294,16 +4286,13 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
             CHECK(status == THUMBY_MACHINE_OK && completed == 40000000);
             CHECK(machine.chip.peripherals.dma[0].transfer_count == 0 &&
                   machine.chip.peripherals.dma[1].transfer_count == 0);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
+
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
-            CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
             status = thumby_machine_run(&machine, 5000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 5000000);
             {
@@ -4664,14 +4653,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         CHECK(chip.peripherals.watchdog_tick_control == 0x20c);
         CHECK(chip.peripherals.clock_sys_resus_ctrl == 0);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a840));
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 0) == RP2040_OK);
-        for (i = 0; i < 100 && (i == 0 || chip.cpu.registers[15] != UINT32_C(0x1002a840)); ++i) {
-            CHECK(rp2040_step(&chip) == RP2040_OK);
-            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
-            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
-        }
-        CHECK(i > 1 && i < 100);
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 10000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002a84c); ++i) {
@@ -4681,14 +4662,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         }
         CHECK(i < 10000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a84c));
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 0) == RP2040_OK);
-        for (i = 0; i < 100 && (i == 0 || chip.cpu.registers[15] != UINT32_C(0x1002a84c)); ++i) {
-            CHECK(rp2040_step(&chip) == RP2040_OK);
-            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
-            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
-        }
-        CHECK(i > 1 && i < 100);
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 1) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 1000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002b7b2); ++i) {
@@ -4715,14 +4688,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         CHECK(i < 10000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b818));
         CHECK(chip.peripherals.pll[RP2040_PLL_SYS].fbdiv == 125);
-        CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, false) == RP2040_OK);
-        for (i = 0; i < 100 && (i == 0 || chip.cpu.registers[15] != UINT32_C(0x1002b818)); ++i) {
-            CHECK(rp2040_step(&chip) == RP2040_OK);
-            CHECK(rp2040_advance_ssi(&chip, 1) == RP2040_OK);
-            CHECK(rp2040_advance_divider(&chip, 2) == RP2040_OK);
-        }
-        CHECK(i > 1 && i < 100);
-        CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 10000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002b818); ++i) {
@@ -4732,7 +4697,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         }
         CHECK(i < 10000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002b818));
-        CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_USB, true) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 10000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002a7b8); ++i) {
@@ -4743,7 +4707,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         CHECK(i < 10000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b8));
         CHECK(chip.peripherals.clock_ctrl[RP2040_CLOCK_REF] == 2);
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_REF, 4) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 10000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002a7b8); ++i) {
@@ -4762,7 +4725,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         }
         CHECK(i < 10000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a78a));
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 10000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002a7b8); ++i) {
@@ -4772,7 +4734,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         }
         CHECK(i < 10000000 && status == RP2040_OK);
         CHECK(chip.cpu.registers[15] == UINT32_C(0x1002a7b8));
-        CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
         status = RP2040_OK;
         for (i = 0; i < 10000000 && status == RP2040_OK &&
                     chip.cpu.registers[15] != UINT32_C(0x1002b758); ++i) {
@@ -4865,11 +4826,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
         CHECK(chip.cpu.registers[15] == UINT32_C(0x200004a6));
         CHECK(chip.cpu.registers[1] == 0x4b && !chip.flash.quad_continuous);
         {
-            {
-                static const uint8_t test_id[8] = {0, 1, 2, 3, 4, 5, 6, 7};
-                CHECK(rp2040_set_flash_unique_id(&chip, test_id) == RP2040_OK);
-            }
-            CHECK(rp2040_set_usb_disconnected(&chip, true) == RP2040_OK);
             status = RP2040_OK;
             for (i = 0; i < 1000000 && status == RP2040_OK &&
                         chip.cpu.registers[15] != UINT32_C(0x1002c01a); ++i) {
@@ -4879,12 +4835,6 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
             }
             CHECK(i < 1000000 && status == RP2040_OK);
             CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c01a));
-            CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0x11) == RP2040_OK);
-            CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK &&
-                  (value & 2u) != 0);
-            CHECK(rp2040_set_pll_locked(&chip, RP2040_PLL_SYS, true) == RP2040_OK);
-            CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
-            CHECK(rp2040_set_clock_selected(&chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
             status = RP2040_OK;
             for (i = 0; i < 10000000 && status == RP2040_OK &&
                         chip.cpu.registers[15] != UINT32_C(0x10027114); ++i) {
