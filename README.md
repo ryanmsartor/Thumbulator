@@ -65,6 +65,32 @@ audio approximates the GP28 buzzer; timing and game compatibility remain incompl
 Both processors run automatically with approximate scheduling; multicore timing
 and peripherals remain incomplete.
 
+### Draft beta releases
+
+The repository includes a manual GitHub Actions workflow that builds the
+native test suite, ARM64 and ARMHF libretro cores, and a deterministic
+`thumbulator.zip` package:
+
+```text
+Actions -> Build draft release -> Run workflow
+```
+
+Supply a release tag such as `v0.1.0` and an optional title. The workflow
+validates the tag against `version.txt`, checks ARM/aarch64 architecture and
+glibc floors, runs focused reset/save-state/flash/audio/libretro tests, and
+creates or replaces a draft GitHub release. The package includes:
+
+- `cores/thumbulator_libretro.so` for ARMHF
+- `cores64/thumbulator_libretro.so` for ARM64
+- `info/thumbulator_libretro.info`
+- `LICENSE.md`
+- `SOURCES.md`
+- `SHA256SUMS`
+
+Draft beta assets are not a cross-architecture save-state compatibility
+contract. Release candidates should verify the pinned boot ROM, UF2 firmware,
+game compatibility matrix and license notices before publication.
+
 ### Controls
 
 Both cores expose Thumby's directional buttons and A/B to libretro frontends.
