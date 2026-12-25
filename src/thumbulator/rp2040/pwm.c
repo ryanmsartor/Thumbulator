@@ -15,6 +15,7 @@ void rp2040_pwm_reset(rp2040 *chip)
         chip->peripherals.pwm[i].top = 0xffff;
         chip->peripherals.pwm[i].active_top = 0xffff;
         chip->peripherals.pwm[i].counter_known = true;
+        chip->peripherals.pwm[i].counting_down = false;
     }
 }
 
@@ -28,6 +29,7 @@ static void set_control(rp2040 *chip, unsigned index, uint32_t value)
     if ((value & 1u) == 0 && was_enabled) slice->active_top = slice->top;
     if ((value & 1u) != 0 && (slice->divider >> 4) == 0)
         slice->counter_known = false;
+    if ((value & 2u) == 0) slice->counting_down = false;
 }
 
 rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
@@ -51,14 +53,30 @@ rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
         remainder = (cycles % divisor) * 16 + slice->clock_remainder;
         ticks += remainder / divisor;
         slice->clock_remainder = (uint32_t)(remainder % divisor);
-        until_wrap = slice->counter <= slice->active_top ?
-                     slice->active_top - slice->counter + 1u : 0x10000u - slice->counter;
-        if (ticks >= until_wrap) {
-            ticks -= until_wrap;
-            slice->active_top = slice->top;
-            slice->counter = (uint32_t)(ticks % (slice->active_top + 1u));
+        if ((slice->control & 2u) != 0) {
+            uint64_t period = (uint64_t)slice->active_top * 2u;
+            uint64_t position = slice->counting_down ?
+                                (uint64_t)slice->active_top + (uint64_t)slice->active_top - slice->counter :
+                                (uint64_t)slice->counter;
+            uint64_t next = position + ticks;
+            if (period != 0) next %= period;
+            if (next >= slice->active_top) {
+                slice->counting_down = true;
+                slice->counter = (uint32_t)(period - next);
+            } else {
+                slice->counting_down = false;
+                slice->counter = (uint32_t)next;
+            }
         } else {
-            slice->counter += (uint32_t)ticks;
+            until_wrap = slice->counter <= slice->active_top ?
+                         slice->active_top - slice->counter + 1u : 0x10000u - slice->counter;
+            if (ticks >= until_wrap) {
+                ticks -= until_wrap;
+                slice->active_top = slice->top;
+                slice->counter = (uint32_t)(ticks % (slice->active_top + 1u));
+            } else {
+                slice->counter += (uint32_t)ticks;
+            }
         }
     }
     return RP2040_OK;
@@ -117,7 +135,7 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
     if (reg == &slice->counter && !slice->counter_known && (address & 0x3000u) != 0)
         return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
     next = rp2040_atomic_write_value(*reg, value, address) & mask;
-    if (reg == &slice->control && (next & ~0x4du) != 0)
+    if (reg == &slice->control && (next & ~UINT32_C(0x4f)) != 0)
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     if (reg == &slice->control) {
         set_control(chip, offset / 0x14, next);

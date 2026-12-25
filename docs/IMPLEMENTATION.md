@@ -199,8 +199,8 @@ It supplies:
 - Flash writes use the modeled SPI flash erase and page-program transactions;
   the pinned editor ROM's old copy hook is no longer installed.
 - PWM configuration and buzzer audio use averaged phase timing. Channel A/B
-  compare levels and channel-B enable are modeled; phase correction, input
-  gating and phase adjustment are not emulated.
+  compare levels, channel-B enable and PH_CORRECT counting are modeled; DIVMODE,
+  input gating and phase adjustment are not emulated.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.
 
@@ -260,9 +260,9 @@ libretro boot profile for the pinned editor image.
 - The PWM register model is enabled by default. The board scheduler advances counters with approximate system
   cycles; fractional dividers use averaged timing rather than cycle-accurate
   sigma-delta timing. A zero integer divider reports an unavailable counter.
-  Channel B enable and channel-A/B compare levels are modeled for register
-  reads, writes and GP28 buzzer output. Phase correction and phase adjustment
-  remain unimplemented.
+  Channel B enable, channel-A/B compare levels and PH_CORRECT upward/downward
+  counting are modeled for register reads, writes and GP28 buzzer output.
+  DIVMODE, input gating and phase adjustment remain unimplemented.
   The libretro buzzer renderer samples the GP28 PWM settings throughout each
   frame and derives the system clock from CLK_SYS selected source and divider.
   It uses the programmed TOP and compare immediately, not
@@ -284,8 +284,9 @@ libretro boot profile for the pinned editor image.
   write-disable instructions update a latch on chip-select deassertion.
   Status register 1 reports the supplied protection bits and latch, with BUSY
   currently always clear.
-  RTC calendar
-  progression is not modeled.
+  RTC calendar progression advances with elapsed modeled time; it still does
+  not verify real crystal input or RTC clock-divider timing beyond the modeled
+  46.875 kHz source and divider.
 
 Detailed behavior and fault cases are documented by the model interfaces and
 tests in [`src/thumbulator/rp2040`](../src/thumbulator/rp2040),

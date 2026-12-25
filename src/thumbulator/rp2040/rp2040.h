@@ -203,6 +203,7 @@ typedef struct {
     uint32_t active_top;
     uint32_t clock_remainder;
     bool counter_known;
+    bool counting_down;
 } rp2040_pwm_slice;
 
 typedef struct {
