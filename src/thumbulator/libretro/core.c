@@ -564,9 +564,118 @@ RETRO_API void retro_unload_game(void)
     session = NULL;
     runtime_failed = false;
 }
-RETRO_API size_t retro_serialize_size(void) { return 0; }
-RETRO_API bool retro_serialize(void *data, size_t size) { (void)data; (void)size; return false; }
-RETRO_API bool retro_unserialize(const void *data, size_t size) { (void)data; (void)size; return false; }
+enum {
+    THUMBULATOR_SAVE_EXTRA_SIZE = 64,
+    THUMBULATOR_SAVE_EXTRA_VERSION = 1
+};
+
+static const uint8_t thumbulator_save_extra_magic[8] = {
+    'T', 'H', 'U', 'M', 'S', 'V', '1', '\0'
+};
+
+static uint32_t thumbulator_save_checksum(const uint8_t *data, size_t size)
+{
+    uint32_t value = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0; i < size; ++i)
+        value = (value ^ data[i]) * UINT32_C(16777619);
+    return value;
+}
+
+static void thumbulator_save_put_u32(uint8_t *data, uint32_t value)
+{
+    data[0] = (uint8_t)value;
+    data[1] = (uint8_t)(value >> 8);
+    data[2] = (uint8_t)(value >> 16);
+    data[3] = (uint8_t)(value >> 24);
+}
+
+static uint32_t thumbulator_save_get_u32(const uint8_t *data)
+{
+    return (uint32_t)data[0] |
+           ((uint32_t)data[1] << 8) |
+           ((uint32_t)data[2] << 16) |
+           ((uint32_t)data[3] << 24);
+}
+
+RETRO_API size_t retro_serialize_size(void)
+{
+    size_t machine_size;
+    if (session == NULL) return 0;
+    machine_size = thumby_machine_save_size(&session->machine);
+    return machine_size == 0 ? 0 : machine_size + THUMBULATOR_SAVE_EXTRA_SIZE;
+}
+RETRO_API bool retro_serialize(void *data, size_t size)
+{
+    size_t machine_size;
+    uint8_t *extra;
+    if (session == NULL || data == NULL) return false;
+    machine_size = thumby_machine_save_size(&session->machine);
+    if (machine_size == 0 || size != machine_size + THUMBULATOR_SAVE_EXTRA_SIZE) return false;
+    if (thumby_machine_save(&session->machine, data, machine_size) != THUMBY_MACHINE_OK)
+        return false;
+
+    extra = (uint8_t *)data + machine_size;
+    memset(extra, 0, THUMBULATOR_SAVE_EXTRA_SIZE);
+    memcpy(extra, thumbulator_save_extra_magic, sizeof(thumbulator_save_extra_magic));
+    thumbulator_save_put_u32(extra + 8, THUMBULATOR_SAVE_EXTRA_VERSION);
+    thumbulator_save_put_u32(extra + 12, THUMBULATOR_SAVE_EXTRA_SIZE);
+    thumbulator_save_put_u32(extra + 16, session->audio.phase);
+    thumbulator_save_put_u32(extra + 20, session->display_wait_reported ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 24, session->display_exposure_active ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 28, session->audio_backpressure ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 32, session->python_restage_pending ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 36, session->storage_persistent ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 40, session->companion_preserved ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 44, session->companion_warning_reported ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 48, soft_reset_observed ? 1u : 0u);
+    thumbulator_save_put_u32(extra + 56,
+                             thumbulator_save_checksum(extra, 56));
+    return true;
+}
+RETRO_API bool retro_unserialize(const void *data, size_t size)
+{
+    size_t machine_size;
+    const uint8_t *extra;
+    thumby_machine_status machine_status;
+    bool extra_flags[9];
+    uint32_t extra_checksum;
+    if (session == NULL || data == NULL) return false;
+    machine_size = thumby_machine_save_size(&session->machine);
+    if (machine_size == 0 || size != machine_size + THUMBULATOR_SAVE_EXTRA_SIZE)
+        return false;
+    extra = (const uint8_t *)data + machine_size;
+    if (memcmp(extra, thumbulator_save_extra_magic, sizeof(thumbulator_save_extra_magic)) != 0 ||
+        thumbulator_save_get_u32(extra + 8) != THUMBULATOR_SAVE_EXTRA_VERSION ||
+        thumbulator_save_get_u32(extra + 12) != THUMBULATOR_SAVE_EXTRA_SIZE)
+        return false;
+    extra_checksum = thumbulator_save_get_u32(extra + 56);
+    if (thumbulator_save_checksum(extra, 56) != extra_checksum)
+        return false;
+    extra_flags[0] = thumbulator_save_get_u32(extra + 20) != 0;
+    extra_flags[1] = thumbulator_save_get_u32(extra + 24) != 0;
+    extra_flags[2] = thumbulator_save_get_u32(extra + 28) != 0;
+    extra_flags[3] = thumbulator_save_get_u32(extra + 32) != 0;
+    extra_flags[4] = thumbulator_save_get_u32(extra + 36) != 0;
+    extra_flags[5] = thumbulator_save_get_u32(extra + 40) != 0;
+    extra_flags[6] = thumbulator_save_get_u32(extra + 44) != 0;
+    extra_flags[7] = thumbulator_save_get_u32(extra + 48) != 0;
+    extra_flags[8] = false;
+
+    machine_status = thumby_machine_load(&session->machine, data, machine_size);
+    if (machine_status != THUMBY_MACHINE_OK) return false;
+    session->audio.phase = thumbulator_save_get_u32(extra + 16);
+    session->display_wait_reported = extra_flags[0];
+    session->display_exposure_active = extra_flags[1];
+    session->audio_backpressure = extra_flags[2];
+    session->python_restage_pending = extra_flags[3];
+    session->storage_persistent = extra_flags[4];
+    session->companion_preserved = extra_flags[5];
+    session->companion_warning_reported = extra_flags[6];
+    soft_reset_observed = extra_flags[7];
+    runtime_failed = false;
+    return true;
+}
 RETRO_API void retro_cheat_reset(void) {}
 RETRO_API void retro_cheat_set(unsigned index, bool enabled, const char *code)
 {

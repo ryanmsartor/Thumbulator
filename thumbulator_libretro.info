@@ -12,7 +12,7 @@ systemname = "Thumby"
 
 # Experimental firmware core
 supports_no_game = "false"
-savestate = "false"
+savestate = "true"
 cheats = "false"
 input_descriptors = "true"
 core_options = "true"

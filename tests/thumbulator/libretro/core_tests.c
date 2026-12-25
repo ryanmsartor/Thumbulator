@@ -369,7 +369,19 @@ int main(int argc, char **argv)
           strstr(last_message, "address d0000008") != NULL);
     retro_run();
     CHECK(shutdowns == 1);
-    CHECK(retro_serialize_size() == 0);
+    {
+        size_t state_size = retro_serialize_size();
+        uint8_t *state;
+        CHECK(state_size != 0);
+        state = malloc(state_size);
+        CHECK(state != NULL);
+        CHECK(retro_serialize(state, state_size));
+        state[36] ^= 0x5a;
+        CHECK(!retro_unserialize(state, state_size));
+        state[36] ^= 0x5a;
+        CHECK(retro_unserialize(state, state_size));
+        free(state);
+    }
     save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     save = malloc(save_size);
     CHECK(save != NULL);
