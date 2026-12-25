@@ -141,6 +141,9 @@ if(BUILD_TESTING)
     add_test(NAME thumbulator_release_package
              COMMAND "${Python3_EXECUTABLE}"
                      "${PROJECT_SOURCE_DIR}/tests/thumbulator/package_release_tests.py")
+    add_test(NAME thumbulator_release_metadata
+             COMMAND "${Python3_EXECUTABLE}"
+                     "${PROJECT_SOURCE_DIR}/tests/thumbulator/release_metadata_tests.py")
     add_executable(tone_tests tests/shared/tone_tests.c)
     target_link_libraries(tone_tests PRIVATE thumby_shared)
     add_test(NAME tone_unit COMMAND tone_tests)
