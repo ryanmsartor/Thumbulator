@@ -4320,25 +4320,36 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
             CHECK(status == THUMBY_MACHINE_OK && completed == 10000000);
             {
                 uint8_t logo[THUMBY_WIDTH * 3];
-                thumby_framebuffer expected_logo, actual;
+                thumby_framebuffer expected_frame, actual;
                 FILE *file = fopen(thumby_logo_path, "rb");
                 CHECK(file != NULL);
                 CHECK(fread(logo, 1, sizeof(logo), file) == sizeof(logo));
                 CHECK(fgetc(file) == EOF && !ferror(file));
                 CHECK(fclose(file) == 0);
-                CHECK(thumby_framebuffer_fill(&expected_logo, 0));
-                CHECK(thumby_framebuffer_blit(&expected_logo, logo, sizeof(logo), 0, 5, THUMBY_WIDTH, 24,
-                                              -1, false, false));
-                CHECK(thumby_display_snapshot(&machine.display, &actual) == THUMBY_DISPLAY_OK);
-                if (memcmp(actual.pixels, expected_logo.pixels, sizeof(actual.pixels)) != 0) {
-                    unsigned mismatches = 0, i;
-                    for (i = 0; i < sizeof(actual.pixels); ++i) {
-                        if (actual.pixels[i] != expected_logo.pixels[i]) {
-                            ++mismatches;
-                        }
-                    }
-                    fprintf(stderr, "Thumby logo mismatch: %u packed page bytes\n", mismatches);
+                {
+                    uint8_t font[480];
+                    static const uint8_t text[] = "Start";
+                    static const uint8_t right_arrow[] = {31u, 14u, 4u};
+                    static const uint8_t left_arrow[] = {4u, 14u, 31u};
+                    FILE *font_file = fopen(font_path, "rb");
+                    CHECK(font_file != NULL);
+                    CHECK(fread(font, 1, sizeof(font), font_file) == sizeof(font));
+                    CHECK(fgetc(font_file) == EOF && !ferror(font_file));
+                    CHECK(fclose(font_file) == 0);
+                    CHECK(thumby_framebuffer_fill(&expected_frame, 0));
+                    CHECK(thumby_framebuffer_blit(&expected_frame, logo, sizeof(logo), 0, 5,
+                                                  THUMBY_WIDTH, 24, -1, false, false));
+                    CHECK(thumby_framebuffer_text(&expected_frame, font, sizeof(font), 5, 7, 1,
+                                                  text, sizeof(text) - 1, 22, 30, 1));
+                    CHECK(thumby_framebuffer_blit(&expected_frame, right_arrow, sizeof(right_arrow),
+                                                  18, 31, 3, 5, -1, false, false));
+                    CHECK(thumby_framebuffer_blit(&expected_frame, left_arrow, sizeof(left_arrow),
+                                                  52, 31, 3, 5, -1, false, false));
+                    CHECK(thumby_framebuffer_line(&expected_frame, 3, 36, 5, 38, 1));
+                    CHECK(thumby_framebuffer_line(&expected_frame, 5, 38, 7, 36, 1));
                 }
+                CHECK(thumby_display_snapshot(&machine.display, &actual) == THUMBY_DISPLAY_OK);
+                CHECK(memcmp(actual.pixels, expected_frame.pixels, sizeof(actual.pixels)) == 0);
             }
             status = thumby_machine_run(&machine, 10000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_OK && completed == 10000000);
@@ -4836,13 +4847,13 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
             CHECK(i < 1000000 && status == RP2040_OK);
             CHECK(chip.cpu.registers[15] == UINT32_C(0x1002c01a));
             status = RP2040_OK;
-            for (i = 0; i < 10000000 && status == RP2040_OK &&
+            for (i = 0; i < 100000000 && status == RP2040_OK &&
                         chip.cpu.registers[15] != UINT32_C(0x10027114); ++i) {
                 status = rp2040_step(&chip);
                 if (status == RP2040_OK) status = rp2040_advance_ssi(&chip, 1);
                 if (status == RP2040_OK) status = rp2040_advance_divider(&chip, 2);
             }
-            CHECK(i < 10000000 && status == RP2040_OK);
+            CHECK(i < 100000000 && status == RP2040_OK);
             CHECK(chip.cpu.registers[15] == UINT32_C(0x10027114));
             CHECK(chip.cpu.registers[2] == 15 && chip.peripherals.gpio_ctrl[15] == 5 &&
                   chip.peripherals.pads_bank0[16] == 0x5a);

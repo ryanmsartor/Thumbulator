@@ -348,6 +348,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   The original board adapter follows the SPI pin assignments in
   [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
   and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
+  [`menu.py`](../deps/thumby-code-editor/CoreThumbyFiles/menu.py) defines the
+  canonical boot-menu logo, Start text, bracket arrows and launch chevron used
+  by the authentic firmware trace.
   the independent framebuffer also follows its pixel layout and fill/set/get
   and line, rectangle, bitmap-blit and one-page font rendering semantics. The independent line implementation uses
   bounded clipping while preserving the reference's rasterization; its test
