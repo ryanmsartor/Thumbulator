@@ -852,6 +852,28 @@ static int test_reset_and_memory(void)
     CHECK(rp2040_read8(&chip, RP2040_SIO_BASE + 4, &byte) == RP2040_UNMAPPED_READ);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SRAM_BASE, &value) == RP2040_OK && value == 0x78563412);
+    CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_flash_writable(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_flash_status1(&chip, 0x80) == RP2040_OK);
+    CHECK(rp2040_set_flash_status2(&chip, 2) == RP2040_OK);
+    chip.flash.phase = 13;
+    chip.flash.address = 0x1234;
+    chip.flash.address_bytes = 3;
+    chip.flash.quad_continuous = true;
+    chip.flash.write_enabled = true;
+    chip.flash.program_has_data = true;
+    chip.flash.program_written[0] = true;
+    chip.flash.program_data[0] = 0xa5;
+    chip.fault_address = 0x12345678;
+    chip.fault_instruction = 0xbeef;
+    CHECK(rp2040_reset(&chip) == RP2040_OK);
+    CHECK(chip.flash.image == flash_image && chip.flash.writable_image == flash_image);
+    CHECK(chip.flash.status1 == 0x80 && chip.flash.status2 == 2);
+    CHECK(chip.flash.phase == 0 && chip.flash.address == 0 &&
+          chip.flash.address_bytes == 0 && !chip.flash.quad_continuous &&
+          !chip.flash.write_enabled && !chip.flash.program_has_data &&
+          !chip.flash.program_written[0] && chip.flash.program_data[0] == 0);
+    CHECK(chip.fault_address == 0 && chip.fault_instruction == 0);
     put32(4, 0x100);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_INVALID_RESET_VECTOR);
     CHECK(chip.fault_address == 4);
@@ -4981,6 +5003,9 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "reset") == 0) {
+        return test_reset_and_memory();
+    }
     if (argc == 6) {
         return test_bootrom(argv[1], argv[2], argv[3], argv[4], argv[5]);
     }

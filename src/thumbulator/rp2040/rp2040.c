@@ -1488,6 +1488,16 @@ rp2040_status rp2040_reset(rp2040 *chip)
     rp2040_divider_reset(chip);
     chip->core1_divider = chip->peripherals.divider;
     chip->peripherals.spinlocks = 0;
+    chip->fault_address = 0;
+    chip->fault_instruction = 0;
+    chip->flash.address = 0;
+    chip->flash.address_bytes = 0;
+    chip->flash.phase = 0;
+    chip->flash.quad_continuous = false;
+    chip->flash.write_enabled = false;
+    chip->flash.program_has_data = false;
+    memset(chip->flash.program_written, 0, sizeof(chip->flash.program_written));
+    memset(chip->flash.program_data, 0, sizeof(chip->flash.program_data));
     rp2040_flash_deselect(chip);
     chip->cpu.registers[REG_SP] = sp & ~UINT32_C(3);
     chip->cpu.registers[REG_PC] = vector & ~UINT32_C(1);
