@@ -19,12 +19,12 @@ firmware itself, but is currently incomplete. Both builds and metadata are
 separate; any future save-state formats will likewise be core-specific.
 See [SOURCES.md](SOURCES.md) for provenance, licenses and distribution caveats.
 
-Before save-state support is enabled, Thumbulator's reset path is being
-prepared as a deterministic state boundary. RP2040 reset clears fault fields
-and volatile SSI/flash transaction state while preserving attached flash
-contents, backing pointers, status registers and unique ID. The dedicated
-`rp2040_reset` test verifies those invariants; it does not imply save-state
-support is implemented.
+Thumbulator save-state support is now enabled as a versioned machine
+checkpoint. Its reset path is a deterministic state boundary: RP2040 reset
+clears fault fields and volatile SSI/flash transaction state while preserving
+attached flash contents, backing pointers, status registers and unique ID.
+The dedicated `rp2040_reset` test verifies those invariants. This is a first
+beta format, not a cross-architecture or cross-version compatibility contract.
 
 ## Shared
 
