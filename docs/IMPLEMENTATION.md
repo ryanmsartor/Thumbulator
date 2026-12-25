@@ -317,6 +317,31 @@ experimental profile must not be presented as verified physical behavior.
 
 ### Next milestones
 
+#### Initial beta compatibility gate
+
+The initial beta should advertise only behavior covered by the following
+measurements:
+
+- Boot ROM and flash: pinned boot ROM startup, XOSC/PLL/clock setup, SSI/XIP,
+  flash status/unique ID, writable page writes and reset invariants.
+- Peripheral path: timer and PWM counter/compare behavior, RTC calendar/load,
+  GPIO input/edges, divider, watchdog scratch and wake/SEV/WFE behavior.
+- Core path: Thumb subset, core 0, two-processor scheduling when enabled,
+  SRAM, and the tested boot-ROM/core-1 handshake.
+- Display: static 72x40 SSD1306-style SPI mapping, known 5x7/3x5/8x8 font
+  assets, palette selection and the tested logo/menu frames.
+- Compatibility: local 1nvader, Fifteen, TinyBlocks and synthetic Python
+  startup/reset cases. Each advertised game should retain the exact tested
+  result and environment fingerprint.
+- Save states: fixed-size machine checkpoint, boot-ROM/flash fingerprint,
+  checksum, reset invariants, and successful save/restore for the tested
+  peripheral subset.
+
+An initial beta must not advertise PIO execution, USB host traffic, full
+interrupt priority/exception coverage, cycle-accurate timing, NMI behavior,
+analog display brightness, or general save-state compatibility across
+architectures or older versions.
+
 Continue from TinyBlocks's in-game score HUD through movement, game-over handling
 and menu navigation, and replace test assumptions with evidence-backed board
 and peripheral behavior, including flash programming, GPIO interrupts,
