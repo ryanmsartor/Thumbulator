@@ -10,7 +10,8 @@ enum {
     THUMBY_SAVE_HEADER_SIZE = 64,
     THUMBY_SAVE_VERSION = 1,
     THUMBY_SAVE_MAGIC_SIZE = 8,
-    THUMBY_SAVE_CPU_SIZE = 152
+    THUMBY_SAVE_CPU_SIZE = 152,
+    THUMBY_SAVE_SSD1306_SIZE = 5232
 };
 
 static const uint8_t thumby_save_magic[THUMBY_SAVE_MAGIC_SIZE] = {
@@ -86,6 +87,43 @@ static void write_cpu(thumby_save_writer *writer, const rp2040_cpu *cpu)
     write_u32(writer, cpu->waiting_for_interrupt ? 1u : 0u);
 }
 
+static void write_ssd1306(thumby_save_writer *writer, const ssd1306 *display)
+{
+    unsigned i, j;
+    for (i = 0; i < 8; ++i) write_bytes(writer, display->ram[i], 128);
+    for (i = 0; i < 8; ++i)
+        for (j = 0; j < 128; ++j)
+            write_u32(writer, display->ram_valid[i][j] ? 1u : 0u);
+    write_u32(writer, display->column_start);
+    write_u32(writer, display->column_end);
+    write_u32(writer, display->column);
+    write_u32(writer, display->page_start);
+    write_u32(writer, display->page_end);
+    write_u32(writer, display->page);
+    write_u32(writer, display->addressing_mode);
+    write_u32(writer, display->command);
+    write_u32(writer, display->argument);
+    write_u32(writer, display->arguments_remaining);
+    write_u32(writer, display->start_line);
+    write_u32(writer, display->display_offset);
+    write_u32(writer, display->multiplex);
+    write_u32(writer, display->contrast);
+    write_u32(writer, display->clock);
+    write_u32(writer, display->precharge);
+    write_u32(writer, display->com_pins);
+    write_u32(writer, display->vcomh);
+    write_u32(writer, display->charge_pump);
+    write_u32(writer, display->ssd1315_iref);
+    write_u32(writer, display->ssd1315_iref_enabled ? 1u : 0u);
+    write_u32(writer, display->experimental_short_multiplex ? 1u : 0u);
+    write_u32(writer, display->experimental_grayscale_nop ? 1u : 0u);
+    write_u32(writer, display->segment_remap ? 1u : 0u);
+    write_u32(writer, display->com_remap ? 1u : 0u);
+    write_u32(writer, display->entire_display_on ? 1u : 0u);
+    write_u32(writer, display->inverse ? 1u : 0u);
+    write_u32(writer, display->display_on ? 1u : 0u);
+}
+
 static uint32_t checksum(const uint8_t *bytes, size_t size)
 {
     uint32_t value = UINT32_C(2166136261);
@@ -130,7 +168,7 @@ size_t thumby_machine_save_size(const thumby_machine *machine)
         size += sizeof(machine->chip.flash.unique_id);
         size += sizeof(machine->chip.flash.program_data);
         size += sizeof(machine->chip.flash.program_written) * 4;
-        size += sizeof(ssd1306);
+        size += THUMBY_SAVE_SSD1306_SIZE;
         size += sizeof(uint32_t) * 7;
         size += sizeof(uint32_t) * 9;
     return size;
@@ -170,7 +208,7 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     put_u32_le(data + 48, UINT32_C(1));
     put_u32_le(data + 52, THUMBY_SAVE_CPU_SIZE);
     put_u32_le(data + 56, (uint32_t)sizeof(rp2040_peripherals));
-    put_u32_le(data + 60, (uint32_t)sizeof(ssd1306));
+    put_u32_le(data + 60, THUMBY_SAVE_SSD1306_SIZE);
 
     writer.bytes = data;
     writer.size = size;
@@ -211,7 +249,7 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     for (i = 0; i < sizeof(machine->chip.flash.program_written); ++i)
         write_u32(&writer, machine->chip.flash.program_written[i] ? 1u : 0u);
 
-    write_bytes(&writer, &machine->display.controller, sizeof(ssd1306));
+    write_ssd1306(&writer, &machine->display.controller);
     write_u32(&writer, machine->display.reset_asserted ? 1u : 0u);
     write_u32(&writer, machine->display.experimental_ssd1315_iref ? 1u : 0u);
     write_u32(&writer, machine->display.experimental_short_multiplex ? 1u : 0u);
@@ -281,6 +319,49 @@ static thumby_save_reader *read_cpu(thumby_save_reader *reader, rp2040_cpu *cpu)
     return reader;
 }
 
+static thumby_save_reader *read_ssd1306(thumby_save_reader *reader, ssd1306 *display)
+{
+    unsigned i, j;
+    const uint8_t *bytes;
+    for (i = 0; i < 8; ++i) {
+        bytes = read_bytes(reader, 128);
+        if (bytes == NULL) return NULL;
+        memcpy(display->ram[i], bytes, 128);
+    }
+    for (i = 0; i < 8; ++i)
+        for (j = 0; j < 128; ++j)
+            display->ram_valid[i][j] = read_u32(reader) != 0;
+    display->column_start = (uint8_t)read_u32(reader);
+    display->column_end = (uint8_t)read_u32(reader);
+    display->column = (uint8_t)read_u32(reader);
+    display->page_start = (uint8_t)read_u32(reader);
+    display->page_end = (uint8_t)read_u32(reader);
+    display->page = (uint8_t)read_u32(reader);
+    display->addressing_mode = (uint8_t)read_u32(reader);
+    display->command = (uint8_t)read_u32(reader);
+    display->argument = (uint8_t)read_u32(reader);
+    display->arguments_remaining = (uint8_t)read_u32(reader);
+    display->start_line = (uint8_t)read_u32(reader);
+    display->display_offset = (uint8_t)read_u32(reader);
+    display->multiplex = (uint8_t)read_u32(reader);
+    display->contrast = (uint8_t)read_u32(reader);
+    display->clock = (uint8_t)read_u32(reader);
+    display->precharge = (uint8_t)read_u32(reader);
+    display->com_pins = (uint8_t)read_u32(reader);
+    display->vcomh = (uint8_t)read_u32(reader);
+    display->charge_pump = (uint8_t)read_u32(reader);
+    display->ssd1315_iref = (uint8_t)read_u32(reader);
+    display->ssd1315_iref_enabled = read_u32(reader) != 0;
+    display->experimental_short_multiplex = read_u32(reader) != 0;
+    display->experimental_grayscale_nop = read_u32(reader) != 0;
+    display->segment_remap = read_u32(reader) != 0;
+    display->com_remap = read_u32(reader) != 0;
+    display->entire_display_on = read_u32(reader) != 0;
+    display->inverse = read_u32(reader) != 0;
+    display->display_on = read_u32(reader) != 0;
+    return reader;
+}
+
 thumby_machine_status thumby_machine_load(thumby_machine *machine,
                                          const uint8_t *data, size_t size)
 {
@@ -310,7 +391,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
         machine_state_size != payload_size ||
         get_u32_le(data + 52) != THUMBY_SAVE_CPU_SIZE ||
         get_u32_le(data + 56) != sizeof(rp2040_peripherals) ||
-        get_u32_le(data + 60) != sizeof(ssd1306))
+        get_u32_le(data + 60) != THUMBY_SAVE_SSD1306_SIZE)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
 
     checksum_value = get_u32_le(data + 36);
@@ -392,9 +473,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     for (i = 0; i < sizeof(temp.chip.flash.program_written); ++i)
         temp.chip.flash.program_written[i] = read_u32(&reader) != 0;
 
-    section = read_bytes(&reader, sizeof(ssd1306));
-    if (section == NULL) goto invalid;
-    memcpy(&temp.display.controller, section, sizeof(ssd1306));
+    if (read_ssd1306(&reader, &temp.display.controller) == NULL) goto invalid;
     temp.display.reset_asserted = read_u32(&reader) != 0;
     temp.display.experimental_ssd1315_iref = read_u32(&reader) != 0;
     temp.display.experimental_short_multiplex = read_u32(&reader) != 0;
