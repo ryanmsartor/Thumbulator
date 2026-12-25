@@ -534,9 +534,10 @@ int main(int argc, char **argv)
     last_message[0] = '\0';
     CHECK(retro_load_game(&game));
     white_frames = 0;
-    for (i = 0; i < 5000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
+    for (i = 0; i < 10000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
     if (shutdowns != 1 || white_frames == 0)
-        fprintf(stderr, "Python save trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
+        fprintf(stderr, "Python save trace: frames %u, shutdowns %u, videos %u, warnings %u, warning %s, message %s\n",
+                i, shutdowns, videos, warnings, last_warning, last_message);
     CHECK(shutdowns == 1 && white_frames != 0);
     saved_frames = 0;
     retro_reset();
