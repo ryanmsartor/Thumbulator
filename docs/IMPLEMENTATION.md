@@ -284,9 +284,9 @@ libretro boot profile for the pinned editor image.
   write-disable instructions update a latch on chip-select deassertion.
   Status register 1 reports the supplied protection bits and latch, with BUSY
   currently always clear.
-  RTC calendar progression advances with elapsed modeled time; it still does
-  not verify real crystal input or RTC clock-divider timing beyond the modeled
-  46.875 kHz source and divider.
+  RTC calendar progression advances with elapsed modeled time and enforces the
+  `FORCE_NOTLEAPYEAR` control. It still does not verify real crystal input or
+  RTC clock-divider timing beyond the modeled 46.875 kHz source and divider.
 
 Detailed behavior and fault cases are documented by the model interfaces and
 tests in [`src/thumbulator/rp2040`](../src/thumbulator/rp2040),

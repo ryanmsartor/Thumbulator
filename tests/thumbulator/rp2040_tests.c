@@ -2933,6 +2933,13 @@ static int test_rtc_divider(void)
           value == UINT32_C(0x007e9101));
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_OK &&
           value == UINT32_C(0x00000000));
+    CHECK(rp2040_set_rtc_active(&chip, false) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 4, UINT32_C(0x007d021c)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 8, UINT32_C(0x06173b3b)) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0x101) == RP2040_OK);
+    CHECK(rp2040_advance_time(&chip, 1000000) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x18, &value) == RP2040_OK &&
+          value == UINT32_C(0x007d0301));
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE, UINT32_C(0x12345678)) == RP2040_OK);

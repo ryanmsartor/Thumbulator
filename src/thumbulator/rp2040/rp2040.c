@@ -1496,11 +1496,13 @@ rp2040_status rp2040_reset(rp2040 *chip)
     return RP2040_OK;
 }
 
-static unsigned rtc_days_in_month(unsigned year, unsigned month)
+static unsigned rtc_days_in_month(unsigned year, unsigned month, bool force_not_leapyear)
 {
     switch (month) {
     case 2:
-        return (year % 4u == 0u && (year % 100u != 0u || year % 400u == 0u)) ? 29u : 28u;
+        return (!force_not_leapyear &&
+                year % 4u == 0u &&
+                (year % 100u != 0u || year % 400u == 0u)) ? 29u : 28u;
     case 4: case 6: case 9: case 11: return 30u;
     default: return 31u;
     }
@@ -1529,7 +1531,8 @@ static void rp2040_rtc_advance_one_second(rp2040 *chip)
                 hour = 0u;
                 dotw = (dotw + 1u) % 7u;
                 ++day;
-                if (day > rtc_days_in_month(year, month)) {
+                if (day > rtc_days_in_month(year, month,
+                                             (chip->peripherals.rtc_ctrl & 0x100u) != 0)) {
                     day = 1u;
                     ++month;
                     if (month > 12u) {
