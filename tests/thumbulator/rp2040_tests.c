@@ -5066,6 +5066,12 @@ static int test_machine_save_state(void)
     CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_OK);
     flash_image[0x101] ^= 0x5a;
     CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    flash_image[0x101] ^= 0x5a;
+    CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_OK);
+    machine.chip.active_core = 2;
+    CHECK(thumby_machine_save(&machine, state, size) == THUMBY_MACHINE_OK);
+    machine.chip.active_core = 0;
+    CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_INVALID_ARGUMENT);
     free(state);
     return 0;
 }

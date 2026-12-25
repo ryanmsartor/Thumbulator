@@ -467,6 +467,22 @@ static thumby_save_reader *read_ssd1306(thumby_save_reader *reader, ssd1306 *dis
     return reader;
 }
 
+static thumby_machine_status validate_loaded_machine(const thumby_machine *machine)
+{
+    if (machine == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (!machine->initialized || machine->chip.active_core > 1)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (machine->chip.qspi_input_levels > UINT32_C(0x3f))
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (machine->chip.flash.address > RP2040_FLASH_SIZE ||
+        machine->chip.flash.address_bytes > 3 ||
+        machine->chip.flash.phase > 13)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (machine->fault_core > 1)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    return THUMBY_MACHINE_OK;
+}
+
 thumby_machine_status thumby_machine_load(thumby_machine *machine,
                                          const uint8_t *data, size_t size)
 {
@@ -605,6 +621,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     temp.initialized = read_u32(&reader) != 0;
 
     if (reader.offset != size) goto invalid;
+    if (validate_loaded_machine(&temp) != THUMBY_MACHINE_OK) goto invalid;
 
     memcpy(flash_backing, temp_flash, RP2040_FLASH_SIZE);
     temp.chip.flash.image = flash_backing;
