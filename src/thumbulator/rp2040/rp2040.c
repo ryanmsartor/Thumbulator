@@ -1510,12 +1510,12 @@ static void rp2040_rtc_advance_one_second(rp2040 *chip)
 {
     uint32_t date = chip->peripherals.rtc_calendar[0];
     uint32_t time = chip->peripherals.rtc_calendar[1];
-    unsigned year = (date >> 16) & 0xfffu;
+    unsigned year = (date >> 12) & 0xfffu;
     unsigned month = (date >> 8) & 0xfu;
     unsigned day = date & 0x1fu;
     unsigned dotw = (time >> 24) & 7u;
     unsigned hour = (time >> 16) & 0x1fu;
-    unsigned minute = (time >> 6) & 0x3fu;
+    unsigned minute = (time >> 8) & 0x3fu;
     unsigned second = time & 0x3fu;
 
     ++second;
@@ -1543,10 +1543,10 @@ static void rp2040_rtc_advance_one_second(rp2040 *chip)
     }
 
     chip->peripherals.rtc_calendar[0] =
-        ((uint32_t)year << 16) | ((uint32_t)month << 8) | (uint32_t)day;
+        ((uint32_t)year << 12) | ((uint32_t)month << 8) | (uint32_t)day;
     chip->peripherals.rtc_calendar[1] =
         ((uint32_t)dotw << 24) | ((uint32_t)hour << 16) |
-        ((uint32_t)minute << 6) | (uint32_t)second;
+        ((uint32_t)minute << 8) | (uint32_t)second;
 }
 
 static void rp2040_rtc_advance(rp2040 *chip, uint64_t microseconds)

@@ -2921,16 +2921,16 @@ static int test_rtc_divider(void)
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_OK && value == 0x03112233);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x18, &value) == RP2040_OK && value == 0x00123412);
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE, 46874) == RP2040_OK);
-    CHECK(rp2040_set_rtc_calendar(&chip, UINT32_C(0x07e80c1f), UINT32_C(0x0617ec3b)) == RP2040_OK);
+    CHECK(rp2040_set_rtc_calendar(&chip, UINT32_C(0x007e8c1f), UINT32_C(0x06173b3b)) == RP2040_OK);
     CHECK(rp2040_set_rtc_active(&chip, true) == RP2040_OK);
     CHECK(rp2040_advance_time(&chip, 999999) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x18, &value) == RP2040_OK &&
-          value == UINT32_C(0x07e80c1f));
+          value == UINT32_C(0x007e8c1f));
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_OK &&
-          value == UINT32_C(0x0617ec3b));
+          value == UINT32_C(0x06173b3b));
     CHECK(rp2040_advance_time(&chip, 1) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x18, &value) == RP2040_OK &&
-          value == UINT32_C(0x07e90101));
+          value == UINT32_C(0x007e9101));
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_OK &&
           value == UINT32_C(0x00000000));
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0) == RP2040_OK);
