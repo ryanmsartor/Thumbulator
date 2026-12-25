@@ -5001,8 +5001,76 @@ static int test_bootrom(const char *path, const char *firmware_path, const char 
     return 0;
 }
 
+static int test_machine_save_state(void)
+{
+    thumby_machine machine;
+    uint8_t *state;
+    size_t size;
+    new_rom();
+    memset(flash_image, 0, sizeof(flash_image));
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom),
+                              flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    machine.chip.cpu.registers[0] = 0x12345678;
+    machine.chip.cpu.registers[15] = 0x1002;
+    machine.chip.sram[0] = 0xa5;
+    machine.chip.sram[123] = 0x5a;
+    flash_image[0x100] = 0x33;
+    machine.chip.peripherals.timer_time = 123456;
+    machine.chip.peripherals.rtc_calendar[0] = UINT32_C(0x007e9121);
+    machine.chip.peripherals.rtc_calendar[1] = UINT32_C(0x06173b3b);
+    machine.chip.peripherals.rtc_active = true;
+    machine.chip.peripherals.rtc_active_configured = true;
+    machine.chip.peripherals.rtc_calendar_configured = true;
+    machine.chip.peripherals.pwm[6].counter = 123;
+    machine.chip.peripherals.pwm[6].compare = UINT32_C(0x12345678);
+    machine.display.controller.display_on = true;
+    machine.display.controller.multiplex = 39;
+    machine.display.controller.segment_remap = true;
+    machine.display.controller.com_remap = true;
+    machine.display.reset_asserted = true;
+    machine.gpio_levels = 0x1234;
+    machine.gpio_configured = true;
+    machine.core1_pending = true;
+    machine.core0_waiting = true;
+    machine.fault_core = 1;
+    size = thumby_machine_save_size(&machine);
+    CHECK(size != 0);
+    state = (uint8_t *)malloc(size);
+    CHECK(state != NULL);
+    CHECK(thumby_machine_save(&machine, state, size) == THUMBY_MACHINE_OK);
+
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom),
+                              flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.cpu.registers[0] == 0x12345678 &&
+          machine.chip.cpu.registers[15] == 0x1002);
+    CHECK(machine.chip.sram[0] == 0xa5 && machine.chip.sram[123] == 0x5a);
+    CHECK(flash_image[0x100] == 0x33);
+    CHECK(machine.chip.peripherals.timer_time == 123456);
+    CHECK(machine.chip.peripherals.rtc_calendar[0] == UINT32_C(0x007e9121));
+    CHECK(machine.chip.peripherals.rtc_calendar[1] == UINT32_C(0x06173b3b));
+    CHECK(machine.chip.peripherals.pwm[6].counter == 123);
+    CHECK(machine.display.controller.display_on &&
+          machine.display.controller.multiplex == 39 &&
+          machine.display.controller.segment_remap &&
+          machine.display.controller.com_remap &&
+          machine.display.reset_asserted);
+    CHECK(machine.gpio_levels == 0x1234 && machine.gpio_configured &&
+          machine.core1_pending && machine.core0_waiting && machine.fault_core == 1);
+
+    state[36] ^= 0x5a;
+    CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    free(state);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "save-state") == 0) {
+        return test_machine_save_state();
+    }
     if (argc == 2 && strcmp(argv[1], "reset") == 0) {
         return test_reset_and_memory();
     }
