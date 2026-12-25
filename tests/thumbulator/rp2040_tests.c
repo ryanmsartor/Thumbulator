@@ -5059,6 +5059,13 @@ static int test_machine_save_state(void)
           machine.display.reset_asserted);
     CHECK(machine.gpio_levels == 0x1234 && machine.gpio_configured &&
           machine.core1_pending && machine.core0_waiting && machine.fault_core == 1);
+    {
+        uint8_t *restored_state = (uint8_t *)malloc(size);
+        CHECK(restored_state != NULL);
+        CHECK(thumby_machine_save(&machine, restored_state, size) == THUMBY_MACHINE_OK);
+        CHECK(memcmp(state, restored_state, size) == 0);
+        free(restored_state);
+    }
 
     state[36] ^= 0x5a;
     CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_INVALID_ARGUMENT);
