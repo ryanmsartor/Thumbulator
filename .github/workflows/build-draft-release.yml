@@ -79,6 +79,7 @@ jobs:
             --target rp2040_tests rp2040_flash_tests pwm_tests firmware_audio_tests firmware_libretro_tests
           ctest --test-dir build-native --output-on-failure \
             -R '^rp2040_(reset|save_state|flash)$|^pwm_unit$|^firmware_(audio|libretro)$'
+          python3 -m unittest discover -s tests/thumbulator -p 'package_release_tests.py'
 
       - name: Build ARM64 core
         run: |
@@ -151,12 +152,13 @@ jobs:
       - name: Package release assets
         run: |
           set -euo pipefail
-          mkdir -p output/info
-          cp thumbulator_libretro.info output/info/thumbulator_libretro.info
-          cp LICENSE.md output/
-          cp docs/SOURCES.md output/SOURCES.md
-          rm -f thumbulator.zip
-          (cd output && zip -9 -r ../thumbulator.zip cores/ cores64/ info/ LICENSE.md SOURCES.md)
+          python3 tools/package-release.py \
+            --output thumbulator.zip \
+            --core-armhf output/cores/thumbulator_libretro.so \
+            --core-arm64 output/cores64/thumbulator_libretro.so \
+            --info thumbulator_libretro.info \
+            --license LICENSE.md \
+            --sources docs/SOURCES.md
           sha256sum thumbulator.zip output/cores/thumbulator_libretro.so output/cores64/thumbulator_libretro.so \
             > SHA256SUMS
 
