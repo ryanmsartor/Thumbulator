@@ -11,7 +11,8 @@ enum {
     THUMBY_SAVE_VERSION = 1,
     THUMBY_SAVE_MAGIC_SIZE = 8,
     THUMBY_SAVE_CPU_SIZE = 152,
-    THUMBY_SAVE_SSD1306_SIZE = 5232
+    THUMBY_SAVE_SSD1306_SIZE = 5232,
+    THUMBY_SAVE_PERIPHERALS_SIZE = 32768
 };
 
 static const uint8_t thumby_save_magic[THUMBY_SAVE_MAGIC_SIZE] = {
@@ -23,6 +24,12 @@ typedef struct {
     size_t size;
     size_t offset;
 } thumby_save_writer;
+
+typedef struct {
+    const uint8_t *bytes;
+    size_t size;
+    size_t offset;
+} thumby_save_reader;
 
 static void put_u32_le(uint8_t *bytes, uint32_t value)
 {
@@ -222,6 +229,9 @@ static size_t peripherals_save_size(void)
     return size;
 }
 
+static void write_peripherals(thumby_save_writer *writer, const rp2040_peripherals *peripherals);
+static thumby_save_reader *read_peripherals(thumby_save_reader *reader, rp2040_peripherals *peripherals);
+
 static uint32_t checksum(const uint8_t *bytes, size_t size)
 {
     uint32_t value = UINT32_C(2166136261);
@@ -252,13 +262,13 @@ size_t thumby_machine_save_size(const thumby_machine *machine)
 {
     size_t size = THUMBY_SAVE_HEADER_SIZE;
     if (machine == NULL) return 0;
-    (void)peripherals_save_size;
+    (void)peripherals_save_size();
     size += RP2040_BOOTROM_SIZE;
     if (flash_image_size(machine) != RP2040_FLASH_SIZE) return 0;
     size += RP2040_FLASH_SIZE;
     size += RP2040_SRAM_SIZE;
     size += THUMBY_SAVE_CPU_SIZE * 2;
-    size += sizeof(rp2040_peripherals);
+    size += THUMBY_SAVE_PERIPHERALS_SIZE;
     size += sizeof(rp2040_divider_state);
     size += sizeof(rp2040_intercore_fifo) * 2;
         size += sizeof(uint32_t) * 2;
@@ -277,6 +287,7 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
                                          uint8_t *data, size_t size)
 {
     thumby_save_writer writer;
+    uint8_t peripherals[THUMBY_SAVE_PERIPHERALS_SIZE];
     uint64_t bootrom_fingerprint;
     uint64_t flash_fingerprint;
     uint32_t payload_size;
@@ -306,7 +317,7 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     put_u32_le(data + 44, machine_state_size);
     put_u32_le(data + 48, UINT32_C(1));
     put_u32_le(data + 52, THUMBY_SAVE_CPU_SIZE);
-    put_u32_le(data + 56, (uint32_t)sizeof(rp2040_peripherals));
+    put_u32_le(data + 56, THUMBY_SAVE_PERIPHERALS_SIZE);
     put_u32_le(data + 60, THUMBY_SAVE_SSD1306_SIZE);
 
     writer.bytes = data;
@@ -317,7 +328,15 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     write_bytes(&writer, machine->chip.sram, RP2040_SRAM_SIZE);
     write_cpu(&writer, &machine->chip.cpu);
     write_cpu(&writer, &machine->chip.core1);
-    write_bytes(&writer, &machine->chip.peripherals, sizeof(rp2040_peripherals));
+    memset(peripherals, 0, sizeof(peripherals));
+    {
+        thumby_save_writer peripheral_writer = { peripherals,
+                                                 sizeof(peripherals), 0 };
+        write_peripherals(&peripheral_writer, &machine->chip.peripherals);
+        if (peripheral_writer.offset > sizeof(peripherals))
+            return THUMBY_MACHINE_INVALID_ARGUMENT;
+    }
+    write_bytes(&writer, peripherals, sizeof(peripherals));
     write_bytes(&writer, &machine->chip.core1_divider, sizeof(rp2040_divider_state));
     write_bytes(&writer, &machine->chip.intercore_fifo, sizeof(rp2040_intercore_fifo) * 2);
     write_bytes(&writer, &machine->chip.intercore_errors, sizeof(uint32_t) * 2);
@@ -374,12 +393,6 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     return THUMBY_MACHINE_OK;
 }
 
-typedef struct {
-    const uint8_t *bytes;
-    size_t size;
-    size_t offset;
-} thumby_save_reader;
-
 static const uint8_t *read_bytes(thumby_save_reader *reader, size_t size)
 {
     const uint8_t *result;
@@ -400,6 +413,12 @@ static uint64_t read_u64(thumby_save_reader *reader)
 {
     const uint8_t *bytes = read_bytes(reader, 8);
     return bytes != NULL ? get_u64_le(bytes) : 0;
+}
+
+static void read_u32_array(thumby_save_reader *reader, uint32_t *values, size_t count)
+{
+    size_t i;
+    for (i = 0; i < count; ++i) values[i] = read_u32(reader);
 }
 
 static thumby_save_reader *read_cpu(thumby_save_reader *reader, rp2040_cpu *cpu)
@@ -467,6 +486,370 @@ static thumby_save_reader *read_ssd1306(thumby_save_reader *reader, ssd1306 *dis
     return reader;
 }
 
+static void write_u32_array(thumby_save_writer *writer, const uint32_t *values, size_t count)
+{
+    size_t i;
+    for (i = 0; i < count; ++i) write_u32(writer, values[i]);
+}
+
+static void write_peripherals(thumby_save_writer *writer, const rp2040_peripherals *peripherals)
+{
+    unsigned i, j;
+
+    write_u32_array(writer, peripherals->wake_enable, 2);
+    write_u32_array(writer, peripherals->sleep_enable, 2);
+    write_u32_array(writer, peripherals->clock_ctrl, 2);
+    write_u32_array(writer, peripherals->clock_div, 2);
+    write_u32_array(writer, peripherals->clock_selected, 2);
+    write_u32(writer, peripherals->clock_selected_configured[0] ? 1u : 0u);
+    write_u32(writer, peripherals->clock_selected_configured[1] ? 1u : 0u);
+    write_u32_array(writer, peripherals->peripheral_clock_ctrl, 4);
+    write_u32_array(writer, peripherals->peripheral_clock_div, 3);
+    write_u32(writer, peripherals->clock_sys_resus_ctrl);
+
+    write_u32(writer, peripherals->xosc_ctrl);
+    write_u32(writer, peripherals->xosc_startup);
+    write_u32(writer, peripherals->xosc_status);
+    write_u32(writer, peripherals->xosc_status_configured ? 1u : 0u);
+    write_u32(writer, peripherals->rosc_random_bit ? 1u : 0u);
+    write_u32(writer, peripherals->rosc_random_bit_configured ? 1u : 0u);
+    write_u32(writer, peripherals->rosc_random_state);
+    for (i = 0; i < 2; ++i) {
+        write_u32(writer, peripherals->pll[i].cs);
+        write_u32(writer, peripherals->pll[i].pwr);
+        write_u32(writer, peripherals->pll[i].fbdiv);
+        write_u32(writer, peripherals->pll[i].prim);
+        write_u32(writer, peripherals->pll[i].locked ? 1u : 0u);
+        write_u32(writer, peripherals->pll[i].lock_configured ? 1u : 0u);
+    }
+
+    write_u32_array(writer, peripherals->nmi_mask, 2);
+    write_u32(writer, peripherals->chip_reset_status);
+    write_u32(writer, peripherals->xip_ctrl);
+    write_u32(writer, peripherals->reset_control);
+    write_u32(writer, peripherals->psm_force_off);
+    write_u32_array(writer, peripherals->pads_bank0, 33);
+    write_u32_array(writer, peripherals->gpio_ctrl, 30);
+    write_u32(writer, peripherals->gpio_sio_out);
+    write_u32(writer, peripherals->gpio_sio_oe);
+    write_u32(writer, peripherals->gpio_input_levels);
+    write_u32(writer, peripherals->gpio_inputs_configured ? 1u : 0u);
+    write_u32_array(writer, peripherals->gpio_irq_edges, 4);
+    for (i = 0; i < 2; ++i)
+        for (j = 0; j < 4; ++j)
+            write_u32(writer, peripherals->gpio_irq_enable[i][j]);
+    for (i = 0; i < 2; ++i)
+        for (j = 0; j < 4; ++j)
+            write_u32(writer, peripherals->gpio_irq_force[i][j]);
+    write_u32(writer, peripherals->gpio_irq_active[0] ? 1u : 0u);
+    write_u32(writer, peripherals->gpio_irq_active[1] ? 1u : 0u);
+    write_u32_array(writer, peripherals->io_qspi_ctrl, 6);
+    write_u32_array(writer, peripherals->pads_qspi, 7);
+
+    write_u64(writer, peripherals->timer_time);
+    write_u32(writer, peripherals->timer_latched_high);
+    write_u32(writer, peripherals->timer_write_low);
+    write_u32(writer, peripherals->timer_pause);
+    write_u32(writer, peripherals->timer_interrupt_enable);
+    write_u32(writer, peripherals->timer_interrupt_force);
+    write_u32(writer, peripherals->timer_interrupt_raw);
+    write_u32_array(writer, peripherals->timer_alarm, 4);
+    write_u32(writer, peripherals->timer_armed);
+    write_u32_array(writer, peripherals->watchdog_scratch, 8);
+    write_u32(writer, peripherals->watchdog_tick_control);
+    write_u32(writer, peripherals->watchdog_tick_status);
+    write_u32(writer, peripherals->watchdog_tick_status_configured ? 1u : 0u);
+
+    write_u32(writer, peripherals->rtc_clkdiv_m1);
+    write_u32_array(writer, peripherals->rtc_setup, 2);
+    write_u32(writer, peripherals->rtc_ctrl);
+    write_u32(writer, peripherals->rtc_active ? 1u : 0u);
+    write_u32(writer, peripherals->rtc_active_configured ? 1u : 0u);
+    write_u32_array(writer, peripherals->rtc_calendar, 2);
+    write_u32(writer, peripherals->rtc_calendar_configured ? 1u : 0u);
+    write_u64(writer, peripherals->rtc_source_ticks);
+    write_u32(writer, peripherals->rtc_source_remainder);
+
+    write_u32_array(writer, peripherals->spi_prescaler, 2);
+    write_u32_array(writer, peripherals->spi_ctrl0, 2);
+    write_u32_array(writer, peripherals->spi_ctrl1, 2);
+    for (i = 0; i < 2; ++i) {
+        for (j = 0; j < 8; ++j) write_u32(writer, peripherals->spi[i].tx_fifo[j]);
+        write_u32(writer, peripherals->spi[i].tx_head);
+        write_u32(writer, peripherals->spi[i].tx_count);
+        for (j = 0; j < 8; ++j) write_u32(writer, peripherals->spi[i].rx_fifo[j]);
+        write_u32(writer, peripherals->spi[i].rx_head);
+        write_u32(writer, peripherals->spi[i].rx_count);
+        write_u32(writer, peripherals->spi[i].dma_control);
+        write_u32(writer, peripherals->spi[i].rx_overrun ? 1u : 0u);
+    }
+
+    for (i = 0; i < 12; ++i) {
+        write_u32(writer, peripherals->dma[i].read_addr);
+        write_u32(writer, peripherals->dma[i].write_addr);
+        write_u32(writer, peripherals->dma[i].transfer_count);
+        write_u32(writer, peripherals->dma[i].reload_count);
+        write_u32(writer, peripherals->dma[i].control);
+    }
+    write_u32(writer, peripherals->dma_active);
+    write_u32_array(writer, peripherals->dma_interrupt_enable, 2);
+    write_u32_array(writer, peripherals->dma_interrupt_force, 2);
+    write_u32(writer, peripherals->dma_interrupt_raw);
+
+    for (i = 0; i < 8; ++i) {
+        write_u32(writer, peripherals->pwm[i].control);
+        write_u32(writer, peripherals->pwm[i].divider);
+        write_u32(writer, peripherals->pwm[i].counter);
+        write_u32(writer, peripherals->pwm[i].compare);
+        write_u32(writer, peripherals->pwm[i].top);
+        write_u32(writer, peripherals->pwm[i].active_top);
+        write_u32(writer, peripherals->pwm[i].clock_remainder);
+        write_u32(writer, peripherals->pwm[i].counter_known ? 1u : 0u);
+        write_u32(writer, peripherals->pwm[i].counting_down ? 1u : 0u);
+    }
+    write_u32(writer, peripherals->pwm_enabled);
+
+    write_u32_array(writer, peripherals->usb_addr_endp, 16);
+    write_u32(writer, peripherals->usb_main_ctrl);
+    write_u32(writer, peripherals->usb_sof_wr);
+    write_u32(writer, peripherals->usb_sie_ctrl);
+    write_u32(writer, peripherals->usb_sie_status);
+    write_u32(writer, peripherals->usb_sie_status_configured ? 1u : 0u);
+    write_u32(writer, peripherals->usb_int_ep_ctrl);
+    write_u32(writer, peripherals->usb_ep_abort);
+    write_u32(writer, peripherals->usb_ep_abort_done);
+    write_u32(writer, peripherals->usb_ep_abort_done_configured ? 1u : 0u);
+    write_u32(writer, peripherals->usb_ep_stall_arm);
+    write_u32(writer, peripherals->usb_nak_poll);
+    write_u32(writer, peripherals->usb_muxing);
+    write_u32(writer, peripherals->usb_power);
+    write_u32(writer, peripherals->usb_phy_direct);
+    write_u32(writer, peripherals->usb_phy_override);
+    write_u32(writer, peripherals->usb_phy_trim);
+    write_u32(writer, peripherals->usb_phy_inputs);
+    write_u32(writer, peripherals->usb_phy_inputs_configured ? 1u : 0u);
+    write_u32(writer, peripherals->usb_interrupt_enable);
+    write_u32(writer, peripherals->usb_interrupt_force);
+    write_bytes(writer, peripherals->usb_dpram, RP2040_USBCTRL_DPRAM_SIZE);
+    for (i = 0; i < RP2040_USBCTRL_DPRAM_SIZE; ++i)
+        write_u32(writer, peripherals->usb_dpram_valid[i] ? 1u : 0u);
+
+    for (i = 0; i < 2; ++i)
+        for (j = 0; j < 32; ++j) {
+            write_u32(writer, peripherals->pio_instruction[i][j]);
+            write_u32(writer, peripherals->pio_instruction_valid[i][j] ? 1u : 0u);
+        }
+
+    write_u32(writer, peripherals->ssi.ctrlr0);
+    write_u32(writer, peripherals->ssi.ctrlr1);
+    write_u32(writer, peripherals->ssi.enabled);
+    write_u32(writer, peripherals->ssi.slave_enable);
+    write_u32(writer, peripherals->ssi.baud_rate);
+    write_u32(writer, peripherals->ssi.rx_sample_delay);
+    write_u32(writer, peripherals->ssi.spi_ctrlr0);
+    for (i = 0; i < 16; ++i) write_u32(writer, peripherals->ssi.tx_fifo[i]);
+    write_u32(writer, peripherals->ssi.tx_head);
+    write_u32(writer, peripherals->ssi.tx_count);
+    write_u32(writer, peripherals->ssi.tx_shift);
+    write_u32(writer, peripherals->ssi.tx_clocks_remaining);
+    write_u32(writer, peripherals->ssi.tx_active ? 1u : 0u);
+    write_u32(writer, peripherals->ssi.quad_active ? 1u : 0u);
+    for (i = 0; i < 16; ++i) write_u32(writer, peripherals->ssi.rx_fifo[i]);
+    write_u32(writer, peripherals->ssi.rx_head);
+    write_u32(writer, peripherals->ssi.rx_count);
+
+    write_u32(writer, peripherals->divider.dividend);
+    write_u32(writer, peripherals->divider.divisor);
+    write_u32(writer, peripherals->divider.quotient);
+    write_u32(writer, peripherals->divider.remainder);
+    write_u32(writer, peripherals->divider.cycles_remaining);
+    write_u32(writer, peripherals->divider.signed_mode ? 1u : 0u);
+    write_u32(writer, peripherals->divider.dirty ? 1u : 0u);
+    write_u32(writer, peripherals->divider.quotient_valid ? 1u : 0u);
+    write_u32(writer, peripherals->divider.remainder_valid ? 1u : 0u);
+    write_u32(writer, peripherals->spinlocks);
+}
+
+static thumby_save_reader *read_peripherals(thumby_save_reader *reader, rp2040_peripherals *peripherals)
+{
+    unsigned i, j;
+    read_u32_array(reader, peripherals->wake_enable, 2);
+    read_u32_array(reader, peripherals->sleep_enable, 2);
+    read_u32_array(reader, peripherals->clock_ctrl, 2);
+    read_u32_array(reader, peripherals->clock_div, 2);
+    read_u32_array(reader, peripherals->clock_selected, 2);
+    peripherals->clock_selected_configured[0] = read_u32(reader) != 0;
+    peripherals->clock_selected_configured[1] = read_u32(reader) != 0;
+    read_u32_array(reader, peripherals->peripheral_clock_ctrl, 4);
+    read_u32_array(reader, peripherals->peripheral_clock_div, 3);
+    peripherals->clock_sys_resus_ctrl = read_u32(reader);
+
+    peripherals->xosc_ctrl = read_u32(reader);
+    peripherals->xosc_startup = read_u32(reader);
+    peripherals->xosc_status = read_u32(reader);
+    peripherals->xosc_status_configured = read_u32(reader) != 0;
+    peripherals->rosc_random_bit = read_u32(reader) != 0;
+    peripherals->rosc_random_bit_configured = read_u32(reader) != 0;
+    peripherals->rosc_random_state = read_u32(reader);
+    for (i = 0; i < 2; ++i) {
+        peripherals->pll[i].cs = read_u32(reader);
+        peripherals->pll[i].pwr = read_u32(reader);
+        peripherals->pll[i].fbdiv = read_u32(reader);
+        peripherals->pll[i].prim = read_u32(reader);
+        peripherals->pll[i].locked = read_u32(reader) != 0;
+        peripherals->pll[i].lock_configured = read_u32(reader) != 0;
+    }
+
+    read_u32_array(reader, peripherals->nmi_mask, 2);
+    peripherals->chip_reset_status = read_u32(reader);
+    peripherals->xip_ctrl = read_u32(reader);
+    peripherals->reset_control = read_u32(reader);
+    peripherals->psm_force_off = read_u32(reader);
+    read_u32_array(reader, peripherals->pads_bank0, 33);
+    read_u32_array(reader, peripherals->gpio_ctrl, 30);
+    peripherals->gpio_sio_out = read_u32(reader);
+    peripherals->gpio_sio_oe = read_u32(reader);
+    peripherals->gpio_input_levels = read_u32(reader);
+    peripherals->gpio_inputs_configured = read_u32(reader) != 0;
+    read_u32_array(reader, peripherals->gpio_irq_edges, 4);
+    for (i = 0; i < 2; ++i)
+        for (j = 0; j < 4; ++j)
+            peripherals->gpio_irq_enable[i][j] = read_u32(reader);
+    for (i = 0; i < 2; ++i)
+        for (j = 0; j < 4; ++j)
+            peripherals->gpio_irq_force[i][j] = read_u32(reader);
+    peripherals->gpio_irq_active[0] = read_u32(reader) != 0;
+    peripherals->gpio_irq_active[1] = read_u32(reader) != 0;
+    read_u32_array(reader, peripherals->io_qspi_ctrl, 6);
+    read_u32_array(reader, peripherals->pads_qspi, 7);
+
+    peripherals->timer_time = read_u64(reader);
+    peripherals->timer_latched_high = read_u32(reader);
+    peripherals->timer_write_low = read_u32(reader);
+    peripherals->timer_pause = read_u32(reader);
+    peripherals->timer_interrupt_enable = read_u32(reader);
+    peripherals->timer_interrupt_force = read_u32(reader);
+    peripherals->timer_interrupt_raw = read_u32(reader);
+    read_u32_array(reader, peripherals->timer_alarm, 4);
+    peripherals->timer_armed = read_u32(reader);
+    read_u32_array(reader, peripherals->watchdog_scratch, 8);
+    peripherals->watchdog_tick_control = read_u32(reader);
+    peripherals->watchdog_tick_status = read_u32(reader);
+    peripherals->watchdog_tick_status_configured = read_u32(reader) != 0;
+
+    peripherals->rtc_clkdiv_m1 = read_u32(reader);
+    read_u32_array(reader, peripherals->rtc_setup, 2);
+    peripherals->rtc_ctrl = read_u32(reader);
+    peripherals->rtc_active = read_u32(reader) != 0;
+    peripherals->rtc_active_configured = read_u32(reader) != 0;
+    read_u32_array(reader, peripherals->rtc_calendar, 2);
+    peripherals->rtc_calendar_configured = read_u32(reader) != 0;
+    peripherals->rtc_source_ticks = read_u64(reader);
+    peripherals->rtc_source_remainder = read_u32(reader);
+
+    read_u32_array(reader, peripherals->spi_prescaler, 2);
+    read_u32_array(reader, peripherals->spi_ctrl0, 2);
+    read_u32_array(reader, peripherals->spi_ctrl1, 2);
+    for (i = 0; i < 2; ++i) {
+        for (j = 0; j < 8; ++j) peripherals->spi[i].tx_fifo[j] = read_u32(reader);
+        peripherals->spi[i].tx_head = read_u32(reader);
+        peripherals->spi[i].tx_count = read_u32(reader);
+        for (j = 0; j < 8; ++j) peripherals->spi[i].rx_fifo[j] = read_u32(reader);
+        peripherals->spi[i].rx_head = read_u32(reader);
+        peripherals->spi[i].rx_count = read_u32(reader);
+        peripherals->spi[i].dma_control = read_u32(reader);
+        peripherals->spi[i].rx_overrun = read_u32(reader) != 0;
+    }
+
+    for (i = 0; i < 12; ++i) {
+        peripherals->dma[i].read_addr = read_u32(reader);
+        peripherals->dma[i].write_addr = read_u32(reader);
+        peripherals->dma[i].transfer_count = read_u32(reader);
+        peripherals->dma[i].reload_count = read_u32(reader);
+        peripherals->dma[i].control = read_u32(reader);
+    }
+    peripherals->dma_active = read_u32(reader);
+    read_u32_array(reader, peripherals->dma_interrupt_enable, 2);
+    read_u32_array(reader, peripherals->dma_interrupt_force, 2);
+    peripherals->dma_interrupt_raw = read_u32(reader);
+
+    for (i = 0; i < 8; ++i) {
+        peripherals->pwm[i].control = read_u32(reader);
+        peripherals->pwm[i].divider = read_u32(reader);
+        peripherals->pwm[i].counter = read_u32(reader);
+        peripherals->pwm[i].compare = read_u32(reader);
+        peripherals->pwm[i].top = read_u32(reader);
+        peripherals->pwm[i].active_top = read_u32(reader);
+        peripherals->pwm[i].clock_remainder = read_u32(reader);
+        peripherals->pwm[i].counter_known = read_u32(reader) != 0;
+        peripherals->pwm[i].counting_down = read_u32(reader) != 0;
+    }
+    peripherals->pwm_enabled = read_u32(reader);
+
+    read_u32_array(reader, peripherals->usb_addr_endp, 16);
+    peripherals->usb_main_ctrl = read_u32(reader);
+    peripherals->usb_sof_wr = read_u32(reader);
+    peripherals->usb_sie_ctrl = read_u32(reader);
+    peripherals->usb_sie_status = read_u32(reader);
+    peripherals->usb_sie_status_configured = read_u32(reader) != 0;
+    peripherals->usb_int_ep_ctrl = read_u32(reader);
+    peripherals->usb_ep_abort = read_u32(reader);
+    peripherals->usb_ep_abort_done = read_u32(reader);
+    peripherals->usb_ep_abort_done_configured = read_u32(reader) != 0;
+    peripherals->usb_ep_stall_arm = read_u32(reader);
+    peripherals->usb_nak_poll = read_u32(reader);
+    peripherals->usb_muxing = read_u32(reader);
+    peripherals->usb_power = read_u32(reader);
+    peripherals->usb_phy_direct = read_u32(reader);
+    peripherals->usb_phy_override = read_u32(reader);
+    peripherals->usb_phy_trim = read_u32(reader);
+    peripherals->usb_phy_inputs = read_u32(reader);
+    peripherals->usb_phy_inputs_configured = read_u32(reader) != 0;
+    peripherals->usb_interrupt_enable = read_u32(reader);
+    peripherals->usb_interrupt_force = read_u32(reader);
+    const uint8_t *dpram = read_bytes(reader, RP2040_USBCTRL_DPRAM_SIZE);
+    if (dpram == NULL) return NULL;
+    memcpy(peripherals->usb_dpram, dpram, RP2040_USBCTRL_DPRAM_SIZE);
+    for (i = 0; i < RP2040_USBCTRL_DPRAM_SIZE; ++i)
+        peripherals->usb_dpram_valid[i] = read_u32(reader) != 0;
+
+    for (i = 0; i < 2; ++i)
+        for (j = 0; j < 32; ++j) {
+            peripherals->pio_instruction[i][j] = (uint16_t)read_u32(reader);
+            peripherals->pio_instruction_valid[i][j] = read_u32(reader) != 0;
+        }
+
+    peripherals->ssi.ctrlr0 = read_u32(reader);
+    peripherals->ssi.ctrlr1 = read_u32(reader);
+    peripherals->ssi.enabled = read_u32(reader);
+    peripherals->ssi.slave_enable = read_u32(reader);
+    peripherals->ssi.baud_rate = read_u32(reader);
+    peripherals->ssi.rx_sample_delay = read_u32(reader);
+    peripherals->ssi.spi_ctrlr0 = read_u32(reader);
+    for (i = 0; i < 16; ++i) peripherals->ssi.tx_fifo[i] = read_u32(reader);
+    peripherals->ssi.tx_head = read_u32(reader);
+    peripherals->ssi.tx_count = read_u32(reader);
+    peripherals->ssi.tx_shift = read_u32(reader);
+    peripherals->ssi.tx_clocks_remaining = read_u32(reader);
+    peripherals->ssi.tx_active = read_u32(reader) != 0;
+    peripherals->ssi.quad_active = read_u32(reader) != 0;
+    for (i = 0; i < 16; ++i) peripherals->ssi.rx_fifo[i] = read_u32(reader);
+    peripherals->ssi.rx_head = read_u32(reader);
+    peripherals->ssi.rx_count = read_u32(reader);
+
+    peripherals->divider.dividend = read_u32(reader);
+    peripherals->divider.divisor = read_u32(reader);
+    peripherals->divider.quotient = read_u32(reader);
+    peripherals->divider.remainder = read_u32(reader);
+    peripherals->divider.cycles_remaining = read_u32(reader);
+    peripherals->divider.signed_mode = read_u32(reader) != 0;
+    peripherals->divider.dirty = read_u32(reader) != 0;
+    peripherals->divider.quotient_valid = read_u32(reader) != 0;
+    peripherals->divider.remainder_valid = read_u32(reader) != 0;
+    peripherals->spinlocks = read_u32(reader);
+    return reader;
+}
+
 static thumby_machine_status validate_loaded_machine(const thumby_machine *machine)
 {
     if (machine == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
@@ -512,7 +895,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     if (payload_size != size - THUMBY_SAVE_HEADER_SIZE ||
         machine_state_size != payload_size ||
         get_u32_le(data + 52) != THUMBY_SAVE_CPU_SIZE ||
-        get_u32_le(data + 56) != sizeof(rp2040_peripherals) ||
+        get_u32_le(data + 56) != THUMBY_SAVE_PERIPHERALS_SIZE ||
         get_u32_le(data + 60) != THUMBY_SAVE_SSD1306_SIZE)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
 
@@ -555,9 +938,15 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
 
     read_cpu(&reader, &temp.chip.cpu);
     read_cpu(&reader, &temp.chip.core1);
-    section = read_bytes(&reader, sizeof(rp2040_peripherals));
+    section = read_bytes(&reader, THUMBY_SAVE_PERIPHERALS_SIZE);
     if (section == NULL) goto invalid;
-    memcpy(&temp.chip.peripherals, section, sizeof(rp2040_peripherals));
+    {
+        thumby_save_reader peripheral_reader = { section,
+                                                 THUMBY_SAVE_PERIPHERALS_SIZE,
+                                                 0 };
+        if (read_peripherals(&peripheral_reader, &temp.chip.peripherals) == NULL)
+            goto invalid;
+    }
     section = read_bytes(&reader, sizeof(rp2040_divider_state));
     if (section == NULL) goto invalid;
     memcpy(&temp.chip.core1_divider, section, sizeof(rp2040_divider_state));
