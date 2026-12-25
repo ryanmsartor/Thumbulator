@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
-project(thumbulator LANGUAGES C)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" THUMBULATOR_VERSION
+    LIMIT_COUNT 1)
+string(STRIP "${THUMBULATOR_VERSION}" THUMBULATOR_VERSION)
+if(NOT THUMBULATOR_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "version.txt must contain a semantic version such as 1.2.3")
+endif()
+project(thumbulator VERSION "${THUMBULATOR_VERSION}" LANGUAGES C)
 
 add_library(thumby_shared STATIC src/shared/thumby/framebuffer.c src/shared/thumby/tone.c)
 target_include_directories(thumby_shared PUBLIC src/shared/thumby)
