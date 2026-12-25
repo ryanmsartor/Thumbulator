@@ -376,10 +376,9 @@ canonical `thumbySprite` module is embedded after removing its
 not loaded wholesale. The pinned `framebuf` module is disabled because it
 does not validate backing buffer sizes.
 
-The fork's compiler accepts `@micropython.native` and `@micropython.viper` on
-builds without a machine-code emitter by compiling those functions as regular
-bytecode. They do not gain native or Viper execution semantics: Viper pointer
-casts and direct hardware access remain unsupported.
+The host build does not supply a machine-code emitter. Native execution,
+Viper pointer semantics, and inline assembly remain unsupported; games that
+depend on those semantics require the corresponding RP2040 firmware path.
 The runtime adds `machine.freq()` compatibility reporting 125 MHz and
 rejecting unsupported frequency changes. Setter calls preserve the emulated
 system frequency rather than changing host CPU performance. It adds a `machine.Pin` value stub and inert `machine.SPI` methods so
@@ -394,11 +393,10 @@ library's RP2040 scan thread and SPI timing path.
 
 A source scan of 337 Python files in the local
 [TinyCircuits Thumby games repository](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
-found 319 `@micropython.native` and 399 `@micropython.viper` uses. The pinned
-MicroPython fork compiles both decorators as bytecode when no machine-code
-emitter is available. This does not implement Viper pointer casts or hardware
-access. Standard `staticmethod`, `classmethod` and `property` decorators are
-handled by the language runtime.
+found 319 `@micropython.native` and 399 `@micropython.viper` uses. The native
+MicroPython build does not emulate native or Viper execution semantics.
+Standard `staticmethod`, `classmethod` and `property` decorators are handled
+by the language runtime.
 
 The scan found nine `@rp2.asm_pio` uses in `MidiPlayer`, `PSdemo` and
 `TinyFreddy`. PIO behavior and the `rp2` module remain unsupported, so decorator
