@@ -522,12 +522,14 @@ static int test_editor_flash_program(void)
     chip.sram[1] = 0x34;
     flash_image[0x100] = 0;
     flash_image[0x101] = 0;
+    flash_image[0x102] = 0x56;
     chip.cpu.registers[0] = 0x100;
     chip.cpu.registers[1] = RP2040_SRAM_BASE;
     chip.cpu.registers[2] = 2;
     chip.cpu.registers[14] = 0x101;
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x23ae);
-    CHECK(flash_image[0x100] == 0x12 && flash_image[0x101] == 0x34);
+    CHECK(flash_image[0x100] == 0x12 && flash_image[0x101] == 0x34 &&
+          flash_image[0x102] == 0x56);
     CHECK(rp2040_step(&chip) == RP2040_OK && chip.cpu.registers[15] == 0x100);
     chip.cpu.registers[15] = 0x23ac;
     chip.cpu.registers[0] = RP2040_FLASH_SIZE - 1;
@@ -5090,6 +5092,9 @@ static int test_machine_save_state(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "editor-flash") == 0) {
+        return test_editor_flash_program();
+    }
     if (argc == 2 && strcmp(argv[1], "save-state") == 0) {
         return test_machine_save_state();
     }
@@ -5100,7 +5105,7 @@ int main(int argc, char **argv)
         return test_bootrom(argv[1], argv[2], argv[3], argv[4], argv[5]);
     }
     if (argc != 1) {
-        fprintf(stderr, "usage: %s [bootrom.bin firmware.uf2 TClogo.bin thumbyLogo.bin font5x7.bin]\n", argv[0]);
+        fprintf(stderr, "usage: %s [editor-flash|reset|save-state|bootrom.bin firmware.uf2 TClogo.bin thumbyLogo.bin font5x7.bin]\n", argv[0]);
         return 1;
     }
     return test_thumby_lines() || test_thumby_framebuffer() || test_ssd1306_addressing() ||

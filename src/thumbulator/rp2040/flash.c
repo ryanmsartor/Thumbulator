@@ -86,15 +86,13 @@ rp2040_status rp2040_editor_flash_program(rp2040 *chip)
     uint32_t offset = chip->cpu.registers[0];
     uint32_t source = chip->cpu.registers[1];
     uint32_t count = chip->cpu.registers[2];
-    unsigned i;
     if (chip->flash.writable_image == NULL || offset > RP2040_FLASH_SIZE ||
         count > RP2040_FLASH_SIZE - offset || source < RP2040_SRAM_BASE ||
         source - RP2040_SRAM_BASE > RP2040_SRAM_SIZE ||
         count > RP2040_SRAM_SIZE - (source - RP2040_SRAM_BASE))
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, chip->cpu.registers[REG_PC]);
-    for (i = 0; i < count; ++i)
-        chip->flash.writable_image[offset + i] &=
-            chip->sram[source - RP2040_SRAM_BASE + i];
+    memcpy(chip->flash.writable_image + offset,
+           chip->sram + (source - RP2040_SRAM_BASE), count);
     return RP2040_OK;
 }
 

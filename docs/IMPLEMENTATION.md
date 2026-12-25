@@ -223,8 +223,9 @@ It supplies:
   contrast as a linear intensity. This is an experimental approximation, not
   an OLED scan, analog brightness, or flicker model; a mid-frame activation
   averages only the samples after activation.
-- Flash writes use the modeled SPI flash erase and page-program transactions;
-  the pinned editor ROM's old copy hook is no longer installed.
+- SPI flash erase and page-program transactions are modeled. The pinned editor
+  ROM's `BKPT 27` hook instead copies bytes directly, matching the Code Editor;
+  it does not emulate physical flash programming.
 - PWM configuration and buzzer audio use averaged phase timing. Channel A/B
   compare levels, channel-B enable and PH_CORRECT counting are modeled; DIVMODE,
   input gating and phase adjustment are not emulated.
@@ -258,8 +259,8 @@ TinyBlocks title screen and exercises PWM channel-B enable/compare behavior
 when A is held. Remaining PWM phase and DIVMODE cases are unsupported. This is
 a test trace, not an end-to-end libretro gameplay result. The
 editor-specific flash hook directly copies to writable memory and is not
-hardware flash program emulation; it is enabled only by the experimental
-libretro boot profile for the pinned editor image.
+hardware flash program emulation. The hook is recognized when the ROM matches
+the editor hook signature and has a writable flash image.
 
 ### Model boundaries
 

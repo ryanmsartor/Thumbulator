@@ -78,7 +78,7 @@ jobs:
           cmake --build build-native --parallel "$(nproc)" \
             --target rp2040_tests rp2040_flash_tests pwm_tests firmware_audio_tests firmware_libretro_tests
           ctest --test-dir build-native --output-on-failure \
-            -R '^rp2040_(reset|save_state|flash)$|^pwm_unit$|^firmware_(audio|libretro)$'
+            -R '^rp2040_(reset|save_state|flash|editor_flash)$|^pwm_unit$|^firmware_(audio|libretro)$'
           python3 -m unittest discover -s tests/thumbulator -p 'package_release_tests.py'
 
       - name: Build ARM64 core

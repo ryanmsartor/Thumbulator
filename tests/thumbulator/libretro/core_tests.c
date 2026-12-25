@@ -531,6 +531,7 @@ int main(int argc, char **argv)
 #endif
     game.data = python_save;
     game.size = sizeof(python_save) - 1;
+    last_message[0] = '\0';
     CHECK(retro_load_game(&game));
     white_frames = 0;
     for (i = 0; i < 5000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
