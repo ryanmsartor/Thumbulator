@@ -66,6 +66,12 @@ static void write_u32(thumby_save_writer *writer, uint32_t value)
     writer->offset += 4;
 }
 
+static void write_u64(thumby_save_writer *writer, uint64_t value)
+{
+    put_u64_le(writer->bytes + writer->offset, value);
+    writer->offset += 8;
+}
+
 static void write_cpu(thumby_save_writer *writer, const rp2040_cpu *cpu)
 {
     unsigned i;
@@ -124,6 +130,98 @@ static void write_ssd1306(thumby_save_writer *writer, const ssd1306 *display)
     write_u32(writer, display->display_on ? 1u : 0u);
 }
 
+static size_t peripherals_save_size(void)
+{
+    size_t size = 0;
+    unsigned i;
+    size += 2 * 4 * 2;
+    size += 2 * 4 * 2;
+    size += 2 * 4;
+    size += 2 * 4;
+    size += 2 * 4;
+    size += 2 * 4;
+    size += 4 * 4;
+    size += 3 * 4;
+    size += 4;
+    size += 4 * 4;
+    size += 2 * 4;
+    size += 4 * 3;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4 * 2;
+    size += 33 * 4;
+    size += 30 * 4;
+    size += 4 * 3;
+    size += 4 * 8;
+    size += 4 * 4;
+    size += 4;
+    size += 6 * 4;
+    size += 7 * 4;
+    size += 8;
+    size += 4 * 4;
+    size += 4;
+    size += 4 * 4;
+    size += 4;
+    size += 4 * 4;
+    size += 8;
+    size += 8 * 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4 * 2;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 8;
+    size += 4 * 2;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 4;
+    size += 3 * 4;
+    size += 2 * 4;
+    size += 2 * 4;
+    size += 2 * (8 * 2 + 8 * 2 + 8);
+    size += 12 * 5 * 4;
+    size += 4;
+    size += 8 * (7 * 4);
+    size += 4;
+    size += 16 * 4;
+    size += 4 * 13;
+    size += RP2040_USBCTRL_DPRAM_SIZE;
+    size += RP2040_USBCTRL_DPRAM_SIZE;
+    size += 2 * 32 * 2;
+    size += 2 * 32 * 4;
+    size += 7 * 4;
+    size += 16 * 4;
+    size += 4;
+    size += 2 * (8 * 4 + 8 * 4 + 4 * 6);
+    size += 4;
+    (void)i;
+    return size;
+}
+
 static uint32_t checksum(const uint8_t *bytes, size_t size)
 {
     uint32_t value = UINT32_C(2166136261);
@@ -154,6 +252,7 @@ size_t thumby_machine_save_size(const thumby_machine *machine)
 {
     size_t size = THUMBY_SAVE_HEADER_SIZE;
     if (machine == NULL) return 0;
+    (void)peripherals_save_size;
     size += RP2040_BOOTROM_SIZE;
     if (flash_image_size(machine) != RP2040_FLASH_SIZE) return 0;
     size += RP2040_FLASH_SIZE;
@@ -297,6 +396,12 @@ static uint32_t read_u32(thumby_save_reader *reader)
     return bytes != NULL ? get_u32_le(bytes) : 0;
 }
 
+static uint64_t read_u64(thumby_save_reader *reader)
+{
+    const uint8_t *bytes = read_bytes(reader, 8);
+    return bytes != NULL ? get_u64_le(bytes) : 0;
+}
+
 static thumby_save_reader *read_cpu(thumby_save_reader *reader, rp2040_cpu *cpu)
 {
     unsigned i;
@@ -372,6 +477,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     const uint8_t *section;
     uint32_t payload_size, checksum_value, machine_state_size;
     uint64_t bootrom_fingerprint;
+    uint64_t saved_flash_fingerprint;
     unsigned i;
 
     if (machine == NULL || !machine->initialized || data == NULL)
@@ -404,6 +510,12 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
 
     flash_backing = machine->chip.flash.writable_image;
     if (flash_backing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    saved_flash_fingerprint = get_u64_le(data + 28);
+    if (fingerprint(flash_backing, RP2040_FLASH_SIZE) != saved_flash_fingerprint)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (fingerprint(data + THUMBY_SAVE_HEADER_SIZE + RP2040_BOOTROM_SIZE,
+                    RP2040_FLASH_SIZE) != saved_flash_fingerprint)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
 
     temp_flash = (uint8_t *)malloc(RP2040_FLASH_SIZE);
     if (temp_flash == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
