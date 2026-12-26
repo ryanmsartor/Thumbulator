@@ -15,9 +15,8 @@ typedef struct {
     uint32_t pwm_divider;
     uint32_t gpio_ctrl;
     bool cache_valid;
-    bool hle_configured;
-    bool hle_output_enabled;
-    bool hle_invert;
+    uint32_t hle_flags;
+    uint32_t hle_threshold;
 } thumbulator_firmware_audio;
 
 /* Approximate the GP28 piezo at the pinned firmware's nominal system clock. */

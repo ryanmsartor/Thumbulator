@@ -6,6 +6,11 @@
 #include <string.h>
 
 enum { AUDIO_RATE = 48000, BUZZER_PIN = 28, BUZZER_SLICE = 6 };
+enum {
+    HLE_CONFIGURED = 1u,
+    HLE_OUTPUT_ENABLED = 2u,
+    HLE_INVERT = 4u
+};
 
 static bool refresh_audio_configuration(thumbulator_firmware_audio *audio,
                                         const rp2040 *chip)
@@ -23,11 +28,8 @@ static bool refresh_audio_configuration(thumbulator_firmware_audio *audio,
                       (slice->control & 1u) != 0 &&
                       (slice->divider >> 4) != 0 &&
                       slice->counter_known;
-    audio->hle_invert =
-        ((channel_b ? (slice->control >> 3) : (slice->control >> 2)) & 1u) != 0 ||
-        output_override == 1;
+    audio->hle_flags = 0;
     if (!configured) {
-        audio->hle_configured = false;
         return false;
     }
     if (!audio->cache_valid ||
@@ -47,13 +49,19 @@ static bool refresh_audio_configuration(thumbulator_firmware_audio *audio,
         audio->gpio_ctrl = ctrl;
         audio->cache_valid = true;
     }
-    audio->hle_output_enabled =
+    audio->hle_threshold =
+        (uint32_t)(((uint64_t)compare << 16) / period);
+    audio->hle_flags = HLE_CONFIGURED;
+    if (
             (ctrl & 0x1fu) == 4 && output_override < 2 && enable_override != 2 &&
             (chip->peripherals.reset_control &
              (RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0)) == 0 &&
             (chip->peripherals.pads_bank0[BUZZER_PIN + 1] & 0x80u) == 0 &&
-            compare != 0 && compare < period;
-    audio->hle_configured = true;
+            compare != 0 && compare < period)
+        audio->hle_flags |= HLE_OUTPUT_ENABLED;
+    if (((channel_b ? (slice->control >> 3) : (slice->control >> 2)) & 1u) != 0 ||
+        output_override == 1)
+        audio->hle_flags |= HLE_INVERT;
     return true;
 }
 
@@ -63,8 +71,8 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     int16_t sample = 0;
     if (!refresh_audio_configuration(audio, chip)) return 0;
     high = ((uint64_t)audio->phase * audio->period >> 16) < audio->compare;
-    if (audio->hle_output_enabled) {
-        if (audio->hle_invert) high = !high;
+    if ((audio->hle_flags & HLE_OUTPUT_ENABLED) != 0) {
+        if ((audio->hle_flags & HLE_INVERT) != 0) high = !high;
         sample = high ? 8192 : -8192;
     }
     audio->phase = (uint32_t)((uint64_t)audio->phase + audio->increment);
@@ -81,7 +89,7 @@ void thumbulator_firmware_audio_fill_hle(thumbulator_firmware_audio *audio, cons
         memset(samples, 0, frames * 2 * sizeof(*samples));
         return;
     }
-    if (!audio->hle_output_enabled) {
+    if ((audio->hle_flags & HLE_OUTPUT_ENABLED) == 0) {
         audio->phase = (uint32_t)((uint64_t)audio->phase +
                                   audio->increment * (uint64_t)frames);
         audio->phase &= UINT32_C(0xffff);
@@ -89,10 +97,10 @@ void thumbulator_firmware_audio_fill_hle(thumbulator_firmware_audio *audio, cons
         return;
     }
     for (i = 0; i < frames; ++i) {
-        bool high = ((uint64_t)audio->phase * audio->period >> 16) < audio->compare;
+        bool high = audio->phase < audio->hle_threshold;
         int16_t sample = 0;
-        if (audio->hle_invert) high = !high;
-        if (audio->hle_output_enabled) sample = high ? 8192 : -8192;
+        if ((audio->hle_flags & HLE_INVERT) != 0) high = !high;
+        sample = high ? 8192 : -8192;
         samples[2 * i] = sample;
         samples[2 * i + 1] = sample;
         audio->phase = (uint32_t)((uint64_t)audio->phase + audio->increment);

@@ -102,6 +102,9 @@ int main(void)
     slice->counter_known = true;
     thumbulator_firmware_audio_fill_hle(&audio, &chip, hle_samples, 64);
     CHECK(hle_samples[0] == 8192 && hle_samples[1] == 8192);
+    CHECK(audio.hle_threshold ==
+          (uint32_t)((((uint64_t)slice->active_compare & 0xffffu) << 16) /
+                     (slice->active_top + 1u)));
     slice->active_compare = 0;
     audio.phase = 1234;
     thumbulator_firmware_audio_fill_hle(&audio, &chip, hle_samples, 64);
