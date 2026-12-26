@@ -173,26 +173,17 @@ jobs:
               -f sha="$GITHUB_SHA"
           fi
 
-          release_json=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
-            -f tag_name="$RELEASE_TAG" \
-            -f target_commitish="$GITHUB_SHA" \
-            -f name="$title" \
-            -f body="Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow." \
-            -F draft=true)
-          release_id=$(jq -er '.id' <<<"$release_json")
-
-          gh api --method POST "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=thumbulator.zip" \
-            -H "Content-Type: application/zip" \
-            --input thumbulator.zip
-          gh api --method POST "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=thumbulator-armhf-libretro.so" \
-            -H "Content-Type: application/octet-stream" \
-            --input output/cores/thumbulator_libretro.so
-          gh api --method POST "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=thumbulator-arm64-libretro.so" \
-            -H "Content-Type: application/octet-stream" \
-            --input output/cores64/thumbulator_libretro.so
-          gh api --method POST "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=SHA256SUMS" \
-            -H "Content-Type: text/plain" \
-            --input SHA256SUMS
+          gh release create "$RELEASE_TAG" \
+            thumbulator.zip \
+            output/cores/thumbulator_libretro.so \
+            output/cores64/thumbulator_libretro.so \
+            SHA256SUMS \
+            --verify-tag \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --title "$title" \
+            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow." \
+            --clobber
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
