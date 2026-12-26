@@ -258,6 +258,14 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(message);
         return false;
     }
+    {
+        unsigned slice_index;
+        for (slice_index = 0; slice_index < CORE_AUDIO_FRAMES; ++slice_index) {
+            session->audio_slices[slice_index] =
+                (uint16_t)((slice_index + 1u) * CORE_STEPS / CORE_AUDIO_FRAMES -
+                           slice_index * CORE_STEPS / CORE_AUDIO_FRAMES);
+        }
+    }
     session->storage_persistent = is_pinned_editor_image(session);
     if (python_content && !session->storage_persistent) {
         thumbulator_firmware_destroy(session);
@@ -413,7 +421,7 @@ RETRO_API void retro_run(void)
     }
     for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
         bool waiting = false;
-        size_t slice = (i + 1) * CORE_STEPS / CORE_AUDIO_FRAMES - i * CORE_STEPS / CORE_AUDIO_FRAMES;
+        size_t slice = session->audio_slices[i];
         remaining = slice;
         do {
             if (waiting) {

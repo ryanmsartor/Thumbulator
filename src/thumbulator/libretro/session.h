@@ -33,6 +33,7 @@ typedef struct {
     bool display_exposure_active;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;
+    uint16_t audio_slices[800];
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
 } thumbulator_firmware_session;
 
