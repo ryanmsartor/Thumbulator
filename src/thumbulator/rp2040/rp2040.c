@@ -393,6 +393,12 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (address >= RP2040_SRAM_BASE &&
+        address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+        uint32_t offset = address - RP2040_SRAM_BASE;
+        *value = read_le32(&chip->sram[offset]);
+        return RP2040_OK;
+    }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
         return rp2040_gpio_irq_read(chip, address, value);
@@ -789,6 +795,15 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
     }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address >= RP2040_SRAM_BASE &&
+        address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+        uint32_t sram_offset = address - RP2040_SRAM_BASE;
+        chip->sram[sram_offset] = (uint8_t)value;
+        chip->sram[sram_offset + 1] = (uint8_t)(value >> 8);
+        chip->sram[sram_offset + 2] = (uint8_t)(value >> 16);
+        chip->sram[sram_offset + 3] = (uint8_t)(value >> 24);
+        return RP2040_OK;
     }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
