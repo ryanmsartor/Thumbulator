@@ -8,6 +8,13 @@
 
 typedef struct {
     uint32_t phase;
+    uint64_t increment;
+    uint32_t period;
+    uint32_t compare;
+    uint32_t pwm_control;
+    uint32_t pwm_divider;
+    uint32_t gpio_ctrl;
+    bool cache_valid;
 } thumbulator_firmware_audio;
 
 /* Approximate the GP28 piezo at the pinned firmware's nominal system clock. */

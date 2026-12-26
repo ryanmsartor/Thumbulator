@@ -16,10 +16,26 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     uint32_t compare = channel_b ? (slice->compare >> 16) : (slice->compare & 0xffffu);
     bool high;
     int16_t sample = 0;
-    uint64_t system_clock_hz = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_SYS);
     if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||
         (slice->control & 1u) == 0 || (slice->divider >> 4) == 0 || !slice->counter_known)
         return 0;
+    if (!audio->cache_valid ||
+        audio->period != period ||
+        audio->compare != compare ||
+        audio->pwm_control != slice->control ||
+        audio->pwm_divider != slice->divider ||
+        audio->gpio_ctrl != ctrl) {
+        uint64_t system_clock_hz = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_SYS);
+        uint64_t numerator = system_clock_hz * UINT64_C(16) * UINT64_C(65536);
+        uint64_t denominator = (uint64_t)AUDIO_RATE * slice->divider * period;
+        audio->increment = denominator != 0 ? numerator / denominator : 0;
+        audio->period = period;
+        audio->compare = compare;
+        audio->pwm_control = slice->control;
+        audio->pwm_divider = slice->divider;
+        audio->gpio_ctrl = ctrl;
+        audio->cache_valid = true;
+    }
     high = ((uint64_t)audio->phase * period >> 16) < compare;
     if ((ctrl & 0x1fu) == 4 && output_override < 2 && enable_override != 2 &&
         (chip->peripherals.reset_control & (RP2040_RESET_IO_BANK0 | RP2040_RESET_PADS_BANK0)) == 0 &&
@@ -30,12 +46,7 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
         if (output_override == 1) high = !high;
         sample = high ? 8192 : -8192;
     }
-    {
-        uint64_t numerator = system_clock_hz * UINT64_C(16) * UINT64_C(65536);
-        uint64_t denominator = (uint64_t)AUDIO_RATE * slice->divider * period;
-        uint64_t increment = denominator != 0 ? numerator / denominator : 0;
-        audio->phase = (uint32_t)((uint64_t)audio->phase + increment);
-        audio->phase &= UINT32_C(0xffff);
-    }
+    audio->phase = (uint32_t)((uint64_t)audio->phase + audio->increment);
+    audio->phase &= UINT32_C(0xffff);
     return sample;
 }
