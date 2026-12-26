@@ -248,6 +248,9 @@ static int test_thumby_display_snapshot(void)
     CHECK(thumby_display_snapshot(&display, NULL) == THUMBY_DISPLAY_INVALID_ARGUMENT);
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
     CHECK(frame.pixels[0] == 0 && frame.pixels[THUMBY_FRAMEBUFFER_SIZE - 1] == 0);
+    CHECK(display.snapshot_valid && display.cached_controller_valid &&
+          display.cached_snapshot_revision == display.snapshot_revision);
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xa1) == SSD1306_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xc8) == SSD1306_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
