@@ -79,12 +79,9 @@ thumby_machine_performance thumby_machine_get_performance(const thumby_machine *
 }
 #endif
 
-thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
-                                                       thumby_machine_profile profile)
+thumby_machine_status thumby_machine_configure_board(thumby_machine *machine)
 {
-    if (machine == NULL || !machine->initialized ||
-        (profile != THUMBY_MACHINE_PROFILE_STRICT &&
-         profile != THUMBY_MACHINE_PROFILE_PINNED_EDITOR))
+    if (machine == NULL || !machine->initialized)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     if (rp2040_set_experimental_multicore(&machine->chip, true) != RP2040_OK)
         return THUMBY_MACHINE_CPU_ERROR;
@@ -92,6 +89,18 @@ thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
                        0x10000u) != RP2040_OK)
         return THUMBY_MACHINE_CPU_ERROR;
     if (rp2040_set_qspi_inputs(&machine->chip, 0x3e) != RP2040_OK)
+        return THUMBY_MACHINE_CPU_ERROR;
+    return THUMBY_MACHINE_OK;
+}
+
+thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
+                                                       thumby_machine_profile profile)
+{
+    if (machine == NULL || !machine->initialized ||
+        (profile != THUMBY_MACHINE_PROFILE_STRICT &&
+         profile != THUMBY_MACHINE_PROFILE_PINNED_EDITOR))
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (thumby_machine_configure_board(machine) != THUMBY_MACHINE_OK)
         return THUMBY_MACHINE_CPU_ERROR;
     if (profile == THUMBY_MACHINE_PROFILE_STRICT)
         return THUMBY_MACHINE_OK;

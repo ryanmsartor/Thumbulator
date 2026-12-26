@@ -280,6 +280,10 @@ the editor hook signature and has a writable flash image.
   events, per-core enable/force/status registers, NVIC routing, and nested
   priority-based exception entry and return. GPIO input levels still come
   from the caller-supplied board inputs.
+- Universal board setup enables RP2040 multicore support with core1 held in
+  PSM reset, and configures the Thumby QSPI input pattern `0x3e`. Both strict
+  and pinned-editor firmware profiles use this setup. Pinned-editor-only
+  behavior is limited to the exact-ROM flash-copy hook and display shortcuts.
 - Timer counters, alarms and timer interrupts advance from caller-supplied
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. Machine clock advances are now scaled

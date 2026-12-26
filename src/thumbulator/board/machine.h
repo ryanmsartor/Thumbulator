@@ -93,12 +93,14 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
  * The supplied levels persist across steps until changed. */
 thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32_t buttons,
                                                 uint32_t other_gpio_levels);
+/* Configure RP2040/multicore and Thumby board state shared by every firmware. */
+thumby_machine_status thumby_machine_configure_board(thumby_machine *machine);
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 void thumby_machine_reset_performance(thumby_machine *machine);
 thumby_machine_performance thumby_machine_get_performance(const thumby_machine *machine);
 #endif
-/* Configure known compatibility behavior for the selected firmware profile.
- * Strict leaves hardware inputs unavailable unless modeled directly. */
+/* Configure universal board behavior followed by profile-specific compatibility
+ * behavior. Both profiles enable multicore, dormant core1 and board QSPI inputs. */
 thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
                                                        thumby_machine_profile profile);
 /* Execute one step per enabled CPU, then service one display transfer, including

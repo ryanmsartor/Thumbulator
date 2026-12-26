@@ -100,11 +100,14 @@ is attached to the same release and workflow artifact. This addresses the
 source-bundle gap for the checked-in build inputs. The
 [workflow run for project revision `3becbb9`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51910743953/job/160495206236)
 failed during ARM64 CMake configuration because the runtime guard rejected
-cross-compilation; the packaging step did not run. The guard now permits
-cross-compilation when building the libretro core, but this fix and source
-archive still need a successful workflow run. The resulting ARM worker
-dependencies also need inspection. This remains an incomplete release license
-audit, not legal advice.
+cross-compilation. The guard was corrected, and the next
+[run at `61b2c46`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51911916204/job/160498947376)
+configured successfully but failed during the MicroPython build because the
+toolchain image lacked `python3`. The release workflow now installs Python 3
+in each toolchain container when it is missing. The source archive still
+needs a successful workflow run, and the resulting ARM worker dependencies
+need inspection. This remains an incomplete release license audit, not legal
+advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
