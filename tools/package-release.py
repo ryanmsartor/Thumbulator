@@ -35,7 +35,7 @@ def main():
     parser.add_argument("--info", required=True)
     parser.add_argument("--license", required=True)
     parser.add_argument("--sources", required=True)
-    parser.add_argument("--third-party-notices", required=True)
+    parser.add_argument("--licenses-dir", required=True)
     args = parser.parse_args()
 
     if not args.core_name.replace("-", "").replace("_", "").isalnum():
@@ -48,12 +48,23 @@ def main():
         (Path(args.info), "libretro info"),
         (Path(args.license), "license"),
         (Path(args.sources), "sources"),
-        (Path(args.third_party_notices), "third-party notices"),
     ]
     for path, label in required:
         if not path.is_file():
             print(f"{label} missing: {path}", file=sys.stderr)
             return 1
+
+    licenses_dir = Path(args.licenses_dir)
+    if not licenses_dir.is_dir():
+        print("license document directory missing: " + str(licenses_dir), file=sys.stderr)
+        return 1
+    license_documents = sorted(
+        (path for path in licenses_dir.rglob("*") if path.is_file()),
+        key=lambda path: path.relative_to(licenses_dir).as_posix(),
+    )
+    if not license_documents:
+        print("license document directory is empty: " + str(licenses_dir), file=sys.stderr)
+        return 1
 
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -64,10 +75,13 @@ def main():
         (Path(args.core_armhf), f"cores/{args.core_name}_libretro.so"),
         (Path(args.core_arm64), f"cores64/{args.core_name}_libretro.so"),
         (Path(args.info), f"info/{args.core_name}_libretro.info"),
-        (Path(args.license), "LICENSE.md"),
-        (Path(args.sources), "SOURCES.md"),
-        (Path(args.third_party_notices), "licenses/THIRD_PARTY_NOTICES.txt"),
+        (Path(args.license), "licenses/LICENSE.md"),
+        (Path(args.sources), "licenses/SOURCES.md"),
     ]
+    entries.extend(
+        (path, "licenses/" + path.relative_to(licenses_dir).as_posix())
+        for path in license_documents
+    )
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for source, archive_name in entries:
             add_file(archive, source, archive_name)

@@ -88,19 +88,15 @@ allowing an optional prerelease suffix,
 checks ARM/aarch64 architecture and glibc floors, and creates or replaces a
 core-specific draft GitHub release.
 
-The Thumbulator package includes:
+Each release contains only `<core_name>_libretro.zip`. It expands to:
 
-- `cores/thumbulator_libretro.so` for ARMHF
-- `cores64/thumbulator_libretro.so` for ARM64
-- `info/thumbulator_libretro.info`
-- `LICENSE.md`
-- `SOURCES.md`
+- `cores/<core_name>_libretro.so` for ARMHF
+- `cores64/<core_name>_libretro.so` for ARM64
+- `info/<core_name>_libretro.info`
+- `licenses/LICENSE.md`
+- `licenses/SOURCES.md`
 - `licenses/THIRD_PARTY_NOTICES.txt`
-- `SHA256SUMS`
-
-The Tetracheilostoma package has the same layout with
-`tetracheilostoma.zip`, `tetracheilostoma_libretro.so`, and
-`info/tetracheilostoma_libretro.info`.
+- `licenses/TOMTHUMB-BSD-3-Clause.txt`
 
 Draft beta assets are not a cross-architecture save-state compatibility
 contract. Release candidates should verify the pinned boot ROM, UF2 firmware,

@@ -158,16 +158,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/package-release.py \
-            --output tetracheilostoma.zip \
+            --output tetracheilostoma_libretro.zip \
             --core-name tetracheilostoma \
             --core-armhf output/cores/tetracheilostoma_libretro.so \
             --core-arm64 output/cores64/tetracheilostoma_libretro.so \
             --info build-arm64/tetracheilostoma_libretro.info \
             --license LICENSE.md \
             --sources docs/SOURCES.md \
-            --third-party-notices docs/licenses/THIRD_PARTY_NOTICES.txt
-          sha256sum tetracheilostoma.zip output/cores/tetracheilostoma_libretro.so output/cores64/tetracheilostoma_libretro.so \
-            > SHA256SUMS
+            --licenses-dir docs/licenses
 
       - name: Create or replace Tetracheilostoma draft release
         env:
@@ -205,29 +203,8 @@ jobs:
             --header "Authorization: Bearer $GH_TOKEN" \
             --header "Accept: application/vnd.github+json" \
             --header "Content-Type: application/zip" \
-            --data-binary "@tetracheilostoma.zip" \
-            "$upload_url?name=tetracheilostoma.zip" >/dev/null
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Content-Type: application/octet-stream" \
-            --data-binary "@output/cores/tetracheilostoma_libretro.so" \
-            "$upload_url?name=tetracheilostoma_libretro.so" >/dev/null
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Content-Type: application/octet-stream" \
-            --data-binary "@output/cores64/tetracheilostoma_libretro.so" \
-            "$upload_url?name=tetracheilostoma_libretro-arm64.so" >/dev/null
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Content-Type: text/plain" \
-            --data-binary "@SHA256SUMS" \
-            "$upload_url?name=SHA256SUMS" >/dev/null
+            --data-binary "@tetracheilostoma_libretro.zip" \
+            "$upload_url?name=tetracheilostoma_libretro.zip" >/dev/null
           release_complete=true
 
       - name: Upload Tetracheilostoma workflow artifact
@@ -235,8 +212,5 @@ jobs:
         with:
           name: tetracheilostoma
           path: |
-            tetracheilostoma.zip
-            output/cores/tetracheilostoma_libretro.so
-            output/cores64/tetracheilostoma_libretro.so
-            SHA256SUMS
+            tetracheilostoma_libretro.zip
           if-no-files-found: error

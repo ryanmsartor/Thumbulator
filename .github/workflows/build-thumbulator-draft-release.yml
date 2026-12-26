@@ -154,16 +154,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/package-release.py \
-            --output thumbulator.zip \
+            --output thumbulator_libretro.zip \
             --core-name thumbulator \
             --core-armhf output/cores/thumbulator_libretro.so \
             --core-arm64 output/cores64/thumbulator_libretro.so \
             --info build-arm64/thumbulator_libretro.info \
             --license LICENSE.md \
             --sources docs/SOURCES.md \
-            --third-party-notices docs/licenses/THIRD_PARTY_NOTICES.txt
-          sha256sum thumbulator.zip output/cores/thumbulator_libretro.so output/cores64/thumbulator_libretro.so \
-            > SHA256SUMS
+            --licenses-dir docs/licenses
 
       - name: Create or replace Thumbulator draft release
         env:
@@ -201,29 +199,8 @@ jobs:
             --header "Authorization: Bearer $GH_TOKEN" \
             --header "Accept: application/vnd.github+json" \
             --header "Content-Type: application/zip" \
-            --data-binary "@thumbulator.zip" \
-            "$upload_url?name=thumbulator.zip" >/dev/null
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Content-Type: application/octet-stream" \
-            --data-binary "@output/cores/thumbulator_libretro.so" \
-            "$upload_url?name=thumbulator_libretro.so" >/dev/null
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Content-Type: application/octet-stream" \
-            --data-binary "@output/cores64/thumbulator_libretro.so" \
-            "$upload_url?name=thumbulator_libretro-arm64.so" >/dev/null
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Content-Type: text/plain" \
-            --data-binary "@SHA256SUMS" \
-            "$upload_url?name=SHA256SUMS" >/dev/null
+            --data-binary "@thumbulator_libretro.zip" \
+            "$upload_url?name=thumbulator_libretro.zip" >/dev/null
           release_complete=true
 
       - name: Upload Thumbulator workflow artifact
@@ -231,8 +208,5 @@ jobs:
         with:
           name: thumbulator
           path: |
-            thumbulator.zip
-            output/cores/thumbulator_libretro.so
-            output/cores64/thumbulator_libretro.so
-            SHA256SUMS
+            thumbulator_libretro.zip
           if-no-files-found: error

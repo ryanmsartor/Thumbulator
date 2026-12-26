@@ -23,14 +23,18 @@ class PackageReleaseTests(unittest.TestCase):
             info = temp / "thumbulator-libretro.info"
             license_file = temp / "LICENSE.md"
             sources = temp / "SOURCES.md"
-            third_party_notices = temp / "THIRD_PARTY_NOTICES.txt"
+            licenses_dir = temp / "licenses"
+            licenses_dir.mkdir()
+            third_party_notices = licenses_dir / "THIRD_PARTY_NOTICES.txt"
+            tomthumb_license = licenses_dir / "TOMTHUMB-BSD-3-Clause.txt"
             armhf.write_bytes(b"\x7fELF-armhf")
             arm64.write_bytes(b"\x7fELF-arm64")
             info.write_text("core=test\n")
             license_file.write_text("GPL-3.0-or-later\n")
             sources.write_text("sources\n")
             third_party_notices.write_text("third-party notices\n")
-            archive = temp / "thumbulator.zip"
+            tomthumb_license.write_text("TomThumb license\n")
+            archive = temp / "thumbulator_libretro.zip"
             result = subprocess.run(
                 [
                     sys.executable,
@@ -41,7 +45,7 @@ class PackageReleaseTests(unittest.TestCase):
                     "--info", str(info),
                     "--license", str(license_file),
                     "--sources", str(sources),
-                    "--third-party-notices", str(third_party_notices),
+                    "--licenses-dir", str(licenses_dir),
                 ],
                 check=True,
                 capture_output=True,
@@ -53,9 +57,10 @@ class PackageReleaseTests(unittest.TestCase):
                 self.assertIn("cores/thumbulator_libretro.so", names)
                 self.assertIn("cores64/thumbulator_libretro.so", names)
                 self.assertIn("info/thumbulator_libretro.info", names)
-                self.assertIn("LICENSE.md", names)
-                self.assertIn("SOURCES.md", names)
+                self.assertIn("licenses/LICENSE.md", names)
+                self.assertIn("licenses/SOURCES.md", names)
                 self.assertIn("licenses/THIRD_PARTY_NOTICES.txt", names)
+                self.assertIn("licenses/TOMTHUMB-BSD-3-Clause.txt", names)
             digest = hashlib.sha256(archive.read_bytes()).hexdigest()
             self.assertEqual(len(digest), 64)
 
@@ -69,14 +74,16 @@ class PackageReleaseTests(unittest.TestCase):
             info = temp / "tetracheilostoma-libretro.info"
             license_file = temp / "LICENSE.md"
             sources = temp / "SOURCES.md"
-            third_party_notices = temp / "THIRD_PARTY_NOTICES.txt"
+            licenses_dir = temp / "licenses"
+            licenses_dir.mkdir()
+            third_party_notices = licenses_dir / "THIRD_PARTY_NOTICES.txt"
             armhf.write_bytes(b"\x7fELF-armhf")
             arm64.write_bytes(b"\x7fELF-arm64")
             info.write_text("core=test\n")
             license_file.write_text("GPL-3.0-or-later\n")
             sources.write_text("sources\n")
             third_party_notices.write_text("third-party notices\n")
-            archive = temp / "tetracheilostoma.zip"
+            archive = temp / "tetracheilostoma_libretro.zip"
             subprocess.run(
                 [
                     sys.executable,
@@ -88,7 +95,7 @@ class PackageReleaseTests(unittest.TestCase):
                     "--info", str(info),
                     "--license", str(license_file),
                     "--sources", str(sources),
-                    "--third-party-notices", str(third_party_notices),
+                    "--licenses-dir", str(licenses_dir),
                 ],
                 check=True,
                 capture_output=True,
@@ -99,6 +106,9 @@ class PackageReleaseTests(unittest.TestCase):
                 self.assertIn("cores/tetracheilostoma_libretro.so", names)
                 self.assertIn("cores64/tetracheilostoma_libretro.so", names)
                 self.assertIn("info/tetracheilostoma_libretro.info", names)
+                self.assertIn("licenses/LICENSE.md", names)
+                self.assertIn("licenses/SOURCES.md", names)
+                self.assertIn("licenses/THIRD_PARTY_NOTICES.txt", names)
 
 
 if __name__ == "__main__":
