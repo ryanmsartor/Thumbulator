@@ -2834,6 +2834,7 @@ static int test_usb_endpoint_registers(void)
     uint8_t byte;
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(&chip, false) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_USBCTRL_DPRAM_BASE, &value) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_DPRAM_BASE, 0) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x204c, 1) == RP2040_PERIPHERAL_IN_RESET &&
@@ -2986,6 +2987,7 @@ static int test_usb_disconnected(void)
     uint32_t value;
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(rp2040_set_usb_disconnected(&chip, false) == RP2040_OK);
     CHECK(rp2040_set_usb_disconnected(NULL, true) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_USBCTRL) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_USBCTRL_REGS_BASE + 0x40, 1) == RP2040_UNSUPPORTED_PERIPHERAL);
