@@ -187,6 +187,9 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                                          size_t *completed)
 {
     size_t i;
+    size_t pending_steps = 0;
+    thumby_machine_timing pending = { 0, 0, 0 };
+    enum { THUMBY_CLOCK_BATCH_STEPS = 64 };
     if (machine == NULL || !machine->initialized || timing == NULL || completed == NULL)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     *completed = 0;
@@ -196,7 +199,45 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
             (status == THUMBY_MACHINE_DISPLAY_ERROR &&
              !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) ++*completed;
         if (status != THUMBY_MACHINE_OK) return status;
-        status = thumby_machine_advance(machine, timing);
+        {
+            rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
+            bool clock_work_active =
+                ssi->tx_active || ssi->tx_count != 0 || ssi->rx_count != 0 ||
+                machine->chip.flash.quad_continuous ||
+                machine->chip.peripherals.divider.cycles_remaining != 0 ||
+                machine->chip.peripherals.divider.dirty ||
+                (machine->chip.experimental_multicore &&
+                 (machine->chip.core1_divider.cycles_remaining != 0 ||
+                  machine->chip.core1_divider.dirty)) ||
+                machine->chip.peripherals.pwm_enabled != 0 ||
+                machine->chip.peripherals.timer_armed != 0 ||
+                machine->chip.peripherals.dma_active != 0 ||
+                machine->chip.peripherals.rtc_active;
+            if (clock_work_active) {
+                if (pending_steps != 0) {
+                    status = thumby_machine_advance(machine, &pending);
+                    if (status != THUMBY_MACHINE_OK) return status;
+                    pending_steps = 0;
+                    pending = (thumby_machine_timing){ 0, 0, 0 };
+                }
+                status = thumby_machine_advance(machine, timing);
+                if (status != THUMBY_MACHINE_OK) return status;
+            } else {
+                pending.ssi_cycles += timing->ssi_cycles;
+                pending.system_cycles += timing->system_cycles;
+                pending.timer_microseconds += timing->timer_microseconds;
+                ++pending_steps;
+                if (pending_steps >= THUMBY_CLOCK_BATCH_STEPS) {
+                    status = thumby_machine_advance(machine, &pending);
+                    if (status != THUMBY_MACHINE_OK) return status;
+                    pending_steps = 0;
+                    pending = (thumby_machine_timing){ 0, 0, 0 };
+                }
+            }
+        }
+    }
+    if (pending_steps != 0) {
+        thumby_machine_status status = thumby_machine_advance(machine, &pending);
         if (status != THUMBY_MACHINE_OK) return status;
     }
     return THUMBY_MACHINE_OK;
