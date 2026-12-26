@@ -48,7 +48,12 @@ The Linux worker image uses the kernel UAPI definitions for memfd flags in
 and file-sealing commands in
 [`linux/fcntl.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/fcntl.h).
 Fallback sealing constant values support older glibc headers; no kernel
-implementation code was copied.
+implementation code was copied. The memfd syscall fallback uses the Linux
+ARM EABI and arm64 syscall numbers from the kernel
+[`arch/arm/tools/syscall.tbl`](https://github.com/torvalds/linux/blob/master/arch/arm/tools/syscall.tbl)
+and
+[`include/uapi/asm-generic/unistd.h`](https://github.com/torvalds/linux/blob/master/include/uapi/asm-generic/unistd.h)
+when older headers do not define them.
 
 The native development build embeds the pinned Code Editor's
 [`thumbySprite.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py),
@@ -122,9 +127,13 @@ because its headers omitted memfd/sealing constants. The next
 showed that the toolchain also lacks `linux/memfd.h`. The worker image code
 now defines the small set of Linux UAPI constants it uses, so the build does
 not depend on that header, and calls the syscall directly to avoid a newer
-glibc wrapper dependency. The source archive still needs a successful
-workflow run, and the resulting ARM worker dependencies need inspection. This
-remains an incomplete release license audit, not legal advice.
+glibc wrapper dependency. The next
+[run at `60da4c0`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51959671787/job/160649843473)
+showed that the ARMHF sysroot also omits `SYS_memfd_create`. The worker now
+falls back to the ARM EABI or arm64 syscall number when headers do not provide
+it. The source archive still needs a successful workflow run, and the
+resulting ARM worker dependencies need inspection. This remains an incomplete
+release license audit, not legal advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit

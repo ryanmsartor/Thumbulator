@@ -37,6 +37,17 @@
 #ifndef F_SEAL_WRITE
 #define F_SEAL_WRITE 0x0008
 #endif
+#ifndef SYS_memfd_create
+#if defined(__NR_memfd_create)
+#define SYS_memfd_create __NR_memfd_create
+#elif defined(__aarch64__)
+#define SYS_memfd_create 279
+#elif defined(__arm__)
+#define SYS_memfd_create 385
+#else
+#error "memfd_create syscall number is unavailable for this Linux architecture"
+#endif
+#endif
 
 static int tetracheilostoma_memfd_create(const char *name, unsigned int flags)
 {
