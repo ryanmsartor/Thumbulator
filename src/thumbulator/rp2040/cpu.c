@@ -138,6 +138,45 @@ rp2040_status rp2040_step(rp2040 *chip)
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
 
+    if ((opcode & 0xf800u) == 0x2000u) {
+        cpu->registers[reg] = opcode & 0xffu;
+        set_nz(cpu, cpu->registers[reg]);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xf800u) == 0x2800u) {
+        unsigned left = reg;
+        (void)sub_flags(cpu, cpu->registers[left], opcode & 0xffu);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xf800u) == 0x3000u) {
+        unsigned left = reg;
+        cpu->registers[left] = add_flags(cpu, cpu->registers[left], opcode & 0xffu);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xf800u) == 0x3800u) {
+        unsigned left = reg;
+        cpu->registers[left] = sub_flags(cpu, cpu->registers[left], opcode & 0xffu);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xfe00u) == 0x1800u) {
+        unsigned left = (opcode >> 3) & 7u;
+        unsigned right = (opcode >> 6) & 7u;
+        cpu->registers[opcode & 7u] = add_flags(cpu, cpu->registers[left], cpu->registers[right]);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xfe00u) == 0x1a00u) {
+        unsigned left = (opcode >> 3) & 7u;
+        unsigned right = (opcode >> 6) & 7u;
+        cpu->registers[opcode & 7u] = sub_flags(cpu, cpu->registers[left], cpu->registers[right]);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+
     if ((opcode & 0xf800u) == 0x6800u) {
         unsigned base = (opcode >> 3) & 7u;
         uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
