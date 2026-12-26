@@ -7,6 +7,7 @@
 #include "display.h"
 #include "sprite.h"
 #include "machine_compat.h"
+#include "source_compat.h"
 #include "grayscale_compat.h"
 #include "font_assets.h"
 #include "usermods/vm_hook/vm_hook.h"
@@ -48,6 +49,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
     enum { HEAP_SIZE = 2 * 1024 * 1024 };
     tetracheilostoma_status status = TETRACHEILOSTOMA_OK;
     void *heap;
+    char *compatible_source;
     size_t fonts_size;
     nlr_buf_t nlr;
     if (config == NULL || config->framebuffer == NULL || name == NULL || name[0] == '\0' ||
@@ -58,8 +60,14 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         return TETRACHEILOSTOMA_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
         return TETRACHEILOSTOMA_BUSY;
+    compatible_source = tetracheilostoma_source_strip_native_decorators(source, length);
+    if (compatible_source == NULL) {
+        atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
+        return TETRACHEILOSTOMA_OUT_OF_MEMORY;
+    }
     heap = malloc(HEAP_SIZE);
     if (heap == NULL) {
+        free(compatible_source);
         atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
         return TETRACHEILOSTOMA_OUT_OF_MEMORY;
     }
@@ -104,7 +112,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_sprite_register();
             tetracheilostoma_grayscale_compat_register();
             qstr source_name = qstr_from_str(name);
-            mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
+            mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, compatible_source, length, false);
             mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
             mp_obj_t code = mp_compile(&tree, source_name, false);
             mp_call_function_0(code);
@@ -131,6 +139,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         mp_deinit();
     } while (tetracheilostoma_machine_reset_requested());
     free(heap);
+    free(compatible_source);
     atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
     return status;
 }
