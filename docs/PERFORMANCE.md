@@ -110,6 +110,10 @@ A host build measured the synthetic branch loop at approximately 134.2 ms for
 20 iterations totaling 1,000,000 executed instructions. This is a local
 baseline only, not an H700 result or a gameplay performance claim.
 
+After direct fetch, memory, arithmetic, branch and interrupt optimizations,
+the host synthetic benchmark measured approximately 97.81 ms for the same
+20×50,000-step workload.
+
 An RG Cube XX H700 direct loop benchmark ran the same five times for each core:
 
 - pre-performance baseline: 1011965125, 567979208, 461231542, 421892334,
