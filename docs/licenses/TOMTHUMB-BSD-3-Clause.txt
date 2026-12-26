@@ -5,6 +5,9 @@ Copyright 1999 Vassilii Khachaturov
 Portions (of vt100.c/vt100.h) copyright Dan Marks
 All rights reserved.
 
+Modifications to Tom Thumb for improved readability are from Robey Pointer.
+See http://robey.lag.net/2010/01/23/tiny-monospace-font.html.
+
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
 

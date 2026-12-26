@@ -99,8 +99,11 @@ Each release contains only `<core_name>_libretro.zip`. It expands to:
 - `info/<core_name>_libretro.info`
 - `licenses/LICENSE.md`
 - `licenses/SOURCES.md`
+- `licenses/MICROPYTHON-MIT.txt`
+- `licenses/RE1.5-BSD-3-Clause.txt`
 - `licenses/THIRD_PARTY_NOTICES.txt`
 - `licenses/TOMTHUMB-BSD-3-Clause.txt`
+- `licenses/UZLIB-LICENSE.txt`
 
 Draft beta assets are not a cross-architecture save-state compatibility
 contract. Release candidates should verify the pinned boot ROM, UF2 firmware,

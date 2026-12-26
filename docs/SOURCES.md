@@ -58,17 +58,21 @@ Embedding it does not remove the licenses of the components in that executable
 or the GPL obligations for the combined distribution. For this build:
 
 - The pinned [TinyCircuits MicroPython fork](../deps/micropython/LICENSE) is
-  primarily MIT-licensed; retain its copyright and permission notices and check
-  individual files for additional notices.
+  primarily MIT-licensed. The MIT notice is copied into
+  [`docs/licenses/MICROPYTHON-MIT.txt`](licenses/MICROPYTHON-MIT.txt) for the
+  binary package; individual files still need review for additional notices.
 - MicroPython's enabled regular-expression module includes `lib/re1.5`.
-  The fork's license index identifies it as BSD-3-Clause, but the referenced
-  `LICENSE` file is absent from the pinned directory. The
-  [upstream license](https://github.com/pfalcon/re1.5/blob/master/LICENSE)
-  contains the BSD-3-Clause terms and requires reproduction of its notice and
-  disclaimer with binary distributions. Verify the notices for the exact
-  included files and include them in the distribution materials.
-- Its enabled `uzlib` sources contain zlib license notices; retain those
-  notices in source distributions and mark altered versions.
+  The pinned fork contains the module sources but not their referenced
+  `lib/re1.5/LICENSE`. The upstream
+  [re1.5 license](https://github.com/pfalcon/re1.5/blob/master/LICENSE) is
+  BSD-3-Clause; its notice is included in
+  [`docs/licenses/RE1.5-BSD-3-Clause.txt`](licenses/RE1.5-BSD-3-Clause.txt).
+  The imported files identify Russ Cox and Paul Sokolovsky; verify this notice
+  against the exact upstream revision before the first binary distribution.
+- MicroPython's enabled `uzlib` sources carry the license notice in
+  `lib/uzlib/tinflate.c` and related files. The notice is included in
+  [`docs/licenses/UZLIB-LICENSE.txt`](licenses/UZLIB-LICENSE.txt); retain it
+  and mark altered source versions.
 - The included `lib/crypto-algorithms/sha256.c` and header state that their
   author released them into the public domain.
 - The embedded, modified `thumbySprite.py` is GPL-3.0-or-later as described

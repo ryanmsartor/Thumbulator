@@ -1,10 +1,12 @@
-Thumbulator third-party notices
-===============================
+Third-party notices
+===================
 
-This file covers third-party code linked into the Thumbulator release build:
-the vendored libretro API header and LittleFS v2. It is not a complete audit of
-Tetracheilostoma, source-only references, firmware images, or user-supplied
-assets. See docs/SOURCES.md for their separate provenance and notices.
+This file covers the shared libretro API header and LittleFS v2, which is used
+by Thumbulator. Tetracheilostoma's bundled worker notices are in
+MICROPYTHON-MIT.txt, RE1.5-BSD-3-Clause.txt, UZLIB-LICENSE.txt, and
+TOMTHUMB-BSD-3-Clause.txt. Its embedded modified Thumby sprite module is
+GPL-3.0-or-later and is covered by the repository's LICENSE.md. See
+docs/SOURCES.md for component provenance and the remaining distribution audit.
 
 LittleFS
 --------
