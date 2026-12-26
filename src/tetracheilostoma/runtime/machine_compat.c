@@ -26,6 +26,11 @@ typedef struct {
 
 typedef struct {
     mp_obj_base_t base;
+    mp_int_t id;
+} tetracheilostoma_uart;
+
+typedef struct {
+    mp_obj_base_t base;
     mp_int_t pin;
 } tetracheilostoma_adc;
 
@@ -51,6 +56,7 @@ enum { TIMER_MAX_INSTANCES = 32, TIMER_ONE_SHOT = 0, TIMER_PERIODIC = 1 };
 
 static mp_obj_type_t pin_type = { { &mp_type_type } };
 static mp_obj_type_t spi_type = { { &mp_type_type } };
+static mp_obj_type_t uart_type = { { &mp_type_type } };
 static mp_obj_type_t adc_type = { { &mp_type_type } };
 static mp_obj_type_t pwm_type = { { &mp_type_type } };
 static mp_obj_type_t timer_type = { { &mp_type_type } };
@@ -214,6 +220,132 @@ static mp_obj_t spi_write_readinto(mp_obj_t self, mp_obj_t write_buffer, mp_obj_
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_3(spi_write_readinto_obj, spi_write_readinto);
+
+static void uart_validate(const mp_arg_val_t *values, bool has_id)
+{
+    size_t offset = has_id ? 1 : 0;
+    mp_int_t baudrate = values[offset].u_int;
+    mp_int_t bits = values[offset + 1].u_int;
+    mp_obj_t parity = values[offset + 2].u_obj;
+    mp_int_t stop = values[offset + 3].u_int;
+    if (baudrate <= 0 || (bits != 7 && bits != 8 && bits != 9) ||
+        (stop != 1 && stop != 2) || values[offset + 6].u_int < 0 ||
+        values[offset + 7].u_int < 0 || values[offset + 8].u_int < 0 ||
+        values[offset + 9].u_int < 0 || values[offset + 10].u_int < 0 ||
+        values[offset + 11].u_int < 0)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid UART configuration"));
+    if (parity != mp_const_none) {
+        mp_int_t parity_value = mp_obj_get_int(parity);
+        if (parity_value != 0 && parity_value != 1)
+            mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("UART parity must be 0, 1 or None"));
+    }
+}
+
+static mp_obj_t uart_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("id"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("baudrate"), MP_ARG_INT, { .u_int = 9600 } },
+        { qstr_from_str("bits"), MP_ARG_INT, { .u_int = 8 } },
+        { qstr_from_str("parity"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("stop"), MP_ARG_INT, { .u_int = 1 } },
+        { qstr_from_str("tx"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("rx"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("txbuf"), MP_ARG_INT, { .u_int = 256 } },
+        { qstr_from_str("rxbuf"), MP_ARG_INT, { .u_int = 256 } },
+        { qstr_from_str("timeout"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("timeout_char"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("invert"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("flow"), MP_ARG_INT, { .u_int = 0 } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
+    uart_validate(values, true);
+    tetracheilostoma_uart *uart = mp_obj_malloc(tetracheilostoma_uart, type);
+    uart->id = mp_obj_get_int(values[0].u_obj);
+    return MP_OBJ_FROM_PTR(uart);
+}
+
+static mp_obj_t uart_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("baudrate"), MP_ARG_INT, { .u_int = 9600 } },
+        { qstr_from_str("bits"), MP_ARG_INT, { .u_int = 8 } },
+        { qstr_from_str("parity"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("stop"), MP_ARG_INT, { .u_int = 1 } },
+        { qstr_from_str("tx"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("rx"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("txbuf"), MP_ARG_INT, { .u_int = 256 } },
+        { qstr_from_str("rxbuf"), MP_ARG_INT, { .u_int = 256 } },
+        { qstr_from_str("timeout"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("timeout_char"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("invert"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("flow"), MP_ARG_INT, { .u_int = 0 } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    (void)MP_OBJ_TO_PTR(args[0]);
+    mp_arg_parse_all(n_args - 1, args + 1, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
+    uart_validate(values, false);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(uart_init_obj, 1, uart_init);
+
+static mp_obj_t uart_any(mp_obj_t self)
+{
+    (void)self;
+    return MP_OBJ_NEW_SMALL_INT(0);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(uart_any_obj, uart_any);
+
+static mp_obj_t uart_read(size_t n_args, const mp_obj_t *args)
+{
+    if (n_args == 2 && mp_obj_get_int(args[1]) < -1)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid UART read size"));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(uart_read_obj, 1, 2, uart_read);
+
+static mp_obj_t uart_readinto(size_t n_args, const mp_obj_t *args)
+{
+    mp_buffer_info_t buffer;
+    mp_int_t size;
+    mp_get_buffer_raise(args[1], &buffer, MP_BUFFER_WRITE);
+    size = n_args == 3 ? mp_obj_get_int(args[2]) : (mp_int_t)buffer.len;
+    if (size < 0 || (size_t)size > buffer.len)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid UART readinto size"));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(uart_readinto_obj, 2, 3, uart_readinto);
+
+static mp_obj_t uart_write(mp_obj_t self, mp_obj_t data)
+{
+    mp_buffer_info_t buffer;
+    (void)self;
+    mp_get_buffer_raise(data, &buffer, MP_BUFFER_READ);
+    return mp_obj_new_int_from_uint(buffer.len);
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(uart_write_obj, uart_write);
+
+static mp_obj_t uart_txdone(mp_obj_t self)
+{
+    (void)self;
+    return mp_const_true;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(uart_txdone_obj, uart_txdone);
+
+static mp_obj_t uart_flush(mp_obj_t self)
+{
+    (void)self;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(uart_flush_obj, uart_flush);
+
+static mp_obj_t uart_deinit(mp_obj_t self)
+{
+    (void)self;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(uart_deinit_obj, uart_deinit);
 
 static mp_obj_t adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
 {
@@ -544,6 +676,19 @@ void tetracheilostoma_machine_compat_register(void)
     spi_type.make_new = spi_make_new;
     spi_type.locals_dict = MP_OBJ_TO_PTR(spi_locals);
 
+    mp_obj_t uart_locals = mp_obj_new_dict(8);
+    dict_set(uart_locals, "init", MP_OBJ_FROM_PTR(&uart_init_obj));
+    dict_set(uart_locals, "deinit", MP_OBJ_FROM_PTR(&uart_deinit_obj));
+    dict_set(uart_locals, "any", MP_OBJ_FROM_PTR(&uart_any_obj));
+    dict_set(uart_locals, "read", MP_OBJ_FROM_PTR(&uart_read_obj));
+    dict_set(uart_locals, "readinto", MP_OBJ_FROM_PTR(&uart_readinto_obj));
+    dict_set(uart_locals, "write", MP_OBJ_FROM_PTR(&uart_write_obj));
+    dict_set(uart_locals, "txdone", MP_OBJ_FROM_PTR(&uart_txdone_obj));
+    dict_set(uart_locals, "flush", MP_OBJ_FROM_PTR(&uart_flush_obj));
+    uart_type.name = qstr_from_str("UART");
+    uart_type.make_new = uart_make_new;
+    uart_type.locals_dict = MP_OBJ_TO_PTR(uart_locals);
+
     mp_obj_t adc_locals = mp_obj_new_dict(1);
     dict_set(adc_locals, "read_u16", MP_OBJ_FROM_PTR(&adc_read_u16_obj));
     adc_type.name = qstr_from_str("ADC");
@@ -576,6 +721,7 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
     tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
     tetracheilostoma_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
+    tetracheilostoma_add_attribute(machine, "UART", MP_OBJ_FROM_PTR(&uart_type));
     tetracheilostoma_add_attribute(machine, "ADC", MP_OBJ_FROM_PTR(&adc_type));
     tetracheilostoma_add_attribute(machine, "PWM", MP_OBJ_FROM_PTR(&pwm_type));
     tetracheilostoma_add_attribute(machine, "Timer", MP_OBJ_FROM_PTR(&timer_type));

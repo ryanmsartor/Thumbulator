@@ -349,6 +349,28 @@ static int test_machine_pwm(void)
     return 0;
 }
 
+static int test_machine_uart(void)
+{
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import UART, Pin\n"
+          "uart = UART(0, baudrate=115200, rx=Pin(1, Pin.IN), tx=Pin(0, Pin.OUT),\n"
+          "            timeout=0, txbuf=164, rxbuf=328)\n"
+          "assert uart.any() == 0\n"
+          "assert uart.read(1) is None and uart.read() is None\n"
+          "target = bytearray([0x55, 0xaa])\n"
+          "assert uart.readinto(target) is None and target == bytearray([0x55, 0xaa])\n"
+          "assert uart.readinto(target, 1) is None and target == bytearray([0x55, 0xaa])\n"
+          "assert uart.write(bytearray([0x80, 0x81])) == 2\n"
+          "assert uart.write(b'') == 0 and uart.txdone()\n"
+          "uart.init(baudrate=9600, timeout=1)\n"
+          "uart.flush()\n"
+          "uart.deinit()\n"
+          "assert uart.any() == 0\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_sprite(void)
 {
     thumby_framebuffer buffer;
@@ -618,5 +640,5 @@ int main(void)
           TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_adc() || test_machine_timer() ||
-           test_machine_pwm();
+           test_machine_pwm() || test_machine_uart();
 }
