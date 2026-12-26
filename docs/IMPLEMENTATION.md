@@ -417,6 +417,17 @@ The malformed files need a tolerant or source-level follow-up scan before the
 inventory can be considered complete. No game source was copied into this
 repository.
 
+Review of the 86 parseable scalar-syntax function bodies found 43 whose calls
+are limited to no calls or basic built-ins; the other 43 call game, adapter or
+library functions, so their callees and data flow are part of the compatibility
+boundary. `TinyGolf/game_state.py:smoothstep_f10` is a useful first candidate:
+it takes and returns integers, clamps its fixed-point input, and uses only
+integer arithmetic. Its three call sites pass animation fractions, including
+an initial negative fraction during the reset freeze, so the clamp behavior
+must be preserved. This makes it a focused candidate for an ordinary-Python
+equivalence test, while not establishing that all scalar-syntax Viper
+functions are interchangeable.
+
 ### Native and Viper compatibility work plan
 
 1. **Run directly supplied `@micropython.native` functions as bytecode.** Blank
@@ -433,7 +444,8 @@ repository.
    Separate ordinary scalar Python operations from typed-pointer access,
    RP2040 address access and inline assembly. Keep per-game source and test
    references outside the repository. The initial syntax triage is recorded
-   above; behavior still needs call-site review for candidate functions.
+   above; the first focused candidate and its call-site constraints are also
+   recorded above.
 4. **Support only a proven bytecode-compatible Viper subset.** Normalize
    functions that use scalar operations and supported annotations, then test
    their outputs against ordinary Python equivalents. Leave functions that
