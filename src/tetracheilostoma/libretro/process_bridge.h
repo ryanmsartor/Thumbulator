@@ -15,11 +15,13 @@ typedef struct {
     thumby_tone tone;
     thumbulator_libretro_audio audio;
     uint16_t pwm_audio[TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY];
+    tetracheilostoma_process_event pending_audio_event;
     size_t pwm_read;
     size_t pwm_count;
     uint32_t pwm_resample_phase;
     int16_t pwm_current_sample;
     bool pwm_stream_active;
+    bool has_pending_audio_event;
     tetracheilostoma_status result;
     bool has_result;
 } tetracheilostoma_libretro_process_bridge;
