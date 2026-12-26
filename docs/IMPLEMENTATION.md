@@ -386,7 +386,9 @@ rejecting unsupported frequency changes. Setter calls preserve the emulated
 system frequency rather than changing host CPU performance. It adds a `machine.Pin` value stub and inert `machine.SPI` methods so
 games can use these APIs without touching host GPIO or SPI devices. Pin values
 are local to each object; SPI writes have no hardware effect. `machine.mem32`
-and other direct peripheral access are not emulated.
+and other direct peripheral access are not emulated. The `mem8`, `mem16` and
+`mem32` objects explicitly raise `NotImplementedError` on access instead of
+delegating RP2040 addresses to the Unix port's host-pointer implementation.
 The runtime preloads a `thumbyGrayscale` adapter that aliases the grayscale
 library's two-plane drawing surface to this 2bpp framebuffer. It skips the
 library's RP2040 scan thread and SPI timing path.
