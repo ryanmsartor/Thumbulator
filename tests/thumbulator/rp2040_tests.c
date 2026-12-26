@@ -3140,6 +3140,7 @@ static int test_dma_addresses(void)
     uint32_t value;
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(chip.peripherals.dma_active == 0);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE, 0x1234) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_DMA_BASE + 0x444, 1) == RP2040_PERIPHERAL_IN_RESET);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_DMA) == RP2040_OK);
