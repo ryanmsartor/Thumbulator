@@ -1,0 +1,91 @@
+// Copyright (c) Ry
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "machine.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+static uint8_t rom[RP2040_BOOTROM_SIZE];
+static uint8_t flash[RP2040_FLASH_SIZE];
+
+static void put32(uint32_t address, uint32_t value)
+{
+    rom[address] = (uint8_t)value;
+    rom[address + 1] = (uint8_t)(value >> 8);
+    rom[address + 2] = (uint8_t)(value >> 16);
+    rom[address + 3] = (uint8_t)(value >> 24);
+}
+
+static void put16(uint32_t address, uint16_t value)
+{
+    rom[address] = (uint8_t)value;
+    rom[address + 1] = (uint8_t)(value >> 8);
+}
+
+static uint64_t monotonic_nanoseconds(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+           (uint64_t)now.tv_nsec;
+}
+
+static int run_workload(const char *name, size_t iterations)
+{
+    static thumby_machine machine;
+    thumby_machine_status status;
+    thumby_machine_timing timing = { 1, 2, 1 };
+    thumby_machine_performance performance;
+    uint64_t start, elapsed;
+    size_t completed, i;
+
+    memset(rom, 0, sizeof(rom));
+    memset(flash, 0, sizeof(flash));
+    put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
+    put32(4, 0x101);
+    put16(0x100, 0xe7fe);
+
+    status = thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash));
+    if (status != THUMBY_MACHINE_OK) {
+        fprintf(stderr, "machine init failed: %d\n", status);
+        return 1;
+    }
+    thumby_machine_reset_performance(&machine);
+    start = monotonic_nanoseconds();
+    for (i = 0; i < iterations; ++i) {
+        status = thumby_machine_run(&machine, 50000, 0, &timing, &completed);
+        if (status != THUMBY_MACHINE_OK) {
+            fprintf(stderr, "machine run failed: %d\n", status);
+            return 1;
+        }
+    }
+    elapsed = monotonic_nanoseconds() - start;
+    performance = thumby_machine_get_performance(&machine);
+    printf("%s iterations=%zu elapsed_ns=%llu cpu_steps=%llu cpu_instructions=%llu "
+           "core1_steps=%llu waiting_steps=%llu clock_advances=%llu "
+           "ssi_advances=%llu divider_advances=%llu pwm_advances=%llu "
+           "timer_advances=%llu dma_advances=%llu "
+           "display_polls=%llu display_poll_idle=%llu\n",
+           name, iterations, (unsigned long long)elapsed,
+           (unsigned long long)performance.cpu_steps,
+           (unsigned long long)performance.cpu_instructions,
+           (unsigned long long)performance.core1_steps,
+           (unsigned long long)performance.waiting_steps,
+           (unsigned long long)performance.clock_advances,
+           (unsigned long long)performance.ssi_advances,
+           (unsigned long long)performance.divider_advances,
+           (unsigned long long)performance.pwm_advances,
+           (unsigned long long)performance.timer_advances,
+           (unsigned long long)performance.dma_advances,
+           (unsigned long long)performance.display_polls,
+           (unsigned long long)performance.display_poll_idle);
+    return 0;
+}
+
+int main(void)
+{
+    return run_workload("synthetic-branch-loop", 20);
+}

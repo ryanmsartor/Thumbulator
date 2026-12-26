@@ -87,8 +87,40 @@ timing changes.
 
 ## Commit sequence
 
-1. `test(thumbulator): add performance baseline counters`
-2. `perf(thumbulator): cache clock scheduling ratios`
-3. `perf(thumbulator): gate idle peripheral and display work`
-4. `perf(thumbulator): batch idle clock advancement`
-5. `ci(release): tune Thumbulator ARM release builds`
+1. [x] `test(thumbulator): add performance baseline counters`
+2. [x] `perf(thumbulator): cache clock scheduling ratios`
+3. [x] `perf(thumbulator): gate idle peripheral and display work`
+4. [x] `perf(thumbulator): batch idle clock advancement`
+5. [x] `ci(release): tune Thumbulator ARM release builds`
+
+## Checklist status
+
+- [x] Machine counters cover CPU/core-1 steps, waiting steps, clock/peripheral
+  advancement calls and display-poll idle calls.
+- [x] A synthetic 20×50,000-step benchmark is available as
+  `thumbulator_performance`.
+- [x] Idle instruction steps skip timer, DMA, GPIO, inter-core and interrupt
+  maintenance that has no active state.
+- [ ] A host and H700 before/after benchmark is recorded for idle, menu,
+  1nvader, Fifteen, TinyBlocks and one busy-peripheral workload.
+- [ ] H700 wall-time and frame-pacing results confirm no remaining hot spot.
+- [ ] A decoded-opcode cache or JIT is justified only after H700 profiling.
+
+A host build measured the synthetic branch loop at approximately 134.2 ms for
+20 iterations totaling 1,000,000 executed instructions. This is a local
+baseline only, not an H700 result or a gameplay performance claim.
+
+An RG Cube XX H700 direct loop benchmark ran the same five times for each core:
+
+- pre-performance baseline: 1011965125, 567979208, 461231542, 421892334,
+  419899875 ns; median 461231542 ns;
+- current optimized core: 549946917, 381762459, 371966292, 255011958,
+  228847958 ns; median 371966292 ns.
+
+The median direct loop improved by approximately 19.35 percent
+((461231542 - 371966292) / 461231542). The host CPU sample measured
+approximately 101 percent of one core for the baseline and 100 percent for the
+optimized core during a 10-second RetroArch/1nvader sample. RSS was about
+99 MiB in both samples. These H700 values demonstrate one synthetic loop and
+one 1nvader process sample; they do not establish complete game, frame-pacing
+or energy-use improvement.

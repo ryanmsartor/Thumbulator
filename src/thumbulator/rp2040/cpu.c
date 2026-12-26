@@ -89,12 +89,25 @@ rp2040_status rp2040_step(rp2040 *chip)
     }
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
-    rp2040_timer_update_irq(chip);
-    rp2040_gpio_irq_repend(chip, chip->active_core);
-    rp2040_dma_update_irq(chip);
-    rp2040_intercore_update_irq(chip);
-    status = rp2040_service_interrupt(chip, &exception_taken);
-    if (status != RP2040_OK || exception_taken) return status;
+    if ((chip->peripherals.timer_interrupt_raw |
+         chip->peripherals.timer_interrupt_enable |
+         chip->peripherals.timer_interrupt_force) != 0)
+        rp2040_timer_update_irq(chip);
+    if (chip->peripherals.gpio_irq_active[chip->active_core])
+        rp2040_gpio_irq_repend(chip, chip->active_core);
+    if ((chip->peripherals.dma_interrupt_raw |
+         chip->peripherals.dma_interrupt_enable[0] |
+         chip->peripherals.dma_interrupt_enable[1] |
+         chip->peripherals.dma_interrupt_force[0] |
+         chip->peripherals.dma_interrupt_force[1]) != 0)
+        rp2040_dma_update_irq(chip);
+    if (chip->experimental_multicore)
+        rp2040_intercore_update_irq(chip);
+    if (!cpu->primask &&
+        (cpu->interrupt_pending & cpu->interrupt_enabled) != 0) {
+        status = rp2040_service_interrupt(chip, &exception_taken);
+        if (status != RP2040_OK || exception_taken) return status;
+    }
     if (cpu->waiting_for_interrupt) {
         if ((cpu->interrupt_pending & cpu->interrupt_enabled) == 0) return RP2040_WAITING_EVENT;
         cpu->waiting_for_interrupt = false;

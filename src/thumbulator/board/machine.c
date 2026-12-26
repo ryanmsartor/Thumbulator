@@ -73,6 +73,16 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
     return THUMBY_MACHINE_OK;
 }
 
+void thumby_machine_reset_performance(thumby_machine *machine)
+{
+    if (machine != NULL) machine->performance = (thumby_machine_performance){ 0 };
+}
+
+thumby_machine_performance thumby_machine_get_performance(const thumby_machine *machine)
+{
+    return machine != NULL ? machine->performance : (thumby_machine_performance){ 0 };
+}
+
 thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
                                                        thumby_machine_profile profile)
 {
@@ -109,6 +119,8 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
         machine->fault_core = 0;
         ++machine->performance.cpu_steps;
         machine->cpu_status = rp2040_step(&machine->chip);
+        if (machine->cpu_status == RP2040_OK)
+            ++machine->performance.cpu_instructions;
         machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
         if (machine->cpu_status != RP2040_OK && !machine->core0_waiting) return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending = machine->chip.experimental_multicore;
@@ -117,6 +129,8 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
         machine->fault_core = 1;
         ++machine->performance.core1_steps;
         machine->cpu_status = rp2040_step_core1(&machine->chip);
+        if (machine->cpu_status == RP2040_OK)
+            ++machine->performance.core1_instructions;
         if (machine->cpu_status != RP2040_OK && machine->cpu_status != RP2040_WAITING_EVENT)
             return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending = false;
