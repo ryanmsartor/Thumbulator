@@ -138,6 +138,13 @@ rp2040_status rp2040_step(rp2040 *chip)
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
 
+    if ((opcode & 0xf800u) == 0xe000u) {
+        int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
+                         (int32_t)((opcode & 0x400u) << 1);
+        cpu->registers[REG_PC] = pc + 4 + (uint32_t)offset;
+        return RP2040_OK;
+    }
+
     if ((opcode & 0xf800u) == 0x0000u) {
         unsigned shift = (opcode >> 6) & 31u;
         unsigned source = (opcode >> 3) & 7u;
