@@ -173,3 +173,12 @@ completed for 1nvader, Fifteen and TinyBlocks. The benchmark driver reported
 TinyBlocks. RetroArch reported content runtime only through startup/timeout
 cleanup and did not provide a stable frame-pacing counter in these runs.
 These values are bounded process samples, not frame-rate measurements.
+
+## Benchmark reproducibility checklist
+
+- Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.
+- Stop MainUI with `SIGSTOP` and resume it with `SIGCONT` after each run.
+- Use one 30-second duration, one core file, and the same H700 CPU governor.
+- Run idle/menu, 1nvader, Fifteen, TinyBlocks and one busy-peripheral workload.
+- Capture wall time, CPU ticks, RSS, opcode-family counters and frame-pacing.
+- Repeat at least five times and report median plus range, not a single value.
