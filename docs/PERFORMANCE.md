@@ -324,8 +324,51 @@ ranges in milliseconds across seven interleaved runs.
 
 Full direct dispatch reduced the mixed-loop median by 22.7% compared with
 the initial implementation. Both modes passed the local 1nvader, Fifteen,
-TinyBlocks and Thumbdoku grayscale firmware tests. The expanded dispatch
-still needs an H700 measurement.
+TinyBlocks and Thumbdoku grayscale firmware tests.
+
+### RG Cube XX H700 full dispatch
+
+The RG Cube XX ran the same diagnostic benchmark from `430e18d` with
+the initial CPU from `b5cae32`, the full direct dispatcher and the portable
+switch. All three were statically linked AArch64 builds using GCC 14.2 with
+`-O3 -DNDEBUG -mcpu=cortex-a53 -mtune=cortex-a53 -flto`. The governor was
+`conservative`. MainUI was stopped for the batch and resumed afterward.
+
+Each workload executed 1,000,000 instructions in each of seven interleaved
+runs per version. Times are median and range in milliseconds. The first
+sample started at the idle clock and is included in the range.
+
+| Dispatch | Branch loop | Mixed loop |
+| --- | ---: | ---: |
+| Initial direct dispatch | 101.78 (100.79–318.13) | 157.33 (156.43–196.58) |
+| Full direct dispatch | 101.44 (100.67–116.19) | 131.52 (130.84–131.92) |
+| Portable switch | 111.29 (110.84–111.84) | 141.71 (141.46–142.82) |
+
+Full direct dispatch reduced mixed-loop time by 16.4% compared with the
+initial dispatcher and 7.2% compared with the portable switch. The branch
+loop changed by 0.3% compared with the initial dispatcher.
+
+The firmware checks used the same CPU builds with the normal libretro core
+linked into `firmware_game_tests` and LLE audio. The harness runs until its
+gameplay and reset checks pass. These single samples include startup and
+depend on the number of frames needed to reach each checkpoint.
+
+| Game | Initial direct dispatch | Full direct dispatch |
+| --- | ---: | ---: |
+| 1nvader | 70.05 s | 62.42 s |
+| Fifteen | — | 60.54 s |
+| TinyBlocks | — | 134.47 s |
+
+The expanded dispatcher passed all three tests. Fifteen registered two
+active-audio frames during the move check. TinyBlocks registered 205
+active-audio frames and reached game over, restart and reset.
+
+The local TinyCircuits-Thumby-Games checkout was
+`5e1c52ff246d55da4c63d656c778447bbe7ba2f8`. Firmware inputs from the pinned
+Code Editor checkout had these SHA-256 fingerprints.
+
+- `bootrom.bin` — `410efe8897a7c901e5b666d87787714c9782cf26a0ebf388865e1b0a26075f88`
+- `ThumbyFirmware.uf2` — `210e5075ec393754632c1b1acdcee337f20768e6ab231249c6c09794097cf6e6`
 
 ## Benchmark reproducibility checklist
 
