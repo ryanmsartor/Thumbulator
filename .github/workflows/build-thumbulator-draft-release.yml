@@ -95,7 +95,7 @@ jobs:
               cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_TESTING=OFF \
                 -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
-                -DCMAKE_C_FLAGS="-Wno-error=unused-function"
+                -DCMAKE_C_FLAGS="-mcpu=cortex-a53 -mtune=cortex-a53 -O3 -flto -Wno-error=unused-function"
               cmake --build build-arm64 --parallel "$(nproc)" \
                 --target thumbulator_libretro
             '
