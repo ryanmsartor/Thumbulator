@@ -605,7 +605,8 @@ static int test_thumby_machine(void)
           THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_STRICT) ==
           THUMBY_MACHINE_OK);
-    CHECK(!machine.chip.qspi_inputs_configured);
+    CHECK(machine.chip.qspi_inputs_configured &&
+          machine.chip.qspi_input_levels == 0x3e);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) ==
           RP2040_OK);
     CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_PINNED_EDITOR) ==

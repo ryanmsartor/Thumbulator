@@ -144,6 +144,13 @@ of content runtime for both. These runs confirm the fast path preserves
 core1 launch and eliminate the immediate fault difference, but their runtime
 is too short for reliable wall-clock throughput claims.
 
+The `d0000008` fault is the boot ROM reading RP2040 SIO QSPI input levels.
+The strict firmware profile now supplies the Thumby flash input pattern
+`0x3e` (SCLK low, select/data high) during profile initialization. This
+matches the pinned-editor profile and prevents boot ROM QSPI reads from
+returning `RP2040_INPUT_UNAVAILABLE`. H700 Fifteen subsequently remained
+running for 7 seconds instead of stopping at that address.
+
 After direct fetch, memory, arithmetic, branch and interrupt optimizations,
 the host synthetic benchmark measured approximately 97.81 ms for the same
 20×50,000-step workload.

@@ -96,7 +96,7 @@ jobs:
                 -DBUILD_TESTING=OFF \
                 -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON \
                 -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
-                -DTETRACHEILOSTOMA_STATIC_WORKER=ON \
+                -DTETRACHEILOSTOMA_STATIC_WORKER=OFF \
                 -DCMAKE_C_FLAGS="-Wno-error=unused-function"
               cmake --build build-arm64 --parallel "$(nproc)" \
                 --target tetracheilostoma_libretro
@@ -117,14 +117,14 @@ jobs:
                 -DBUILD_TESTING=OFF \
                 -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON \
                 -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
-                -DTETRACHEILOSTOMA_STATIC_WORKER=ON \
+                -DTETRACHEILOSTOMA_STATIC_WORKER=OFF \
                 -DCMAKE_C_FLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-error=unused-function"
               cmake --build build-armhf --parallel "$(nproc)" \
                 --target tetracheilostoma_libretro
             '
           cp build-armhf/tetracheilostoma_libretro.so output/cores/tetracheilostoma_libretro.so
 
-      - name: Verify Tetracheilostoma architectures and glibc floors
+      - name: Verify Tetracheilostoma architectures, worker dependencies and glibc floors
         run: |
           set -euo pipefail
 
@@ -151,8 +151,16 @@ jobs:
 
           file output/cores64/tetracheilostoma_libretro.so | grep -Eqi 'aarch64|ARM aarch64'
           file output/cores/tetracheilostoma_libretro.so | grep -q 'ARM, EABI5'
+          file build-arm64/tetracheilostoma_worker | grep -Eqi 'aarch64|ARM aarch64'
+          file build-armhf/tetracheilostoma_worker | grep -q 'ARM, EABI5'
+          readelf -l build-arm64/tetracheilostoma_worker | grep -q INTERP
+          readelf -l build-armhf/tetracheilostoma_worker | grep -q INTERP
+          readelf -d build-arm64/tetracheilostoma_worker | grep NEEDED
+          readelf -d build-armhf/tetracheilostoma_worker | grep NEEDED
           require_floor output/cores64/tetracheilostoma_libretro.so 2.31
           require_floor output/cores/tetracheilostoma_libretro.so 2.23
+          require_floor build-arm64/tetracheilostoma_worker 2.31
+          require_floor build-armhf/tetracheilostoma_worker 2.23
 
       - name: Package Tetracheilostoma release assets
         run: |
