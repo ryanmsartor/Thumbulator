@@ -31,6 +31,14 @@ typedef struct {
 
 typedef struct {
     mp_obj_base_t base;
+    mp_int_t pin;
+    uint32_t frequency;
+    uint16_t duty;
+    bool active;
+} tetracheilostoma_pwm;
+
+typedef struct {
+    mp_obj_base_t base;
     mp_int_t id;
     uint64_t deadline_ns;
     uint64_t period_ns;
@@ -44,9 +52,15 @@ enum { TIMER_MAX_INSTANCES = 32, TIMER_ONE_SHOT = 0, TIMER_PERIODIC = 1 };
 static mp_obj_type_t pin_type = { { &mp_type_type } };
 static mp_obj_type_t spi_type = { { &mp_type_type } };
 static mp_obj_type_t adc_type = { { &mp_type_type } };
+static mp_obj_type_t pwm_type = { { &mp_type_type } };
 static mp_obj_type_t timer_type = { { &mp_type_type } };
 static tetracheilostoma_timer *timers[TIMER_MAX_INSTANCES];
 static size_t timer_count;
+static tetracheilostoma_pwm_play_fn pwm_play;
+static tetracheilostoma_pwm_stop_fn pwm_stop;
+static void *pwm_context;
+static bool pwm_tone_started;
+static uint32_t pwm_tone_frequency;
 
 static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
 {
@@ -226,6 +240,113 @@ static mp_obj_t adc_read_u16(mp_obj_t self)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(adc_read_u16_obj, adc_read_u16);
 
+static void pwm_update_output(tetracheilostoma_pwm *pwm)
+{
+    /* The host audio bridge emits square tones, not high-frequency PWM carriers. */
+    bool should_play = pwm->active && pwm->frequency != 0 && pwm->frequency <= 20000 && pwm->duty != 0;
+    if (!should_play) {
+        if (pwm_tone_started && pwm_stop != NULL) {
+            if (!pwm_stop(pwm_context))
+                mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM audio stop failed"));
+            pwm_tone_started = false;
+        }
+        return;
+    }
+    if (pwm_play != NULL && (!pwm_tone_started || pwm_tone_frequency != pwm->frequency)) {
+        if (!pwm_play(pwm_context, pwm->frequency, UINT32_MAX))
+            mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM audio start failed"));
+        pwm_tone_started = true;
+        pwm_tone_frequency = pwm->frequency;
+    }
+}
+
+static mp_obj_t pwm_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("pin"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("freq"), MP_ARG_INT, { .u_int = 5000 } },
+        { qstr_from_str("duty_u16"), MP_ARG_INT, { .u_int = 0 } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
+    mp_int_t pin = mp_obj_is_type(values[0].u_obj, &pin_type) ?
+                   mp_obj_get_int(((tetracheilostoma_pin *)MP_OBJ_TO_PTR(values[0].u_obj))->id) :
+                   mp_obj_get_int(values[0].u_obj);
+    if (pin < 0 || pin > 29)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("PWM pin must be between 0 and 29"));
+    if (values[1].u_int <= 0 || (uint64_t)values[1].u_int > UINT32_MAX ||
+        values[2].u_int < 0 || values[2].u_int > UINT16_MAX)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid PWM frequency or duty"));
+    tetracheilostoma_pwm *pwm = mp_obj_malloc(tetracheilostoma_pwm, type);
+    *pwm = (tetracheilostoma_pwm){ .base = { type }, .pin = pin,
+                                    .frequency = (uint32_t)values[1].u_int,
+                                    .duty = (uint16_t)values[2].u_int, .active = true };
+    pwm_update_output(pwm);
+    return MP_OBJ_FROM_PTR(pwm);
+}
+
+static void pwm_require_active(tetracheilostoma_pwm *pwm)
+{
+    if (!pwm->active) mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM is deinitialized"));
+}
+
+static mp_obj_t pwm_freq(size_t n_args, const mp_obj_t *args)
+{
+    tetracheilostoma_pwm *pwm = MP_OBJ_TO_PTR(args[0]);
+    pwm_require_active(pwm);
+    if (n_args == 1) return mp_obj_new_int_from_uint(pwm->frequency);
+    mp_int_t frequency = mp_obj_get_int(args[1]);
+    if (frequency <= 0 || (uint64_t)frequency > UINT32_MAX)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid PWM frequency"));
+    pwm->frequency = (uint32_t)frequency;
+    pwm_update_output(pwm);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pwm_freq_obj, 1, 2, pwm_freq);
+
+static mp_obj_t pwm_duty_u16(size_t n_args, const mp_obj_t *args)
+{
+    tetracheilostoma_pwm *pwm = MP_OBJ_TO_PTR(args[0]);
+    pwm_require_active(pwm);
+    if (n_args == 1) return MP_OBJ_NEW_SMALL_INT(pwm->duty);
+    mp_int_t duty = mp_obj_get_int(args[1]);
+    if (duty < 0 || duty > UINT16_MAX)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("PWM duty_u16 must be between 0 and 65535"));
+    pwm->duty = (uint16_t)duty;
+    pwm_update_output(pwm);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pwm_duty_u16_obj, 1, 2, pwm_duty_u16);
+
+static mp_obj_t pwm_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("freq"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("duty_u16"), MP_ARG_INT, { .u_int = -1 } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    tetracheilostoma_pwm *pwm = MP_OBJ_TO_PTR(args[0]);
+    mp_arg_parse_all(n_args - 1, args + 1, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
+    if ((values[0].u_int != 0 && (values[0].u_int < 0 || (uint64_t)values[0].u_int > UINT32_MAX)) ||
+        values[1].u_int < -1 || values[1].u_int > UINT16_MAX)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid PWM frequency or duty"));
+    if (values[0].u_int != 0) pwm->frequency = (uint32_t)values[0].u_int;
+    if (values[1].u_int != -1) pwm->duty = (uint16_t)values[1].u_int;
+    pwm->active = true;
+    pwm_update_output(pwm);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(pwm_init_obj, 1, pwm_init);
+
+static mp_obj_t pwm_deinit(mp_obj_t self)
+{
+    tetracheilostoma_pwm *pwm = MP_OBJ_TO_PTR(self);
+    pwm->active = false;
+    pwm_update_output(pwm);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(pwm_deinit_obj, pwm_deinit);
+
 static uint64_t timer_now_ns(void)
 {
     struct timespec now;
@@ -340,6 +461,24 @@ static mp_obj_t machine_reset(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(machine_reset_obj, machine_reset);
 
+void tetracheilostoma_machine_compat_set_audio(tetracheilostoma_pwm_play_fn play,
+                                               tetracheilostoma_pwm_stop_fn stop, void *context)
+{
+    pwm_play = play;
+    pwm_stop = stop;
+    pwm_context = context;
+}
+
+void tetracheilostoma_machine_compat_detach(void)
+{
+    if (pwm_tone_started && pwm_stop != NULL) pwm_stop(pwm_context);
+    pwm_tone_started = false;
+    pwm_tone_frequency = 0;
+    pwm_play = NULL;
+    pwm_stop = NULL;
+    pwm_context = NULL;
+}
+
 bool tetracheilostoma_machine_reset_requested(void)
 {
     return machine_reset_requested;
@@ -411,6 +550,15 @@ void tetracheilostoma_machine_compat_register(void)
     adc_type.make_new = adc_make_new;
     adc_type.locals_dict = MP_OBJ_TO_PTR(adc_locals);
 
+    mp_obj_t pwm_locals = mp_obj_new_dict(4);
+    dict_set(pwm_locals, "init", MP_OBJ_FROM_PTR(&pwm_init_obj));
+    dict_set(pwm_locals, "deinit", MP_OBJ_FROM_PTR(&pwm_deinit_obj));
+    dict_set(pwm_locals, "freq", MP_OBJ_FROM_PTR(&pwm_freq_obj));
+    dict_set(pwm_locals, "duty_u16", MP_OBJ_FROM_PTR(&pwm_duty_u16_obj));
+    pwm_type.name = qstr_from_str("PWM");
+    pwm_type.make_new = pwm_make_new;
+    pwm_type.locals_dict = MP_OBJ_TO_PTR(pwm_locals);
+
     mp_obj_t timer_locals = mp_obj_new_dict(4);
     dict_set(timer_locals, "ONE_SHOT", MP_OBJ_NEW_SMALL_INT(TIMER_ONE_SHOT));
     dict_set(timer_locals, "PERIODIC", MP_OBJ_NEW_SMALL_INT(TIMER_PERIODIC));
@@ -429,6 +577,7 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
     tetracheilostoma_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
     tetracheilostoma_add_attribute(machine, "ADC", MP_OBJ_FROM_PTR(&adc_type));
+    tetracheilostoma_add_attribute(machine, "PWM", MP_OBJ_FROM_PTR(&pwm_type));
     tetracheilostoma_add_attribute(machine, "Timer", MP_OBJ_FROM_PTR(&timer_type));
     tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
     tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));

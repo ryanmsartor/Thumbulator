@@ -292,6 +292,63 @@ static int test_machine_timer(void)
     return 0;
 }
 
+typedef struct {
+    unsigned starts;
+    unsigned stops;
+    uint32_t frequency;
+    uint32_t duration;
+} pwm_state;
+
+static bool pwm_play(void *context, uint32_t frequency, uint32_t duration)
+{
+    pwm_state *state = context;
+    ++state->starts;
+    state->frequency = frequency;
+    state->duration = duration;
+    return true;
+}
+
+static bool pwm_stop(void *context)
+{
+    ++((pwm_state *)context)->stops;
+    return true;
+}
+
+static int test_machine_pwm(void)
+{
+    thumby_framebuffer buffer;
+    pwm_state state = { 0 };
+    tetracheilostoma_config config = { .framebuffer = &buffer, .context = &state,
+                                         .play_tone = pwm_play, .stop_tone = pwm_stop };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import PWM, Pin\n"
+          "speaker = PWM(Pin(28))\n"
+          "assert speaker.freq() == 5000 and speaker.duty_u16() == 0\n"
+          "speaker.freq(120000)\n"
+          "speaker.duty_u16(32768)\n"
+          "assert speaker.freq() == 120000 and speaker.duty_u16() == 32768\n"
+          "speaker.duty_u16(65535)\n"
+          "speaker.duty_u16(0)\n"
+          "speaker.freq(440)\n"
+          "speaker.duty_u16(32768)\n"
+          "speaker.deinit()\n"
+          "try:\n"
+          "    speaker.freq()\n"
+          "    assert False\n"
+          "except RuntimeError:\n"
+          "    pass\n"
+          "speaker.init(freq=1000, duty_u16=2)\n"
+          "try:\n"
+          "    speaker.duty_u16(65536)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n"
+          "speaker.deinit()\n") == TETRACHEILOSTOMA_OK);
+    CHECK(state.starts == 2 && state.stops == 2);
+    CHECK(state.frequency == 1000 && state.duration == UINT32_MAX);
+    return 0;
+}
+
 static int test_sprite(void)
 {
     thumby_framebuffer buffer;
@@ -560,5 +617,6 @@ int main(void)
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() ||
-           test_interrupt() || test_machine_reset() || test_machine_adc() || test_machine_timer();
+           test_interrupt() || test_machine_reset() || test_machine_adc() || test_machine_timer() ||
+           test_machine_pwm();
 }
