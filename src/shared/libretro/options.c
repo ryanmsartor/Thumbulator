@@ -77,3 +77,18 @@ uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t
     }
     return color;
 }
+
+uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t intensity)
+{
+    static uint32_t lut[5][256];
+    static bool lut_ready[5];
+    unsigned index = palette <= THUMBULATOR_PALETTE_BLUE_RASPBERRY ?
+                     (unsigned)palette : THUMBULATOR_PALETTE_DEFAULT;
+    if (!lut_ready[index]) {
+        unsigned value;
+        for (value = 0; value < 256; ++value)
+            lut[index][value] = thumbulator_libretro_palette_shade(palette, (uint8_t)value);
+        lut_ready[index] = true;
+    }
+    return lut[index][intensity];
+}

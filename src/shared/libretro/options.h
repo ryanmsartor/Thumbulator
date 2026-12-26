@@ -20,5 +20,6 @@ void thumbulator_libretro_options_register(retro_environment_t environment);
 bool thumbulator_libretro_options_read(retro_environment_t environment, thumbulator_palette *palette);
 void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *background, uint32_t *foreground);
 uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t intensity);
+uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t intensity);
 
 #endif

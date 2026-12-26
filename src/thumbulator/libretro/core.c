@@ -530,7 +530,7 @@ RETRO_API void retro_run(void)
     } else {
         static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
         for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
-            colored[i] = thumbulator_libretro_palette_shade(palette, (uint8_t)session->pixels[i]);
+            colored[i] = thumbulator_libretro_palette_lut(palette, (uint8_t)session->pixels[i]);
         video_refresh(colored, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(colored[0]));
     }
     if (audio_batch != NULL) {
