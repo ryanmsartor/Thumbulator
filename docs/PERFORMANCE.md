@@ -151,6 +151,31 @@ matches the pinned-editor profile and prevents boot ROM QSPI reads from
 returning `RP2040_INPUT_UNAVAILABLE`. H700 Fifteen subsequently remained
 running for 7 seconds instead of stopping at that address.
 
+## H700 instruction throughput
+
+A diagnostic Fifteen run measured roughly 21 million executed core0
+instructions over 420 reported frames, with 26.3 seconds of cumulative
+`retro_run()` time. SSI was initially advanced on roughly every instruction
+while quad-XIP was continuous. A later run cached valid XIP reads and removed
+idle SSI advancement, leaving actual SSI work at fewer than 8,000 calls over
+420 frames.
+
+The cached XIP build improved H700 Fifteen from roughly 7 seconds to roughly
+8 seconds of reported content runtime. It did not reach real time. Timer
+alarm batching and idle SSI batching did not produce a further measured
+runtime gain, so they should remain gated behind either repeatable benchmark
+data or a correctness test that proves the clock result differs.
+
+The next high-leverage accuracy-preserving directions are:
+
+- a direct-threaded or decoded-opcode interpreter for fewer dispatch checks;
+- native AArch64 block compilation for straight-line Thumb sequences, with
+  correctness fallbacks for memory, exceptions and peripherals;
+- larger cycle-accurate clock batches only where an alarm or peripheral cannot
+  expire before the batch boundary;
+- only then evaluate host threading, because core1 is currently enabled only
+  when software launches it and core0 remains the dominant workload.
+
 After direct fetch, memory, arithmetic, branch and interrupt optimizations,
 the host synthetic benchmark measured approximately 97.81 ms for the same
 20×50,000-step workload.

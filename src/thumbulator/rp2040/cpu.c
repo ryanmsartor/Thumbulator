@@ -130,6 +130,13 @@ rp2040_status rp2040_step(rp2040 *chip)
         uint32_t offset = pc - RP2040_SRAM_BASE;
         opcode = (uint16_t)((uint16_t)chip->sram[offset] |
                             ((uint16_t)chip->sram[offset + 1] << 8));
+    } else if (pc >= RP2040_XIP_BASE &&
+               pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2) {
+        const uint8_t *bytes;
+        status = rp2040_xip_read(chip, pc, 2, &bytes);
+        if (status != RP2040_OK) return status;
+        opcode = (uint16_t)((uint16_t)bytes[0] |
+                            ((uint16_t)bytes[1] << 8));
     } else {
         status = rp2040_read16(chip, pc, &opcode);
         if (status != RP2040_OK) return status;

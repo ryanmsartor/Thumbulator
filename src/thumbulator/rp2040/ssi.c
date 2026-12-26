@@ -32,6 +32,11 @@ rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size, const
 {
     const rp2040_ssi_state *ssi = &chip->peripherals.ssi;
     uint32_t offset = address - RP2040_XIP_BASE;
+    if (chip->flash.xip_read_ready &&
+        offset < RP2040_FLASH_SIZE && size <= RP2040_FLASH_SIZE - offset) {
+        *bytes = chip->flash.image + offset;
+        return RP2040_OK;
+    }
     if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
     }
@@ -44,6 +49,7 @@ rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size, const
         (ssi->baud_rate & 1u) != 0 || !quad_pins_connected(chip)) {
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     }
+    chip->flash.xip_read_ready = true;
     *bytes = chip->flash.image + offset;
     return RP2040_OK;
 }
@@ -253,6 +259,7 @@ void rp2040_ssi_reset(rp2040 *chip)
 {
     memset(&chip->peripherals.ssi, 0, sizeof(chip->peripherals.ssi));
     chip->peripherals.ssi.spi_ctrlr0 = 0x03000000;
+    chip->flash.xip_read_ready = false;
 }
 
 rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value)
@@ -293,6 +300,7 @@ rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value)
     rp2040_ssi_state *ssi = &chip->peripherals.ssi;
     uint32_t *reg;
     uint32_t mask;
+    chip->flash.xip_read_ready = false;
     switch (address - RP2040_XIP_SSI_BASE) {
     case 0x00: reg = &ssi->ctrlr0; mask = 0x017fffff; break;
     case 0x04: reg = &ssi->ctrlr1; mask = 0xffff; break;

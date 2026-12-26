@@ -404,6 +404,14 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
         *value = read_le32(&chip->sram[offset]);
         return RP2040_OK;
     }
+    if (address >= RP2040_XIP_BASE &&
+        address - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 4) {
+        const uint8_t *bytes;
+        status = rp2040_xip_read(chip, address, 4, &bytes);
+        if (status != RP2040_OK) return status;
+        *value = read_le32(bytes);
+        return RP2040_OK;
+    }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
         return rp2040_gpio_irq_read(chip, address, value);
@@ -1378,6 +1386,14 @@ rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
         *value = chip->sram[address - RP2040_SRAM_BASE];
         return RP2040_OK;
     }
+    if (address >= RP2040_XIP_BASE &&
+        address - RP2040_XIP_BASE < RP2040_FLASH_SIZE) {
+        const uint8_t *bytes;
+        status = rp2040_xip_read(chip, address, 1, &bytes);
+        if (status != RP2040_OK) return status;
+        *value = *bytes;
+        return RP2040_OK;
+    }
     status = memory_at(chip, address, 1, &bytes);
     if (status != RP2040_OK) return status;
     *value = *bytes;
@@ -1415,6 +1431,14 @@ rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value)
         uint32_t offset = address - RP2040_SRAM_BASE;
         *value = (uint16_t)((uint16_t)chip->sram[offset] |
                             ((uint16_t)chip->sram[offset + 1] << 8));
+        return RP2040_OK;
+    }
+    if (address >= RP2040_XIP_BASE &&
+        address - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2) {
+        const uint8_t *bytes;
+        status = rp2040_xip_read(chip, address, 2, &bytes);
+        if (status != RP2040_OK) return status;
+        *value = (uint16_t)((uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8));
         return RP2040_OK;
     }
     if (address == RP2040_SIO_BASE || address == RP2040_SIO_BASE + 2) {
@@ -1543,6 +1567,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     chip->flash.address_bytes = 0;
     chip->flash.phase = 0;
     chip->flash.quad_continuous = false;
+    chip->flash.xip_read_ready = false;
     chip->flash.write_enabled = false;
     chip->flash.program_has_data = false;
     memset(chip->flash.program_written, 0, sizeof(chip->flash.program_written));
@@ -1904,6 +1929,7 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     chip->flash.status2_configured = false;
     chip->flash.unique_id_configured = false;
     chip->flash.quad_continuous = false;
+    chip->flash.xip_read_ready = false;
     chip->flash.write_enabled = false;
     chip->flash.phase = 0;
     chip->fault_address = 0;

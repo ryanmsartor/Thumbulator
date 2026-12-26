@@ -151,6 +151,7 @@ typedef struct {
     bool status1_configured;
     bool unique_id_configured;
     bool quad_continuous;
+    bool xip_read_ready;
     bool write_enabled;
 } rp2040_flash_state;
 

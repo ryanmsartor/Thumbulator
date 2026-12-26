@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine.h"
+#include "rp2040_internal.h"
 
 static void thumby_machine_refresh_clock_cache(thumby_machine *machine)
 {
@@ -229,8 +230,7 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     thumby_machine_refresh_clock_cache(machine);
     uint64_t clock_cycles = machine->clock_cycles_per_step;
     rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
-    if (ssi->tx_active || ssi->tx_count != 0 || ssi->rx_count != 0 ||
-        machine->chip.flash.quad_continuous) {
+    if (ssi->tx_active || ssi->tx_count != 0 || ssi->rx_count != 0) {
         uint64_t ssi_cycles = timing->ssi_cycles * clock_cycles;
         if (ssi_cycles == 0) ssi_cycles = timing->ssi_cycles;
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
@@ -306,9 +306,17 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
         if (status != THUMBY_MACHINE_OK) return status;
         {
             rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
+            bool timer_alarm_near = false;
+            if (machine->chip.peripherals.timer_armed != 0) {
+                thumby_machine_refresh_clock_cache(machine);
+                uint64_t timer_ticks =
+                    pending.timer_microseconds +
+                    timing->timer_microseconds * machine->clock_cycles_per_step;
+                timer_alarm_near =
+                    rp2040_timer_alarm_near(&machine->chip, timer_ticks);
+            }
             bool clock_work_active =
                 ssi->tx_active || ssi->tx_count != 0 || ssi->rx_count != 0 ||
-                machine->chip.flash.quad_continuous ||
                 machine->chip.peripherals.divider.cycles_remaining != 0 ||
                 machine->chip.peripherals.divider.dirty ||
                 (machine->chip.experimental_multicore &&
@@ -316,7 +324,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                  (machine->chip.core1_divider.cycles_remaining != 0 ||
                   machine->chip.core1_divider.dirty)) ||
                 machine->chip.peripherals.pwm_enabled != 0 ||
-                machine->chip.peripherals.timer_armed != 0 ||
+                timer_alarm_near ||
                 machine->chip.peripherals.dma_active != 0 ||
                 machine->chip.peripherals.rtc_active;
             if (clock_work_active) {

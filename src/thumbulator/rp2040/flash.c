@@ -44,6 +44,7 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
         chip->flash.unique_id_configured = true;
     }
     chip->flash.quad_continuous = false;
+    chip->flash.xip_read_ready = false;
     chip->flash.phase = FLASH_COMMAND;
     chip->flash.write_enabled = false;
     rp2040_flash_deselect(chip);
@@ -123,6 +124,7 @@ rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value)
     }
     chip->flash.status2 = value;
     chip->flash.status2_configured = true;
+    chip->flash.xip_read_ready = false;
     return RP2040_OK;
 }
 
@@ -144,6 +146,7 @@ rp2040_status rp2040_set_flash_status1(rp2040 *chip, uint8_t value)
 void rp2040_flash_deselect(rp2040 *chip)
 {
     unsigned i;
+    chip->flash.xip_read_ready = false;
     if (chip->flash.phase == FLASH_QUAD_EXIT) {
         chip->flash.quad_continuous = false;
     } else if (chip->flash.phase == FLASH_WRITE_ENABLE) {
@@ -170,6 +173,7 @@ void rp2040_flash_qspi_changed(rp2040 *chip)
 {
     uint32_t ss = chip->peripherals.io_qspi_ctrl[1];
     unsigned oe = (ss >> 12) & 3u;
+    chip->flash.xip_read_ready = false;
     if ((ss & 0x31fu) != 0x200u || (oe != 0 && oe != 3) ||
         (chip->peripherals.pads_qspi[6] & 0x80u) != 0 ||
         (chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
@@ -335,5 +339,6 @@ rp2040_status rp2040_flash_quad_read(rp2040 *chip, uint32_t address_mode, uint32
              ((uint32_t)flash->image[address + 2] << 8) |
              flash->image[address + 3];
     flash->quad_continuous = true;
+    flash->xip_read_ready = false;
     return RP2040_OK;
 }

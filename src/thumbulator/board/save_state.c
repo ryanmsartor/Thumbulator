@@ -921,6 +921,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     temp = *machine;
     temp.display.snapshot_valid = false;
     temp.display.cached_snapshot_revision = 0;
+    temp.chip.flash.xip_read_ready = false;
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     temp.performance = (thumby_machine_performance){ 0 };
 #endif

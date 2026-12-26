@@ -20,6 +20,23 @@ void rp2040_timer_update_irq(rp2040 *chip)
     if (rp2040_other_core_running(chip)) pend_timer_irqs(&chip->core1, active);
 }
 
+bool rp2040_timer_alarm_near(const rp2040 *chip, uint64_t ticks)
+{
+    uint32_t start;
+    unsigned i;
+    if (chip == NULL || chip->peripherals.timer_armed == 0) return false;
+    start = (uint32_t)chip->peripherals.timer_time;
+    for (i = 0; i < 4; ++i) {
+        uint32_t bit = 1u << i;
+        uint64_t distance;
+        if ((chip->peripherals.timer_armed & bit) == 0) continue;
+        distance = (uint32_t)(chip->peripherals.timer_alarm[i] - start);
+        if (distance == 0) distance = UINT64_C(1) << 32;
+        if (distance <= ticks) return true;
+    }
+    return false;
+}
+
 void rp2040_timer_advance(rp2040 *chip, uint64_t ticks)
 {
     uint32_t start = (uint32_t)chip->peripherals.timer_time;

@@ -97,10 +97,14 @@ pinned MicroPython source tree, and the Code Editor's required
 revisions and notes that optional nested MicroPython submodules are omitted
 because this Unix build disables their dependent features. The source archive
 is attached to the same release and workflow artifact. This addresses the
-source-bundle gap for the checked-in build inputs. The workflow has not yet
-run with this packaging change, and the ARM cross-toolchain dependencies still
-need inspection. This remains an incomplete release license audit, not legal
-advice.
+source-bundle gap for the checked-in build inputs. The
+[workflow run for project revision `3becbb9`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51910743953/job/160495206236)
+failed during ARM64 CMake configuration because the runtime guard rejected
+cross-compilation; the packaging step did not run. The guard now permits
+cross-compilation when building the libretro core, but this fix and source
+archive still need a successful workflow run. The resulting ARM worker
+dependencies also need inspection. This remains an incomplete release license
+audit, not legal advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
