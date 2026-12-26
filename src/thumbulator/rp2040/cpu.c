@@ -119,9 +119,20 @@ rp2040_status rp2040_step(rp2040 *chip)
         cpu->event_pending = false;
         cpu->waiting_for_event = false;
     }
-    status = rp2040_read16(chip, pc, &opcode);
-    if (status != RP2040_OK) {
-        return status;
+    if ((pc & 1u) != 0) {
+        return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, pc);
+    }
+    if (pc < RP2040_BOOTROM_SIZE) {
+        opcode = (uint16_t)((uint16_t)chip->bootrom[pc] |
+                            ((uint16_t)chip->bootrom[pc + 1] << 8));
+    } else if (pc >= RP2040_SRAM_BASE &&
+               pc - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) {
+        uint32_t offset = pc - RP2040_SRAM_BASE;
+        opcode = (uint16_t)((uint16_t)chip->sram[offset] |
+                            ((uint16_t)chip->sram[offset + 1] << 8));
+    } else {
+        status = rp2040_read16(chip, pc, &opcode);
+        if (status != RP2040_OK) return status;
     }
     chip->fault_instruction = opcode;
     next_pc = pc + 2;
