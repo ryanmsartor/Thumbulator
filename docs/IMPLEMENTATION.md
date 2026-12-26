@@ -404,6 +404,42 @@ The scan found nine `@rp2.asm_pio` uses in `MidiPlayer`, `PSdemo` and
 `TinyFreddy`. PIO behavior and the `rp2` module remain unsupported, so decorator
 handling alone would not make those games compatible.
 
+### Native and Viper compatibility work plan
+
+1. **Run directly supplied `@micropython.native` functions as bytecode.** Blank
+   the decorator line before compilation while preserving line numbers and
+   string contents. This does not provide native execution speed or semantics.
+   The first implementation covers the main game source; imported modules need
+   a separate import-time path.
+2. **Extend native decorator handling to imported game modules.** Find an
+   import hook that can normalize game files without changing MicroPython's
+   global importer behavior. Add tests for package modules, nested imports and
+   syntax errors before extending the compatibility claim.
+3. **Classify each local `@micropython.viper` function by syntax and behavior.**
+   Separate ordinary scalar Python operations from typed-pointer access,
+   RP2040 address access and inline assembly. Keep per-game source and test
+   references outside the repository.
+4. **Support only a proven bytecode-compatible Viper subset.** Normalize
+   functions that use scalar operations and supported annotations, then test
+   their outputs against ordinary Python equivalents. Leave functions that
+   depend on pointer or assembly semantics unsupported.
+5. **Add bounded pointer adapters for Python buffers.** If game call sites
+   justify it, map `ptr8`, `ptr16` and `ptr32` to checked bytearray/array views.
+   Test indexing, writes, bounds, signed values, alignment and lifetime. Do not
+   map arbitrary RP2040 addresses into host memory.
+6. **Keep hardware-specific execution as a separate boundary.** `machine.mem32`,
+   inline assembly and `rp2.asm_pio` need explicit hardware models or a
+   documented unsupported result; decorator removal cannot supply those
+   behaviors.
+7. **Validate the staged coverage with authentic games and synthetic cases.**
+   Record which source paths and constructs each test exercises, and keep local
+   game files and generated residue out of commits.
+
+Step 1 is implemented for the directly supplied game source. The source
+normalizer removes only a standalone `@micropython.native` decorator line and
+preserves its line length; decorator-like text in triple-quoted strings stays
+untouched. Imported modules remain outside this first step.
+
 The native adapter currently provides `machine.Pin`, `machine.SPI`,
 `machine.idle` and `machine.mem32`. Among the remaining machine APIs, the scan
 found `machine.freq()` in 24 files, `machine.reset()` in 14, `ADC` in 8,

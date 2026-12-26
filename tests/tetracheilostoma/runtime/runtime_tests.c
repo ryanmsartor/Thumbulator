@@ -222,6 +222,29 @@ static int test_game_loop(void)
     return 0;
 }
 
+static int test_native_decorator_fallback(void)
+{
+    static const char source[] =
+        "doc = '''\n"
+        "@micropython.native\n"
+        "'''\n"
+        "assert doc.strip() == '@micropython.native'\n"
+        "@micropython.native # use bytecode on the host\n"
+        "def add(left, right):\n"
+        "    return left + right\n"
+        "class Calculator:\n"
+        "    @micropython.native\n"
+        "    def multiply(self, left, right):\n"
+        "        return left * right\n"
+        "assert add(2, 3) == 5\n"
+        "assert Calculator().multiply(4, 5) == 20\n";
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run_source(&config, "native_fallback.py", source, sizeof(source) - 1) ==
+          TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_machine_reset(void)
 {
     static const uint32_t sequence[] = { 0, THUMBULATOR_BUTTON_A };
@@ -638,7 +661,8 @@ int main(void)
     config.present = NULL;
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
-    return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() ||
+    return test_game_loop() || test_native_decorator_fallback() || test_sprite() || test_text() ||
+           test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_adc() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();
 }
