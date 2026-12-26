@@ -174,15 +174,16 @@ jobs:
           fi
 
           gh release create "$RELEASE_TAG" \
+            --verify-tag \
+            --draft \
+            --title "$title" \
+            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
+          gh release upload "$RELEASE_TAG" \
             thumbulator.zip \
             output/cores/thumbulator_libretro.so \
             output/cores64/thumbulator_libretro.so \
             SHA256SUMS \
-            --verify-tag \
-            --target "$GITHUB_SHA" \
-            --draft \
-            --title "$title" \
-            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
+            --clobber
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
