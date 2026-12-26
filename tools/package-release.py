@@ -29,6 +29,7 @@ def add_file(archive, source, archive_name):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
+    parser.add_argument("--core-name", default="thumbulator")
     parser.add_argument("--core-armhf", required=True)
     parser.add_argument("--core-arm64", required=True)
     parser.add_argument("--info", required=True)
@@ -36,6 +37,10 @@ def main():
     parser.add_argument("--sources", required=True)
     parser.add_argument("--third-party-notices", required=True)
     args = parser.parse_args()
+
+    if not args.core_name.replace("-", "").replace("_", "").isalnum():
+        print("core name must contain only letters, digits, '-' or '_'", file=sys.stderr)
+        return 1
 
     required = [
         (Path(args.core_armhf), "ARMHF core"),
@@ -56,9 +61,9 @@ def main():
         output.unlink()
 
     entries = [
-        (Path(args.core_armhf), "cores/thumbulator_libretro.so"),
-        (Path(args.core_arm64), "cores64/thumbulator_libretro.so"),
-        (Path(args.info), "info/thumbulator_libretro.info"),
+        (Path(args.core_armhf), f"cores/{args.core_name}_libretro.so"),
+        (Path(args.core_arm64), f"cores64/{args.core_name}_libretro.so"),
+        (Path(args.info), f"info/{args.core_name}_libretro.info"),
         (Path(args.license), "LICENSE.md"),
         (Path(args.sources), "SOURCES.md"),
         (Path(args.third_party_notices), "licenses/THIRD_PARTY_NOTICES.txt"),

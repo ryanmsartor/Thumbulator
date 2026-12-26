@@ -1,10 +1,10 @@
-name: Build draft release
+name: Build Thumbulator draft release
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Tag to create or replace (for example, v0.1.0-beta)
+        description: Tag to create or replace (for example, thumbulator-v0.1.0-beta)
         required: true
         type: string
       release_name:
@@ -17,11 +17,11 @@ permissions:
   contents: write
 
 concurrency:
-  group: thumbulator-release-${{ inputs.release_tag }}
+  group: thumbulator-draft-release-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  build-thumbulator-release:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 0
           submodules: true
 
-      - name: Validate release tag and version
+      - name: Validate Thumbulator release tag and version
         run: |
           set -euo pipefail
           test -n "$RELEASE_TAG"
@@ -42,8 +42,8 @@ jobs:
           version=$(tr -d '\r\n' < thumbulator_version.txt)
           printf 'Version: %s\nRelease tag: %s\n' "$version" "$RELEASE_TAG"
           case "$RELEASE_TAG" in
-            v"$version"|"$version"|v"$version"-*|"$version"-*) ;;
-            *) echo "::error::Release tag $RELEASE_TAG does not match version $version" >&2; exit 1 ;;
+            thumbulator-v"$version"|thumbulator-"$version"|thumbulator-v"$version"-*|thumbulator-"$version"-*) ;;
+            *) echo "::error::Release tag $RELEASE_TAG does not match Thumbulator version $version" >&2; exit 1 ;;
           esac
 
       - name: Download spruce toolchains
@@ -71,7 +71,7 @@ jobs:
         with:
           platforms: arm64,arm
 
-      - name: Build ARM64 core
+      - name: Build Thumbulator ARM64 core
         run: |
           set -euo pipefail
           mkdir -p output/cores64
@@ -90,7 +90,7 @@ jobs:
             '
           cp build-arm64/thumbulator_libretro.so output/cores64/thumbulator_libretro.so
 
-      - name: Build ARMHF core
+      - name: Build Thumbulator ARMHF core
         run: |
           set -euo pipefail
           mkdir -p output/cores
@@ -109,7 +109,7 @@ jobs:
             '
           cp build-armhf/thumbulator_libretro.so output/cores/thumbulator_libretro.so
 
-      - name: Verify architectures and glibc floors
+      - name: Verify Thumbulator architectures and glibc floors
         run: |
           set -euo pipefail
 
@@ -139,11 +139,12 @@ jobs:
           require_floor output/cores64/thumbulator_libretro.so 2.31
           require_floor output/cores/thumbulator_libretro.so 2.23
 
-      - name: Package release assets
+      - name: Package Thumbulator release assets
         run: |
           set -euo pipefail
           python3 tools/package-release.py \
             --output thumbulator.zip \
+            --core-name thumbulator \
             --core-armhf output/cores/thumbulator_libretro.so \
             --core-arm64 output/cores64/thumbulator_libretro.so \
             --info build-arm64/thumbulator_libretro.info \
@@ -153,7 +154,7 @@ jobs:
           sha256sum thumbulator.zip output/cores/thumbulator_libretro.so output/cores64/thumbulator_libretro.so \
             > SHA256SUMS
 
-      - name: Create or replace draft release
+      - name: Create or replace Thumbulator draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -174,18 +175,17 @@ jobs:
           fi
 
           gh release create "$RELEASE_TAG" \
-            --verify-tag \
-            --draft \
-            --title "$title" \
-            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
-          gh release upload "$RELEASE_TAG" \
             thumbulator.zip \
             output/cores/thumbulator_libretro.so \
             output/cores64/thumbulator_libretro.so \
             SHA256SUMS \
-            --clobber
+            --verify-tag \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --title "$title" \
+            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
 
-      - name: Upload workflow artifact
+      - name: Upload Thumbulator workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: thumbulator

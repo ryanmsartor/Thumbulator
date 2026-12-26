@@ -1,0 +1,201 @@
+name: Build Tetracheilostoma draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag to create or replace (for example, tetracheilostoma-v0.1.0-beta)
+        required: true
+        type: string
+      release_name:
+        description: Draft release title (blank uses the tag)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tetracheilostoma-draft-release-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-tetracheilostoma-release:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_NAME: ${{ inputs.release_name }}
+
+    steps:
+      - name: Check out requested source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Validate Tetracheilostoma release tag and version
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_TAG"
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          version=$(tr -d '\r\n' < tetracheilostoma_version.txt)
+          printf 'Version: %s\nRelease tag: %s\n' "$version" "$RELEASE_TAG"
+          case "$RELEASE_TAG" in
+            tetracheilostoma-v"$version"|tetracheilostoma-"$version"|tetracheilostoma-v"$version"-*|tetracheilostoma-"$version"-*) ;;
+            *) echo "::error::Release tag $RELEASE_TAG does not match Tetracheilostoma version $version" >&2; exit 1 ;;
+          esac
+
+      - name: Download spruce toolchains
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download toolchains \
+            --repo spruceUI/Cores-spruce \
+            --pattern cores-arm64.tar.gz \
+            --dir "${{ runner.temp }}"
+          gh release download toolchains \
+            --repo spruceUI/Cores-spruce \
+            --pattern cores-armhf.tar.gz \
+            --dir "${{ runner.temp }}"
+
+      - name: Load toolchain images
+        run: |
+          set -euo pipefail
+          gunzip -c "${{ runner.temp }}/cores-arm64.tar.gz" | docker load
+          gunzip -c "${{ runner.temp }}/cores-armhf.tar.gz" | docker load
+
+      - name: Set up ARM emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64,arm
+
+      - name: Build Tetracheilostoma ARM64 core
+        run: |
+          set -euo pipefail
+          mkdir -p output/cores64
+          docker run --rm \
+            -v "${{ github.workspace }}:/src" \
+            -w /src \
+            cores-arm64 \
+            bash -c '
+              set -euo pipefail
+              cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_TESTING=OFF \
+                -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON \
+                -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
+                -DTETRACHEILOSTOMA_STATIC_WORKER=ON \
+                -DCMAKE_C_FLAGS="-Wno-error=unused-function"
+              cmake --build build-arm64 --parallel "$(nproc)" \
+                --target tetracheilostoma_libretro
+            '
+          cp build-arm64/tetracheilostoma_libretro.so output/cores64/tetracheilostoma_libretro.so
+
+      - name: Build Tetracheilostoma ARMHF core
+        run: |
+          set -euo pipefail
+          mkdir -p output/cores
+          docker run --rm \
+            -v "${{ github.workspace }}:/src" \
+            -w /src \
+            cores-armhf \
+            bash -c '
+              set -euo pipefail
+              cmake -S . -B build-armhf -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_TESTING=OFF \
+                -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON \
+                -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
+                -DTETRACHEILOSTOMA_STATIC_WORKER=ON \
+                -DCMAKE_C_FLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-error=unused-function"
+              cmake --build build-armhf --parallel "$(nproc)" \
+                --target tetracheilostoma_libretro
+            '
+          cp build-armhf/tetracheilostoma_libretro.so output/cores/tetracheilostoma_libretro.so
+
+      - name: Verify Tetracheilostoma architectures and glibc floors
+        run: |
+          set -euo pipefail
+
+          newest_glibc() {
+            objdump -T "$1" 2>/dev/null |
+              grep -o 'GLIBC_[0-9.]*' |
+              sort -Vu |
+              tail -1 || true
+          }
+
+          require_floor() {
+            file_path=$1
+            maximum=$2
+            newest=$(newest_glibc "$file_path")
+            echo "$file_path: newest glibc symbol is ${newest:-none} (maximum GLIBC_$maximum)"
+            if test -n "$newest"; then
+              version=${newest#GLIBC_}
+              if test "$(printf '%s\n%s\n' "$version" "$maximum" | sort -V | tail -1)" != "$maximum"; then
+                echo "::error::$file_path requires $newest, newer than GLIBC_$maximum"
+                exit 1
+              fi
+            fi
+          }
+
+          file output/cores64/tetracheilostoma_libretro.so | grep -Eqi 'aarch64|ARM aarch64'
+          file output/cores/tetracheilostoma_libretro.so | grep -q 'ARM, EABI5'
+          require_floor output/cores64/tetracheilostoma_libretro.so 2.31
+          require_floor output/cores/tetracheilostoma_libretro.so 2.23
+
+      - name: Package Tetracheilostoma release assets
+        run: |
+          set -euo pipefail
+          python3 tools/package-release.py \
+            --output tetracheilostoma.zip \
+            --core-name tetracheilostoma \
+            --core-armhf output/cores/tetracheilostoma_libretro.so \
+            --core-arm64 output/cores64/tetracheilostoma_libretro.so \
+            --info build-arm64/tetracheilostoma_libretro.info \
+            --license LICENSE.md \
+            --sources docs/SOURCES.md \
+            --third-party-notices docs/licenses/THIRD_PARTY_NOTICES.txt
+          sha256sum tetracheilostoma.zip output/cores/tetracheilostoma_libretro.so output/cores64/tetracheilostoma_libretro.so \
+            > SHA256SUMS
+
+      - name: Create or replace Tetracheilostoma draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title=${RELEASE_NAME:-$RELEASE_TAG}
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release delete "$RELEASE_TAG" --yes
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA" \
+              -F force=true
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA"
+          fi
+
+          gh release create "$RELEASE_TAG" \
+            tetracheilostoma.zip \
+            output/cores/tetracheilostoma_libretro.so \
+            output/cores64/tetracheilostoma_libretro.so \
+            SHA256SUMS \
+            --verify-tag \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --title "$title" \
+            --notes "Tetracheilostoma native MicroPython core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
+
+      - name: Upload Tetracheilostoma workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tetracheilostoma
+          path: |
+            tetracheilostoma.zip
+            output/cores/tetracheilostoma_libretro.so
+            output/cores64/tetracheilostoma_libretro.so
+            SHA256SUMS
+          if-no-files-found: error

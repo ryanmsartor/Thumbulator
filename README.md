@@ -71,17 +71,22 @@ and peripherals remain incomplete.
 
 ### Draft beta releases
 
-The repository includes a manual GitHub Actions workflow that builds ARM64 and
-ARMHF libretro cores and a deterministic `thumbulator.zip` package:
+The repository includes separate manual GitHub Actions workflows for Thumbulator
+and Tetracheilostoma. Each builds ARM64 and ARMHF libretro cores and a
+deterministic core-specific package:
 
 ```text
-Actions -> Build draft release -> Run workflow
+Actions -> Build Thumbulator draft release -> Run workflow
+Actions -> Build Tetracheilostoma draft release -> Run workflow
 ```
 
-Supply a release tag such as `v0.1.0-beta` and an optional title. The workflow
-validates the tag against `thumbulator_version.txt`, allowing an optional prerelease suffix,
+Supply a release tag such as `thumbulator-v0.1.0-beta` or
+`tetracheilostoma-v0.1.0-beta` and an optional title. Each workflow validates
+the tag against its core-specific version file, allowing an optional prerelease suffix,
 checks ARM/aarch64 architecture and glibc floors, and creates or replaces a
-draft GitHub release. The package includes:
+core-specific draft GitHub release.
+
+The Thumbulator package includes:
 
 - `cores/thumbulator_libretro.so` for ARMHF
 - `cores64/thumbulator_libretro.so` for ARM64
@@ -90,6 +95,10 @@ draft GitHub release. The package includes:
 - `SOURCES.md`
 - `licenses/THIRD_PARTY_NOTICES.txt`
 - `SHA256SUMS`
+
+The Tetracheilostoma package has the same layout with
+`tetracheilostoma.zip`, `tetracheilostoma_libretro.so`, and
+`info/tetracheilostoma_libretro.info`.
 
 Draft beta assets are not a cross-architecture save-state compatibility
 contract. Release candidates should verify the pinned boot ROM, UF2 firmware,
