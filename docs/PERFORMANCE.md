@@ -132,6 +132,11 @@ current-core median 371966292 ns and approximately 45.63 percent below the
 pre-performance median 461231542 ns. These runs remain synthetic and do not
 replace game/frame-pacing measurements.
 
+An H700 direct-loop run after the unconditional-branch fast path produced
+358162251, 345797250, 237242709, 234598542, 234468625 ns; median 237242709 ns.
+This is approximately 5.40 percent below the preceding fast-memory median
+250762500 ns and approximately 48.56 percent below the pre-performance median.
+
 An RG Cube XX H700 run matrix with MainUI stopped and a 30-second wall timeout
 completed for 1nvader, Fifteen and TinyBlocks. The benchmark driver reported
 30.241 seconds for 1nvader, 30.227 seconds for Fifteen and 30.242 seconds for
