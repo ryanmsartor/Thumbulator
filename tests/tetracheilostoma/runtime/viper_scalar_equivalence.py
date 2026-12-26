@@ -12,9 +12,9 @@ import sys
 
 
 FUNCTION = "smoothstep_f10"
-CASES = (-2048,) + tuple(range(-1, 1026)) + (2048,)
 INT32_MIN = -(1 << 31)
 INT32_MAX = (1 << 31) - 1
+CASES = (INT32_MIN,) + tuple(range(-1, 1026)) + (INT32_MAX,)
 
 
 def check_int32_intermediates(value):

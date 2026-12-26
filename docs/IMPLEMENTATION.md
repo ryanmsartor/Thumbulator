@@ -469,11 +469,14 @@ The optional
 harness reads the function from a caller-supplied local game source and runs
 both its Viper form and a decorator-free copy in a Viper-enabled MicroPython
 executable. It compares 1,029 inputs and does not store game source in the
-repository. This passed with an x86-64 MicroPython probe under QEMU. That
-checks x86-64 Viper against bytecode; it does not establish RP2040 32-bit
-behavior or justify enabling production Viper normalization. The harness also
-checks that the candidate's clamped fixed-point intermediates fit signed
-32-bit for every checked input. A 32-bit Viper comparison could not be run in
+repository. The cases include every integer around the clamp interval and
+both signed-32-bit input extremes; the function's clamp makes those cases
+representative of its full signed-32-bit input domain. This passed with an
+x86-64 MicroPython probe under QEMU. That checks x86-64 Viper against bytecode;
+it does not establish RP2040 32-bit behavior or justify enabling production
+Viper normalization. The harness also checks that the candidate's clamped
+fixed-point intermediates fit signed 32-bit for every checked input. A 32-bit
+Viper comparison could not be run in
 this environment because it has no ARM cross compiler or 32-bit C sysroot;
 that target-width comparison is still needed before treating this candidate
 as proven.
