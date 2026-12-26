@@ -115,7 +115,8 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
         target_link_options(tetracheilostoma_worker PRIVATE -static)
     endif()
     if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
-        add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c src/shared/libretro/options.c)
+        add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c
+                    src/shared/libretro/options.c src/shared/libretro/audio_filter.c)
         add_custom_target(tetracheilostoma_libretro_custom DEPENDS tetracheilostoma_libretro)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             enable_language(ASM)
@@ -150,6 +151,7 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
     add_library(thumbulator_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/display_exposure.c src/thumbulator/libretro/image_files.c
                 src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c
                 src/thumbulator/libretro/companions.c src/shared/libretro/input.c src/shared/libretro/options.c
+                src/shared/libretro/audio_filter.c
                 deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
     target_compile_definitions(thumbulator_libretro PRIVATE THUMBULATOR_LIBRETRO_HARDWARE=1)
     target_include_directories(thumbulator_libretro PRIVATE src/thumbulator/libretro src/shared/libretro
@@ -181,6 +183,7 @@ if(THUMBULATOR_DIAGNOSTIC_LIBRETRO)
     add_library(thumbulator_diagnostic_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/display_exposure.c src/thumbulator/libretro/image_files.c
                 src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c
                 src/thumbulator/libretro/companions.c src/shared/libretro/input.c src/shared/libretro/options.c
+                src/shared/libretro/audio_filter.c
                 deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
     target_compile_definitions(thumbulator_diagnostic_libretro PRIVATE
                                THUMBULATOR_LIBRETRO_HARDWARE=1
@@ -432,7 +435,7 @@ if(BUILD_TESTING)
             set_tests_properties(tetracheilostoma_libretro PROPERTIES TIMEOUT 10)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
                 add_executable(tetracheilostoma_libretro_alloc_tests tests/tetracheilostoma/libretro/core_tests.c src/tetracheilostoma/libretro/core.c
-                               src/shared/libretro/options.c)
+                               src/shared/libretro/options.c src/shared/libretro/audio_filter.c)
                 target_sources(tetracheilostoma_libretro_alloc_tests PRIVATE $<TARGET_OBJECTS:tetracheilostoma_worker_image>)
                 target_link_libraries(tetracheilostoma_libretro_alloc_tests PRIVATE tetracheilostoma_frontend)
                 target_compile_definitions(tetracheilostoma_libretro_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1

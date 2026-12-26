@@ -5,6 +5,7 @@
 #include "game_files.h"
 #include "input.h"
 #include "options.h"
+#include "audio_filter.h"
 #include "process_bridge.h"
 #ifdef THUMBULATOR_EMBEDDED_WORKER
 #include "worker_image.h"
@@ -44,6 +45,8 @@ static bool runtime_failed, audio_backpressure, joypad_connected;
 static bool fastforward_warning;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
+static thumbulator_libretro_audio_filter audio_filter;
+static thumbulator_audio_filter_settings audio_filter_settings;
 
 static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
 {
@@ -61,9 +64,12 @@ static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, 
 
 static size_t RETRO_CALLCONV core_audio_output(const int16_t *samples, size_t frames)
 {
+    int16_t filtered[CORE_AUDIO_FRAMES * 2];
     size_t i;
-    if (audio_batch != NULL) return audio_batch(samples, frames);
-    for (i = 0; i < frames; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
+    if (frames > CORE_AUDIO_FRAMES) return 0;
+    thumbulator_libretro_audio_filter_process(&audio_filter, samples, filtered, frames);
+    if (audio_batch != NULL) return audio_batch(filtered, frames);
+    for (i = 0; i < frames; ++i) audio_sample(filtered[2 * i], filtered[2 * i + 1]);
     return frames;
 }
 
@@ -258,6 +264,9 @@ RETRO_API void retro_init(void)
     struct retro_log_callback callback = { 0 };
     logger = NULL;
     palette = THUMBULATOR_PALETTE_DEFAULT;
+    thumbulator_libretro_audio_filter_init(&audio_filter, CORE_RATE);
+    audio_filter_settings = (thumbulator_audio_filter_settings){ 0, 50 };
+    thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
     joypad_connected = true;
@@ -460,8 +469,12 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     palette = THUMBULATOR_PALETTE_DEFAULT;
+    thumbulator_libretro_audio_filter_init(&audio_filter, CORE_RATE);
     if (!thumbulator_libretro_options_read(environment, &palette))
         report(RETRO_LOG_WARN, "unknown palette option", 0);
+    if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings))
+        report(RETRO_LOG_WARN, "unknown audio filter option", 0);
+    thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     thumbulator_libretro_publish_controller_info(environment);
     thumbulator_libretro_publish_input_descriptors(environment);
     return true;
@@ -479,9 +492,13 @@ RETRO_API void retro_run(void)
     bool options_updated = false;
     int error;
     if (runtime_failed) reap_shutdown_session();
-    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) &&
-        options_updated && !thumbulator_libretro_options_read(environment, &palette))
-        report(RETRO_LOG_WARN, "unknown palette option", 0);
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated) {
+        if (!thumbulator_libretro_options_read(environment, &palette))
+            report(RETRO_LOG_WARN, "unknown palette option", 0);
+        if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings))
+            report(RETRO_LOG_WARN, "unknown audio filter option", 0);
+        thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
+    }
     if (runtime_failed) {
         static const int16_t silence[CORE_AUDIO_FRAMES * 2] = { 0 };
         if (input_poll != NULL) input_poll();

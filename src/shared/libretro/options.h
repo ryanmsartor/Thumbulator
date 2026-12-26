@@ -20,12 +20,20 @@ typedef enum {
     THUMBULATOR_AUDIO_MODEL_HLE
 } thumbulator_audio_model;
 
+typedef struct {
+    uint32_t cutoff_hz;
+    unsigned mix_percent;
+} thumbulator_audio_filter_settings;
+
 void thumbulator_libretro_options_register(retro_environment_t environment);
 /* An unavailable value leaves the palette unchanged; an unknown value returns false. */
 bool thumbulator_libretro_options_read(retro_environment_t environment, thumbulator_palette *palette);
 /* An unavailable value leaves the model unchanged; an unknown value returns false. */
 bool thumbulator_libretro_audio_model_read(retro_environment_t environment,
                                            thumbulator_audio_model *model);
+/* Missing option values leave the supplied settings unchanged. */
+bool thumbulator_libretro_audio_filter_read(retro_environment_t environment,
+                                            thumbulator_audio_filter_settings *settings);
 void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *background, uint32_t *foreground);
 uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t intensity);
 uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t intensity);

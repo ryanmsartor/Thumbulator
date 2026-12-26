@@ -9,6 +9,7 @@
 #include "session.h"
 #include "input.h"
 #include "options.h"
+#include "audio_filter.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -36,6 +37,8 @@ static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static thumbulator_audio_model audio_model;
+static thumbulator_libretro_audio_filter audio_filter;
+static thumbulator_audio_filter_settings audio_filter_settings;
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 static uint64_t performance_log_frame;
 static uint64_t performance_retro_run_elapsed_ns(void)
@@ -146,6 +149,9 @@ RETRO_API void retro_init(void)
     logger = NULL;
     palette = THUMBULATOR_PALETTE_DEFAULT;
     audio_model = THUMBULATOR_AUDIO_MODEL_LLE;
+    thumbulator_libretro_audio_filter_init(&audio_filter, CORE_RATE);
+    audio_filter_settings = (thumbulator_audio_filter_settings){ 0, 50 };
+    thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     soft_reset_observed = false;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
@@ -342,6 +348,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
 #endif
     palette = THUMBULATOR_PALETTE_DEFAULT;
     audio_model = THUMBULATOR_AUDIO_MODEL_LLE;
+    thumbulator_libretro_audio_filter_init(&audio_filter, CORE_RATE);
     if (!thumbulator_libretro_options_read(environment, &palette)) {
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
         else fprintf(stderr, "Thumbulator: unknown palette option\n");
@@ -350,6 +357,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio model option\n");
         else fprintf(stderr, "Thumbulator: unknown audio model option\n");
     }
+    if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings)) {
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio filter option\n");
+        else fprintf(stderr, "Thumbulator: unknown audio filter option\n");
+    }
+    thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     thumbulator_libretro_publish_controller_info(environment);
     thumbulator_libretro_publish_input_descriptors(environment);
     return true;
@@ -411,10 +423,16 @@ RETRO_API void retro_run(void)
         else
             fprintf(stderr, "Thumbulator: firmware requested a soft reset\n");
     }
-    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) &&
-        options_updated && !thumbulator_libretro_options_read(environment, &palette)) {
-        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
-        else fprintf(stderr, "Thumbulator: unknown palette option\n");
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated) {
+        if (!thumbulator_libretro_options_read(environment, &palette)) {
+            if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
+            else fprintf(stderr, "Thumbulator: unknown palette option\n");
+        }
+        if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings)) {
+            if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio filter option\n");
+            else fprintf(stderr, "Thumbulator: unknown audio filter option\n");
+        }
+        thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     }
     if (session->python_restage_pending) {
         int error = thumbulator_firmware_restage_game(session, session->python_source,
@@ -579,21 +597,25 @@ RETRO_API void retro_run(void)
             colored[i] = thumbulator_libretro_palette_lut(palette, (uint8_t)session->pixels[i]);
         video_refresh(colored, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(colored[0]));
     }
-    if (audio_batch != NULL) {
-        size_t written = audio_batch(samples, CORE_AUDIO_FRAMES);
-        if (written > CORE_AUDIO_FRAMES) {
-            fail_runtime("frontend audio callback returned an invalid frame count");
-        } else if (written < CORE_AUDIO_FRAMES) {
-            if (!session->audio_backpressure) {
-                if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: frontend audio is backpressured; samples dropped\n");
-                else fprintf(stderr, "Thumbulator: frontend audio is backpressured; samples dropped\n");
+    {
+        int16_t filtered[CORE_AUDIO_FRAMES * 2];
+        thumbulator_libretro_audio_filter_process(&audio_filter, samples, filtered, CORE_AUDIO_FRAMES);
+        if (audio_batch != NULL) {
+            size_t written = audio_batch(filtered, CORE_AUDIO_FRAMES);
+            if (written > CORE_AUDIO_FRAMES) {
+                fail_runtime("frontend audio callback returned an invalid frame count");
+            } else if (written < CORE_AUDIO_FRAMES) {
+                if (!session->audio_backpressure) {
+                    if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: frontend audio is backpressured; samples dropped\n");
+                    else fprintf(stderr, "Thumbulator: frontend audio is backpressured; samples dropped\n");
+                }
+                session->audio_backpressure = true;
+            } else {
+                session->audio_backpressure = false;
             }
-            session->audio_backpressure = true;
         } else {
-            session->audio_backpressure = false;
+            for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(filtered[2 * i], filtered[2 * i + 1]);
         }
-    } else {
-        for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
     }
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     {

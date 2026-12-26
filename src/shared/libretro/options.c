@@ -15,6 +15,23 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
                         { "Virtual", NULL }, { "Blue Raspberry", NULL }, { NULL, NULL } },
             .default_value = "Default"
         },
+        {
+            .key = "thumbulator_audio_filter_cutoff",
+            .desc = "Audio Low-Pass Cutoff",
+            .info = "Blend in a one-pole low-pass filter at this cutoff. Off leaves audio unchanged.",
+            .values = { { "Off", NULL }, { "2 kHz", NULL }, { "4 kHz", NULL }, { "6 kHz", NULL },
+                        { "8 kHz", NULL }, { "10 kHz", NULL }, { "12 kHz", NULL },
+                        { "16 kHz", NULL }, { NULL, NULL } },
+            .default_value = "Off"
+        },
+        {
+            .key = "thumbulator_audio_filter_mix",
+            .desc = "Audio Filter Mix",
+            .info = "Blend filtered audio with original audio when the cutoff is enabled.",
+            .values = { { "25%", NULL }, { "50%", NULL }, { "75%", NULL },
+                        { "100%", NULL }, { NULL, NULL } },
+            .default_value = "50%"
+        },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         {
             .key = "thumbulator_use_parent",
@@ -36,6 +53,8 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
     static struct retro_core_options_v2 options = { NULL, definitions };
     static struct retro_variable legacy[] = {
         { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry" },
+        { "thumbulator_audio_filter_cutoff", "Audio Low-Pass Cutoff; Off|2 kHz|4 kHz|6 kHz|8 kHz|10 kHz|12 kHz|16 kHz" },
+        { "thumbulator_audio_filter_mix", "Audio Filter Mix; 25%|50%|75%|100%" },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
         { "thumbulator_audio_model", "Audio Model; LLE|HLE" },
@@ -74,6 +93,36 @@ bool thumbulator_libretro_audio_model_read(retro_environment_t environment,
     if (strcmp(variable.value, "LLE") == 0) *model = THUMBULATOR_AUDIO_MODEL_LLE;
     else if (strcmp(variable.value, "HLE") == 0) *model = THUMBULATOR_AUDIO_MODEL_HLE;
     else return false;
+    return true;
+}
+
+bool thumbulator_libretro_audio_filter_read(retro_environment_t environment,
+                                            thumbulator_audio_filter_settings *settings)
+{
+    struct retro_variable cutoff = { "thumbulator_audio_filter_cutoff", NULL };
+    struct retro_variable mix = { "thumbulator_audio_filter_mix", NULL };
+    thumbulator_audio_filter_settings updated;
+    if (environment == NULL || settings == NULL) return false;
+    updated = *settings;
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &cutoff) && cutoff.value != NULL) {
+        if (strcmp(cutoff.value, "Off") == 0) updated.cutoff_hz = 0;
+        else if (strcmp(cutoff.value, "2 kHz") == 0) updated.cutoff_hz = 2000;
+        else if (strcmp(cutoff.value, "4 kHz") == 0) updated.cutoff_hz = 4000;
+        else if (strcmp(cutoff.value, "6 kHz") == 0) updated.cutoff_hz = 6000;
+        else if (strcmp(cutoff.value, "8 kHz") == 0) updated.cutoff_hz = 8000;
+        else if (strcmp(cutoff.value, "10 kHz") == 0) updated.cutoff_hz = 10000;
+        else if (strcmp(cutoff.value, "12 kHz") == 0) updated.cutoff_hz = 12000;
+        else if (strcmp(cutoff.value, "16 kHz") == 0) updated.cutoff_hz = 16000;
+        else return false;
+    }
+    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &mix) && mix.value != NULL) {
+        if (strcmp(mix.value, "25%") == 0) updated.mix_percent = 25;
+        else if (strcmp(mix.value, "50%") == 0) updated.mix_percent = 50;
+        else if (strcmp(mix.value, "75%") == 0) updated.mix_percent = 75;
+        else if (strcmp(mix.value, "100%") == 0) updated.mix_percent = 100;
+        else return false;
+    }
+    *settings = updated;
     return true;
 }
 
