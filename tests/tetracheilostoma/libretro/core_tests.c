@@ -266,7 +266,7 @@ int main(int argc, char **argv)
         memcpy(font, game_font, sizeof(font));
         game = (struct retro_game_info){ argv[2], game_source, game_length, NULL };
     }
-    CHECK(snprintf(directory, sizeof(directory), "%s/tetracheilostoma", system_dir) < (int)sizeof(directory));
+    CHECK(snprintf(directory, sizeof(directory), "%s/thumby", system_dir) < (int)sizeof(directory));
     CHECK(snprintf(worker, sizeof(worker), "%s/tetracheilostoma_worker", directory) < (int)sizeof(worker));
     CHECK(snprintf(font_path, sizeof(font_path), "%s/font5x7.bin", directory) < (int)sizeof(font_path));
     CHECK(snprintf(root_font_path, sizeof(root_font_path), "%s/font5x7.bin", system_dir) < (int)sizeof(root_font_path));
@@ -332,6 +332,7 @@ int main(int argc, char **argv)
             CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
             font[165] = 1;
             font[475] = 2;
+            CHECK(unlink(font_path) == 0);
             file = fopen(root_font_path, "wb");
             CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
             CHECK(check_loaded_font(override_a, override_arrow, false) == 0);

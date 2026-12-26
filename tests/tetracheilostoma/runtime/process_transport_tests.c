@@ -40,13 +40,24 @@ int main(void)
     CHECK(read(sockets[1], wire, sizeof(wire)) == sizeof(wire));
     CHECK(tetracheilostoma_process_get_u32(wire) == TETRACHEILOSTOMA_PROCESS_RESUME &&
           tetracheilostoma_process_get_u32(wire + 8) == 1);
-    CHECK(setsockopt(sockets[0], SOL_SOCKET, SO_SNDBUF, &buffer_size, sizeof(buffer_size)) == 0);
-    CHECK(tetracheilostoma_process_transport_queue(&transport, TETRACHEILOSTOMA_PROCESS_START, large, sizeof(large)) == 0);
-    CHECK(tetracheilostoma_process_transport_flush(&transport, &complete) == 0 && !complete);
-    CHECK(close(sockets[1]) == 0);
-    {
-        int error = tetracheilostoma_process_transport_flush(&transport, &complete);
-        CHECK(error == EPIPE || error == ECONNRESET);
+    if (setsockopt(sockets[0], SOL_SOCKET, SO_SNDBUF, &buffer_size, sizeof(buffer_size)) == 0) {
+        CHECK(tetracheilostoma_process_transport_queue(&transport, TETRACHEILOSTOMA_PROCESS_START,
+                                                      large, sizeof(large)) == 0);
+        CHECK(tetracheilostoma_process_transport_flush(&transport, &complete) == 0 && !complete);
+        CHECK(close(sockets[1]) == 0);
+        {
+            int error = tetracheilostoma_process_transport_flush(&transport, &complete);
+            CHECK(error == EPIPE || error == ECONNRESET);
+        }
+    } else {
+        CHECK(errno == EPERM);
+        CHECK(close(sockets[1]) == 0);
+        CHECK(tetracheilostoma_process_transport_queue(&transport, TETRACHEILOSTOMA_PROCESS_START,
+                                                      large, sizeof(large)) == 0);
+        {
+            int error = tetracheilostoma_process_transport_flush(&transport, &complete);
+            CHECK(error == EPIPE || error == ECONNRESET);
+        }
     }
     tetracheilostoma_process_transport_deinit(&transport);
     CHECK(close(sockets[0]) == 0);
