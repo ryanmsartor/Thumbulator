@@ -103,11 +103,18 @@ failed during ARM64 CMake configuration because the runtime guard rejected
 cross-compilation. The guard was corrected, and the next
 [run at `61b2c46`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51911916204/job/160498947376)
 configured successfully but failed during the MicroPython build because the
-toolchain image lacked `python3`. The release workflow now installs Python 3
-in each toolchain container when it is missing. The source archive still
-needs a successful workflow run, and the resulting ARM worker dependencies
-need inspection. This remains an incomplete release license audit, not legal
-advice.
+toolchain image lacked `python3`. The workflow source was updated to install
+Python 3 in each toolchain container when it is missing. The subsequent
+[run for revision `dfcf94b`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51912519529/job/160501448482)
+failed at the same command, but its logged build script did not contain the
+installer, so it did not exercise that update. The next
+[run at `b5b36c7`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51913149527/job/160502853180)
+did use Python 3, built and linked the ARM64 MicroPython objects, then failed
+when the host `strip` could not read the ARM executable. The CMake MicroPython
+build now passes target-prefixed `strip` and `size` tools. The source archive
+still needs a successful workflow run, and the resulting ARM worker
+dependencies need inspection. This remains an incomplete release license
+audit, not legal advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit

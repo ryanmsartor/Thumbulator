@@ -65,11 +65,17 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     set(TETRACHEILOSTOMA_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
     set(TETRACHEILOSTOMA_MP_EXE "${TETRACHEILOSTOMA_MP_BUILD}/micropython")
     set(TETRACHEILOSTOMA_MP_LIB "${TETRACHEILOSTOMA_MP_BUILD}/libmicropython.a")
+    get_filename_component(TETRACHEILOSTOMA_CC_NAME "${CMAKE_C_COMPILER}" NAME)
+    set(TETRACHEILOSTOMA_TOOL_PREFIX "")
+    if(TETRACHEILOSTOMA_CC_NAME MATCHES "^(.*-)gcc(-[0-9.]+)?$")
+        set(TETRACHEILOSTOMA_TOOL_PREFIX "${CMAKE_MATCH_1}")
+    endif()
     add_custom_target(tetracheilostoma_micropython ALL
         COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
                 VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/variant"
                 "BUILD=${TETRACHEILOSTOMA_MP_BUILD}" "PROG=${TETRACHEILOSTOMA_MP_EXE}"
                 "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
+                "STRIP=${TETRACHEILOSTOMA_TOOL_PREFIX}strip" "SIZE=${TETRACHEILOSTOMA_TOOL_PREFIX}size"
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                 MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
                 MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods"
