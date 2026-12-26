@@ -72,6 +72,7 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     bool reset_known;
     uint16_t frame;
     if (display == NULL || chip == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    if (chip->peripherals.spi[0].tx_count == 0) return THUMBY_DISPLAY_OK;
     reset_known = sio_output(chip, DISPLAY_RESET, &reset);
     if (reset_known && !reset) {
         if (!display->reset_asserted) {
@@ -84,7 +85,6 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     } else {
         display->reset_asserted = false;
     }
-    if (chip->peripherals.spi[0].tx_count == 0) return THUMBY_DISPLAY_OK;
     display->spi_status = rp2040_spi_peek(chip, 0, &frame);
     if (display->spi_status != RP2040_OK) return THUMBY_DISPLAY_SPI_ERROR;
     if (!reset_known) return THUMBY_DISPLAY_INPUT_UNAVAILABLE;
