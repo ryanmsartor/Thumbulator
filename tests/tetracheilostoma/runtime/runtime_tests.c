@@ -245,6 +245,29 @@ static int test_native_decorator_fallback(void)
     return 0;
 }
 
+static int test_viper_smoothstep_reference(void)
+{
+    static const char source[] =
+        "def smoothstep_f10(x_f10):\n"
+        "    if x_f10 < 0:\n"
+        "        return 0\n"
+        "    if x_f10 > 1024:\n"
+        "        return 1024\n"
+        "    x2_f20 = x_f10 * x_f10\n"
+        "    x3_f20 = (x2_f20 * x_f10 + 0x200) >> 10\n"
+        "    return (3 * x2_f20 - 2 * x3_f20 + 0x200) >> 10\n"
+        "cases = ((-1, 0), (0, 0), (1, 0), (256, 160), (512, 512),\n"
+        "         (768, 864), (1023, 1024), (1024, 1024), (1025, 1024))\n"
+        "for value, expected in cases:\n"
+        "    assert smoothstep_f10(value) == expected\n";
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    /* Ordinary-bytecode reference for later comparison with Viper semantics. */
+    CHECK(tetracheilostoma_run_source(&config, "viper_smoothstep_reference.py", source,
+                                      sizeof(source) - 1) == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_machine_reset(void)
 {
     static const uint32_t sequence[] = { 0, THUMBULATOR_BUTTON_A };
@@ -661,7 +684,8 @@ int main(void)
     config.present = NULL;
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
-    return test_game_loop() || test_native_decorator_fallback() || test_sprite() || test_text() ||
+    return test_game_loop() || test_native_decorator_fallback() ||
+           test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_adc() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();

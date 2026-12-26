@@ -462,6 +462,12 @@ functions are interchangeable.
    Record which source paths and constructs each test exercises, and keep local
    game files and generated residue out of commits.
 
+The focused `smoothstep_f10` synthetic test currently records the ordinary
+bytecode reference at negative, in-range and over-range inputs, including its
+fixed-point rounding results. It does not execute Viper or establish
+Viper-to-bytecode equivalence; that comparison remains a prerequisite before
+normalizing any Viper function in production.
+
 Steps 1 and 2 are implemented. The source normalizer removes only standalone
 `@micropython.native` decorator lines and preserves line lengths; decorator-like
 text in triple-quoted strings stays untouched. Step 1 applies to directly
