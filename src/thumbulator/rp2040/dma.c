@@ -279,9 +279,11 @@ rp2040_status rp2040_dma_advance_spi_approx(rp2040 *chip, uint64_t cycles)
     for (cycle = 0; cycle < cycles; ++cycle) {
         unsigned index;
         bool progressed = false;
+        uint32_t active = chip->peripherals.dma_active;
         for (index = 0; index < 12; ++index) {
             rp2040_status status;
             uint32_t previous_fault;
+            if ((active & (UINT32_C(1) << index)) == 0) continue;
             if ((chip->peripherals.dma[index].control & UINT32_C(0x01000001)) != UINT32_C(0x01000001))
                 continue;
             previous_fault = chip->fault_address;
