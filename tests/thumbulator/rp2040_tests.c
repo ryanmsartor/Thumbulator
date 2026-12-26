@@ -928,6 +928,7 @@ static int test_vector_table_offset(void)
     uint32_t value;
     new_rom();
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
+    CHECK(chip.peripherals.dma_active == 0);
     CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_VTOR, 0x200012ff) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_VTOR, &value) == RP2040_OK && value == 0x20001200);
