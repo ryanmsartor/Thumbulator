@@ -32,7 +32,7 @@ for Tetracheilostoma.
 | 4Connect | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | 8bdungeon | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | A_Reboot | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| Affirmations | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| Affirmations | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | AlienInvasion | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Annelid | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | AppleTree | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -44,7 +44,7 @@ for Tetracheilostoma.
 | BatteryPet | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
 | BerryCatch | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | BlackThumb | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
-| Bouncer | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| Bouncer | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | Bowling Days | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Brickd | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Bugdivers | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -61,12 +61,12 @@ for Tetracheilostoma.
 | CosmicSurvivor | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Crawler | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Dance! | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| DarkEscape | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| DarkEscape | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — machine.reset restarts the source; soft_reset ends the run |
 | DemoRT | Limited — native decorator execution, direct machine/peripheral access; no game-level verification | Limited — native functions run as bytecode; native semantics/speed are absent; unsupported machine APIs: machine.freq() |
-| DiceRoll | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| DiceRoll | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | DiscDungeon | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | DonutClicker | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| DrCDice | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| DrCDice | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | DVD-Corner-Remix | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | EscapeRoom | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — experimental `_thread`; shutdown/worker behavior incomplete |
 | EscapeRoom2 | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -75,7 +75,7 @@ for Tetracheilostoma.
 | FishPond | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Flashlight | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | FlightSim | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| Float | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| Float | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | Floppy | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
 | Flucht | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
 | Foxgine | Limited — native decorator execution, Viper/native-code semantics, grayscale implementation, direct machine/peripheral access; no game-level verification | Limited — Viper/assembly semantics are not production-supported; experimental `_thread`; shutdown/worker behavior incomplete; native functions run as bytecode; native semantics/speed are absent; direct machine API coverage is incomplete; grayscale/helper compatibility requires validation |
@@ -89,7 +89,7 @@ for Tetracheilostoma.
 | Grubol7PieRog | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Grubole2BaldChapSimulator | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | GuiguitteTribute | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| HelicopterRun | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| HelicopterRun | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | HIT and BLOW | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | HollowSeeker | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | JetpackFrog | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -98,7 +98,7 @@ for Tetracheilostoma.
 | Kombine | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Langton | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — exploratory launch |
 | LCDGallery | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| LetterSetter | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| LetterSetter | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | LyteBykes | Limited — native decorator execution, Viper/native-code semantics, grayscale implementation, direct machine/peripheral access; no game-level verification | Limited — Viper/assembly semantics are not production-supported; experimental `_thread`; shutdown/worker behavior incomplete; native functions run as bytecode; native semantics/speed are absent; direct machine API coverage is incomplete; grayscale/helper compatibility requires validation |
 | Magic8Ball | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — runtime test |
 | MagicEightBall | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -115,7 +115,7 @@ for Tetracheilostoma.
 | MicroTank | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | MidiPlayer | Limited — native decorator execution, direct machine/peripheral access; no game-level verification | Limited — native functions run as bytecode; native semantics/speed are absent; unsupported machine APIs: machine.freq(), machine.Timer() |
 | MineSweep | Limited — native decorator execution, Viper/native-code semantics, grayscale implementation, direct machine/peripheral access; no game-level verification | Limited — Viper/assembly semantics are not production-supported; experimental `_thread`; shutdown/worker behavior incomplete; native functions run as bytecode; native semantics/speed are absent; direct machine API coverage is incomplete; grayscale/helper compatibility requires validation |
-| MongusEggs | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| MongusEggs | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | MULE | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Neko | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | ObliqueStrategies | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -145,7 +145,7 @@ for Tetracheilostoma.
 | SortingAlgorithms | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | SpaceDebris | Limited — Viper/native-code semantics, direct machine/peripheral access; no game-level verification | Limited — Viper/assembly semantics are not production-supported; direct machine API coverage is incomplete |
 | SpaceEvader | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
-| SpaceHunters | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| SpaceHunters | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | Stacker | Limited — native decorator execution, direct machine/peripheral access; no game-level verification | Limited — native functions run as bytecode; native semantics/speed are absent; direct machine API coverage is incomplete |
 | StickmanMini | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Suits | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
@@ -155,7 +155,7 @@ for Tetracheilostoma.
 | TENNIS de DATE | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | TestCupymini | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | th-umb | Limited — native decorator execution, Viper/native-code semantics, grayscale implementation, direct machine/peripheral access; no game-level verification | Limited — Viper/assembly semantics are not production-supported; experimental `_thread`; shutdown/worker behavior incomplete; native functions run as bytecode; native semantics/speed are absent; direct machine API coverage is incomplete; grayscale/helper compatibility requires validation |
-| Thario | Limited — grayscale implementation, direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.freq(), machine.reset()/soft_reset(); grayscale/helper compatibility requires validation |
+| Thario | Limited — grayscale implementation, direct machine/peripheral access; no game-level verification | Limited — machine.freq() changes are restricted; machine.reset restarts the source; soft_reset ends the run; grayscale/helper compatibility requires validation |
 | Thasteroids | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | Thelda | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | TheTowers | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
@@ -179,7 +179,7 @@ for Tetracheilostoma.
 | Thumgeon | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
 | TicTac | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | TimePlanner | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Blocked — local launch stopped at unavailable `/lib/font3x5.bin` |
-| Tiny_Monster_Trainer | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.reset()/soft_reset() |
+| Tiny_Monster_Trainer | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.reset restarts the source; soft_reset ends the run |
 | TinyBlocks | Limited — title, score HUD, game-over and restart path verified; broad gameplay unverified | Limited — libretro integration/frame test |
 | TinyBuzzer | Blocked — no canonical `<name>.py` entrypoint | Blocked — no canonical `<name>.py` entrypoint |
 | TinyCalc | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — runtime test |
@@ -193,7 +193,7 @@ for Tetracheilostoma.
 | Tinymine | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Limited — experimental `_thread`; shutdown/worker behavior incomplete |
 | Tinynvaders | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | TinyRogue | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
-| TinySh | Limited — direct machine/peripheral access; no game-level verification | Limited — direct machine API coverage is incomplete |
+| TinySh | Limited — direct machine/peripheral access; no game-level verification | Limited — machine.unique_id() is explicitly unsupported |
 | TinySkylines | Limited — direct machine/peripheral access; no game-level verification | Limited — unsupported machine APIs: machine.freq() |
 | TinySort | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
 | TinyTimbers | Theoretical — pinned ROM/UF2 + companion staging required; no runtime test | Theoretical — no runtime test; API, assets and timing unknown |
