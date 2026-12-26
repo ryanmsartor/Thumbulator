@@ -468,6 +468,7 @@ RETRO_API void retro_run(void)
         } while (remaining != 0);
         samples[2 * i] = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
         samples[2 * i + 1] = samples[2 * i];
+        ++session->machine.performance.audio_samples;
         if (session->machine.display.short_multiplex_seen) {
             session->machine.display.short_multiplex_seen = false;
             session->display_exposure_active = true;
@@ -478,6 +479,7 @@ RETRO_API void retro_run(void)
                 thumbulator_display_exposure_reset(&exposure);
                 exposure_started = true;
             }
+            ++session->machine.performance.display_exposure_samples;
             display_status = thumby_display_snapshot(&session->machine.display, &frame);
             if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
                 exposure_unknown = true;
@@ -493,6 +495,7 @@ RETRO_API void retro_run(void)
         }
     }
     display_status = thumby_display_snapshot(&session->machine.display, &frame);
+    ++session->machine.performance.display_snapshots;
     if (display_status == THUMBY_DISPLAY_OK && exposure_unknown)
         display_status = THUMBY_DISPLAY_INPUT_UNAVAILABLE;
     if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
@@ -554,7 +557,8 @@ RETRO_API void retro_run(void)
                    "Thumbulator: performance cpu=%llu branch=%llu memory=%llu arithmetic=%llu "
                    "shift=%llu logic=%llu special=%llu unknown=%llu waiting=%llu "
                    "clock=%llu ssi=%llu divider=%llu pwm=%llu timer=%llu dma=%llu "
-                   "display_poll=%llu display_idle=%llu\n",
+                   "display_poll=%llu display_idle=%llu display_snapshot=%llu "
+                   "display_exposure=%llu audio=%llu pwm_sample=%llu\n",
                    (unsigned long long)performance.cpu_instructions,
                    (unsigned long long)performance.opcode_branch,
                    (unsigned long long)performance.opcode_memory,
@@ -571,7 +575,11 @@ RETRO_API void retro_run(void)
                    (unsigned long long)performance.timer_advances,
                    (unsigned long long)performance.dma_advances,
                    (unsigned long long)performance.display_polls,
-                   (unsigned long long)performance.display_poll_idle);
+                   (unsigned long long)performance.display_poll_idle,
+                   (unsigned long long)performance.display_snapshots,
+                   (unsigned long long)performance.display_exposure_samples,
+                   (unsigned long long)performance.audio_samples,
+                   (unsigned long long)performance.pwm_samples);
         }
     }
 }

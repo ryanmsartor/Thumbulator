@@ -229,6 +229,7 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
                               clock_cycles;
         if (pwm_cycles == 0) pwm_cycles = timing->system_cycles;
         ++machine->performance.pwm_advances;
+        ++machine->performance.pwm_samples;
         machine->clock_status = rp2040_advance_pwm(&machine->chip, pwm_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
