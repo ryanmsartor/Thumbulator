@@ -34,6 +34,8 @@ int main(void)
     slice->control = 64 | 1;
     slice->compare = (31250u << 16) | 10000u;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 8192);
+    CHECK(audio.cache_valid && audio.increment != 0 &&
+          audio.period == slice->top + 1u);
     audio.phase = 0;
     slice->control |= 8;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);
