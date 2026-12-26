@@ -22,7 +22,6 @@ typedef struct {
     int16_t pwm_current_sample;
     bool pwm_stream_active;
     bool has_pending_audio_event;
-    uint64_t stale_audio_samples;
     tetracheilostoma_status result;
     bool has_result;
 } tetracheilostoma_libretro_process_bridge;
@@ -35,9 +34,6 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
 int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_process_bridge *bridge,
                                              retro_input_poll_t input_poll, retro_input_state_t input_state,
                                              retro_video_refresh_t video);
-void tetracheilostoma_libretro_process_bridge_discard_stale_audio(
-    tetracheilostoma_libretro_process_bridge *bridge, uint64_t samples);
-/* Terminates the worker and discards unsubmitted audio; the caller must reap. */
 int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge);
 /* On BACKPRESSURE or INVALID_RESPONSE, flush the retained block before
  * generating another. PENDING means no new block was generated. */

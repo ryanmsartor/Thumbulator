@@ -5,6 +5,7 @@
 #include "process_protocol.h"
 #include "worker_files.h"
 #include "runtime.h"
+#include "worker_clock.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -106,7 +107,11 @@ static bool present(void *context, const thumby_framebuffer *buffer)
     uint8_t payload[THUMBY_FRAMEBUFFER_2BPP_SIZE];
     memcpy(payload, buffer->pixels, THUMBY_FRAMEBUFFER_SIZE);
     memcpy(payload + THUMBY_FRAMEBUFFER_SIZE, buffer->shading, THUMBY_FRAMEBUFFER_SIZE);
-    return send_message(TETRACHEILOSTOMA_PROCESS_FRAME, payload, sizeof(payload)) && receive_resume(context);
+    if (!send_message(TETRACHEILOSTOMA_PROCESS_FRAME, payload, sizeof(payload))) return false;
+    tetracheilostoma_worker_clock_wait();
+    bool success = receive_resume(context);
+    tetracheilostoma_worker_clock_resume();
+    return success;
 }
 
 static bool buttons(void *context, uint32_t *value)

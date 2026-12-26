@@ -16,7 +16,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 
 enum { CORE_RATE = 48000, CORE_FPS = 60, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS, CORE_PATH_SIZE = 4096 };
@@ -48,15 +47,6 @@ static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static thumbulator_libretro_audio_filter audio_filter;
 static thumbulator_audio_filter_settings audio_filter_settings;
-static uint64_t last_retro_run_ns;
-
-static uint64_t monotonic_time_ns(void)
-{
-    struct timespec now;
-    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
-    return (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec;
-}
-
 static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
@@ -296,7 +286,6 @@ RETRO_API void retro_unload_game(void)
     source_copy = name_copy = NULL;
     source_length = 0;
     runtime_failed = audio_backpressure = false;
-    last_retro_run_ns = 0;
 }
 
 RETRO_API void retro_deinit(void)
@@ -499,19 +488,7 @@ RETRO_API void retro_run(void)
 {
     thumbulator_libretro_audio_status audio_status;
     bool options_updated = false;
-    uint64_t now_ns = monotonic_time_ns();
     int error;
-    if (now_ns != 0 && last_retro_run_ns != 0 && now_ns > last_retro_run_ns && session != NULL) {
-        uint64_t elapsed_ns = now_ns - last_retro_run_ns;
-        if (elapsed_ns > 100000000u) {
-            uint64_t stale_ns = elapsed_ns - 16666667u;
-            uint64_t stale_samples = stale_ns / 1000000000u * 8000u +
-                                     stale_ns % 1000000000u * 8000u / 1000000000u;
-            tetracheilostoma_libretro_process_bridge_discard_stale_audio(&bridge, stale_samples);
-            thumbulator_libretro_audio_filter_reset(&audio_filter);
-        }
-    }
-    last_retro_run_ns = now_ns;
     if (runtime_failed) reap_shutdown_session();
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated) {
         if (!thumbulator_libretro_options_read(environment, &palette))
