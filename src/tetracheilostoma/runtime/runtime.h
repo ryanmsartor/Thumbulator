@@ -16,6 +16,8 @@ typedef bool (*tetracheilostoma_poll_fn)(void *context);
 /* Start a nonblocking tone; the host must stop it after duration_ms. */
 typedef bool (*tetracheilostoma_tone_fn)(void *context, uint32_t frequency_hz, uint32_t duration_ms);
 typedef bool (*tetracheilostoma_stop_tone_fn)(void *context);
+/* Queue one duty-cycle sample from the buzzer PWM stream. */
+typedef bool (*tetracheilostoma_pwm_sample_fn)(void *context, uint16_t duty_u16);
 
 typedef struct {
     const char *path;
@@ -43,6 +45,9 @@ typedef struct {
     size_t font_count;
     tetracheilostoma_tone_fn play_tone;
     tetracheilostoma_stop_tone_fn stop_tone;
+    tetracheilostoma_pwm_sample_fn pwm_sample;
+    /* Hide the emulator marker from games that mute themselves when detected. */
+    bool hide_emulator_module;
 } tetracheilostoma_config;
 
 typedef enum {

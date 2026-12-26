@@ -52,7 +52,7 @@ Multiple tags are comma-separated. `U` includes the absence of a runtime test;
 | asteroids | T · FW | T · U |
 | AstroJumper | T · FW | T · U |
 | AstroSpace | T · FW | T · U |
-| BadApple | L · Viper, HW, no game trace | L · full 6,517-frame video and replay verified on RG Cube XX; soundtrack intentionally disabled pending streamed PWM audio |
+| BadApple | L · Viper, HW, no game trace | L · full 6,517-frame video and 10,694,400-frame PCM stream completed on RG Cube XX; clean return to menu |
 | Battery | L · HW, no game trace | L · API |
 | BatteryPet | L · HW, no game trace | L · API |
 | BerryCatch | T · FW | T · U |

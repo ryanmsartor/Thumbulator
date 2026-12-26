@@ -30,6 +30,8 @@ static bool valid_header(uint32_t type, uint32_t length)
         return length == THUMBY_FRAMEBUFFER_2BPP_SIZE;
     case TETRACHEILOSTOMA_PROCESS_TONE:
         return length == 9;
+    case TETRACHEILOSTOMA_PROCESS_AUDIO:
+        return length >= 2 && length <= TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES * 2 && length % 2 == 0;
     default:
         return false;
     }

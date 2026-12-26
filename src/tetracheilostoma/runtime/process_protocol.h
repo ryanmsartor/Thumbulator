@@ -14,7 +14,7 @@ enum {
     TETRACHEILOSTOMA_PROCESS_MAX_START = 1024 * 1024,
     TETRACHEILOSTOMA_PROCESS_START_PREFIX = 32,
     TETRACHEILOSTOMA_PROCESS_START_MAGIC = 1, /* Invalid as a legacy name length. */
-    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 5
+    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 6
 };
 
 typedef enum {
@@ -22,8 +22,11 @@ typedef enum {
     TETRACHEILOSTOMA_PROCESS_RESUME,
     TETRACHEILOSTOMA_PROCESS_FRAME,
     TETRACHEILOSTOMA_PROCESS_TONE,
+    TETRACHEILOSTOMA_PROCESS_AUDIO,
     TETRACHEILOSTOMA_PROCESS_FINISH
 } tetracheilostoma_process_message;
+
+enum { TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES = 128 };
 
 void tetracheilostoma_process_put_u32(uint8_t *output, uint32_t value);
 uint32_t tetracheilostoma_process_get_u32(const uint8_t *input);

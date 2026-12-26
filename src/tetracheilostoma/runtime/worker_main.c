@@ -9,17 +9,28 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 static int protocol_fd;
+static pthread_mutex_t protocol_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t audio_mutex = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t audio_samples[TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES * 2];
+static size_t audio_sample_count;
 
 typedef struct {
     uint32_t buttons;
     unsigned poll_count;
 } worker_context;
+
+static bool badapple_audio_enabled(const char *name)
+{
+    const char *base = strrchr(name, '/');
+    return strcmp(base == NULL ? name : base + 1, "BadApple.py") == 0;
+}
 
 static bool parent_connected(void *context)
 {
@@ -69,9 +80,12 @@ static bool write_exact(const void *data, size_t length)
 static bool send_message(tetracheilostoma_process_message type, const void *payload, uint32_t length)
 {
     uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE];
-    if (!tetracheilostoma_process_header_write(header, type, length) ||
-        !write_exact(header, sizeof(header))) return false;
-    return write_exact(payload, length);
+    bool success;
+    if (!tetracheilostoma_process_header_write(header, type, length)) return false;
+    if (pthread_mutex_lock(&protocol_mutex) != 0) return false;
+    success = write_exact(header, sizeof(header)) && write_exact(payload, length);
+    if (pthread_mutex_unlock(&protocol_mutex) != 0) return false;
+    return success;
 }
 
 static bool receive_resume(worker_context *context)
@@ -110,6 +124,35 @@ static bool send_tone(bool stop, uint32_t frequency, uint32_t duration)
     return send_message(TETRACHEILOSTOMA_PROCESS_TONE, payload, sizeof(payload));
 }
 
+static bool flush_audio_samples(void)
+{
+    bool success = true;
+    if (pthread_mutex_lock(&audio_mutex) != 0) return false;
+    if (audio_sample_count != 0) {
+        success = send_message(TETRACHEILOSTOMA_PROCESS_AUDIO, audio_samples,
+                               (uint32_t)(audio_sample_count * 2));
+        audio_sample_count = 0;
+    }
+    if (pthread_mutex_unlock(&audio_mutex) != 0) return false;
+    return success;
+}
+
+static bool queue_pwm_sample(void *context, uint16_t duty)
+{
+    bool success = true;
+    (void)context;
+    if (pthread_mutex_lock(&audio_mutex) != 0) return false;
+    audio_samples[audio_sample_count * 2] = (uint8_t)duty;
+    audio_samples[audio_sample_count * 2 + 1] = (uint8_t)(duty >> 8);
+    if (++audio_sample_count == TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES) {
+        success = send_message(TETRACHEILOSTOMA_PROCESS_AUDIO, audio_samples,
+                               sizeof(audio_samples));
+        audio_sample_count = 0;
+    }
+    if (pthread_mutex_unlock(&audio_mutex) != 0) return false;
+    return success;
+}
+
 static bool play_tone(void *context, uint32_t frequency, uint32_t duration)
 {
     (void)context;
@@ -119,7 +162,7 @@ static bool play_tone(void *context, uint32_t frequency, uint32_t duration)
 static bool stop_tone(void *context)
 {
     (void)context;
-    return send_tone(true, 0, 0);
+    return flush_audio_samples() && send_tone(true, 0, 0);
 }
 
 int main(void)
@@ -224,6 +267,8 @@ int main(void)
                                          .fonts = font_mappings, .font_count = font_mapping_count,
                                          .play_tone = play_tone,
                                          .stop_tone = stop_tone,
+                                         .pwm_sample = queue_pwm_sample,
+                                         .hide_emulator_module = badapple_audio_enabled(start.name),
                                          .filesystem_root = start.filesystem_root != NULL ? start.filesystem_root :
                                                             game_directory[0] == '\0' ? NULL : game_directory,
                                          .filesystem_import_path = start.filesystem_import_path != NULL ?

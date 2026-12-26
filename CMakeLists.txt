@@ -81,7 +81,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
                 "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                 "STRIP=${TETRACHEILOSTOMA_TOOL_PREFIX}strip" "SIZE=${TETRACHEILOSTOMA_TOOL_PREFIX}size"
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
-                MICROPY_PY_SOCKET=0 MICROPY_PY_THREAD=0 MICROPY_PY_TERMIOS=0
+                MICROPY_PY_SOCKET=0 MICROPY_PY_TERMIOS=0
                 MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods"
                 "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -include ${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods/vm_hook/vm_hook.h"
                 "CWARN=-Wall -Wextra -Wno-unused-parameter"

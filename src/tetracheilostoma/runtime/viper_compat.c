@@ -18,8 +18,12 @@ static mp_obj_t pointer_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t value)
     bool reading = value == MP_OBJ_SENTINEL;
     mp_get_buffer_raise(pointer->owner, &buffer, reading ? MP_BUFFER_READ : MP_BUFFER_WRITE);
     mp_int_t element = mp_obj_get_int(index);
-    if (element < 0 || (size_t)element >= buffer.len / pointer->width)
+    if (element < 0)
         mp_raise_msg(&mp_type_IndexError, MP_ERROR_TEXT("pointer index out of range"));
+    if ((size_t)element >= buffer.len / pointer->width) {
+        if (reading) return mp_obj_new_int_from_uint(0);
+        mp_raise_msg(&mp_type_IndexError, MP_ERROR_TEXT("pointer index out of range"));
+    }
     uint8_t *bytes = (uint8_t *)buffer.buf + (size_t)element * pointer->width;
     if (reading) {
         uint32_t result = bytes[0];
@@ -53,15 +57,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(ptr8_obj, ptr8);
 static MP_DEFINE_CONST_FUN_OBJ_1(ptr16_obj, ptr16);
 static MP_DEFINE_CONST_FUN_OBJ_1(ptr32_obj, ptr32);
 
-static mp_obj_t unavailable_thread(mp_obj_t function, mp_obj_t args)
-{
-    (void)function;
-    (void)args;
-    mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("worker threads unavailable"));
-}
-static MP_DEFINE_CONST_FUN_OBJ_2(unavailable_thread_obj, unavailable_thread);
-
-void tetracheilostoma_viper_register(void)
+void tetracheilostoma_viper_register(bool expose_emulator_module)
 {
     pointer_type.name = qstr_from_str("BufferPointer");
     mp_obj_t builtins = mp_obj_new_dict(3);
@@ -69,7 +65,5 @@ void tetracheilostoma_viper_register(void)
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("ptr8")), MP_OBJ_FROM_PTR(&ptr8_obj));
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("ptr16")), MP_OBJ_FROM_PTR(&ptr16_obj));
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("ptr32")), MP_OBJ_FROM_PTR(&ptr32_obj));
-    mp_obj_t thread = mp_obj_new_module(qstr_from_str("_thread"));
-    tetracheilostoma_add_attribute(thread, "start_new_thread", MP_OBJ_FROM_PTR(&unavailable_thread_obj));
-    mp_obj_new_module(qstr_from_str("emulator"));
+    if (expose_emulator_module) mp_obj_new_module(qstr_from_str("emulator"));
 }

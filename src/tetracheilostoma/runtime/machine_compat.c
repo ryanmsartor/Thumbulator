@@ -73,6 +73,7 @@ static tetracheilostoma_timer *timers[TIMER_MAX_INSTANCES];
 static size_t timer_count;
 static tetracheilostoma_pwm_play_fn pwm_play;
 static tetracheilostoma_pwm_stop_fn pwm_stop;
+static tetracheilostoma_machine_pwm_sample_fn pwm_sample;
 static void *pwm_context;
 static bool pwm_tone_started;
 static uint32_t pwm_tone_frequency;
@@ -384,6 +385,16 @@ static MP_DEFINE_CONST_FUN_OBJ_1(adc_read_u16_obj, adc_read_u16);
 
 static void pwm_update_output(tetracheilostoma_pwm *pwm)
 {
+    if (pwm->pin == 28 && pwm_sample != NULL) {
+        if (pwm_tone_started && pwm_stop != NULL) {
+            if (!pwm_stop(pwm_context))
+                mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM audio stop failed"));
+            pwm_tone_started = false;
+        }
+        if (!pwm_sample(pwm_context, pwm->active ? pwm->duty : 0))
+            mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM sample queue failed"));
+        return;
+    }
     /* The host audio bridge emits square tones, not high-frequency PWM carriers. */
     bool should_play = pwm->active && pwm->frequency != 0 && pwm->frequency <= 20000 && pwm->duty != 0;
     if (!should_play) {
@@ -619,10 +630,12 @@ static mp_obj_t machine_unique_id(void)
 static MP_DEFINE_CONST_FUN_OBJ_0(machine_unique_id_obj, machine_unique_id);
 
 void tetracheilostoma_machine_compat_set_audio(tetracheilostoma_pwm_play_fn play,
-                                               tetracheilostoma_pwm_stop_fn stop, void *context)
+                                               tetracheilostoma_pwm_stop_fn stop,
+                                               tetracheilostoma_machine_pwm_sample_fn sample, void *context)
 {
     pwm_play = play;
     pwm_stop = stop;
+    pwm_sample = sample;
     pwm_context = context;
 }
 
@@ -633,6 +646,7 @@ void tetracheilostoma_machine_compat_detach(void)
     pwm_tone_frequency = 0;
     pwm_play = NULL;
     pwm_stop = NULL;
+    pwm_sample = NULL;
     pwm_context = NULL;
 }
 
@@ -789,4 +803,9 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));
     tetracheilostoma_add_attribute(machine, "soft_reset", MP_OBJ_FROM_PTR(&machine_soft_reset_obj));
     tetracheilostoma_add_attribute(machine, "unique_id", MP_OBJ_FROM_PTR(&machine_unique_id_obj));
+    {
+        mp_obj_t locals[] = { pin_locals, spi_locals, uart_locals, adc_locals, pwm_locals, timer_locals };
+        tetracheilostoma_add_attribute(machine, "_compat_type_locals",
+                                       mp_obj_new_tuple(MP_ARRAY_SIZE(locals), locals));
+    }
 }

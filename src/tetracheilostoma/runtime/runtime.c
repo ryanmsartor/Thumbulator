@@ -24,8 +24,11 @@
 #include "py/objlist.h"
 #include "py/runtime.h"
 #include "py/stackctrl.h"
+#if MICROPY_PY_THREAD
+#include "mpthreadport.h"
+#endif
 
-void tetracheilostoma_viper_register(void);
+void tetracheilostoma_viper_register(bool expose_emulator_module);
 
 static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
 
@@ -75,13 +78,17 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
     }
     do {
         status = TETRACHEILOSTOMA_OK;
+#if MICROPY_PY_THREAD
+        mp_thread_init();
+#endif
         mp_stack_ctrl_init();
         mp_stack_set_limit(40000 * (sizeof(void *) / 4));
         gc_init(heap, (char *)heap + HEAP_SIZE);
         mp_init();
         thumbulator_vm_set_poll(config->poll, config->context);
         thumbulator_vm_set_timer_poll(tetracheilostoma_machine_compat_poll);
-        tetracheilostoma_machine_compat_set_audio(config->play_tone, config->stop_tone, config->context);
+        tetracheilostoma_machine_compat_set_audio(config->play_tone, config->stop_tone,
+                                                  config->pwm_sample, config->context);
         if (nlr_push(&nlr) == 0) {
             if (config->filesystem_root != NULL) {
                 mp_obj_t root = mp_obj_new_str(config->filesystem_root, strlen(config->filesystem_root));
@@ -107,7 +114,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
                 mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
                                                                strlen(config->filesystem_import_path)));
             }
-            tetracheilostoma_viper_register();
+            tetracheilostoma_viper_register(!config->hide_emulator_module);
             tetracheilostoma_machine_compat_register();
             tetracheilostoma_display_register(config);
             tetracheilostoma_buttons_register(config);
@@ -141,6 +148,9 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         tetracheilostoma_buttons_detach();
         tetracheilostoma_machine_compat_detach();
         tetracheilostoma_audio_detach();
+#if MICROPY_PY_THREAD
+        mp_thread_deinit();
+#endif
         mp_deinit();
     } while (tetracheilostoma_machine_reset_requested());
     free(heap);

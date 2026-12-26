@@ -6,6 +6,38 @@
 #include <errno.h>
 #include <string.h>
 
+enum { TETRACHEILOSTOMA_LIBRETRO_PWM_SAMPLE_RATE = 8000 };
+
+static bool enqueue_pwm_audio(tetracheilostoma_libretro_process_bridge *bridge,
+                              const tetracheilostoma_process_event *event)
+{
+    size_t samples = event->length / 2;
+    size_t i;
+    if (event->type != TETRACHEILOSTOMA_PROCESS_AUDIO || event->length == 0 ||
+        event->length % 2 != 0 || samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count)
+        return false;
+    for (i = 0; i < samples; ++i) {
+        size_t index = (bridge->pwm_read + bridge->pwm_count + i) %
+                       TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY;
+        bridge->pwm_audio[index] = (uint16_t)event->payload[2 * i] |
+                                   (uint16_t)event->payload[2 * i + 1] << 8;
+    }
+    bridge->pwm_count += samples;
+    bridge->pwm_stream_active = true;
+    return true;
+}
+
+static bool next_pwm_sample(tetracheilostoma_libretro_process_bridge *bridge, int16_t *sample)
+{
+    int32_t centered;
+    if (bridge->pwm_count == 0) return false;
+    centered = (int32_t)bridge->pwm_audio[bridge->pwm_read] - 32768;
+    bridge->pwm_read = (bridge->pwm_read + 1) % TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY;
+    --bridge->pwm_count;
+    *sample = (int16_t)(centered / 4);
+    return true;
+}
+
 bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_process_bridge *bridge,
                                                tetracheilostoma_process_session *session, uint32_t sample_rate)
 {
@@ -39,6 +71,14 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                 thumby_tone_play(&bridge->tone, tetracheilostoma_process_get_u32(event.payload + 1),
                                  tetracheilostoma_process_get_u32(event.payload + 5));
             if (!success) return EPROTO;
+            if (event.payload[0]) {
+                bridge->pwm_stream_active = false;
+                bridge->pwm_read = bridge->pwm_count = 0;
+                bridge->pwm_resample_phase = 0;
+                bridge->pwm_current_sample = 0;
+            }
+        } else if (event.type == TETRACHEILOSTOMA_PROCESS_AUDIO) {
+            if (!enqueue_pwm_audio(bridge, &event)) return EOVERFLOW;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
             thumby_framebuffer frame;
             memcpy(frame.pixels, event.payload, THUMBY_FRAMEBUFFER_SIZE);
@@ -66,6 +106,10 @@ int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_proc
     error = tetracheilostoma_process_session_stop(bridge->session);
     if (error != 0) return error;
     if (!thumby_tone_stop(&bridge->tone)) return EINVAL;
+    bridge->pwm_stream_active = false;
+    bridge->pwm_read = bridge->pwm_count = 0;
+    bridge->pwm_resample_phase = 0;
+    bridge->pwm_current_sample = 0;
     bridge->audio.count = 0;
     bridge->audio.offset = 0;
     return 0;
@@ -79,6 +123,20 @@ thumbulator_libretro_audio_status tetracheilostoma_libretro_process_bridge_audio
         frames > THUMBULATOR_LIBRETRO_AUDIO_CAPACITY)
         return THUMBULATOR_LIBRETRO_AUDIO_INVALID_ARGUMENT;
     if (bridge->audio.count != 0) return THUMBULATOR_LIBRETRO_AUDIO_PENDING;
+    if (bridge->pwm_stream_active) {
+        size_t i;
+        for (i = 0; i < frames; ++i) {
+            int16_t next;
+            if (bridge->pwm_resample_phase == 0 && next_pwm_sample(bridge, &next))
+                bridge->pwm_current_sample = next;
+            samples[2 * i] = bridge->pwm_current_sample;
+            samples[2 * i + 1] = bridge->pwm_current_sample;
+            bridge->pwm_resample_phase += TETRACHEILOSTOMA_LIBRETRO_PWM_SAMPLE_RATE;
+            if (bridge->pwm_resample_phase >= bridge->tone.sample_rate)
+                bridge->pwm_resample_phase -= bridge->tone.sample_rate;
+        }
+        return thumbulator_libretro_audio_push_samples(&bridge->audio, samples, frames, output);
+    }
     if (!thumby_tone_render(&bridge->tone, samples, frames, THUMBULATOR_LIBRETRO_AUDIO_CAPACITY * 2))
         return THUMBULATOR_LIBRETRO_AUDIO_INVALID_ARGUMENT;
     return thumbulator_libretro_audio_push_samples(&bridge->audio, samples, frames, output);

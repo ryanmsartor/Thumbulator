@@ -3,5 +3,8 @@
 
 #include "../../../../deps/micropython/ports/unix/variants/standard/mpconfigvariant.h"
 
+#undef MICROPY_PY_THREAD
+#define MICROPY_PY_THREAD (1)
+
 #undef MICROPY_PY_URANDOM_EXTRA_FUNCS
 #define MICROPY_PY_URANDOM_EXTRA_FUNCS (1)
