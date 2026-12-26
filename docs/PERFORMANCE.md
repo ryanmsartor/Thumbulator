@@ -141,6 +141,14 @@ An H700 direct-loop run after the unconditional-branch fast path produced
 This is approximately 5.40 percent below the preceding fast-memory median
 250762500 ns and approximately 48.56 percent below the pre-performance median.
 
+The latest register/branch/stack fast-path batch produced 468703583,
+309182792, 299379501, 212265541, 183196875 ns; median 299379501 ns.
+This result did not improve on the prior 237242709 ns median and demonstrates
+why further opcode-specialization commits must be benchmark-gated. It does not
+invalidate reset/save/multicore tests, but it does not justify additional
+instruction-by-instruction specialization until a hot workload measurement
+shows a repeatable gain.
+
 A 60-frame H700 1nvader sample recorded 3,000,000 executed instructions:
 606,220 branch, 963,245 memory, 518,481 arithmetic, 361,304 shift,
 386,034 logic, 97,499 special and 67,217 unknown. Memory and arithmetic
