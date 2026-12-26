@@ -63,64 +63,69 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
         return TETRACHEILOSTOMA_OUT_OF_MEMORY;
     }
-    mp_stack_ctrl_init();
-    mp_stack_set_limit(40000 * (sizeof(void *) / 4));
-    gc_init(heap, (char *)heap + HEAP_SIZE);
-    mp_init();
-    thumbulator_vm_set_poll(config->poll, config->context);
-    if (nlr_push(&nlr) == 0) {
-        if (config->filesystem_root != NULL) {
-            mp_obj_t root = mp_obj_new_str(config->filesystem_root, strlen(config->filesystem_root));
-            mp_obj_t mount_args[] = {
-                mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 1, 0, &root),
-                MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
-            };
-            mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
-            MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
-        } else if (config->allow_host_filesystem) {
-            mp_obj_t mount_args[] = {
-                mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 0, 0, NULL),
-                MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
-            };
-            mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
-            MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
+    do {
+        status = TETRACHEILOSTOMA_OK;
+        mp_stack_ctrl_init();
+        mp_stack_set_limit(40000 * (sizeof(void *) / 4));
+        gc_init(heap, (char *)heap + HEAP_SIZE);
+        mp_init();
+        thumbulator_vm_set_poll(config->poll, config->context);
+        if (nlr_push(&nlr) == 0) {
+            if (config->filesystem_root != NULL) {
+                mp_obj_t root = mp_obj_new_str(config->filesystem_root, strlen(config->filesystem_root));
+                mp_obj_t mount_args[] = {
+                    mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 1, 0, &root),
+                    MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
+                };
+                mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
+                MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
+            } else if (config->allow_host_filesystem) {
+                mp_obj_t mount_args[] = {
+                    mp_type_vfs_posix.make_new(&mp_type_vfs_posix, 0, 0, NULL),
+                    MP_OBJ_NEW_QSTR(MP_QSTR__slash_)
+                };
+                mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
+                MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
+            }
+            if (config->filesystem_root != NULL) {
+                mp_obj_list_init(MP_OBJ_TO_PTR(mp_sys_path), 0);
+                mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_));
+            }
+            if (config->filesystem_import_path != NULL) {
+                mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
+                                                               strlen(config->filesystem_import_path)));
+            }
+            tetracheilostoma_machine_compat_register();
+            tetracheilostoma_display_register(config);
+            tetracheilostoma_buttons_register(config);
+            tetracheilostoma_audio_register(config);
+            tetracheilostoma_sprite_register();
+            tetracheilostoma_grayscale_compat_register();
+            qstr source_name = qstr_from_str(name);
+            mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
+            mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
+            mp_obj_t code = mp_compile(&tree, source_name, false);
+            mp_call_function_0(code);
+            nlr_pop();
+        } else {
+            mp_obj_t exception = MP_OBJ_FROM_PTR(nlr.ret_val);
+            if (tetracheilostoma_machine_reset_requested()) {
+                status = TETRACHEILOSTOMA_OK;
+            } else if (!thumbulator_vm_interrupted() ||
+                       !mp_obj_is_subclass_fast(MP_OBJ_FROM_PTR(mp_obj_get_type(exception)),
+                                                MP_OBJ_FROM_PTR(&mp_type_KeyboardInterrupt))) {
+                mp_obj_print_exception(&mp_stderr_print, exception);
+                status = TETRACHEILOSTOMA_EXCEPTION;
+            }
         }
-        if (config->filesystem_root != NULL) {
-            mp_obj_list_init(MP_OBJ_TO_PTR(mp_sys_path), 0);
-            mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_));
-        }
-        if (config->filesystem_import_path != NULL) {
-            mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
-                                                           strlen(config->filesystem_import_path)));
-        }
-        tetracheilostoma_machine_compat_register();
-        tetracheilostoma_display_register(config);
-        tetracheilostoma_buttons_register(config);
-        tetracheilostoma_audio_register(config);
-        tetracheilostoma_sprite_register();
-        tetracheilostoma_grayscale_compat_register();
-        qstr source_name = qstr_from_str(name);
-        mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, source, length, false);
-        mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
-        mp_obj_t code = mp_compile(&tree, source_name, false);
-        mp_call_function_0(code);
-        nlr_pop();
-    } else {
-        mp_obj_t exception = MP_OBJ_FROM_PTR(nlr.ret_val);
-        if (!thumbulator_vm_interrupted() ||
-            !mp_obj_is_subclass_fast(MP_OBJ_FROM_PTR(mp_obj_get_type(exception)),
-                                     MP_OBJ_FROM_PTR(&mp_type_KeyboardInterrupt))) {
-            mp_obj_print_exception(&mp_stderr_print, exception);
-            status = TETRACHEILOSTOMA_EXCEPTION;
-        }
-    }
-    if (status == TETRACHEILOSTOMA_OK && thumbulator_vm_interrupted())
-        status = TETRACHEILOSTOMA_INTERRUPTED;
-    thumbulator_vm_set_poll(NULL, NULL);
-    tetracheilostoma_display_detach();
-    tetracheilostoma_buttons_detach();
-    tetracheilostoma_audio_detach();
-    mp_deinit();
+        if (status == TETRACHEILOSTOMA_OK && thumbulator_vm_interrupted())
+            status = TETRACHEILOSTOMA_INTERRUPTED;
+        thumbulator_vm_set_poll(NULL, NULL);
+        tetracheilostoma_display_detach();
+        tetracheilostoma_buttons_detach();
+        tetracheilostoma_audio_detach();
+        mp_deinit();
+    } while (tetracheilostoma_machine_reset_requested());
     free(heap);
     atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
     return status;

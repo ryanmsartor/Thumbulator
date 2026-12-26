@@ -179,6 +179,19 @@ static mp_obj_t spi_write_readinto(mp_obj_t self, mp_obj_t write_buffer, mp_obj_
 static MP_DEFINE_CONST_FUN_OBJ_3(spi_write_readinto_obj, spi_write_readinto);
 
 static mp_int_t machine_frequency_hz = 125000000;
+static bool machine_reset_requested;
+
+static mp_obj_t machine_reset(void)
+{
+    machine_reset_requested = true;
+    mp_raise_type(&mp_type_KeyboardInterrupt);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(machine_reset_obj, machine_reset);
+
+bool tetracheilostoma_machine_reset_requested(void)
+{
+    return machine_reset_requested;
+}
 
 static mp_obj_t machine_freq(size_t n_args, const mp_obj_t *args)
 {
@@ -204,6 +217,7 @@ static void dict_set(mp_obj_t dict, const char *key, mp_obj_t value)
 
 void tetracheilostoma_machine_compat_register(void)
 {
+    machine_reset_requested = false;
     machine_frequency_hz = 125000000;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
                                        MP_OBJ_NEW_SMALL_INT(0));
@@ -247,4 +261,5 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
     tetracheilostoma_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
     tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
+    tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));
 }

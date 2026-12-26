@@ -45,6 +45,15 @@ static bool buttons(void *context, uint32_t *mask)
     return state->succeed;
 }
 
+static bool reset_buttons(void *context, uint32_t *mask)
+{
+    present_state *state = context;
+    if (state->button_sequence_index < state->button_sequence_size)
+        state->buttons = state->button_sequence[state->button_sequence_index++];
+    *mask = state->buttons;
+    return state->succeed;
+}
+
 typedef struct {
     unsigned frames;
     bool valid;
@@ -210,6 +219,26 @@ static int test_game_loop(void)
     CHECK(tetracheilostoma_run_source(&config, "game.py", script, sizeof(script) - 1) ==
           TETRACHEILOSTOMA_OK);
     CHECK(state.frames == 3 && state.valid);
+    return 0;
+}
+
+static int test_machine_reset(void)
+{
+    static const uint32_t sequence[] = { 0, THUMBULATOR_BUTTON_A };
+    thumby_framebuffer buffer;
+    present_state state = { .succeed = true, .button_sequence = sequence,
+                            .button_sequence_size = sizeof(sequence) / sizeof(sequence[0]) };
+    tetracheilostoma_config config = { .framebuffer = &buffer, .present = present,
+                                         .buttons = reset_buttons, .context = &state };
+    CHECK(tetracheilostoma_run(&config,
+          "import machine\n"
+          "import thumby\n"
+          "if not thumby.buttonA.pressed():\n"
+          "    machine.reset()\n"
+          "thumby.display.setPixel(0, 0, 1)\n"
+          "thumby.display.update()\n") == TETRACHEILOSTOMA_OK);
+    CHECK(state.frames == 1 && buffer.pixels[0] == 1);
+    CHECK(state.button_sequence_index == 2);
     return 0;
 }
 
@@ -480,5 +509,6 @@ int main(void)
     config.present = NULL;
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
-    return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() || test_interrupt();
+    return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() ||
+           test_interrupt() || test_machine_reset();
 }
