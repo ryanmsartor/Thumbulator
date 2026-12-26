@@ -258,15 +258,17 @@ game-over and restart, and counted frames containing nonzero audio samples:
 
 | Model | Harness time | Active-audio frames |
 | --- | ---: | ---: |
-| LLE | 172.869257582 seconds | 205 |
-| HLE | 171.014307748 seconds | 197 |
+| LLE | 169.934975206 seconds | 205 |
+| HLE | 169.664892539 seconds | 197 |
 
-HLE was 1.07% faster, while its 64-sample refresh window removed 3.9% of
-observed active-audio frames. The draft therefore passes the full TinyBlocks
-audio/start/game-over/restart path but intentionally trades short intra-window
-PWM transitions for a small speed gain. Save-state payloads omit the selected
-model and restore the same audio phase in either mode; changing the option
-requires content reload.
+After bulk-generating stereo blocks, fast-filling silent windows and caching
+the HLE waveform transition threshold, HLE was 0.16% faster. This is within
+normal run-to-run noise, while its 64-sample refresh window still removed
+3.9% of observed active-audio frames. The safe cuts pass the full TinyBlocks
+audio/start/game-over/restart path, but do not provide a repeatable speedup on
+the H700 because emulator CPU work dominates. Save-state payloads omit the
+selected model and restore the same audio phase in either mode; changing the
+option requires content reload.
 
 ## Benchmark reproducibility checklist
 
