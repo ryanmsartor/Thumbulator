@@ -41,6 +41,29 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
     return THUMBY_MACHINE_OK;
 }
 
+thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
+                                                       thumby_machine_profile profile)
+{
+    if (machine == NULL || !machine->initialized ||
+        (profile != THUMBY_MACHINE_PROFILE_STRICT &&
+         profile != THUMBY_MACHINE_PROFILE_PINNED_EDITOR))
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    if (rp2040_set_experimental_multicore(&machine->chip, true) != RP2040_OK)
+        return THUMBY_MACHINE_CPU_ERROR;
+    if (profile == THUMBY_MACHINE_PROFILE_STRICT)
+        return THUMBY_MACHINE_OK;
+    if (machine->chip.flash.writable_image == NULL ||
+        rp2040_set_experimental_editor_flash_program(&machine->chip,
+                                                     machine->chip.flash.writable_image,
+                                                     RP2040_FLASH_SIZE) != RP2040_OK ||
+        rp2040_set_qspi_inputs(&machine->chip, 0x3e) != RP2040_OK ||
+        thumby_display_set_experimental_ssd1315_iref(&machine->display, true) != THUMBY_DISPLAY_OK ||
+        thumby_display_set_experimental_short_multiplex(&machine->display, true) != THUMBY_DISPLAY_OK ||
+        thumby_display_set_experimental_grayscale_nop(&machine->display, true) != THUMBY_DISPLAY_OK)
+        return THUMBY_MACHINE_CPU_ERROR;
+    return THUMBY_MACHINE_OK;
+}
+
 
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
 {

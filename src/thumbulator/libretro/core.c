@@ -27,7 +27,7 @@ static retro_audio_sample_batch_t audio_batch;
 static retro_input_poll_t input_poll;
 static retro_input_state_t input_state;
 static thumbulator_firmware_session *session;
-static bool runtime_failed, joypad_connected, approximate_boot;
+static bool runtime_failed, joypad_connected;
 static bool fastforward_warning;
 static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
@@ -170,16 +170,6 @@ RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)
         };
 }
 
-static bool configure_boot_inputs(thumby_machine *machine)
-{
-    return rp2040_set_experimental_multicore(&machine->chip, true) == RP2040_OK &&
-           (!approximate_boot || (
-            rp2040_set_qspi_inputs(&machine->chip, 0x3e) == RP2040_OK &&
-            thumby_display_set_experimental_ssd1315_iref(&machine->display, true) == THUMBY_DISPLAY_OK &&
-            thumby_display_set_experimental_short_multiplex(&machine->display, true) == THUMBY_DISPLAY_OK &&
-            thumby_display_set_experimental_grayscale_nop(&machine->display, true) == THUMBY_DISPLAY_OK));
-}
-
 static int system_file_path(const char *system_dir, const char *name, bool canonical,
                             char *path, size_t capacity)
 {
@@ -197,7 +187,6 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     char path[CORE_PATH_SIZE], message[CORE_PATH_SIZE + 128];
     const char *system_dir = NULL;
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
-    struct retro_variable option = { "thumbulator_approximate_boot", NULL };
     struct retro_variable parent_option = { "thumbulator_use_parent", NULL };
     thumbulator_firmware_status status;
     const void *firmware;
@@ -234,14 +223,6 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report("frontend does not support XRGB8888");
         return false;
     }
-    approximate_boot = false;
-    if (environment(RETRO_ENVIRONMENT_GET_VARIABLE, &option) && option.value != NULL) {
-        if (strcmp(option.value, "Enabled") == 0) approximate_boot = true;
-        else if (strcmp(option.value, "Disabled") != 0) {
-            report("invalid experimental boot option");
-            return false;
-        }
-    }
     firmware = game->data;
     firmware_size = game->size;
     if (python_content) {
@@ -277,17 +258,19 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         return false;
     }
     session->storage_persistent = is_pinned_editor_image(session);
-    if ((approximate_boot || python_content) && !session->storage_persistent) {
+    if (python_content && !session->storage_persistent) {
         thumbulator_firmware_destroy(session);
         session = NULL;
-        report(python_content ? "Python content requires the pinned Code Editor ROM and firmware" :
-                                "experimental boot inputs require the pinned Code Editor ROM and firmware");
+        report("Python content requires the pinned Code Editor ROM and firmware");
         return false;
     }
-    if (!configure_boot_inputs(&session->machine)) {
+    if (thumby_machine_configure_profile(
+            &session->machine,
+            session->storage_persistent ? THUMBY_MACHINE_PROFILE_PINNED_EDITOR :
+                                          THUMBY_MACHINE_PROFILE_STRICT) != THUMBY_MACHINE_OK) {
         thumbulator_firmware_destroy(session);
         session = NULL;
-        report("could not configure experimental boot inputs");
+        report("could not configure firmware compatibility profile");
         return false;
     }
     soft_reset_observed = false;
@@ -359,7 +342,10 @@ RETRO_API void retro_reset(void)
                             session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK ||
         rp2040_set_flash_writable(&machine->chip, session->flash,
                                  sizeof(session->flash)) != RP2040_OK ||
-        !configure_boot_inputs(machine)) {
+        thumby_machine_configure_profile(
+            machine,
+            session->storage_persistent ? THUMBY_MACHINE_PROFILE_PINNED_EDITOR :
+                                          THUMBY_MACHINE_PROFILE_STRICT) != THUMBY_MACHINE_OK) {
         fail_runtime("could not reset firmware machine");
         return;
     }

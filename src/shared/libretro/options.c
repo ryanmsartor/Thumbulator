@@ -17,13 +17,6 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         {
-            .key = "thumbulator_approximate_boot",
-            .desc = "Experimental boot inputs",
-            .info = "Use approximate hardware inputs for the pinned firmware.",
-            .values = { { "Disabled", NULL }, { "Enabled", NULL }, { NULL, NULL } },
-            .default_value = "Disabled"
-        },
-        {
             .key = "thumbulator_use_parent",
             .desc = "Use Python content directory",
             .info = "Use the content's parent directory for companion files.",
@@ -37,7 +30,6 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
     static struct retro_variable legacy[] = {
         { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry" },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
-        { "thumbulator_approximate_boot", "Experimental boot inputs; Disabled|Enabled" },
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
 #endif
         { NULL, NULL }

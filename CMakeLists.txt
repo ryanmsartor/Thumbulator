@@ -9,6 +9,13 @@ string(REGEX REPLACE "^([0-9]+\\.[0-9]+\\.[0-9]+).*" "\\1"
        THUMBULATOR_PROJECT_VERSION "${THUMBULATOR_VERSION_FULL}")
 project(thumbulator VERSION "${THUMBULATOR_PROJECT_VERSION}" LANGUAGES C)
 
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tetracheilostoma_version.txt" TETRACHEILOSTOMA_VERSION_FULL
+    LIMIT_COUNT 1)
+string(STRIP "${TETRACHEILOSTOMA_VERSION_FULL}" TETRACHEILOSTOMA_VERSION_FULL)
+if(NOT TETRACHEILOSTOMA_VERSION_FULL MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "tetracheilostoma_version.txt must contain a semantic version such as 1.2.3 or 1.2.3-beta")
+endif()
+
 add_library(thumby_shared STATIC src/shared/thumby/framebuffer.c src/shared/thumby/tone.c)
 target_include_directories(thumby_shared PUBLIC src/shared/thumby)
 target_compile_features(thumby_shared PUBLIC c_std_11)
@@ -112,10 +119,13 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
         endif()
         target_link_libraries(tetracheilostoma_libretro PRIVATE tetracheilostoma_frontend)
         set_target_properties(tetracheilostoma_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+        target_compile_definitions(tetracheilostoma_libretro PRIVATE
+                                   TETRACHEILOSTOMA_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}")
         include(cmake/ConfigureCoreInfo.cmake)
-        tetracheilostoma_configure_core_info("${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
+        tetracheilostoma_configure_core_info("${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info.in"
                                        "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_libretro.info"
-                                       "${CMAKE_SYSTEM_NAME}")
+                                       "${CMAKE_SYSTEM_NAME}"
+                                       "${TETRACHEILOSTOMA_VERSION_FULL}")
     endif()
 endif()
 
@@ -341,6 +351,8 @@ if(BUILD_TESTING)
             add_executable(tetracheilostoma_libretro_tests tests/tetracheilostoma/libretro/core_tests.c)
             target_link_libraries(tetracheilostoma_libretro_tests PRIVATE tetracheilostoma_libretro)
             target_include_directories(tetracheilostoma_libretro_tests PRIVATE src/shared/libretro)
+            target_compile_definitions(tetracheilostoma_libretro_tests PRIVATE
+                                       TETRACHEILOSTOMA_TEST_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}")
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 target_compile_definitions(tetracheilostoma_libretro_tests PRIVATE THUMBULATOR_EMBEDDED_WORKER=1)
             endif()
@@ -352,7 +364,8 @@ if(BUILD_TESTING)
                 target_sources(tetracheilostoma_libretro_alloc_tests PRIVATE $<TARGET_OBJECTS:tetracheilostoma_worker_image>)
                 target_link_libraries(tetracheilostoma_libretro_alloc_tests PRIVATE tetracheilostoma_frontend)
                 target_compile_definitions(tetracheilostoma_libretro_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1
-                                           THUMBULATOR_EMBEDDED_WORKER=1)
+                                           THUMBULATOR_EMBEDDED_WORKER=1
+                                           TETRACHEILOSTOMA_TEST_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}")
                 target_link_options(tetracheilostoma_libretro_alloc_tests PRIVATE "LINKER:--wrap=malloc")
                 add_test(NAME tetracheilostoma_libretro_alloc_failure COMMAND tetracheilostoma_libretro_alloc_tests
                          $<TARGET_FILE:tetracheilostoma_worker>)
@@ -360,12 +373,15 @@ if(BUILD_TESTING)
             endif()
             add_executable(tetracheilostoma_libretro_abi_tests tests/tetracheilostoma/libretro/abi_tests.c)
             target_include_directories(tetracheilostoma_libretro_abi_tests PRIVATE src/shared/libretro)
+            target_compile_definitions(tetracheilostoma_libretro_abi_tests PRIVATE
+                                       TETRACHEILOSTOMA_TEST_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}")
             target_link_libraries(tetracheilostoma_libretro_abi_tests PRIVATE ${CMAKE_DL_LIBS})
             add_test(NAME tetracheilostoma_libretro_abi COMMAND tetracheilostoma_libretro_abi_tests $<TARGET_FILE:tetracheilostoma_libretro>)
             add_test(NAME tetracheilostoma_libretro_info
                      COMMAND "${CMAKE_COMMAND}" "-DINFO=${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_libretro.info"
-                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" "-DSOURCE=${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info"
-                             "-DFIRMWARE_INFO=${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
+                             "-DPLATFORM=${CMAKE_SYSTEM_NAME}" "-DSOURCE=${PROJECT_SOURCE_DIR}/tetracheilostoma_libretro.info.in"
+                             "-DFIRMWARE_INFO=${PROJECT_SOURCE_DIR}/thumbulator_libretro.info.in"
+                             "-DTETRACHEILOSTOMA_VERSION=${TETRACHEILOSTOMA_VERSION_FULL}"
                              "-DMODULE=${PROJECT_SOURCE_DIR}/cmake/ConfigureCoreInfo.cmake"
                              "-DTEST_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/nonlinux_test_libretro.info"
                              -P "${PROJECT_SOURCE_DIR}/tests/shared/libretro/info_tests.cmake")

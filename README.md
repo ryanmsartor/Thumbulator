@@ -16,6 +16,10 @@ which provides firmware, API references and test assets. See
 [docs/SOURCES.md](docs/SOURCES.md) for versions and licensing details and
 [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and limitations.
 
+Core versions come from `thumbulator_version.txt` and
+`tetracheilostoma_version.txt`. CMake uses these values for project/libretro
+metadata and generates the platform-specific `.info` files.
+
 The `src/` and `tests/` trees each group shared code, Thumbulator and
 Tetracheilostoma under corresponding `shared/`, `thumbulator/` and
 `tetracheilostoma/` directories.
@@ -56,11 +60,11 @@ Frontends can persist the pinned firmware's filesystem using libretro save
 RAM for Python or pinned UF2 content. Other UF2 images do not expose save RAM.
 No firmware or ROM fallback is embedded.
 
-By default the core stops on unavailable hardware inputs. Its disabled-by-default
-`Experimental boot inputs` option applies assumptions only to the pinned
-Code Editor images. A synthetic Python game renders under that profile; a
-local 1nvader test reaches its title and responds to the start button, and
-Fifteen reaches its puzzle grid and moves a tile with sound. Experimental PWM
+The core stops on unavailable hardware inputs unless the loaded ROM and firmware
+match the pinned Code Editor images. That pinned-image profile supplies known
+compatibility assumptions automatically. A synthetic Python game renders under
+that profile; a local 1nvader test reaches its title and responds to the start
+button, and Fifteen reaches its puzzle grid and moves a tile with sound. Experimental PWM
 audio approximates the GP28 buzzer; timing and game compatibility remain incomplete.
 Both processors run automatically with approximate scheduling; multicore timing
 and peripherals remain incomplete.

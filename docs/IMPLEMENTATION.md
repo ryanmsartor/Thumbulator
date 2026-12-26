@@ -198,11 +198,12 @@ The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
 instructions are fetched on each step.
 
-### Experimental boot profile
+### Pinned editor compatibility profile
 
-The `Experimental boot inputs` core option is disabled by default, sampled
-when content loads and retained over reset. It is restricted to the pinned
-Code Editor boot ROM and decoded firmware via non-security FNV-1a fingerprints.
+The pinned Code Editor compatibility profile is selected automatically from
+non-security FNV-1a fingerprints of the boot ROM and decoded firmware. It is
+retained over reset and applies only to matching images. Other ROM/firmware
+images remain in the strict profile and stop on unavailable hardware inputs.
 It supplies:
 
 - Synthetic QSPI levels and flash status/ID, quad-enable status,

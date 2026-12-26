@@ -3,6 +3,7 @@ function(check_info path platform)
     foreach(entry IN ITEMS
             "corename = \"Tetracheilostoma (Experimental)\""
             "supported_extensions = \"py\""
+            "display_version = \"${TETRACHEILOSTOMA_VERSION}\""
             "firmware0_path = \"thumby/font5x7.bin\""
             "firmware0_opt = \"true\"")
         string(FIND "${info}" "${entry}" found)
@@ -35,7 +36,7 @@ foreach(entry IN ITEMS
         "supported_extensions = \"uf2|py\""
         "firmware1_path = \"thumby/ThumbyFirmware.uf2\""
         "firmware1_opt = \"true\""
-        "savestate = \"false\""
+        "savestate = \"true\""
         "is_experimental = \"true\"")
     string(FIND "${firmware_info}" "${entry}" found)
     if(found EQUAL -1)
@@ -46,6 +47,6 @@ if(firmware_info MATCHES "tetracheilostoma_worker|font5x7\\.bin|supported_extens
     message(FATAL_ERROR "Firmware core metadata must not contain native core requirements")
 endif()
 check_info("${INFO}" "${PLATFORM}")
-tetracheilostoma_configure_core_info("${SOURCE}" "${TEST_OUTPUT}" "Darwin")
+tetracheilostoma_configure_core_info("${SOURCE}" "${TEST_OUTPUT}" "Darwin" "${TETRACHEILOSTOMA_VERSION}")
 check_info("${TEST_OUTPUT}" "Darwin")
 file(REMOVE "${TEST_OUTPUT}")

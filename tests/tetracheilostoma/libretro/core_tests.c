@@ -295,6 +295,8 @@ int main(int argc, char **argv)
     CHECK(descriptor_updates == 2);
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
+    CHECK(strcmp(info.library_name, "Tetracheilostoma (Experimental)") == 0);
+    CHECK(strcmp(info.library_version, TETRACHEILOSTOMA_TEST_VERSION) == 0);
     CHECK(strcmp(info.valid_extensions, "py") == 0 && !info.need_fullpath);
     if (!game_mode) {
         struct retro_game_info invalid = { "bad.py", "x\0y", 3, NULL };

@@ -1,5 +1,6 @@
-function(tetracheilostoma_configure_core_info source output platform)
-    configure_file("${source}" "${output}" COPYONLY)
+function(tetracheilostoma_configure_core_info source output platform version)
+    set(TETRACHEILOSTOMA_VERSION_FULL "${version}")
+    configure_file("${source}" "${output}" @ONLY)
     if(platform STREQUAL "Linux")
         file(READ "${output}" core_info)
         string(REPLACE "firmware_count = 4" "firmware_count = 3" platform_info "${core_info}")

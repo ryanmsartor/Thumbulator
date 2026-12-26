@@ -44,8 +44,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
-        if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) variable->value = "Enabled";
-        else if (strcmp(variable->key, "thumbulator_palette") == 0) variable->value = palette_value;
+        if (strcmp(variable->key, "thumbulator_palette") == 0) variable->value = palette_value;
         else return false;
         return true;
     }

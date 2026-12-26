@@ -31,6 +31,21 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn("BSD-3-Clause", notices)
         self.assertIn("MIT", notices)
 
+        tetracheilostoma_version = (
+            root / "tetracheilostoma_version.txt"
+        ).read_text().strip()
+        self.assertRegex(
+            tetracheilostoma_version,
+            r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+        )
+        tetracheilostoma_template = (
+            root / "tetracheilostoma_libretro.info.in"
+        ).read_text()
+        self.assertIn(
+            'display_version = "@TETRACHEILOSTOMA_VERSION_FULL@"',
+            tetracheilostoma_template,
+        )
+
 
 if __name__ == "__main__":
     sys.argv = sys.argv[:1]

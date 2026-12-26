@@ -550,6 +550,14 @@ static int test_thumby_machine(void)
     const thumby_machine_timing ticking = { 1, 2, 1 };
     size_t completed;
     memset(rom, 0, sizeof(rom));
+    rom[0xb6] = 'R';
+    rom[0xb7] = 'P';
+    rom[0xb8] = 0xad;
+    rom[0xb9] = 0x23;
+    rom[0x23ac] = 0x1b;
+    rom[0x23ad] = 0xbe;
+    rom[0x23ae] = 0x70;
+    rom[0x23af] = 0x47;
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
     put32(4, 0x101);
     put16(0x100, 0x2001); /* movs r0, #1 */
@@ -563,6 +571,21 @@ static int test_thumby_machine(void)
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) ==
           THUMBY_MACHINE_OK);
     CHECK(machine.chip.flash.image == flash_image && machine.chip.cpu.registers[15] == 0x100);
+    CHECK(thumby_machine_configure_profile(NULL, THUMBY_MACHINE_PROFILE_STRICT) ==
+          THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_configure_profile(&machine, (thumby_machine_profile)99) ==
+          THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_STRICT) ==
+          THUMBY_MACHINE_OK);
+    CHECK(!machine.chip.qspi_inputs_configured);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) ==
+          RP2040_OK);
+    CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_PINNED_EDITOR) ==
+          THUMBY_MACHINE_OK);
+    CHECK(machine.chip.qspi_inputs_configured &&
+          machine.chip.qspi_input_levels == 0x3e &&
+          machine.chip.flash.editor_program_image == flash_image &&
+          machine.chip.experimental_multicore);
     CHECK(thumby_machine_step(NULL, 0) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 1);
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 2);

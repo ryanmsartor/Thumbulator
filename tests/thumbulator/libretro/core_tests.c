@@ -33,7 +33,6 @@ static unsigned audio_samples, audio_nonzero, audio_transitions;
 static int16_t last_audio_sample;
 static const char *system_dir;
 static bool accept_format = true;
-static const char *boot_option = "Disabled";
 static const char *parent_option = "Disabled";
 static char last_message[512];
 static char last_warning[512];
@@ -96,24 +95,21 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[0].values[2].value, "Terminal") == 0 &&
             strcmp(definition[0].values[3].value, "Virtual") == 0 &&
             strcmp(definition[0].values[4].value, "Blue Raspberry") == 0 &&
-            strcmp(definition[1].key, "thumbulator_approximate_boot") == 0 &&
+            strcmp(definition[1].key, "thumbulator_use_parent") == 0 &&
             strcmp(definition[1].default_value, "Disabled") == 0 &&
-            strcmp(definition[2].key, "thumbulator_use_parent") == 0 &&
-            strcmp(definition[2].default_value, "Disabled") == 0 &&
-            definition[3].key == NULL;
+            definition[2].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
         const struct retro_variable *variable = data;
-        bool boot = false, parent = false, palette = false, multicore = false;
+        bool parent = false, palette = false, multicore = false;
         for (; variable != NULL && variable->key != NULL; ++variable) {
-            if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) boot = true;
             if (strcmp(variable->key, "thumbulator_use_parent") == 0) parent = true;
             if (strcmp(variable->key, "thumbulator_palette") == 0 &&
                 strcmp(variable->value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0) palette = true;
             if (strcmp(variable->key, "thumbulator_multicore") == 0) multicore = true;
         }
-        core_options_valid = boot && parent && palette && !multicore;
+        core_options_valid = parent && palette && !multicore;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {
@@ -140,8 +136,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         return accept_format && *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
-        if (strcmp(variable->key, "thumbulator_approximate_boot") == 0) variable->value = boot_option;
-        else if (strcmp(variable->key, "thumbulator_multicore") == 0) {
+        if (strcmp(variable->key, "thumbulator_multicore") == 0) {
             ++obsolete_multicore_queries;
             return false;
         }
@@ -366,10 +361,10 @@ int main(int argc, char **argv)
     CHECK(controller_info_valid && descriptor_updates == 3);
     CHECK(!retro_load_game(&game) && errors == 4);
     for (i = 0; i < 100 && shutdowns == 0; ++i) retro_run();
-    CHECK(shutdowns == 1 && polls != 0 && input_reads == polls * 7 &&
-          strstr(last_message, "address d0000008") != NULL);
+    CHECK(shutdowns == 0 && polls != 0 && input_reads == polls * 7);
     retro_run();
-    CHECK(shutdowns == 1);
+    CHECK(shutdowns == 0);
+    old_shutdowns = shutdowns;
     {
         size_t state_size = retro_serialize_size();
         uint8_t *state;
@@ -403,24 +398,19 @@ int main(int argc, char **argv)
           retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) == 0);
     retro_unload_game();
     uf2[32] ^= 1;
-    boot_option = "Enabled";
-    uf2[32] ^= 1;
-    CHECK(!retro_load_game(&game) && strstr(last_message, "pinned Code Editor") != NULL);
-    uf2[32] ^= 1;
     CHECK(retro_load_game(&game));
-    for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || logo_frames == 0)
+    for (i = 0; i < 1000 && shutdowns == old_shutdowns && logo_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || logo_frames == 0)
         fprintf(stderr, "firmware logo trace: frames %u, shutdowns %u, message %s\n",
                 i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && logo_frames != 0);
+    CHECK(shutdowns == old_shutdowns && logo_frames != 0);
     menu_frames = 0;
     menu_start_frames = 0;
-    for (i = 0; i < 5000 && menu_start_frames == 0 && shutdowns == 1; ++i) retro_run();
+    for (i = 0; i < 5000 && menu_start_frames == 0 && shutdowns == old_shutdowns; ++i) retro_run();
     if (menu_start_frames == 0)
         fprintf(stderr, "Firmware menu entry trace: frames %u, shutdowns %u, message %s\n",
                 i, shutdowns, last_message);
     CHECK(menu_start_frames != 0);
-    old_shutdowns = shutdowns;
     press_a = true;
     for (i = 0; i < 30; ++i) retro_run();
     press_a = false;
@@ -445,22 +435,22 @@ int main(int argc, char **argv)
     CHECK(tinyblocks_gameplay_frames != 0 && shutdowns == old_shutdowns);
     retro_reset();
     logo_frames = 0;
-    for (i = 0; i < 1000 && shutdowns == 1 && logo_frames == 0; ++i) retro_run();
-    CHECK(shutdowns == 1 && logo_frames != 0);
+    for (i = 0; i < 1000 && shutdowns == old_shutdowns && logo_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == old_shutdowns && logo_frames != 0);
     retro_unload_game();
     game.path = "thread.py";
     game.data = python_thread;
     game.size = sizeof(python_thread) - 1;
     CHECK(retro_load_game(&game));
     white_frames = 0;
-    for (i = 0; i < 6000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || white_frames == 0)
+    for (i = 0; i < 6000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || white_frames == 0)
         fprintf(stderr, "Core 1 thread trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && white_frames != 0);
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     retro_reset();
     white_frames = 0;
-    for (i = 0; i < 6000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    CHECK(shutdowns == 1 && white_frames != 0);
+    for (i = 0; i < 6000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     retro_unload_game();
     game.path = "test.py";
     game.data = invalid_python;
@@ -473,14 +463,14 @@ int main(int argc, char **argv)
     retro_unload_game();
     game.path = "test.PY";
     CHECK(retro_load_game(&game));
-    for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || white_frames == 0)
+    for (i = 0; i < 3000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || white_frames == 0)
         fprintf(stderr, "Python trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && white_frames != 0);
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     retro_reset();
     white_frames = 0;
-    for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    CHECK(shutdowns == 1 && white_frames != 0);
+    for (i = 0; i < 3000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     retro_unload_game();
 #if defined(__unix__) || defined(__APPLE__)
     CHECK(mkdtemp(temporary) != NULL);
@@ -505,10 +495,10 @@ int main(int argc, char **argv)
     CHECK(unlink(link_path) == 0);
     CHECK(retro_load_game(&game));
     white_frames = 0;
-    for (i = 0; i < 5000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || white_frames == 0)
+    for (i = 0; i < 5000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || white_frames == 0)
         fprintf(stderr, "Companion trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && white_frames != 0);
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     save = malloc(save_size);
     CHECK(save != NULL);
@@ -520,10 +510,10 @@ int main(int argc, char **argv)
     memcpy(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save, save_size);
     free(save);
     saved_frames = 0;
-    for (i = 0; i < 5000 && shutdowns == 1 && saved_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || saved_frames == 0)
+    for (i = 0; i < 5000 && shutdowns == old_shutdowns && saved_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || saved_frames == 0)
         fprintf(stderr, "Companion restore trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && saved_frames != 0);
+    CHECK(shutdowns == old_shutdowns && saved_frames != 0);
     retro_unload_game();
     CHECK(unlink(content_path) == 0 && unlink(helper_path) == 0 && unlink(asset_path) == 0);
     CHECK(rmdir(directory) == 0 && rmdir(temporary) == 0);
@@ -534,16 +524,16 @@ int main(int argc, char **argv)
     game.size = sizeof(python_save) - 1;
     CHECK(retro_load_game(&game));
     white_frames = 0;
-    for (i = 0; i < 5000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || white_frames == 0)
+    for (i = 0; i < 5000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || white_frames == 0)
         fprintf(stderr, "Python save trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && white_frames != 0);
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     saved_frames = 0;
     retro_reset();
-    for (i = 0; i < 5000 && shutdowns == 1 && saved_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || saved_frames == 0)
+    for (i = 0; i < 5000 && shutdowns == old_shutdowns && saved_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || saved_frames == 0)
         fprintf(stderr, "Python save reset trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && saved_frames != 0);
+    CHECK(shutdowns == old_shutdowns && saved_frames != 0);
     save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     CHECK(save_size > 0 && retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) != NULL &&
           retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM) == NULL);
@@ -560,40 +550,40 @@ int main(int argc, char **argv)
     memcpy(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), save, save_size);
     free(save);
     restored_frames = 0;
-    for (i = 0; i < 5000 && shutdowns == 1 && restored_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || restored_frames == 0)
+    for (i = 0; i < 5000 && shutdowns == old_shutdowns && restored_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || restored_frames == 0)
         fprintf(stderr, "Python save restore trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && restored_frames != 0);
+    CHECK(shutdowns == old_shutdowns && restored_frames != 0);
     retro_unload_game();
     game.data = python_audio;
     game.size = sizeof(python_audio) - 1;
     CHECK(retro_load_game(&game));
     white_frames = 0;
-    for (i = 0; i < 3000 && shutdowns == 1 && white_frames == 0; ++i) retro_run();
-    if (shutdowns != 1 || white_frames == 0)
+    for (i = 0; i < 3000 && shutdowns == old_shutdowns && white_frames == 0; ++i) retro_run();
+    if (shutdowns != old_shutdowns || white_frames == 0)
         fprintf(stderr, "Python audio trace: frames %u, shutdowns %u, message %s\n", i, shutdowns, last_message);
-    CHECK(shutdowns == 1 && white_frames != 0);
+    CHECK(shutdowns == old_shutdowns && white_frames != 0);
     measure_audio = true;
-    for (i = 0; i < 6 && shutdowns == 1; ++i) retro_run();
-    CHECK(shutdowns == 1 && audio_stereo && audio_samples == 4800 && audio_nonzero == 4800 &&
+    for (i = 0; i < 6 && shutdowns == old_shutdowns; ++i) retro_run();
+    CHECK(shutdowns == old_shutdowns && audio_stereo && audio_samples == 4800 && audio_nonzero == 4800 &&
           audio_transitions >= 225 && audio_transitions <= 255);
     audio_samples = audio_nonzero = audio_transitions = 0;
     last_audio_sample = 0;
     retro_set_audio_sample(single_audio);
     retro_set_audio_sample_batch(NULL);
-    for (i = 0; i < 3 && shutdowns == 1; ++i) retro_run();
-    CHECK(shutdowns == 1 && audio_stereo && audio_samples == 2400 && audio_nonzero == 2400 &&
+    for (i = 0; i < 3 && shutdowns == old_shutdowns; ++i) retro_run();
+    CHECK(shutdowns == old_shutdowns && audio_stereo && audio_samples == 2400 && audio_nonzero == 2400 &&
           audio_transitions >= 112 && audio_transitions <= 128);
     retro_set_audio_sample_batch(audio);
     press_a = true;
     {
         unsigned silent_frames = 0;
-        for (i = 0; i < 600 && shutdowns == 1 && silent_frames < 3; ++i) {
+        for (i = 0; i < 600 && shutdowns == old_shutdowns && silent_frames < 3; ++i) {
             unsigned previous_nonzero = audio_nonzero;
             retro_run();
             silent_frames = audio_nonzero == previous_nonzero ? silent_frames + 1 : 0;
         }
-        CHECK(shutdowns == 1 && silent_frames == 3);
+        CHECK(shutdowns == old_shutdowns && silent_frames == 3);
     }
     press_a = false;
     audio_nonzero = 0;
@@ -607,7 +597,8 @@ int main(int argc, char **argv)
     CHECK(retro_load_game(&game));
     memset(retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), 0, retro_get_memory_size(RETRO_MEMORY_SAVE_RAM));
     retro_run();
-    CHECK(shutdowns == 2 && strstr(last_message, "could not restore Python game filesystem") != NULL);
+    CHECK(shutdowns == old_shutdowns + 1 &&
+          strstr(last_message, "could not restore Python game filesystem") != NULL);
     retro_unload_game();
     retro_deinit();
     CHECK(obsolete_multicore_queries == 0);

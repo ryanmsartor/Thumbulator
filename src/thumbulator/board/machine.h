@@ -22,6 +22,11 @@ typedef struct {
     uint64_t timer_microseconds;
 } thumby_machine_timing;
 
+typedef enum {
+    THUMBY_MACHINE_PROFILE_STRICT,
+    THUMBY_MACHINE_PROFILE_PINNED_EDITOR
+} thumby_machine_profile;
+
 typedef struct {
     rp2040 chip;
     thumby_display display;
@@ -45,6 +50,10 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
  * The supplied levels persist across steps until changed. */
 thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32_t buttons,
                                                 uint32_t other_gpio_levels);
+/* Configure known compatibility behavior for the selected firmware profile.
+ * Strict leaves hardware inputs unavailable unless modeled directly. */
+thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
+                                                       thumby_machine_profile profile);
 /* Execute one step per enabled CPU, then service one display transfer, including
  * when all CPUs wait. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */
