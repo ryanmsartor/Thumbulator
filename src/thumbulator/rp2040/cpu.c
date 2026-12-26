@@ -145,30 +145,125 @@ rp2040_status rp2040_step(rp2040 *chip)
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
 
-    if ((opcode & 0xf800u) == 0x2000u) {
+#if defined(THUMBULATOR_DIRECT_THREADED) && (defined(__GNUC__) || defined(__clang__))
+    {
+        /* GCC/Clang labels let hot opcode classes bypass the reference decoder. */
+        static const void *const fast_dispatch[32] = {
+            &&opcode_fallback, &&opcode_fallback, &&opcode_fallback, &&opcode_fallback,
+            &&opcode_mov_imm, &&opcode_cmp_imm, &&opcode_add_imm, &&opcode_sub_imm,
+            &&opcode_fallback, &&opcode_ldr_literal, &&opcode_fallback, &&opcode_fallback,
+            &&opcode_str_imm, &&opcode_ldr_imm, &&opcode_fallback, &&opcode_fallback,
+            &&opcode_fallback, &&opcode_fallback, &&opcode_fallback, &&opcode_fallback,
+            &&opcode_fallback, &&opcode_fallback, &&opcode_fallback, &&opcode_fallback,
+            &&opcode_fallback, &&opcode_fallback, &&opcode_fallback, &&opcode_fallback,
+            &&opcode_unconditional_branch, &&opcode_fallback, &&opcode_fallback, &&opcode_fallback
+        };
+        goto *fast_dispatch[opcode >> 11];
+    }
+#else
+    goto opcode_fallback;
+#endif
+
+opcode_mov_imm:
+    {
         cpu->registers[reg] = opcode & 0xffu;
         set_nz(cpu, cpu->registers[reg]);
         cpu->registers[REG_PC] = next_pc;
         return RP2040_OK;
     }
-    if ((opcode & 0xf800u) == 0x2800u) {
+opcode_cmp_imm:
+    {
         unsigned left = reg;
         (void)sub_flags(cpu, cpu->registers[left], opcode & 0xffu);
         cpu->registers[REG_PC] = next_pc;
         return RP2040_OK;
     }
-    if ((opcode & 0xf800u) == 0x3000u) {
+opcode_add_imm:
+    {
         unsigned left = reg;
         cpu->registers[left] = add_flags(cpu, cpu->registers[left], opcode & 0xffu);
         cpu->registers[REG_PC] = next_pc;
         return RP2040_OK;
     }
-    if ((opcode & 0xf800u) == 0x3800u) {
+opcode_sub_imm:
+    {
         unsigned left = reg;
         cpu->registers[left] = sub_flags(cpu, cpu->registers[left], opcode & 0xffu);
         cpu->registers[REG_PC] = next_pc;
         return RP2040_OK;
     }
+opcode_ldr_literal:
+    {
+        uint32_t address = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
+        if (address < RP2040_BOOTROM_SIZE &&
+            address <= RP2040_BOOTROM_SIZE - 4) {
+            value = (uint32_t)chip->bootrom[address] |
+                    ((uint32_t)chip->bootrom[address + 1] << 8) |
+                    ((uint32_t)chip->bootrom[address + 2] << 16) |
+                    ((uint32_t)chip->bootrom[address + 3] << 24);
+        } else if (address >= RP2040_SRAM_BASE &&
+                   address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint32_t offset = address - RP2040_SRAM_BASE;
+            value = (uint32_t)chip->sram[offset] |
+                    ((uint32_t)chip->sram[offset + 1] << 8) |
+                    ((uint32_t)chip->sram[offset + 2] << 16) |
+                    ((uint32_t)chip->sram[offset + 3] << 24);
+        } else {
+            status = rp2040_read32(chip, address, &value);
+            if (status != RP2040_OK) return status;
+        }
+        cpu->registers[reg] = value;
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+opcode_str_imm:
+    {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
+        value = cpu->registers[opcode & 7u];
+        if (address >= RP2040_SRAM_BASE &&
+            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint32_t offset = address - RP2040_SRAM_BASE;
+            chip->sram[offset] = (uint8_t)value;
+            chip->sram[offset + 1] = (uint8_t)(value >> 8);
+            chip->sram[offset + 2] = (uint8_t)(value >> 16);
+            chip->sram[offset + 3] = (uint8_t)(value >> 24);
+        } else {
+            status = rp2040_write32(chip, address, value);
+            if (status != RP2040_OK) return status;
+        }
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+opcode_ldr_imm:
+    {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
+        if (address >= RP2040_SRAM_BASE &&
+            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint32_t offset = address - RP2040_SRAM_BASE;
+            cpu->registers[opcode & 7u] =
+                (uint32_t)chip->sram[offset] |
+                ((uint32_t)chip->sram[offset + 1] << 8) |
+                ((uint32_t)chip->sram[offset + 2] << 16) |
+                ((uint32_t)chip->sram[offset + 3] << 24);
+        } else {
+            status = rp2040_read32(chip, address, &value);
+            if (status != RP2040_OK) return status;
+            cpu->registers[opcode & 7u] = value;
+        }
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+opcode_unconditional_branch:
+    {
+        int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
+                         (int32_t)((opcode & 0x400u) << 1);
+        cpu->registers[REG_PC] = pc + 4 + (uint32_t)offset;
+        return RP2040_OK;
+    }
+
+opcode_fallback:
     if ((opcode & 0xfe00u) == 0x1800u) {
         unsigned left = (opcode >> 3) & 7u;
         unsigned right = (opcode >> 6) & 7u;

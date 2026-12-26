@@ -38,6 +38,7 @@ static int test_scheduler(void)
 {
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
     CHECK(rp2040_set_experimental_multicore(&machine.chip, true) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x20, UINT32_C(0xe7fd3001)) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xbf302101)) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xde003101)) == RP2040_OK);

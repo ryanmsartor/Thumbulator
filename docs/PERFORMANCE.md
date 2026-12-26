@@ -270,6 +270,36 @@ the H700 because emulator CPU work dominates. Save-state payloads omit the
 selected model and restore the same audio phase in either mode; changing the
 option requires content reload.
 
+## Direct-threaded Thumb dispatch
+
+The initial direct-threaded interpreter uses GNU/Clang computed gotos for the
+most frequent opcode classes: immediate MOV/CMP/ADD/SUB, literal and immediate
+word load/store, and unconditional branch. Every other opcode enters the
+existing reference decoder. `THUMBULATOR_DIRECT_THREADED` is enabled by
+default and can be disabled for A/B measurements or standards-only builds.
+
+Normal and diagnostic release builds with the direct path enabled passed the
+dispatch semantics, reset, save-state, multicore and synthetic performance
+tests; equivalent builds with it disabled passed the same suite.
+
+Host release synthetic branch loop, five runs:
+
+| Dispatch | Median |
+| --- | ---: |
+| Reference fallback | 36.95 ms |
+| Direct-threaded | 31.00 ms |
+
+RG Cube XX H700 release synthetic branch loop, five runs:
+
+| Dispatch | Samples (ms) | Median |
+| --- | --- | ---: |
+| Reference fallback | 459.02, 166.32, 145.46, 145.39, 145.43 | 145.43 ms |
+| Direct-threaded | 131.59, 130.83, 131.61, 130.80, 130.83 | 130.83 ms |
+
+The H700 median improved by approximately 10.0%. Each run executed the same
+1,000,000 instructions. This is a first opcode-class dispatch slice, not a
+block cache or JIT.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.
