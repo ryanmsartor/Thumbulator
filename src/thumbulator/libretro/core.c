@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 enum { CORE_FPS = 60, CORE_RATE = 48000, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS,
        CORE_STEPS = 50000, CORE_PATH_SIZE = 4096 };
@@ -33,6 +34,13 @@ static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static uint64_t performance_log_frame;
+static uint64_t performance_retro_run_elapsed_ns(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+           (uint64_t)now.tv_nsec;
+}
 
 static uint64_t image_fingerprint(const uint8_t *data, size_t size)
 {
@@ -380,6 +388,7 @@ RETRO_API void retro_run(void)
     bool exposure_started = false, exposure_unknown = false, saw_short = false;
     bool options_updated = false;
     char message[160];
+    uint64_t retro_run_started = performance_retro_run_elapsed_ns();
     if (session == NULL || runtime_failed) return;
     ++session->machine.performance.retro_run_frames;
     if (!soft_reset_observed && session->machine.chip.peripherals.watchdog_scratch[0] != 0) {
@@ -557,6 +566,15 @@ RETRO_API void retro_run(void)
     } else {
         for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
     }
+    {
+        uint64_t elapsed = performance_retro_run_elapsed_ns();
+        if (elapsed >= retro_run_started) {
+            elapsed -= retro_run_started;
+            session->machine.performance.retro_run_elapsed_ns += elapsed;
+            if (elapsed > session->machine.performance.retro_run_max_ns)
+                session->machine.performance.retro_run_max_ns = elapsed;
+        }
+    }
     ++performance_log_frame;
     if ((performance_log_frame % 60u) == 0u) {
         thumby_machine_performance performance =
@@ -567,7 +585,8 @@ RETRO_API void retro_run(void)
                    "shift=%llu logic=%llu special=%llu unknown=%llu waiting=%llu "
                    "clock=%llu ssi=%llu divider=%llu pwm=%llu timer=%llu dma=%llu "
                    "display_poll=%llu display_idle=%llu display_snapshot=%llu "
-                   "display_exposure=%llu audio=%llu pwm_sample=%llu\n",
+                   "display_exposure=%llu audio=%llu pwm_sample=%llu "
+                   "retro_run_elapsed_ns=%llu retro_run_max_ns=%llu\n",
                    (unsigned long long)performance.cpu_instructions,
                    (unsigned long long)performance.opcode_branch,
                    (unsigned long long)performance.opcode_memory,
@@ -588,7 +607,9 @@ RETRO_API void retro_run(void)
                    (unsigned long long)performance.display_snapshots,
                    (unsigned long long)performance.display_exposure_samples,
                    (unsigned long long)performance.audio_samples,
-                   (unsigned long long)performance.pwm_samples);
+                   (unsigned long long)performance.pwm_samples,
+                   (unsigned long long)performance.retro_run_elapsed_ns,
+                   (unsigned long long)performance.retro_run_max_ns);
         }
     }
 }

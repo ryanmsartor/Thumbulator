@@ -54,6 +54,8 @@ typedef struct {
     uint64_t pwm_samples;
     uint64_t retro_run_frames;
     uint64_t retro_run_cpu_steps;
+    uint64_t retro_run_elapsed_ns;
+    uint64_t retro_run_max_ns;
 } thumby_machine_performance;
 
 typedef struct {
