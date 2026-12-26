@@ -920,6 +920,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     if (temp_flash == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
     temp = *machine;
     temp.performance = (thumby_machine_performance){ 0 };
+    temp.clock_cache_valid = false;
 
     reader.bytes = data;
     reader.size = size;

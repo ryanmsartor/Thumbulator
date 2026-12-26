@@ -54,6 +54,12 @@ typedef struct {
     unsigned fault_core;
     bool initialized;
     thumby_machine_performance performance;
+    uint64_t clock_cycles_per_step;
+    uint32_t clock_cache_ctrl[2];
+    uint32_t clock_cache_div[2];
+    uint32_t clock_cache_selected[2];
+    bool clock_cache_selected_configured[2];
+    bool clock_cache_valid;
 } thumby_machine;
 
 /* The decoded flash image is borrowed and must outlive the machine. Failed
