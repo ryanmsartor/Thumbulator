@@ -524,7 +524,7 @@ opcode_store_multiple:
         if (registers == 0 || (registers & (1u << reg)) != 0) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; registers >> i != 0; ++i) {
             if ((registers & (1u << i)) != 0) {
                 status = rp2040_store32(chip, address, cpu->registers[i]);
                 if (status != RP2040_OK) return status;
@@ -543,7 +543,7 @@ opcode_load_multiple:
         if (registers == 0) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; registers >> i != 0; ++i) {
             if ((registers & (1u << i)) != 0) {
                 status = rp2040_load32(chip, address, &value);
                 if (status != RP2040_OK) return status;
@@ -642,11 +642,11 @@ opcode_misc:
         if (registers == 0 && !include_lr) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        for (i = 0; i < 8; ++i) {
-            count += (registers >> i) & 1u;
+        for (unsigned remaining = registers; remaining != 0; remaining &= remaining - 1u) {
+            ++count;
         }
         address = cpu->registers[REG_SP] - 4u * count;
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; registers >> i != 0; ++i) {
             if ((registers & (1u << i)) != 0) {
                 status = rp2040_store32(chip, address, cpu->registers[i]);
                 if (status != RP2040_OK) return status;
@@ -666,7 +666,7 @@ opcode_misc:
         if (registers == 0 && !include_pc) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        for (i = 0; i < 8; ++i) {
+        for (i = 0; registers >> i != 0; ++i) {
             if ((registers & (1u << i)) != 0) {
                 status = rp2040_load32(chip, address, &value);
                 if (status != RP2040_OK) return status;
