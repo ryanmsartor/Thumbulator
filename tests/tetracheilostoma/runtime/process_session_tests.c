@@ -108,7 +108,7 @@ int main(int argc, char **argv)
     };
     tetracheilostoma_process_session *session;
     tetracheilostoma_process_event event;
-    bool got, done = false;
+    bool got;
     int wait_status;
     unsigned i;
     const char *worker;
@@ -175,13 +175,13 @@ int main(int argc, char **argv)
     CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FRAME_READY, &event, &got) && got &&
           event.type == TETRACHEILOSTOMA_PROCESS_FRAME && (event.payload[1] & 4) != 0);
     CHECK(tetracheilostoma_process_session_resume(session, THUMBULATOR_BUTTON_A) == 0);
+    /* The game exits on A. Wait without pumping so a deferred resume fails
+     * even if the next pump would have flushed the queued message. */
+    CHECK(tetracheilostoma_process_session_wait_timeout(session, 1000, &wait_status) == 0);
+    CHECK(WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 0);
     CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FINISHED, &event, &got) && got &&
           tetracheilostoma_process_get_u32(event.payload) == TETRACHEILOSTOMA_OK);
-    for (i = 0; i < 3000 && !done; ++i) {
-        CHECK(tetracheilostoma_process_session_reap(session, &done, &wait_status) == 0);
-        if (!done) nanosleep(&delay, NULL);
-    }
-    CHECK(done && tetracheilostoma_process_session_close(session) == 0);
+    CHECK(tetracheilostoma_process_session_close(session) == 0);
     CHECK(forced_stop(worker,
                       "import thumby\nthumby.audio.play(440, 5)\n"
                       "while True:\n"

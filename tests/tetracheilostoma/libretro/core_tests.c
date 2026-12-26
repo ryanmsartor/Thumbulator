@@ -76,14 +76,19 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition->values[2].value, "Terminal") == 0 &&
             strcmp(definition->values[3].value, "Virtual") == 0 &&
             strcmp(definition->values[4].value, "Blue Raspberry") == 0 &&
-            definition->values[5].value == NULL && definition[1].key == NULL;
+            definition->values[5].value == NULL &&
+            strcmp(definition[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
+            strcmp(definition[2].key, "thumbulator_audio_filter_mix") == 0 &&
+            definition[3].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
         const struct retro_variable *variables = data;
         legacy_options_valid = strcmp(variables[0].key, "thumbulator_palette") == 0 &&
             strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0 &&
-            variables[1].key == NULL;
+            strcmp(variables[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
+            strcmp(variables[2].key, "thumbulator_audio_filter_mix") == 0 &&
+            variables[3].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
@@ -368,7 +373,8 @@ int main(int argc, char **argv)
 #ifdef THUMBULATOR_TEST_WRAP_MALLOC
     {
         int status;
-        allocations_before_failure = 3;
+        /* Two font name/data pairs and the game name/source precede worker staging. */
+        allocations_before_failure = 6;
         CHECK(!retro_load_game(&game));
         CHECK(allocations_before_failure == -1);
         CHECK(strstr(last_message, "could not start native worker") != NULL);

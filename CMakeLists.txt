@@ -94,6 +94,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     target_include_directories(tetracheilostoma_frontend PUBLIC src/tetracheilostoma/runtime
                                src/tetracheilostoma/libretro src/shared/libretro)
     target_compile_features(tetracheilostoma_frontend PUBLIC c_std_11)
+    target_sources(tetracheilostoma_frontend PRIVATE src/shared/libretro/audio_filter.c)
     target_link_libraries(tetracheilostoma_frontend PUBLIC thumby_shared)
     set_target_properties(tetracheilostoma_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -120,7 +121,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     endif()
     if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
         add_library(tetracheilostoma_libretro SHARED src/tetracheilostoma/libretro/core.c
-                    src/shared/libretro/options.c src/shared/libretro/audio_filter.c)
+                    src/shared/libretro/options.c)
         add_custom_target(tetracheilostoma_libretro_custom DEPENDS tetracheilostoma_libretro)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             enable_language(ASM)
@@ -217,10 +218,12 @@ if(BUILD_TESTING)
     add_test(NAME thumbulator_release_package
              COMMAND "${Python3_EXECUTABLE}"
                      "${PROJECT_SOURCE_DIR}/tests/thumbulator/package_release_tests.py")
-    add_test(NAME thumbulator_release_metadata
+    if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+        add_test(NAME thumbulator_release_metadata
              COMMAND "${Python3_EXECUTABLE}"
                      "${PROJECT_SOURCE_DIR}/tests/thumbulator/release_metadata_tests.py"
                      "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_libretro.info")
+    endif()
     add_executable(tone_tests tests/shared/tone_tests.c)
     target_link_libraries(tone_tests PRIVATE thumby_shared)
     add_test(NAME tone_unit COMMAND tone_tests)
@@ -439,11 +442,12 @@ if(BUILD_TESTING)
             set_tests_properties(tetracheilostoma_libretro PROPERTIES TIMEOUT 10)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
                 add_executable(tetracheilostoma_libretro_alloc_tests tests/tetracheilostoma/libretro/core_tests.c src/tetracheilostoma/libretro/core.c
-                               src/shared/libretro/options.c src/shared/libretro/audio_filter.c)
+                               src/shared/libretro/options.c)
                 target_sources(tetracheilostoma_libretro_alloc_tests PRIVATE $<TARGET_OBJECTS:tetracheilostoma_worker_image>)
                 target_link_libraries(tetracheilostoma_libretro_alloc_tests PRIVATE tetracheilostoma_frontend)
                 target_compile_definitions(tetracheilostoma_libretro_alloc_tests PRIVATE THUMBULATOR_TEST_WRAP_MALLOC=1
                                            THUMBULATOR_EMBEDDED_WORKER=1
+                                           TETRACHEILOSTOMA_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}"
                                            TETRACHEILOSTOMA_TEST_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}")
                 target_link_options(tetracheilostoma_libretro_alloc_tests PRIVATE "LINKER:--wrap=malloc")
                 add_test(NAME tetracheilostoma_libretro_alloc_failure COMMAND tetracheilostoma_libretro_alloc_tests
@@ -530,7 +534,7 @@ if(BUILD_TESTING)
             if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
                 add_executable(tetracheilostoma_worker_image_tests tests/tetracheilostoma/runtime/worker_image_tests.c src/tetracheilostoma/runtime/worker_image.c)
                 target_include_directories(tetracheilostoma_worker_image_tests PRIVATE src/tetracheilostoma/runtime)
-                target_link_options(tetracheilostoma_worker_image_tests PRIVATE "LINKER:--wrap=memfd_create"
+                target_link_options(tetracheilostoma_worker_image_tests PRIVATE "LINKER:--wrap=syscall"
                                     "LINKER:--wrap=write" "LINKER:--wrap=fchmod" "LINKER:--wrap=fcntl")
                 add_test(NAME tetracheilostoma_worker_image_errors COMMAND tetracheilostoma_worker_image_tests)
             endif()

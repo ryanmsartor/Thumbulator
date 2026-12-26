@@ -296,7 +296,7 @@ static int test_viper_smoothstep_reference(void)
 static int test_machine_reset(void)
 {
     static const uint32_t sequence[] = { 0, THUMBULATOR_BUTTON_A };
-    thumby_framebuffer buffer;
+    thumby_framebuffer buffer = { 0 };
     present_state state = { .succeed = true, .button_sequence = sequence,
                             .button_sequence_size = sizeof(sequence) / sizeof(sequence[0]) };
     tetracheilostoma_config config = { .framebuffer = &buffer, .present = present,

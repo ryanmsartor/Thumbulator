@@ -138,6 +138,16 @@ cmake -S . -B build/native -DTHUMBULATOR_BUILD_HARDWARE=OFF \
 cmake --build build/native --target tetracheilostoma_libretro
 ```
 
+To build and run the native test suite, including the worker resume checks:
+
+```sh
+cmake -S . -B build/native -DTHUMBULATOR_BUILD_HARDWARE=OFF \
+  -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
+  -DBUILD_TESTING=ON
+cmake --build build/native
+ctest --test-dir build/native --output-on-failure
+```
+
 This builds the pinned MicroPython fork's Unix port and an experimental core
 and worker. Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
 the system folder itself is checked as a fallback. Non-Linux builds also need

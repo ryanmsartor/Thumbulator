@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #define CHECK(condition) do { \
@@ -23,14 +24,19 @@
 static int fail_create, fail_write, zero_write, fail_chmod, fail_seal, fail_dup, interrupt_write, short_write;
 static int created_fd = -1;
 
-int __real_memfd_create(const char *name, unsigned flags);
-int __wrap_memfd_create(const char *name, unsigned flags)
+long __real_syscall(long number, ...);
+long __wrap_syscall(long number, ...)
 {
+    va_list args;
+    va_start(args, number);
+    const char *name = va_arg(args, const char *);
+    unsigned flags = va_arg(args, unsigned);
+    va_end(args);
     if (fail_create) {
         errno = ENOSYS;
         return -1;
     }
-    created_fd = __real_memfd_create(name, flags);
+    created_fd = (int)__real_syscall(number, name, flags);
     return created_fd;
 }
 
