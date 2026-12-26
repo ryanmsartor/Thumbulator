@@ -4,7 +4,7 @@
 #ifndef THUMBULATOR_RP2040_INTERNAL_H
 #define THUMBULATOR_RP2040_INTERNAL_H
 
-#include "rp2040.h"
+#include "rp2040_memory.h"
 
 enum {
     REG_SP = 13,
@@ -14,31 +14,12 @@ enum {
 
 rp2040_status rp2040_fault(rp2040 *chip, rp2040_status status, uint32_t address);
 uint32_t rp2040_atomic_write_value(uint32_t current, uint32_t value, uint32_t address);
-rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value);
-rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value);
-rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value);
-rp2040_status rp2040_write16(rp2040 *chip, uint32_t address, uint16_t value);
 rp2040_status rp2040_qspi_input(rp2040 *chip, unsigned pin, uint32_t address, bool *level);
 void rp2040_flash_deselect(rp2040 *chip);
 void rp2040_flash_qspi_changed(rp2040 *chip);
 rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high, uint8_t *input, bool *driven);
 rp2040_status rp2040_flash_quad_read(rp2040 *chip, uint32_t address_mode, uint32_t *value);
 rp2040_status rp2040_editor_flash_program(rp2040 *chip);
-
-/* The SSI configuration is validated on the first read after invalidation. */
-rp2040_status rp2040_xip_read_uncached(rp2040 *chip, uint32_t address, size_t size,
-                                       const uint8_t **bytes);
-static inline rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size,
-                                           const uint8_t **bytes)
-{
-    uint32_t offset = address - RP2040_XIP_BASE;
-    if (chip->flash.xip_read_ready &&
-        offset < RP2040_FLASH_SIZE && size <= RP2040_FLASH_SIZE - offset) {
-        *bytes = chip->flash.image + offset;
-        return RP2040_OK;
-    }
-    return rp2040_xip_read_uncached(chip, address, size, bytes);
-}
 
 void rp2040_ssi_reset(rp2040 *chip);
 rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value);

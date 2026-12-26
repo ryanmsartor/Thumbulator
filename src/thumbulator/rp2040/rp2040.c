@@ -65,12 +65,6 @@ static rp2040_status read_qspi_inputs(rp2040 *chip, uint32_t *value)
     return RP2040_OK;
 }
 
-static uint32_t read_le32(const uint8_t *bytes)
-{
-    return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) |
-           ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
-}
-
 static void reset_pads_bank0(rp2040 *chip)
 {
     unsigned i;
@@ -382,35 +376,19 @@ static uint32_t *peripheral_register(rp2040 *chip, uint32_t address, uint32_t *m
 
 rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
 {
+    if (chip == NULL || value == NULL) return RP2040_INVALID_ARGUMENT;
+    return rp2040_load32(chip, address, value);
+}
+
+rp2040_status rp2040_read32_mapped(rp2040 *chip, uint32_t address, uint32_t *value)
+{
     const uint8_t *bytes;
     uint32_t *reg;
     uint32_t mask;
     rp2040_status status;
 
-    if (chip == NULL || value == NULL) {
-        return RP2040_INVALID_ARGUMENT;
-    }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
-    }
-    if (address < RP2040_BOOTROM_SIZE &&
-        address <= RP2040_BOOTROM_SIZE - 4) {
-        *value = read_le32(&chip->bootrom[address]);
-        return RP2040_OK;
-    }
-    if (address >= RP2040_SRAM_BASE &&
-        address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
-        uint32_t offset = address - RP2040_SRAM_BASE;
-        *value = read_le32(&chip->sram[offset]);
-        return RP2040_OK;
-    }
-    if (address >= RP2040_XIP_BASE &&
-        address - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 4) {
-        const uint8_t *bytes;
-        status = rp2040_xip_read(chip, address, 4, &bytes);
-        if (status != RP2040_OK) return status;
-        *value = read_le32(bytes);
-        return RP2040_OK;
     }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
@@ -793,30 +771,23 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     }
     status = memory_at(chip, address, 4, &bytes);
     if (status != RP2040_OK) return status;
-    *value = read_le32(bytes);
+    *value = rp2040_read_le32(bytes);
     return RP2040_OK;
 }
 
 rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
 {
-    uint32_t offset;
+    if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    return rp2040_store32(chip, address, value);
+}
+
+rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t value)
+{
     uint32_t mask;
     uint32_t *reg;
 
-    if (chip == NULL) {
-        return RP2040_INVALID_ARGUMENT;
-    }
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
-    }
-    if (address >= RP2040_SRAM_BASE &&
-        address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
-        uint32_t sram_offset = address - RP2040_SRAM_BASE;
-        chip->sram[sram_offset] = (uint8_t)value;
-        chip->sram[sram_offset + 1] = (uint8_t)(value >> 8);
-        chip->sram[sram_offset + 2] = (uint8_t)(value >> 16);
-        chip->sram[sram_offset + 3] = (uint8_t)(value >> 24);
-        return RP2040_OK;
     }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
@@ -1357,21 +1328,10 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
         }
         return RP2040_OK;
     }
-    if (address < RP2040_SRAM_BASE) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
-    }
-    offset = address - RP2040_SRAM_BASE;
-    if (offset >= RP2040_SRAM_SIZE || RP2040_SRAM_SIZE - offset < 4) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
-    }
-    chip->sram[offset] = (uint8_t)value;
-    chip->sram[offset + 1] = (uint8_t)(value >> 8);
-    chip->sram[offset + 2] = (uint8_t)(value >> 16);
-    chip->sram[offset + 3] = (uint8_t)(value >> 24);
-    return RP2040_OK;
+    return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
 }
 
-rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
+rp2040_status rp2040_read8_mapped(rp2040 *chip, uint32_t address, uint8_t *value)
 {
     const uint8_t *bytes;
     rp2040_status status;
@@ -1381,11 +1341,6 @@ rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
     }
     if (address < RP2040_BOOTROM_SIZE) {
         *value = chip->bootrom[address];
-        return RP2040_OK;
-    }
-    if (address >= RP2040_SRAM_BASE &&
-        address - RP2040_SRAM_BASE < RP2040_SRAM_SIZE) {
-        *value = chip->sram[address - RP2040_SRAM_BASE];
         return RP2040_OK;
     }
     if (address >= RP2040_XIP_BASE &&
@@ -1402,38 +1357,22 @@ rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
     return RP2040_OK;
 }
 
-rp2040_status rp2040_write8(rp2040 *chip, uint32_t address, uint8_t value)
+rp2040_status rp2040_write8_mapped(rp2040 *chip, uint32_t address, uint8_t value)
 {
-    uint32_t offset;
     if (address >= RP2040_USBCTRL_DPRAM_BASE &&
         address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
         return usb_dpram_write(chip, address, value, 1);
     }
-    if (address < RP2040_SRAM_BASE) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
-    }
-    offset = address - RP2040_SRAM_BASE;
-    if (offset >= RP2040_SRAM_SIZE) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
-    }
-    chip->sram[offset] = value;
-    return RP2040_OK;
+    return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
 }
 
-rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value)
+rp2040_status rp2040_read16_mapped(rp2040 *chip, uint32_t address, uint16_t *value)
 {
     const uint8_t *bytes;
     rp2040_status status;
 
     if ((address & 1u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
-    }
-    if (address >= RP2040_SRAM_BASE &&
-        address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) {
-        uint32_t offset = address - RP2040_SRAM_BASE;
-        *value = (uint16_t)((uint16_t)chip->sram[offset] |
-                            ((uint16_t)chip->sram[offset + 1] << 8));
-        return RP2040_OK;
     }
     if (address >= RP2040_XIP_BASE &&
         address - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2) {
@@ -1453,33 +1392,16 @@ rp2040_status rp2040_read16(rp2040 *chip, uint32_t address, uint16_t *value)
     return RP2040_OK;
 }
 
-rp2040_status rp2040_write16(rp2040 *chip, uint32_t address, uint16_t value)
+rp2040_status rp2040_write16_mapped(rp2040 *chip, uint32_t address, uint16_t value)
 {
-    uint32_t offset;
     if ((address & 1u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
-    }
-    if (address >= RP2040_SRAM_BASE &&
-        address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) {
-        offset = address - RP2040_SRAM_BASE;
-        chip->sram[offset] = (uint8_t)value;
-        chip->sram[offset + 1] = (uint8_t)(value >> 8);
-        return RP2040_OK;
     }
     if (address >= RP2040_USBCTRL_DPRAM_BASE &&
         address - RP2040_USBCTRL_DPRAM_BASE < RP2040_USBCTRL_DPRAM_SIZE) {
         return usb_dpram_write(chip, address, value, 2);
     }
-    if (address < RP2040_SRAM_BASE) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
-    }
-    offset = address - RP2040_SRAM_BASE;
-    if (offset >= RP2040_SRAM_SIZE || RP2040_SRAM_SIZE - offset < 2) {
-        return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
-    }
-    chip->sram[offset] = (uint8_t)value;
-    chip->sram[offset + 1] = (uint8_t)(value >> 8);
-    return RP2040_OK;
+    return rp2040_fault(chip, RP2040_UNMAPPED_WRITE, address);
 }
 
 rp2040_status rp2040_reset(rp2040 *chip)

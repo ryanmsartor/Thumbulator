@@ -254,41 +254,24 @@ opcode_sub_imm:
 opcode_ldr_literal:
     {
         uint32_t address = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
-        if (address < RP2040_BOOTROM_SIZE &&
-            address <= RP2040_BOOTROM_SIZE - 4) {
-            value = (uint32_t)chip->bootrom[address] |
-                    ((uint32_t)chip->bootrom[address + 1] << 8) |
-                    ((uint32_t)chip->bootrom[address + 2] << 16) |
-                    ((uint32_t)chip->bootrom[address + 3] << 24);
-        } else if (address >= RP2040_SRAM_BASE &&
-                   address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
-            uint32_t offset = address - RP2040_SRAM_BASE;
-            value = (uint32_t)chip->sram[offset] |
-                    ((uint32_t)chip->sram[offset + 1] << 8) |
-                    ((uint32_t)chip->sram[offset + 2] << 16) |
-                    ((uint32_t)chip->sram[offset + 3] << 24);
-        } else {
-            status = rp2040_read32(chip, address, &value);
-            if (status != RP2040_OK) return status;
-        }
+        status = rp2040_load32(chip, address, &value);
+        if (status != RP2040_OK) return status;
         cpu->registers[reg] = value;
         goto advance;
     }
 
+/* Immediate word transfers historically allow unaligned SRAM accesses.
+ * Preserve that behavior while other addressing modes check alignment. */
 opcode_str_imm:
     {
         unsigned base = (opcode >> 3) & 7u;
         uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
         value = cpu->registers[opcode & 7u];
-        if (address >= RP2040_SRAM_BASE &&
-            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+        if (address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
             uint32_t offset = address - RP2040_SRAM_BASE;
-            chip->sram[offset] = (uint8_t)value;
-            chip->sram[offset + 1] = (uint8_t)(value >> 8);
-            chip->sram[offset + 2] = (uint8_t)(value >> 16);
-            chip->sram[offset + 3] = (uint8_t)(value >> 24);
+            rp2040_write_le32(&chip->sram[offset], value);
         } else {
-            status = rp2040_write32(chip, address, value);
+            status = rp2040_write32_mapped(chip, address, value);
             if (status != RP2040_OK) return status;
         }
         goto advance;
@@ -298,16 +281,11 @@ opcode_ldr_imm:
     {
         unsigned base = (opcode >> 3) & 7u;
         uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
-        if (address >= RP2040_SRAM_BASE &&
-            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+        if (address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
             uint32_t offset = address - RP2040_SRAM_BASE;
-            cpu->registers[opcode & 7u] =
-                (uint32_t)chip->sram[offset] |
-                ((uint32_t)chip->sram[offset + 1] << 8) |
-                ((uint32_t)chip->sram[offset + 2] << 16) |
-                ((uint32_t)chip->sram[offset + 3] << 24);
+            cpu->registers[opcode & 7u] = rp2040_read_le32(&chip->sram[offset]);
         } else {
-            status = rp2040_read32(chip, address, &value);
+            status = rp2040_load32(chip, address, &value);
             if (status != RP2040_OK) return status;
             cpu->registers[opcode & 7u] = value;
         }
@@ -423,7 +401,7 @@ opcode_register_memory:
         uint32_t address = cpu->registers[base] + cpu->registers[offset];
         switch (operation) {
         case 0:
-            status = rp2040_write32(chip, address, cpu->registers[opcode & 7u]);
+            status = rp2040_store32(chip, address, cpu->registers[opcode & 7u]);
             break;
         case 1:
             status = rp2040_write16(chip, address, (uint16_t)cpu->registers[opcode & 7u]);
@@ -441,7 +419,7 @@ opcode_register_memory:
             break;
         }
         case 4:
-            status = rp2040_read32(chip, address, &value);
+            status = rp2040_load32(chip, address, &value);
             if (status == RP2040_OK) cpu->registers[opcode & 7u] = value;
             break;
         case 5: {
@@ -492,7 +470,7 @@ opcode_halfword_load:
 opcode_sp_store:
     {
         uint32_t address = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
-        status = rp2040_write32(chip, address, cpu->registers[reg]);
+        status = rp2040_store32(chip, address, cpu->registers[reg]);
         if (status != RP2040_OK) return status;
         goto advance;
     }
@@ -500,7 +478,7 @@ opcode_sp_store:
 opcode_sp_load:
     {
         uint32_t address = cpu->registers[REG_SP] + ((opcode & 0xffu) << 2);
-        status = rp2040_read32(chip, address, &value);
+        status = rp2040_load32(chip, address, &value);
         if (status != RP2040_OK) return status;
         cpu->registers[reg] = value;
         goto advance;
@@ -548,7 +526,7 @@ opcode_store_multiple:
         }
         for (i = 0; i < 8; ++i) {
             if ((registers & (1u << i)) != 0) {
-                status = rp2040_write32(chip, address, cpu->registers[i]);
+                status = rp2040_store32(chip, address, cpu->registers[i]);
                 if (status != RP2040_OK) return status;
                 address += 4;
             }
@@ -567,7 +545,7 @@ opcode_load_multiple:
         }
         for (i = 0; i < 8; ++i) {
             if ((registers & (1u << i)) != 0) {
-                status = rp2040_read32(chip, address, &value);
+                status = rp2040_load32(chip, address, &value);
                 if (status != RP2040_OK) return status;
                 cpu->registers[i] = value;
                 address += 4;
@@ -670,13 +648,13 @@ opcode_misc:
         address = cpu->registers[REG_SP] - 4u * count;
         for (i = 0; i < 8; ++i) {
             if ((registers & (1u << i)) != 0) {
-                status = rp2040_write32(chip, address, cpu->registers[i]);
+                status = rp2040_store32(chip, address, cpu->registers[i]);
                 if (status != RP2040_OK) return status;
                 address += 4;
             }
         }
         if (include_lr) {
-            status = rp2040_write32(chip, address, cpu->registers[REG_LR]);
+            status = rp2040_store32(chip, address, cpu->registers[REG_LR]);
             if (status != RP2040_OK) return status;
         }
         cpu->registers[REG_SP] -= 4u * count;
@@ -690,14 +668,14 @@ opcode_misc:
         }
         for (i = 0; i < 8; ++i) {
             if ((registers & (1u << i)) != 0) {
-                status = rp2040_read32(chip, address, &value);
+                status = rp2040_load32(chip, address, &value);
                 if (status != RP2040_OK) return status;
                 cpu->registers[i] = value;
                 address += 4;
             }
         }
         if (include_pc) {
-            status = rp2040_read32(chip, address, &value);
+            status = rp2040_load32(chip, address, &value);
             if (status != RP2040_OK) return status;
             if ((value == UINT32_C(0xfffffff9) || value == UINT32_C(0xfffffff1)) &&
                 cpu->active_exception != 0) {
