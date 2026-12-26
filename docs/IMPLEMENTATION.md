@@ -471,9 +471,12 @@ both its Viper form and a decorator-free copy in a Viper-enabled MicroPython
 executable. It compares 1,029 inputs and does not store game source in the
 repository. This passed with an x86-64 MicroPython probe under QEMU. That
 checks x86-64 Viper against bytecode; it does not establish RP2040 32-bit
-behavior or justify enabling production Viper normalization. The tested
-intermediates fit signed 32-bit for the checked range, but a target-width
-comparison is still needed before treating this candidate as proven.
+behavior or justify enabling production Viper normalization. The harness also
+checks that the candidate's clamped fixed-point intermediates fit signed
+32-bit for every checked input. A 32-bit Viper comparison could not be run in
+this environment because it has no ARM cross compiler or 32-bit C sysroot;
+that target-width comparison is still needed before treating this candidate
+as proven.
 
 Steps 1 and 2 are implemented. The source normalizer removes only standalone
 `@micropython.native` decorator lines and preserves line lengths; decorator-like

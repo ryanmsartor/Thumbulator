@@ -13,6 +13,20 @@ import sys
 
 FUNCTION = "smoothstep_f10"
 CASES = (-2048,) + tuple(range(-1, 1026)) + (2048,)
+INT32_MIN = -(1 << 31)
+INT32_MAX = (1 << 31) - 1
+
+
+def check_int32_intermediates(value):
+    """Check the candidate's clamped fixed-point intermediates fit int32."""
+    x = min(1024, max(0, value))
+    x2 = x * x
+    x3_numerator = x2 * x + 0x200
+    x3 = x3_numerator >> 10
+    result_numerator = 3 * x2 - 2 * x3 + 0x200
+    for intermediate in (x, x2, x3_numerator, x3, result_numerator):
+        if not INT32_MIN <= intermediate <= INT32_MAX:
+            raise AssertionError(f"int32 overflow risk for input {value}: {intermediate}")
 
 
 def extract_viper_function(path):
@@ -65,6 +79,9 @@ def main():
     if not command:
         parser.error("provide a Viper-enabled MicroPython command after --")
 
+    for value in CASES:
+        check_int32_intermediates(value)
+
     viper_source, bytecode_source = extract_viper_function(args.source)
     cases = repr(CASES)
     program = (
@@ -79,7 +96,10 @@ def main():
     result = subprocess.run(command + ["-c", program], check=False)
     if result.returncode != 0:
         return result.returncode
-    print(f"{FUNCTION}: Viper and bytecode agree for {len(CASES)} inputs")
+    print(
+        f"{FUNCTION}: Viper and bytecode agree for {len(CASES)} inputs; "
+        "checked intermediates fit signed 32-bit"
+    )
     return 0
 
 
