@@ -401,7 +401,6 @@ RETRO_API void retro_run(void)
     uint64_t retro_run_started = performance_retro_run_elapsed_ns();
 #endif
     if (session == NULL || runtime_failed) return;
-    thumbulator_firmware_audio_begin_frame(&session->audio);
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++session->machine.performance.retro_run_frames;
 #endif
@@ -498,9 +497,16 @@ RETRO_API void retro_run(void)
                 return;
             }
         } while (remaining != 0);
-        samples[2 * i] = thumbulator_firmware_audio_sample(
-            &session->audio, &session->machine.chip, audio_model);
-        samples[2 * i + 1] = samples[2 * i];
+        if (audio_model == THUMBULATOR_AUDIO_MODEL_LLE) {
+            samples[2 * i] = thumbulator_firmware_audio_sample(
+                &session->audio, &session->machine.chip);
+            samples[2 * i + 1] = samples[2 * i];
+        } else if ((i & 63u) == 0) {
+            size_t frames = CORE_AUDIO_FRAMES - i;
+            if (frames > 64) frames = 64;
+            thumbulator_firmware_audio_fill_hle(
+                &session->audio, &session->machine.chip, samples + 2 * i, frames);
+        }
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++session->machine.performance.audio_samples;
         if (samples[2 * i] != 0)
