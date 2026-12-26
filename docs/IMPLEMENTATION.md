@@ -503,6 +503,21 @@ The `emulator` module lets games select their emulator path. The `_thread`
 module raises `NotImplementedError` on thread creation. BadApple uses its
 silent video path, including the B-button menu and replay.
 
+On the RG Cube XX, an AArch64 release build with the embedded worker
+passed playback, menu and replay through a libretro harness calling
+`retro_run` at 60 Hz. MainUI was paused. The first ten seconds included
+108 distinct image changes, with 57 intervals longer than 50 ms.
+The ten seconds after selecting replay included 125 changes and 58
+such intervals. These counts include transitions and repeated images
+can span multiple video frames.
+
+Timing a temporary copy of the decoder on the same handheld showed that
+frames 61–90 averaged 78.4 ms in `nextframe()`. Moving checked buffer
+indexing into C reduced that average to 10.4 ms. All 270 measured frames
+decoded within the 33.3 ms budget. The timed ten-second sample recorded
+246 image changes and zero gaps over 50 ms, compared with 116 changes
+and 57 such gaps before the change.
+
 The local scan found `machine.freq()` in 24 files, `machine.reset()` in 14,
 `ADC` in 8, `Timer` in 5, `PWM` in 4, `UART` in 2, `soft_reset()` in 2 and
 `unique_id()` in 1. These are call-site counts, excluding repeated copies of
