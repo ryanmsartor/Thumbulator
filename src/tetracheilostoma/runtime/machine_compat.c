@@ -3,11 +3,13 @@
 
 #include "machine_compat.h"
 #include "module.h"
+#include "py/obj.h"
 
 #include "py/objstr.h"
 #include "py/runtime.h"
 
 #include <string.h>
+#include <time.h>
 
 typedef struct {
     mp_obj_base_t base;
@@ -27,9 +29,24 @@ typedef struct {
     mp_int_t pin;
 } tetracheilostoma_adc;
 
+typedef struct {
+    mp_obj_base_t base;
+    mp_int_t id;
+    uint64_t deadline_ns;
+    uint64_t period_ns;
+    mp_obj_t callback;
+    bool periodic;
+    bool active;
+} tetracheilostoma_timer;
+
+enum { TIMER_MAX_INSTANCES = 32, TIMER_ONE_SHOT = 0, TIMER_PERIODIC = 1 };
+
 static mp_obj_type_t pin_type = { { &mp_type_type } };
 static mp_obj_type_t spi_type = { { &mp_type_type } };
 static mp_obj_type_t adc_type = { { &mp_type_type } };
+static mp_obj_type_t timer_type = { { &mp_type_type } };
+static tetracheilostoma_timer *timers[TIMER_MAX_INSTANCES];
+static size_t timer_count;
 
 static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
 {
@@ -209,6 +226,110 @@ static mp_obj_t adc_read_u16(mp_obj_t self)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(adc_read_u16_obj, adc_read_u16);
 
+static uint64_t timer_now_ns(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
+}
+
+static void timer_register(tetracheilostoma_timer *timer)
+{
+    size_t i;
+    for (i = 0; i < timer_count; ++i) {
+        if (timers[i] == timer) return;
+    }
+    for (i = 0; i < timer_count; ++i) {
+        if (!timers[i]->active) {
+            timers[i] = timer;
+            return;
+        }
+    }
+    if (timer_count == TIMER_MAX_INSTANCES)
+        mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("too many active Timer objects"));
+    timers[timer_count++] = timer;
+}
+
+static mp_obj_t timer_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("id"), MP_ARG_OBJ, { .u_obj = MP_OBJ_NEW_SMALL_INT(-1) } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
+    tetracheilostoma_timer *timer = mp_obj_malloc(tetracheilostoma_timer, type);
+    *timer = (tetracheilostoma_timer){ .base = { type }, .id = mp_obj_get_int(values[0].u_obj),
+                                       .callback = mp_const_none };
+    return MP_OBJ_FROM_PTR(timer);
+}
+
+static mp_obj_t timer_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("mode"), MP_ARG_INT, { .u_int = TIMER_PERIODIC } },
+        { qstr_from_str("period"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("freq"), MP_ARG_INT, { .u_int = 0 } },
+        { qstr_from_str("callback"), MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { qstr_from_str("hard"), MP_ARG_BOOL, { .u_bool = false } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    tetracheilostoma_timer *timer = MP_OBJ_TO_PTR(args[0]);
+    uint64_t period_ns;
+    mp_arg_parse_all(n_args - 1, args + 1, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
+    if (values[0].u_int != TIMER_ONE_SHOT && values[0].u_int != TIMER_PERIODIC)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("invalid Timer mode"));
+    if (values[1].u_int < 0 || values[2].u_int < 0 ||
+        (values[1].u_int == 0) == (values[2].u_int == 0))
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("specify a positive period or freq"));
+    if (values[2].u_int != 0) {
+        if ((uint64_t)values[2].u_int > UINT64_C(1000000000))
+            mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("Timer frequency is too high"));
+        period_ns = UINT64_C(1000000000) / (uint64_t)values[2].u_int;
+    } else {
+        period_ns = (uint64_t)values[1].u_int * UINT64_C(1000000);
+    }
+    if (period_ns == 0)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("Timer period is too short"));
+    timer->periodic = values[0].u_int == TIMER_PERIODIC;
+    timer->period_ns = period_ns;
+    timer->callback = values[3].u_obj;
+    timer->active = false;
+    if (timer->callback != mp_const_none) {
+        timer_register(timer);
+        timer->deadline_ns = timer_now_ns() + period_ns;
+        timer->active = true;
+    }
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(timer_init_obj, 1, timer_init);
+
+static mp_obj_t timer_deinit(mp_obj_t self)
+{
+    tetracheilostoma_timer *timer = MP_OBJ_TO_PTR(self);
+    timer->active = false;
+    timer->callback = mp_const_none;
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(timer_deinit_obj, timer_deinit);
+
+void tetracheilostoma_machine_compat_poll(void)
+{
+    uint64_t now = timer_now_ns();
+    size_t i;
+    if (now == 0) return;
+    for (i = 0; i < timer_count; ++i) {
+        tetracheilostoma_timer *timer = timers[i];
+        if (!timer->active || now < timer->deadline_ns) continue;
+        if (timer->periodic) {
+            uint64_t elapsed_periods = (now - timer->deadline_ns) / timer->period_ns + 1;
+            timer->deadline_ns += elapsed_periods * timer->period_ns;
+        } else {
+            timer->active = false;
+        }
+        mp_call_function_1(timer->callback, MP_OBJ_FROM_PTR(timer));
+    }
+}
+
 static mp_int_t machine_frequency_hz = 125000000;
 static bool machine_reset_requested;
 
@@ -250,6 +371,7 @@ void tetracheilostoma_machine_compat_register(void)
 {
     machine_reset_requested = false;
     machine_frequency_hz = 125000000;
+    timer_count = 0;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
                                        MP_OBJ_NEW_SMALL_INT(0));
     mp_obj_t machine = mp_obj_new_module(qstr_from_str("machine"));
@@ -289,6 +411,15 @@ void tetracheilostoma_machine_compat_register(void)
     adc_type.make_new = adc_make_new;
     adc_type.locals_dict = MP_OBJ_TO_PTR(adc_locals);
 
+    mp_obj_t timer_locals = mp_obj_new_dict(4);
+    dict_set(timer_locals, "ONE_SHOT", MP_OBJ_NEW_SMALL_INT(TIMER_ONE_SHOT));
+    dict_set(timer_locals, "PERIODIC", MP_OBJ_NEW_SMALL_INT(TIMER_PERIODIC));
+    dict_set(timer_locals, "init", MP_OBJ_FROM_PTR(&timer_init_obj));
+    dict_set(timer_locals, "deinit", MP_OBJ_FROM_PTR(&timer_deinit_obj));
+    timer_type.name = qstr_from_str("Timer");
+    timer_type.make_new = timer_make_new;
+    timer_type.locals_dict = MP_OBJ_TO_PTR(timer_locals);
+
     tetracheilostoma_add_attribute(machine, "mem8", mp_load_attr(platform, qstr_from_str("mem8")));
     tetracheilostoma_add_attribute(machine, "mem16", mp_load_attr(platform, qstr_from_str("mem16")));
     tetracheilostoma_add_attribute(machine, "mem32", mp_load_attr(platform, qstr_from_str("mem32")));
@@ -298,6 +429,7 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
     tetracheilostoma_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
     tetracheilostoma_add_attribute(machine, "ADC", MP_OBJ_FROM_PTR(&adc_type));
+    tetracheilostoma_add_attribute(machine, "Timer", MP_OBJ_FROM_PTR(&timer_type));
     tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
     tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));
 }

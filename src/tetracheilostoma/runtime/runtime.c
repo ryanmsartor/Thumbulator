@@ -70,6 +70,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         gc_init(heap, (char *)heap + HEAP_SIZE);
         mp_init();
         thumbulator_vm_set_poll(config->poll, config->context);
+        thumbulator_vm_set_timer_poll(tetracheilostoma_machine_compat_poll);
         if (nlr_push(&nlr) == 0) {
             if (config->filesystem_root != NULL) {
                 mp_obj_t root = mp_obj_new_str(config->filesystem_root, strlen(config->filesystem_root));
@@ -121,6 +122,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         if (status == TETRACHEILOSTOMA_OK && thumbulator_vm_interrupted())
             status = TETRACHEILOSTOMA_INTERRUPTED;
         thumbulator_vm_set_poll(NULL, NULL);
+        thumbulator_vm_set_timer_poll(NULL);
         tetracheilostoma_display_detach();
         tetracheilostoma_buttons_detach();
         tetracheilostoma_audio_detach();

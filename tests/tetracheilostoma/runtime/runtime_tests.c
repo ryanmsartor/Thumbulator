@@ -261,6 +261,37 @@ static int test_machine_adc(void)
     return 0;
 }
 
+static int test_machine_timer(void)
+{
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import Timer\n"
+          "timer = Timer(-1)\n"
+          "ticks = 0\n"
+          "def tick(t):\n"
+          "    global ticks\n"
+          "    assert t is timer\n"
+          "    ticks += 1\n"
+          "    if ticks == 3:\n"
+          "        t.deinit()\n"
+          "timer.init(mode=Timer.PERIODIC, period=1, callback=tick)\n"
+          "while ticks < 3:\n"
+          "    pass\n"
+          "assert ticks == 3\n"
+          "fired = []\n"
+          "timer.init(mode=Timer.ONE_SHOT, freq=1000, callback=lambda t: fired.append(t))\n"
+          "while not fired:\n"
+          "    pass\n"
+          "assert fired == [timer]\n"
+          "try:\n"
+          "    timer.init(period=0, callback=tick)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_sprite(void)
 {
     thumby_framebuffer buffer;
@@ -529,5 +560,5 @@ int main(void)
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() ||
-           test_interrupt() || test_machine_reset() || test_machine_adc();
+           test_interrupt() || test_machine_reset() || test_machine_adc() || test_machine_timer();
 }

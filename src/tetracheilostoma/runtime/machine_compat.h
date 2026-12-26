@@ -8,5 +8,6 @@
 
 void tetracheilostoma_machine_compat_register(void);
 bool tetracheilostoma_machine_reset_requested(void);
+void tetracheilostoma_machine_compat_poll(void);
 
 #endif
