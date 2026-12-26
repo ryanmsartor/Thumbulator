@@ -514,6 +514,8 @@ rp2040_status rp2040_step(rp2040 *chip)
         } else {
             cpu->registers[REG_SP] += offset;
         }
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
     } else if ((opcode & 0xfe00u) == 0xb400u) {
         unsigned registers = opcode & 0xffu;
         unsigned include_lr = (opcode >> 8) & 1u;
