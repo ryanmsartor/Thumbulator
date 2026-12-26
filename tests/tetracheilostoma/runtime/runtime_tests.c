@@ -299,6 +299,20 @@ static int test_machine_soft_reset(void)
     return 0;
 }
 
+static int test_machine_unique_id_is_unsupported(void)
+{
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import unique_id\n"
+          "try:\n"
+          "    unique_id()\n"
+          "    assert False\n"
+          "except NotImplementedError as error:\n"
+          "    assert 'board identity' in str(error)\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_machine_mem_is_unsupported(void)
 {
     thumby_framebuffer buffer;
@@ -719,7 +733,7 @@ int main(void)
            test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
-           test_machine_mem_is_unsupported() ||
+           test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||
            test_machine_adc() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();
 }

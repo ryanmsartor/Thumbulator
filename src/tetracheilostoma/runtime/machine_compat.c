@@ -603,6 +603,13 @@ static mp_obj_t machine_soft_reset(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(machine_soft_reset_obj, machine_soft_reset);
 
+static mp_obj_t machine_unique_id(void)
+{
+    mp_raise_msg(&mp_type_NotImplementedError,
+                 MP_ERROR_TEXT("machine.unique_id has no host board identity"));
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(machine_unique_id_obj, machine_unique_id);
+
 void tetracheilostoma_machine_compat_set_audio(tetracheilostoma_pwm_play_fn play,
                                                tetracheilostoma_pwm_stop_fn stop, void *context)
 {
@@ -755,4 +762,5 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
     tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));
     tetracheilostoma_add_attribute(machine, "soft_reset", MP_OBJ_FROM_PTR(&machine_soft_reset_obj));
+    tetracheilostoma_add_attribute(machine, "unique_id", MP_OBJ_FROM_PTR(&machine_unique_id_obj));
 }

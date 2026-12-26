@@ -495,8 +495,10 @@ The local scan found `machine.freq()` in 24 files, `machine.reset()` in 14,
 `unique_id()` in 1. These are call-site counts, excluding repeated copies of
 `thumbyGrayscale.py`, not counts of fully compatible APIs. The adapter defines
 limited behavior for frequency, reset, ADC, timers, PWM and UART; it does not
-provide a board identity or emulate physical UART traffic. Direct memory
-access is rejected because the runtime has no RP2040 register model.
+emulate physical UART traffic. `machine.unique_id()` raises
+`NotImplementedError` because the runtime has no board identity to return.
+Direct memory access is rejected because the runtime has no RP2040 register
+model.
 
 `machine.soft_reset()` ends the current Tetracheilostoma game run with an OK
 status and does not restart the same source. `machine.reset()` remains a
