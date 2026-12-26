@@ -1,13 +1,47 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
 #include "process_transport.h"
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+
+static ssize_t write_without_sigpipe(int fd, const void *buffer, size_t length)
+{
+    sigset_t blocked, previous, pending;
+    struct timespec timeout = { 0, 0 };
+    bool was_pending = false;
+    int mask_error, saved_errno;
+    ssize_t result;
+
+    if (sigemptyset(&blocked) != 0 || sigaddset(&blocked, SIGPIPE) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    mask_error = pthread_sigmask(SIG_BLOCK, &blocked, &previous);
+    if (mask_error != 0) {
+        errno = mask_error;
+        return -1;
+    }
+    if (sigpending(&pending) == 0) was_pending = sigismember(&pending, SIGPIPE) == 1;
+    result = write(fd, buffer, length);
+    saved_errno = errno;
+    if (result < 0 && saved_errno == EPIPE && !was_pending &&
+        sigismember(&previous, SIGPIPE) != 1) {
+        while (sigtimedwait(&blocked, NULL, &timeout) < 0 && errno == EINTR) {}
+    }
+    (void)pthread_sigmask(SIG_SETMASK, &previous, NULL);
+    errno = saved_errno;
+    return result;
+}
 
 int tetracheilostoma_process_transport_init(tetracheilostoma_process_transport *transport, int fd)
 {
@@ -67,9 +101,12 @@ int tetracheilostoma_process_transport_flush(tetracheilostoma_process_transport 
 #ifdef MSG_NOSIGNAL
         n = send(transport->fd, transport->out + transport->out_offset,
                  transport->out_length - transport->out_offset, MSG_NOSIGNAL);
+        if (n < 0 && errno == EPERM)
+            n = write_without_sigpipe(transport->fd, transport->out + transport->out_offset,
+                                      transport->out_length - transport->out_offset);
 #else
-        n = send(transport->fd, transport->out + transport->out_offset,
-                 transport->out_length - transport->out_offset, 0);
+        n = write_without_sigpipe(transport->fd, transport->out + transport->out_offset,
+                                  transport->out_length - transport->out_offset);
 #endif
         if (n < 0 && errno == EINTR) continue;
         if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
