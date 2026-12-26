@@ -138,18 +138,26 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     ++machine->performance.clock_advances;
     thumby_machine_refresh_clock_cache(machine);
     uint64_t clock_cycles = machine->clock_cycles_per_step;
-    uint64_t ssi_cycles = timing->ssi_cycles *
-                          clock_cycles;
-    if (ssi_cycles == 0) ssi_cycles = timing->ssi_cycles;
-    ++machine->performance.ssi_advances;
-    machine->clock_status = rp2040_advance_ssi(&machine->chip, ssi_cycles);
-    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-    uint64_t divider_cycles = timing->system_cycles *
-                              clock_cycles;
-    if (divider_cycles == 0) divider_cycles = timing->system_cycles;
-    ++machine->performance.divider_advances;
-    machine->clock_status = rp2040_advance_divider(&machine->chip, divider_cycles);
-    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
+    if (ssi->tx_active || ssi->tx_count != 0 || ssi->rx_count != 0 ||
+        machine->chip.flash.quad_continuous) {
+        uint64_t ssi_cycles = timing->ssi_cycles * clock_cycles;
+        if (ssi_cycles == 0) ssi_cycles = timing->ssi_cycles;
+        ++machine->performance.ssi_advances;
+        machine->clock_status = rp2040_advance_ssi(&machine->chip, ssi_cycles);
+        if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    }
+    if (machine->chip.peripherals.divider.cycles_remaining != 0 ||
+        machine->chip.peripherals.divider.dirty ||
+        (machine->chip.experimental_multicore &&
+         (machine->chip.core1_divider.cycles_remaining != 0 ||
+          machine->chip.core1_divider.dirty))) {
+        uint64_t divider_cycles = timing->system_cycles * clock_cycles;
+        if (divider_cycles == 0) divider_cycles = timing->system_cycles;
+        ++machine->performance.divider_advances;
+        machine->clock_status = rp2040_advance_divider(&machine->chip, divider_cycles);
+        if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    }
     if (machine->chip.peripherals.pwm_enabled != 0) {
         uint64_t pwm_cycles = timing->system_cycles *
                               clock_cycles;
@@ -164,12 +172,13 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     ++machine->performance.timer_advances;
     machine->clock_status = rp2040_advance_time(&machine->chip, timer_microseconds);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
-    uint64_t dma_cycles = timing->system_cycles *
-                          clock_cycles;
-    if (dma_cycles == 0) dma_cycles = timing->system_cycles;
-    ++machine->performance.dma_advances;
-    machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, dma_cycles);
-    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    if (machine->chip.peripherals.dma_active != 0) {
+        uint64_t dma_cycles = timing->system_cycles * clock_cycles;
+        if (dma_cycles == 0) dma_cycles = timing->system_cycles;
+        ++machine->performance.dma_advances;
+        machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, dma_cycles);
+        if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    }
     return machine->clock_status == RP2040_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_CLOCK_ERROR;
 }
 

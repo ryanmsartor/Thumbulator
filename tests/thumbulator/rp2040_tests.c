@@ -573,7 +573,10 @@ static int test_thumby_machine(void)
     CHECK(machine.chip.flash.image == flash_image && machine.chip.cpu.registers[15] == 0x100);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK &&
           machine.clock_cache_valid &&
-          machine.clock_cycles_per_step == 0);
+          machine.clock_cycles_per_step == 0 &&
+          machine.performance.ssi_advances == 0 &&
+          machine.performance.divider_advances == 0 &&
+          machine.performance.dma_advances == 0);
     CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x20) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK &&
