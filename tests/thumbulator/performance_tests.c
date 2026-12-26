@@ -87,5 +87,13 @@ static int run_workload(const char *name, size_t iterations)
 
 int main(void)
 {
+    unsigned slice_index;
+    size_t slice_sum = 0;
+    for (slice_index = 0; slice_index < 800; ++slice_index) {
+        size_t slice = (slice_index + 1u) * 50000u / 800u -
+                       slice_index * 50000u / 800u;
+        slice_sum += slice;
+    }
+    if (slice_sum != 50000u) return 1;
     return run_workload("synthetic-branch-loop", 20);
 }
