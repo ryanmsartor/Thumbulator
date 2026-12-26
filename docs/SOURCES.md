@@ -5,35 +5,21 @@ License descriptions below apply to the linked material, not automatically to
 other files in the same project. Check individual notices and dependencies
 before copying, adapting, or distributing code, firmware, or assets.
 
-## Roles in the two cores
-
-The table distinguishes dependencies, compatibility targets and references.
-The pinned editor firmware's build string identifies the same short revision
-as the pinned MicroPython fork, but does not establish an identical build.
-See [IMPLEMENTATION.md](IMPLEMENTATION.md) for current behavior.
+## Source inventory
 
 | Source | Role |
 | --- | --- |
-| Canonical libretro.h | Vendored MIT header used by both cores. |
-| TinyCircuits MicroPython fork | Built into Tetracheilostoma's worker; the runtime targeted by Thumbulator is supplied inside firmware, not linked to its core. |
-| Thumby Code Editor and API | Pinned submodule supplying firmware, boot ROM, API references and test assets. Tetracheilostoma embeds the modified `thumbySprite.py`; Thumbulator executes user-supplied firmware. |
-| RP2040, board, display and flash documentation; Pico SDK and boot ROM | Hardware behavior references for Thumbulator, not linked dependencies; individual document terms require review. |
-| rp2040js | Reference for hardware behavior and the Code Editor's ROM hook; not linked into either core. |
-| UF2 specification | Reference for Thumbulator's original image decoder. |
-| Thumby grayscale library | Planned compatibility and eventual inclusion; not yet integrated. Each core needs a suitable approach. |
-| littlefs | The firmware core links the pinned MicroPython fork's LittleFS v2 code to stage Python content in a session-owned flash image. |
-| Thumby games and Code Editor font assets | Local compatibility test inputs; not redistributed as project files. The separately sourced fallback font is embedded. |
+| libretro-common | Vendored MIT header shared by both cores. |
+| TinyCircuits MicroPython fork | Tetracheilostoma runtime and Thumbulator's LittleFS v2 dependency. |
+| Thumby Code Editor | Firmware, boot ROM, API references, test assets and the adapted sprite module. |
+| RP2040, board, display and flash documentation, Pico SDK and boot ROM | Hardware references for Thumbulator. |
+| rp2040js | Hardware and editor ROM references. |
+| UF2 specification | Reference for the original firmware image decoder. |
+| Thumby grayscale library | API reference for the original Tetracheilostoma adapter. |
+| Thumby games and Code Editor fonts | Local compatibility inputs. The embedded fallback fonts have separate sources. |
 
-The compatibility matrix in
-[`GAME_COMPATIBILITY.md`](GAME_COMPATIBILITY.md) was derived from the local
-TinyCircuits-Thumby-Games checkout at commit
-`5e1c52ff246d55da4c63d656c778447bbe7ba2f8`, plus the verified test evidence
-and implementation limitations recorded in this repository. It records
-theoretical status and known blockers; it does not claim that untested games
-have been executed.
-
-Thumbulator requires a compatible firmware image and boot ROM. A user-supplied
-image does not itself establish permission to redistribute its contents.
+The repository's [implementation notes](IMPLEMENTATION.md) describe core
+behavior. The [compatibility matrix](GAME_COMPATIBILITY.md) lists tested paths.
 
 ## Implementation references
 
@@ -43,19 +29,14 @@ descriptions in the [RP2040 datasheet](https://datasheets.raspberrypi.org/rp2040
 particularly sections 2.3, 2.4, and 2.19. This is a documentation reference;
 no implementation code was copied or translated from it.
 
-The Linux worker image uses the kernel UAPI definitions for memfd flags in
+The Linux worker uses constants from
 [`linux/memfd.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/memfd.h)
-and file-sealing commands in
-[`linux/fcntl.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/fcntl.h).
-Fallback sealing constant values support older glibc headers; no kernel
-implementation code was copied. The memfd syscall fallback uses the Linux
-ARM EABI and arm64 syscall numbers from the kernel
-[`arch/arm/tools/syscall.tbl`](https://github.com/torvalds/linux/blob/master/arch/arm/tools/syscall.tbl)
-and
-[`include/uapi/asm-generic/unistd.h`](https://github.com/torvalds/linux/blob/master/include/uapi/asm-generic/unistd.h)
-when older headers do not define them.
+and [`linux/fcntl.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/fcntl.h)
+and syscall numbers from the [ARM EABI table](https://github.com/torvalds/linux/blob/master/arch/arm/tools/syscall.tbl)
+and [arm64 definitions](https://github.com/torvalds/linux/blob/master/include/uapi/asm-generic/unistd.h).
+No kernel implementation code was copied.
 
-The native development build embeds the pinned Code Editor's
+Tetracheilostoma embeds the pinned Code Editor's
 [`thumbySprite.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py),
 copyright Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits and
 licensed GPL-3.0-or-later. The build removes its `micropython.native`
@@ -63,7 +44,7 @@ decorators for the host runtime; the remaining source is used as supplied.
 The source and its license notice must accompany distributions as required by
 its license.
 
-### Experimental native worker distribution
+### Tetracheilostoma worker licenses
 
 On Linux, the shared core contains the complete native worker executable.
 Embedding it does not remove the licenses of the components in that executable
@@ -95,80 +76,25 @@ or the GPL obligations for the combined distribution. For this build:
   above; the fallback font and libretro header have their separate notices
   described below.
 
-The release workflow now sets `TETRACHEILOSTOMA_STATIC_WORKER=OFF` and checks
-the embedded worker ELF as well as each libretro core for architecture and
-glibc symbol floors. The inspected local native worker is dynamically linked
-to `libc.so.6` and `libm.so.6`, like a normal Linux executable. This avoids
-embedding static glibc in the release worker, but the cross-toolchain output
-and its shared-library requirements still need inspection when the workflow
-runs. The release workflow packages the cores, info file, license text,
-source inventory and notices in the binary ZIP. It also creates
-`tetracheilostoma_source.tar.gz` from the exact project revision, the full
-pinned MicroPython source tree, and the Code Editor's required
-`thumbySprite.py` and GPL license. Its manifest records both submodule
-revisions and notes that optional nested MicroPython submodules are omitted
-because this Unix build disables their dependent features. The source archive
-is attached to the same release and workflow artifact. This addresses the
-source-bundle gap for the checked-in build inputs. The
-[workflow run for project revision `3becbb9`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51910743953/job/160495206236)
-failed during ARM64 CMake configuration because the runtime guard rejected
-cross-compilation. The guard was corrected, and the next
-[run at `61b2c46`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51911916204/job/160498947376)
-configured successfully but failed during the MicroPython build because the
-toolchain image lacked `python3`. The workflow source was updated to install
-Python 3 in each toolchain container when it is missing. The subsequent
-[run for revision `dfcf94b`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51912519529/job/160501448482)
-failed at the same command, but its logged build script did not contain the
-installer, so it did not exercise that update. The next
-[run at `aced1d9`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51914009966/job/160505597178)
-used Python 3 and target-prefixed binutils. ARM64 passed; ARMHF then failed
-because its headers omitted memfd/sealing constants. The next
-[run at `9a9e1bd`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51959110981/job/160648084632)
-showed that the toolchain also lacks `linux/memfd.h`. The worker image code
-now defines the small set of Linux UAPI constants it uses, so the build does
-not depend on that header, and calls the syscall directly to avoid a newer
-glibc wrapper dependency. The next
-[run at `60da4c0`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51959671787/job/160649843473)
-showed that the ARMHF sysroot also omits `SYS_memfd_create`. The worker now
-falls back to the ARM EABI or arm64 syscall number when headers do not provide
-it. The source archive still needs a successful workflow run, and the
-resulting ARM worker dependencies need inspection. This remains an incomplete
-release license audit, not legal advice.
+The Tetracheilostoma release includes a corresponding source archive with a
+manifest of the project and submodule revisions. Review the worker dependencies
+and notices for each distribution, including any statically linked toolchain
+libraries.
 
-The optional native compatibility test uses the local, user-supplied
-`1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
-`5e1c52ff246d55da4c63d656c778447bbe7ba2f8`); it runs the initialization
-prefix without copying the game into this repository. Check the game's terms
-before redistribution. An optional file-backed sprite test similarly reads the
-local `Coinflip/coin.bin` asset without copying it into this repository.
-The optional 1nvader gameplay test also reads the Code Editor's
-`CoreThumbyFiles/lib/font5x7.bin`; see the provenance investigation below
-before redistributing it.
-The optional Magic8Ball test reads local `Magic8Ball/Magic8Ball.py` from the
-same games checkout without redistributing it.
-The optional TinyCalc test similarly reads `TinyCalc/TinyCalc.py` and the Code
-Editor's `font8x8.bin` locally; that font asset's separate terms also remain to
-be established before redistribution.
-The optional Fifteen test reads `Fifteen/Fifteen.py` locally without
-redistribution; its individual licensing terms should be verified before reuse.
-An exploratory run used local `Langton/Langton.py` from the same games checkout
-without redistributing it.
-The firmware trace's title-screen fingerprint was checked against the first 24
-rows of `TinyBlocks/TinyBlocks.py` in that local checkout. The game and bitmap
-are not copied into this repository; verify its terms before redistribution.
-The Tetracheilostoma video playback check used the local
-[BadApple directory](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
-from the same checkout. The worker staged the game and media temporarily.
-The buffer adapters are original implementations.
+### Local compatibility inputs
 
-The Tetracheilostoma startup check used local
-[XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
-The brightness range follows [thumbyGraphics.py](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyGraphics.py#L104-L111).
-Tetracheilostoma uses original code to scale the presented colors.
-
-The optional firmware grayscale test reads local `Thumbdoku/Thumbdoku.py`
-and its companion files from the same games checkout, without redistributing
-them; verify their terms before reuse.
+The [game inventory](GAME_COMPATIBILITY.md) and local tests use
+[TinyCircuits-Thumby-Games at `5e1c52ff246d55da4c63d656c778447bbe7ba2f8`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8).
+Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball.py`,
+`TinyCalc/TinyCalc.py`, `Fifteen/Fifteen.py`, `Langton/Langton.py`,
+`TinyBlocks/TinyBlocks.py`, `TimePlanner/events.py`, `TinyGolf/game_state.py`,
+`Thumbdoku` and its companions,
+[BadApple](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
+and [XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
+The BadApple buffer adapters are original code. Local tests also use the
+Code Editor's `CoreThumbyFiles/lib/font5x7.bin` and `font8x8.bin`.
+These game and font inputs are excluded from release packages. Check each
+asset's terms before reuse.
 
 ### Default 5x7 font provenance
 
@@ -205,9 +131,9 @@ corresponding source as required. The core instead uses the fallback below
 unless the user supplies a font; embedding the original would not avoid
 redistribution obligations.
 
-### Embedded fallback font
+### Embedded fallback fonts
 
-The libretro core embeds the X11 `misc-fixed` 5x7 font from the
+Tetracheilostoma embeds the X11 `misc-fixed` 5x7 font from the
 [Unicode X11 font package](https://www.cl.cam.ac.uk/~mgk25/ucs-fonts.html).
 The `5x7.bdf` file in the linked
 [source archive](https://www.cl.cam.ac.uk/~mgk25/download/ucs-fonts.tar.gz)
@@ -235,19 +161,11 @@ at slot 0x7f; it does not copy the unverified Code Editor `font3x5.bin`.
 The full original copyright, conditions, and disclaimer are retained in
 [`docs/licenses/TOMTHUMB-BSD-3-Clause.txt`](licenses/TOMTHUMB-BSD-3-Clause.txt).
 
-Users can supply a 288-byte replacement as `font3x5.bin` in the frontend
-system directory or `thumbulator/font3x5.bin` beneath it; absent either file,
-the converted fallback is used. A present file of the wrong size is rejected,
-matching the 5x7 font override behavior.
-
 The `/lib/font8x8.bin` fallback pads the documented public-domain X11 5x7
 glyphs by one blank column on the left and two on the right. It keeps the
 original seven bitmap rows in the 8-row cell, with 96 glyphs including the
 left arrow at slot 0x7f. This avoids redistributing the Code Editor's
-`font8x8.bin`, whose font-specific terms remain unverified. Users can override
-it with an exact 768-byte `font8x8.bin` in the frontend system directory or
-`thumbulator/font8x8.bin` beneath it; absent an override, this padded fallback
-is used, and a present file of another size is rejected.
+`font8x8.bin`, whose font-specific terms remain unverified.
 
 ### Hardware and format provenance
 
@@ -283,8 +201,7 @@ Register definitions and reset values were checked against the
 [timer](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/timer.h),
 [TBMAN](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/tbman.h),
 and [watchdog](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/watchdog.h)
-headers from the Pico SDK revision pinned by MicroPython, including its
-[Cortex-M0+ register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/m0plus.h). The clock
+headers from the Pico SDK revision pinned by MicroPython. The clock
 initialization sequence follows the SDK's
 [clock implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_clocks/clocks.c).
 PLL initialization follows its [PLL implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_pll/pll.c).
@@ -349,7 +266,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   Thumby display controller has not been verified to be an SSD1315.
 - [Thumby hardware design](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby)
   contains schematics and board revisions for wiring and components.
-  The [current schematic](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby/blob/3e866e2bc1069ab494d4ac092ce753eb7e12ddcf/design_files/ASM4008.sch)
+  The [referenced schematic](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby/blob/3e866e2bc1069ab494d4ac092ce753eb7e12ddcf/design_files/ASM4008.sch)
   associates the 16-Mbit SPI flash device set and part number AS-ITM-00628
   with W25Q16JVUXIQ, but its instantiated part value says AT24C512C. The exact
   fitted component therefore still needs independent verification. The display
@@ -402,28 +319,25 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   The pinned Code Editor's [`bootrom.bin`](../deps/thumby-code-editor/bootrom.bin)
   maps its flash-program entry to `BKPT 27`, handled as a host flash copy by
   the bundled [`rp2040.ts`](../deps/thumby-code-editor/rp2040js/src/rp2040.ts).
-  Thumbulator implements the same byte-replacement behavior in C; it is an
-  editor-specific ROM hook, not an ordinary hardware flash program.
+  Thumbulator's C implementation of this editor-specific hook is original.
 
-## Firmware, content, and compatibility
+## Firmware, API and game sources
 
 - [Thumby Code Editor](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor)
   contains an emulator, firmware images, and
   [Thumby API files](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/tree/master/CoreThumbyFiles/lib),
   including the modified SSD1306 display driver. The
   [`deps/thumby-code-editor`](../deps/thumby-code-editor) submodule includes
-  the whole editor repository, not just its `CoreThumbyFiles/lib` API.
-  The original board adapter follows the SPI pin assignments in
+  the editor repository at `5b3710cc100a5e9aefeb627bb5b4e166abebc879`.
+  The original board and framebuffer implementations use
   [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
-  and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py);
-  [`menu.py`](../deps/thumby-code-editor/CoreThumbyFiles/menu.py) defines the
-  canonical boot-menu logo, Start text, bracket arrows and launch chevron used
-  by the authentic firmware trace.
-  the independent framebuffer also follows its pixel layout and fill/set/get
-  and line, rectangle, bitmap-blit and one-page font rendering semantics. The independent line implementation uses
-  bounded clipping while preserving the reference's rasterization; its test
-  oracle adapts the GPL-3.0-or-later graphics routine by Mason Watmough, Jason
-  Marcum, and Ben Rose.
+  and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py)
+  as references for SPI wiring, pixel layout and drawing. The
+  [brightness range](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyGraphics.py#L104-L111)
+  comes from the same API. The line drawing test oracle adapts the
+  GPL-3.0-or-later routine by Mason Watmough, Jason Marcum and Ben Rose.
+  [`menu.py`](../deps/thumby-code-editor/CoreThumbyFiles/menu.py) supplies
+  the boot menu reference.
   The firmware boot test reads the pinned `TClogo.bin`, `thumbyLogo.bin`, and
   `font5x7.bin` assets to verify startup and menu frames, and references
   `main.py` and `menu.py` for their placement; it does not copy these assets
@@ -443,10 +357,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   `04d97bf4e61a9cb288d8337d3305067b7b668556` is on the `thumby-1.19.1`
   branch. The Code Editor's `ThumbyFirmware.uf2` contains the build string
   `MicroPython v1.18-624-gef54c1377 on 2025-03-07`, which refers to an older
-  short revision; it does not establish that the pinned source exactly matches
-  that firmware build. The firmware and source revisions remain distinct records;
-  configuration, local changes, toolchain, and dependencies still need
-  verification. Its
+  short revision. The firmware and source revisions are distinct. The
   [upstream MicroPython project](https://github.com/micropython/micropython)
   is also a useful reference. The optional native development build uses the
   fork's [`ports/unix`](../deps/micropython/ports/unix) directly; it does not
@@ -454,11 +365,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   references the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
   and Unix port initialization. The execution poll uses MicroPython's
   [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
-  Native execution, Viper pointer semantics, and inline assembly are not
-  supplied by the host runtime.
-  The Tetracheilostoma runtime's [`machine_compat.c`](../src/tetracheilostoma/runtime/machine_compat.c)
-  provides original host-side `Pin` and inert `SPI` compatibility classes;
-  they do not access RP2040 hardware or copy a peripheral implementation.
+  The [machine compatibility classes](../src/tetracheilostoma/runtime/machine_compat.c)
+  are original code.
   The isolated checkpoint experiment adapts the yield-state handling in
   [`py/vm.c`](../deps/micropython/py/vm.c); its
   [probe header](../tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h) retains the
@@ -466,28 +374,15 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   The native variant also enables the fork's existing optional
   [`random` helpers](../deps/micropython/extmod/modurandom.c); no random
   implementation is copied. The fork's
-  [`framebuf` module](../deps/micropython/extmod/modframebuf.c) was evaluated
-  but is disabled because it does not validate backing buffer sizes.
+  [`framebuf` module](../deps/micropython/extmod/modframebuf.c) was reviewed
+  and is excluded from the build.
   **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)
-  is a compatibility reference, not included. Tetracheilostoma preloads an
-  original [`grayscale_compat.c`](../src/tetracheilostoma/runtime/grayscale_compat.c)
-  adapter that maps the standard two-plane drawing API to its 2bpp framebuffer;
-  no library implementation is copied. This adapter skips RP2040 timing and
-  thread behavior. The library's
-  [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)
-  uses a second-core thread, timed display updates, and contrast modulation to
-  produce four shades on the monochrome OLED. Running it through hardware
-  emulation will require multicore execution and appropriate display and timing
-  behavior; a native compatibility approach remains to be determined. The
-  library also uses out-of-specification short multiplex settings when parking
-  the display row counter; the experimental profile approximates an offscreen
-  parked display as black but does not model its scan timing. Other short
-  multiplex mappings remain unsupported. The library pads queued commands
-  with `0x3e`; the experimental profile treats that undocumented byte as a
-  no-op in horizontal addressing mode. No code was copied. The
-  library requires MicroPython 1.19.1 or later. Its README cautions that the
+  and its [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)
+  provide the API and hardware behavior reference. Tetracheilostoma's
+  [adapter](../src/tetracheilostoma/runtime/grayscale_compat.c) is original
+  code. Neither core incorporates the library. Its README warns that the
   flickering effect may be unsuitable for people with epilepsy.
   **License:** the library file states GPL-3.0-or-later; the repository
   includes the [GPL-3.0 license text](https://github.com/Timendus/thumby-grayscale/blob/main/LICENSE).
@@ -496,7 +391,6 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   implements a flash filesystem relevant to MicroPython images. The firmware
   core links the pinned fork's `lib/littlefs/lfs2.c` and `lfs2_util.c`; its
   storage layout and mount parameters follow the pinned RP2040 port and VFS.
-  This supports the pinned image, not arbitrary firmware filesystems.
   **License:** [BSD-3-Clause](https://github.com/littlefs-project/littlefs/blob/v2.5.0/LICENSE.md):
 
   > Copyright (c) 2022, The littlefs authors.
@@ -526,16 +420,10 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   > (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
   > SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - [Thumby games](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
-  provide potential compatibility examples. **License:** no repository-wide
+  provide local compatibility inputs. **License:** no repository-wide
   license was found; games and assets may have different rights holders and
   terms. Check each game and obtain permission where needed before reuse or
   distribution.
-
-The libretro header is vendored and the TinyCircuits MicroPython fork and
-Code Editor are Git submodules. Initialize them with `git submodule update
---init`; additional nested dependencies may be needed for a particular build.
-These sources do not grant permission to redistribute their contents beyond
-their applicable licenses.
 
 ## Project license and distribution
 
@@ -549,7 +437,7 @@ copied, linked, modified, or distributed:
   exact MicroPython build and its non-MIT components separately. The
   MIT-licensed rp2040js and BSD-3-Clause SDK are references, not linked core
   dependencies. The firmware core links BSD-3-Clause littlefs as noted above.
-- The native build embeds GPL-3.0-or-later Thumby API code and a test adapts
+- Tetracheilostoma embeds GPL-3.0-or-later Thumby API code and a test adapts
   its graphics routine. Distribution of the resulting covered work requires
   GPL compliance; an exclusively MIT- or BSD-3-Clause-licensed combined work
   would not suffice.

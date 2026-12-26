@@ -400,8 +400,9 @@ and other direct peripheral access are not emulated. The `mem8`, `mem16` and
 `mem32` objects explicitly raise `NotImplementedError` on access instead of
 delegating RP2040 addresses to the Unix port's host-pointer implementation.
 The runtime preloads a `thumbyGrayscale` adapter that aliases the grayscale
-library's two-plane drawing surface to this 2bpp framebuffer. It skips the
-library's RP2040 scan thread and SPI timing path.
+library's two-plane drawing surface to this 2bpp framebuffer. The original
+library uses a second core, timed SPI updates and contrast modulation to
+produce four shades. The adapter draws those shades directly.
 
 ### Local game compatibility inventory
 
@@ -502,9 +503,9 @@ unmodified.
 
 The runtime supplies checked little-endian buffer indexing through `ptr8`,
 `ptr16` and `ptr32`. Ordinary bytecode uses Python integer semantics.
-The `emulator` module lets games select their emulator path. The `_thread`
-module raises `NotImplementedError` on thread creation. BadApple uses its
-silent video path, including the B-button menu and replay.
+The `emulator` module lets games select their emulator path. The Unix build
+enables MicroPython's `_thread` module. The worker hides the emulator marker
+for BadApple so the game can start its audio thread.
 
 On the RG Cube XX, an AArch64 release build with the embedded worker
 passed playback, menu and replay through a libretro harness calling
@@ -585,20 +586,27 @@ hardware model from a native-only build.
   support and, by default, the worker's dynamic loader and libraries. The
   optional `TETRACHEILOSTOMA_STATIC_WORKER=ON` links the worker statically;
   toolchain libraries and their distribution obligations still apply.
+  The worker uses the Linux syscall directly and supplies missing UAPI
+  constants and ARM syscall numbers for older headers. The
+  [draft release workflow](../.github/workflows/build-tetracheilostoma-draft-release.yml)
+  uses dynamic workers and checks the architecture and glibc requirements of
+  both workers and cores. The [README](../README.md) lists the release archives.
 - On other supported Unix hosts, put the matching executable
   `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
   directory itself is checked as a fallback.
-- The core embeds a public-domain 5x7 fallback font, which differs from the
-  original. Optional 480-byte `font5x7.bin`, 288-byte `font3x5.bin` and
+- The core embeds [fallback fonts](SOURCES.md#embedded-fallback-fonts) for
+  the 5x7, 3x5 and 8x8 sizes. Optional 480-byte `font5x7.bin`, 288-byte
+  `font3x5.bin` and
   768-byte `font8x8.bin` overrides are read from `<system directory>/thumby/`;
   the system directory itself is checked as a fallback. Invalid or unreadable
-  overrides fail loading.
+  overrides fail loading. The worker exposes all three sizes through
+  `display.setFont()` under `/lib/`.
 - The startup payload, including source, filename, font and companion files, is
   limited to 1 MiB. When the content path names an existing regular file, the
   core reads supported regular sibling `.py`, `.mpy`, `.bin`, `.txt`, `.json`,
-  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas` and `.ima` files. Hidden files,
-  symbolic links, directories and other extensions are skipped. At most 128
-  companion files are accepted, each no larger than 256 KiB. The worker mounts a
+  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas`, `.ima`, `.mvf` and `.zdp` files.
+  Hidden files, symbolic links, directories and other extensions are skipped. At most 128
+  companion files are accepted, each no larger than 1 MiB. The worker mounts a
   private temporary copy at `/`, stores files under
   `/Games/<content-directory>`, adds that directory to Python's import path and
   mirrors sibling files at the root for relative file reads. Writes stay in
@@ -623,10 +631,7 @@ Fifteen's title screen and unloaded; a user reported a windowed 1nvader
 trial. These do not establish broad compatibility or fully verify audio,
 interactive controls, reset and unload. Games and assets used for tests are
 not redistributed.
-A local TimePlanner launch imported its sibling `events.py` and then stopped
-when it requested `/lib/font3x5.bin`. The core now stages its built-in small
-font at that path when no system override is available. TimePlanner needs a
-repeat launch to verify the fallback; the previous failure predates it.
+See the [compatibility matrix](GAME_COMPATIBILITY.md) for game-specific results.
 
 ### Next milestones
 
