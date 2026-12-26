@@ -297,8 +297,35 @@ RG Cube XX H700 release synthetic branch loop, five runs:
 | Direct-threaded | 131.59, 130.83, 131.61, 130.80, 130.83 | 130.83 ms |
 
 The H700 median improved by approximately 10.0%. Each run executed the same
-1,000,000 instructions. This is a first opcode-class dispatch slice, not a
-block cache or JIT.
+1,000,000 instructions.
+
+### Full opcode-class dispatch
+
+The interpreter now selects a handler for every five-bit Thumb prefix.
+The computed-goto table and the portable switch use the same class map and
+instruction handlers. Shared prefixes distinguish ALU operations from
+high-register operations and branches, and conditional branches from SVC
+and reserved encodings. The portable build now uses the class map too, so
+the reference measurements above apply to the original decoder only.
+
+The mixed loop in `thumbulator_performance_tests` executes eight instructions
+per iteration, including register addition, a register shift, high-register
+moves and a taken conditional branch. Each workload executed 1,000,000
+instructions. Host release measurements used GCC 14.2 with `-O3 -DNDEBUG`
+and diagnostic counters. The baseline used the CPU from `b5cae32` linked
+against the same diagnostic core and benchmark. Times are medians and
+ranges in milliseconds across seven interleaved runs.
+
+| Dispatch | Branch loop | Mixed loop |
+| --- | ---: | ---: |
+| Initial direct dispatch | 24.71 (24.66–24.83) | 43.44 (42.89–54.12) |
+| Full direct dispatch | 24.78 (24.75–27.13) | 33.58 (32.89–44.57) |
+| Portable switch | 25.72 (25.64–29.41) | 35.22 (34.92–35.41) |
+
+Full direct dispatch reduced the mixed-loop median by 22.7% compared with
+the initial implementation. Both modes passed the local 1nvader, Fifteen,
+TinyBlocks and Thumbdoku grayscale firmware tests. The expanded dispatch
+still needs an H700 measurement.
 
 ## Benchmark reproducibility checklist
 

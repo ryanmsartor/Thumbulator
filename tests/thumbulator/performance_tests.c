@@ -33,10 +33,13 @@ static uint64_t monotonic_nanoseconds(void)
            (uint64_t)now.tv_nsec;
 }
 
-static int run_workload(const char *name, size_t iterations, bool multicore, bool core1_dormant)
+static int run_workload(const char *name, const uint16_t *program, size_t halfwords,
+                        bool multicore, bool core1_dormant)
 {
+    const size_t iterations = 20;
     static thumby_machine machine;
     thumby_machine_status status;
+    rp2040_status write_status;
     thumby_machine_timing timing = { 1, 2, 1 };
     thumby_machine_performance performance;
     uint64_t start, elapsed;
@@ -46,7 +49,7 @@ static int run_workload(const char *name, size_t iterations, bool multicore, boo
     memset(flash, 0, sizeof(flash));
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
     put32(4, 0x101);
-    put16(0x100, 0xe7fe);
+    for (i = 0; i < halfwords; ++i) put16(0x100 + 2 * i, program[i]);
 
     status = thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash));
     if (status != THUMBY_MACHINE_OK) {
@@ -60,24 +63,23 @@ static int run_workload(const char *name, size_t iterations, bool multicore, boo
             return 1;
         }
         if (core1_dormant) {
-            status = rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x2004,
-                                    0x10000u);
-            if (status != RP2040_OK) {
-                fprintf(stderr, "core1 dormant setup failed: %d\n", status);
+            write_status = rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x2004,
+                                          0x10000u);
+            if (write_status != RP2040_OK) {
+                fprintf(stderr, "core1 dormant setup failed: %d\n", write_status);
                 return 1;
             }
-        }
-        else {
-            status = rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004,
-                                    0x10000u);
-            if (status != RP2040_OK) {
-                fprintf(stderr, "core1 active setup failed: %d\n", status);
+        } else {
+            write_status = rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004,
+                                          0x10000u);
+            if (write_status != RP2040_OK) {
+                fprintf(stderr, "core1 active setup failed: %d\n", write_status);
                 return 1;
             }
-            status = rp2040_write32(&machine.chip, RP2040_SRAM_BASE,
-                                    UINT32_C(0xe7fee7fe));
-            if (status != RP2040_OK) {
-                fprintf(stderr, "core1 loop setup failed: %d\n", status);
+            write_status = rp2040_write32(&machine.chip, RP2040_SRAM_BASE,
+                                          UINT32_C(0xe7fee7fe));
+            if (write_status != RP2040_OK) {
+                fprintf(stderr, "core1 loop setup failed: %d\n", write_status);
                 return 1;
             }
             machine.chip.core1.registers[15] = RP2040_SRAM_BASE;
@@ -126,6 +128,18 @@ static int run_workload(const char *name, size_t iterations, bool multicore, boo
 
 int main(void)
 {
+    static const uint16_t branch_loop[] = { 0xe7fe };
+    static const uint16_t mixed_loop[] = {
+        0x2001, /* MOVS r0, #1 */
+        0x2102, /* MOVS r1, #2 */
+        0x1840, /* ADDS r0, r0, r1 */
+        0x4088, /* LSLS r0, r1 */
+        0x4680, /* MOV r8, r0 */
+        0x4642, /* MOV r2, r8 */
+        0x2a0c, /* CMP r2, #12 */
+        0xd0f7, /* BEQ back to 0x100 */
+        0xde00  /* Fault if the branch falls through. */
+    };
     unsigned slice_index;
     size_t slice_sum = 0;
     for (slice_index = 0; slice_index < 800; ++slice_index) {
@@ -134,8 +148,10 @@ int main(void)
         slice_sum += slice;
     }
     if (slice_sum != 50000u) return 1;
-    if (run_workload("synthetic-single-core", 20, false, false) != 0) return 1;
-    if (run_workload("synthetic-dormant-core1", 20, true, true) != 0) return 1;
-    if (run_workload("synthetic-active-core1", 20, true, false) != 0) return 1;
+    if (run_workload("synthetic-single-core", branch_loop, 1, false, false) != 0) return 1;
+    if (run_workload("synthetic-dormant-core1", branch_loop, 1, true, true) != 0) return 1;
+    if (run_workload("synthetic-active-core1", branch_loop, 1, true, false) != 0) return 1;
+    if (run_workload("synthetic-mixed-thumb", mixed_loop,
+                     sizeof(mixed_loop) / sizeof(mixed_loop[0]), false, false) != 0) return 1;
     return 0;
 }

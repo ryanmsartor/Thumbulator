@@ -30,6 +30,62 @@ static void put32(uint32_t address, uint32_t value)
     chip.sram[offset + 3] = (uint8_t)(value >> 24);
 }
 
+static rp2040_status execute(uint16_t opcode)
+{
+    chip.cpu.registers[REG_PC] = RP2040_SRAM_BASE;
+    put16(RP2040_SRAM_BASE, opcode);
+    return rp2040_step(&chip);
+}
+
+static int test_shared_prefixes(void)
+{
+    const uint32_t pc = RP2040_SRAM_BASE;
+    chip.cpu.registers[0] = 0x81;
+    chip.cpu.registers[1] = 0x01;
+    CHECK(execute(0x4048) == RP2040_OK && chip.cpu.registers[0] == 0x80); /* EOR */
+    CHECK(execute(0x4680) == RP2040_OK && chip.cpu.registers[8] == 0x80); /* MOV r8, r0 */
+    CHECK(execute(0x4478) == RP2040_OK && chip.cpu.registers[0] == pc + 0x84); /* ADD r0, pc */
+    chip.cpu.registers[1] = pc + 0x101;
+    CHECK(execute(0x4788) == RP2040_OK && chip.cpu.registers[REG_PC] == pc + 0x100);
+    CHECK(chip.cpu.registers[REG_LR] == pc + 3);
+    CHECK(execute(0x4708) == RP2040_OK && chip.cpu.registers[REG_PC] == pc + 0x100);
+    CHECK(execute(0x4709) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.cpu.registers[REG_PC] == pc && chip.fault_instruction == 0x4709);
+
+    chip.cpu.carry = true;
+    chip.cpu.zero = false;
+    CHECK(execute(0xd8fc) == RP2040_OK && chip.cpu.registers[REG_PC] == pc - 4);
+    CHECK(execute(0xd9fc) == RP2040_OK && chip.cpu.registers[REG_PC] == pc + 2);
+    CHECK(execute(0xde00) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.cpu.registers[REG_PC] == pc && chip.fault_address == pc);
+    CHECK(execute(0xf800) == RP2040_UNSUPPORTED_INSTRUCTION);
+    CHECK(chip.cpu.registers[REG_PC] == pc);
+    return 0;
+}
+
+static int test_shift_and_memory(void)
+{
+    chip.cpu.registers[0] = UINT32_C(0x80000001);
+    chip.cpu.carry = true;
+    CHECK(execute(0x0001) == RP2040_OK && chip.cpu.carry && chip.cpu.negative);
+    CHECK(execute(0x0801) == RP2040_OK && chip.cpu.carry && chip.cpu.zero);
+    CHECK(execute(0x1001) == RP2040_OK && chip.cpu.registers[1] == UINT32_MAX);
+    chip.cpu.registers[1] = 33;
+    CHECK(execute(0x4088) == RP2040_OK && chip.cpu.zero && !chip.cpu.carry);
+
+    chip.cpu.registers[1] = RP2040_SRAM_BASE + 0x100;
+    chip.cpu.registers[2] = 2;
+    put16(RP2040_SRAM_BASE + 0x102, 0x8081);
+    CHECK(execute(0x5688) == RP2040_OK && chip.cpu.registers[0] == UINT32_C(0xffffff81));
+    CHECK(execute(0x5e88) == RP2040_OK && chip.cpu.registers[0] == UINT32_C(0xffff8081));
+    CHECK(execute(0x5a88) == RP2040_OK && chip.cpu.registers[0] == 0x8081);
+    chip.cpu.registers[1] = UINT32_MAX - 3;
+    CHECK(execute(0x5e88) == RP2040_UNMAPPED_READ);
+    CHECK(chip.fault_address == UINT32_MAX - 1);
+    CHECK(chip.cpu.registers[0] == 0x8081 && chip.cpu.registers[REG_PC] == RP2040_SRAM_BASE);
+    return 0;
+}
+
 int main(void)
 {
     rom[3] = RP2040_SRAM_BASE >> 24;
@@ -60,5 +116,7 @@ int main(void)
     put16(RP2040_SRAM_BASE + 14, 0xe7fe);
     CHECK(rp2040_step(&chip) == RP2040_OK &&
           chip.cpu.registers[REG_PC] == RP2040_SRAM_BASE + 14);
+    CHECK(test_shared_prefixes() == 0);
+    CHECK(test_shift_and_memory() == 0);
     return 0;
 }
