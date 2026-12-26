@@ -571,6 +571,9 @@ static int test_thumby_machine(void)
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash_image, sizeof(flash_image)) ==
           THUMBY_MACHINE_OK);
     CHECK(machine.chip.flash.image == flash_image && machine.chip.cpu.registers[15] == 0x100);
+    CHECK(machine.performance.cpu_steps == 0 &&
+          machine.performance.clock_advances == 0 &&
+          machine.performance.display_polls == 0);
     CHECK(thumby_machine_configure_profile(NULL, THUMBY_MACHINE_PROFILE_STRICT) ==
           THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_profile(&machine, (thumby_machine_profile)99) ==

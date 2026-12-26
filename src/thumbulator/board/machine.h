@@ -28,6 +28,20 @@ typedef enum {
 } thumby_machine_profile;
 
 typedef struct {
+    uint64_t cpu_steps;
+    uint64_t core1_steps;
+    uint64_t waiting_steps;
+    uint64_t clock_advances;
+    uint64_t ssi_advances;
+    uint64_t divider_advances;
+    uint64_t pwm_advances;
+    uint64_t timer_advances;
+    uint64_t dma_advances;
+    uint64_t display_polls;
+    uint64_t display_poll_idle;
+} thumby_machine_performance;
+
+typedef struct {
     rp2040 chip;
     thumby_display display;
     rp2040_status cpu_status;
@@ -39,6 +53,7 @@ typedef struct {
     bool core0_waiting;
     unsigned fault_core;
     bool initialized;
+    thumby_machine_performance performance;
 } thumby_machine;
 
 /* The decoded flash image is borrowed and must outlive the machine. Failed

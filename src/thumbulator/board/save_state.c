@@ -919,6 +919,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     temp_flash = (uint8_t *)malloc(RP2040_FLASH_SIZE);
     if (temp_flash == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
     temp = *machine;
+    temp.performance = (thumby_machine_performance){ 0 };
 
     reader.bytes = data;
     reader.size = size;
