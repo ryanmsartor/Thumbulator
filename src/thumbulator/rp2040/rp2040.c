@@ -393,6 +393,11 @@ rp2040_status rp2040_read32(rp2040 *chip, uint32_t address, uint32_t *value)
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (address < RP2040_BOOTROM_SIZE &&
+        address <= RP2040_BOOTROM_SIZE - 4) {
+        *value = read_le32(&chip->bootrom[address]);
+        return RP2040_OK;
+    }
     if (address >= RP2040_SRAM_BASE &&
         address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
         uint32_t offset = address - RP2040_SRAM_BASE;
