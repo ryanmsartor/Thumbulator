@@ -138,6 +138,67 @@ rp2040_status rp2040_step(rp2040 *chip)
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
 
+    if ((opcode & 0xf800u) == 0x6800u) {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
+        if (address >= RP2040_SRAM_BASE &&
+            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint32_t offset = address - RP2040_SRAM_BASE;
+            cpu->registers[opcode & 7u] =
+                (uint32_t)chip->sram[offset] |
+                ((uint32_t)chip->sram[offset + 1] << 8) |
+                ((uint32_t)chip->sram[offset + 2] << 16) |
+                ((uint32_t)chip->sram[offset + 3] << 24);
+        } else {
+            status = rp2040_read32(chip, address, &value);
+            if (status != RP2040_OK) return status;
+            cpu->registers[opcode & 7u] = value;
+        }
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xf800u) == 0x6000u) {
+        unsigned base = (opcode >> 3) & 7u;
+        uint32_t address = cpu->registers[base] + (((opcode >> 6) & 31u) << 2);
+        value = cpu->registers[opcode & 7u];
+        if (address >= RP2040_SRAM_BASE &&
+            address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint32_t offset = address - RP2040_SRAM_BASE;
+            chip->sram[offset] = (uint8_t)value;
+            chip->sram[offset + 1] = (uint8_t)(value >> 8);
+            chip->sram[offset + 2] = (uint8_t)(value >> 16);
+            chip->sram[offset + 3] = (uint8_t)(value >> 24);
+        } else {
+            status = rp2040_write32(chip, address, value);
+            if (status != RP2040_OK) return status;
+        }
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+    if ((opcode & 0xf800u) == 0x4800u) {
+        uint32_t address = ((pc + 4) & ~UINT32_C(3)) + ((opcode & 0xffu) << 2);
+        if (address < RP2040_BOOTROM_SIZE &&
+            address <= RP2040_BOOTROM_SIZE - 4) {
+            value = (uint32_t)chip->bootrom[address] |
+                    ((uint32_t)chip->bootrom[address + 1] << 8) |
+                    ((uint32_t)chip->bootrom[address + 2] << 16) |
+                    ((uint32_t)chip->bootrom[address + 3] << 24);
+        } else if (address >= RP2040_SRAM_BASE &&
+                   address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint32_t offset = address - RP2040_SRAM_BASE;
+            value = (uint32_t)chip->sram[offset] |
+                    ((uint32_t)chip->sram[offset + 1] << 8) |
+                    ((uint32_t)chip->sram[offset + 2] << 16) |
+                    ((uint32_t)chip->sram[offset + 3] << 24);
+        } else {
+            status = rp2040_read32(chip, address, &value);
+            if (status != RP2040_OK) return status;
+        }
+        cpu->registers[reg] = value;
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
+
     if ((opcode & 0xf800u) == 0xe000u) {
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
