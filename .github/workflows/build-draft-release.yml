@@ -182,8 +182,7 @@ jobs:
             --target "$GITHUB_SHA" \
             --draft \
             --title "$title" \
-            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow." \
-            --clobber
+            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
