@@ -33,5 +33,8 @@ int main(void)
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
     CHECK(rp2040_clock_cycles_per_step(&machine.chip, RP2040_CLOCK_SYS) == 1);
     CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
+    CHECK(machine.clock_cache_valid && machine.clock_cache_revision ==
+          machine.chip.clock_revision &&
+          machine.clock_cycles_per_step == 1);
     return 0;
 }
