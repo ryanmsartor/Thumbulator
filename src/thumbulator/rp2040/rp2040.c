@@ -856,6 +856,8 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             if (status != RP2040_OK) return status;
         }
         chip->peripherals.psm_force_off = next;
+        if (chip->experimental_multicore && (previous & 0x10000u) && !(next & 0x10000u))
+            rp2040_gpio_irq_update(chip);
         return RP2040_OK;
     }
     if ((address == RP2040_CLOCKS_BASE + 0x4c || address == RP2040_USBCTRL_REGS_BASE + 0x88) &&
@@ -1958,7 +1960,9 @@ rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled)
 rp2040_status rp2040_set_experimental_multicore(rp2040 *chip, bool enabled)
 {
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    if (chip->experimental_multicore == enabled) return RP2040_OK;
     chip->experimental_multicore = enabled;
+    if (rp2040_core1_running(chip)) rp2040_gpio_irq_update(chip);
     return RP2040_OK;
 }
 

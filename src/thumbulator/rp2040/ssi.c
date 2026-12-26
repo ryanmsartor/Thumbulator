@@ -28,15 +28,11 @@ static bool quad_pins_connected(const rp2040 *chip)
     return true;
 }
 
-rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size, const uint8_t **bytes)
+rp2040_status rp2040_xip_read_uncached(rp2040 *chip, uint32_t address, size_t size,
+                                       const uint8_t **bytes)
 {
     const rp2040_ssi_state *ssi = &chip->peripherals.ssi;
     uint32_t offset = address - RP2040_XIP_BASE;
-    if (chip->flash.xip_read_ready &&
-        offset < RP2040_FLASH_SIZE && size <= RP2040_FLASH_SIZE - offset) {
-        *bytes = chip->flash.image + offset;
-        return RP2040_OK;
-    }
     if ((chip->peripherals.reset_control & (RP2040_RESET_IO_QSPI | RP2040_RESET_PADS_QSPI)) != 0) {
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, address);
     }

@@ -34,6 +34,18 @@ static int step_until_rx(void)
     return 1;
 }
 
+static int test_gpio_irq_on_core1_release(void)
+{
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_IO_BANK0) == RP2040_OK);
+    CHECK(thumby_machine_set_buttons(&machine, 0, 0) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_IO_BANK0_BASE + 0x140, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
+    CHECK((machine.chip.core1.interrupt_pending & (1u << 13)) != 0);
+    return 0;
+}
+
 static int test_scheduler(void)
 {
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
@@ -253,6 +265,7 @@ int main(int argc, char **argv)
     CHECK(chip.core1.registers[15] == chip.cpu.registers[15]);
     CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
     CHECK(step_until_rx() == 0);
+    CHECK(test_gpio_irq_on_core1_release() == 0);
     CHECK(test_scheduler() == 0);
     CHECK(test_masked_interrupt_wakes_core1() == 0);
     CHECK(test_event_on_pending() == 0);

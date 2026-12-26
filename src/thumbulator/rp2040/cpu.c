@@ -90,17 +90,11 @@ rp2040_status rp2040_step(rp2040 *chip)
     }
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
-    if ((chip->peripherals.timer_interrupt_raw |
-         chip->peripherals.timer_interrupt_enable |
-         chip->peripherals.timer_interrupt_force) != 0)
+    if (rp2040_timer_active_irqs(chip) != 0)
         rp2040_timer_update_irq(chip);
     if (chip->peripherals.gpio_irq_active[chip->active_core])
         rp2040_gpio_irq_repend(chip, chip->active_core);
-    if ((chip->peripherals.dma_interrupt_raw |
-         chip->peripherals.dma_interrupt_enable[0] |
-         chip->peripherals.dma_interrupt_enable[1] |
-         chip->peripherals.dma_interrupt_force[0] |
-         chip->peripherals.dma_interrupt_force[1]) != 0)
+    if ((rp2040_dma_active_irqs(chip, 0) | rp2040_dma_active_irqs(chip, 1)) != 0)
         rp2040_dma_update_irq(chip);
     if (rp2040_core1_running(chip))
         rp2040_intercore_update_irq(chip);

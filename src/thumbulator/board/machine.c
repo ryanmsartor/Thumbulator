@@ -119,7 +119,11 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 {
     bool waiting;
     if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
-    if (machine->gpio_configured) {
+    /* SIO and pad changes invalidate the inputs. Otherwise the CPU already
+     * re-pends active GPIO IRQs without scanning the pin configuration. */
+    if (machine->gpio_configured &&
+        (!machine->chip.peripherals.gpio_inputs_configured ||
+         machine->chip.peripherals.gpio_input_levels != machine->gpio_levels)) {
         machine->cpu_status = rp2040_set_gpio_inputs(&machine->chip, machine->gpio_levels);
         if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     }
@@ -221,11 +225,16 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 #endif
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++machine->performance.display_polls;
-    if (machine->chip.peripherals.spi[0].tx_count == 0)
+#endif
+    if (machine->chip.peripherals.spi[0].tx_count == 0) {
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.display_poll_idle;
 #endif
-    machine->display_status = thumby_display_poll(&machine->display, &machine->chip, spi_input);
-    if (machine->display_status != THUMBY_DISPLAY_OK) return THUMBY_MACHINE_DISPLAY_ERROR;
+        machine->display_status = THUMBY_DISPLAY_OK;
+    } else {
+        machine->display_status = thumby_display_poll(&machine->display, &machine->chip, spi_input);
+        if (machine->display_status != THUMBY_DISPLAY_OK) return THUMBY_MACHINE_DISPLAY_ERROR;
+    }
     return waiting ? THUMBY_MACHINE_WAITING : THUMBY_MACHINE_OK;
 }
 

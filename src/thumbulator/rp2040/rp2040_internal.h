@@ -24,7 +24,22 @@ void rp2040_flash_qspi_changed(rp2040 *chip);
 rp2040_status rp2040_flash_transfer(rp2040 *chip, uint8_t output, bool quad_high, uint8_t *input, bool *driven);
 rp2040_status rp2040_flash_quad_read(rp2040 *chip, uint32_t address_mode, uint32_t *value);
 rp2040_status rp2040_editor_flash_program(rp2040 *chip);
-rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size, const uint8_t **bytes);
+
+/* The SSI configuration is validated on the first read after invalidation. */
+rp2040_status rp2040_xip_read_uncached(rp2040 *chip, uint32_t address, size_t size,
+                                       const uint8_t **bytes);
+static inline rp2040_status rp2040_xip_read(rp2040 *chip, uint32_t address, size_t size,
+                                           const uint8_t **bytes)
+{
+    uint32_t offset = address - RP2040_XIP_BASE;
+    if (chip->flash.xip_read_ready &&
+        offset < RP2040_FLASH_SIZE && size <= RP2040_FLASH_SIZE - offset) {
+        *bytes = chip->flash.image + offset;
+        return RP2040_OK;
+    }
+    return rp2040_xip_read_uncached(chip, address, size, bytes);
+}
+
 void rp2040_ssi_reset(rp2040 *chip);
 rp2040_status rp2040_ssi_read32(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_ssi_write32(rp2040 *chip, uint32_t address, uint32_t value);
@@ -54,6 +69,11 @@ rp2040_status rp2040_dma_control_write(rp2040 *chip, uint32_t address, uint32_t 
 rp2040_status rp2040_dma_trigger_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_dma_trigger_write(rp2040 *chip, uint32_t address, uint32_t value);
 rp2040_status rp2040_dma_abort(rp2040 *chip, uint32_t address, uint32_t value);
+static inline uint32_t rp2040_dma_active_irqs(const rp2040 *chip, unsigned irq)
+{
+    return (chip->peripherals.dma_interrupt_raw & chip->peripherals.dma_interrupt_enable[irq]) |
+           chip->peripherals.dma_interrupt_force[irq];
+}
 void rp2040_dma_update_irq(rp2040 *chip);
 rp2040_status rp2040_dma_irq_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_dma_irq_write(rp2040 *chip, uint32_t address, uint32_t value);
@@ -63,6 +83,11 @@ rp2040_status rp2040_spi_fifo_write(rp2040 *chip, uint32_t address, uint32_t val
 rp2040_status rp2040_spi_clear_interrupt(rp2040 *chip, uint32_t address, uint32_t value);
 bool rp2040_spi_can_enable(const rp2040 *chip, unsigned spi, uint32_t ctrl1);
 void rp2040_timer_advance(rp2040 *chip, uint64_t ticks);
+static inline uint32_t rp2040_timer_active_irqs(const rp2040 *chip)
+{
+    return (chip->peripherals.timer_interrupt_raw & chip->peripherals.timer_interrupt_enable) |
+           chip->peripherals.timer_interrupt_force;
+}
 void rp2040_timer_update_irq(rp2040 *chip);
 rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);

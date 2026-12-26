@@ -12,9 +12,7 @@ static void pend_timer_irqs(rp2040_cpu *cpu, uint32_t active)
 
 void rp2040_timer_update_irq(rp2040 *chip)
 {
-    uint32_t active = (chip->peripherals.timer_interrupt_raw &
-                       chip->peripherals.timer_interrupt_enable) |
-                      chip->peripherals.timer_interrupt_force;
+    uint32_t active = rp2040_timer_active_irqs(chip);
     if (active == 0) return;
     pend_timer_irqs(&chip->cpu, active);
     if (rp2040_other_core_running(chip)) pend_timer_irqs(&chip->core1, active);
@@ -71,9 +69,7 @@ rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value)
     } else if (offset == 0x34) {
         *value = chip->peripherals.timer_interrupt_raw;
     } else {
-        *value = (chip->peripherals.timer_interrupt_raw &
-                  chip->peripherals.timer_interrupt_enable) |
-                 chip->peripherals.timer_interrupt_force;
+        *value = rp2040_timer_active_irqs(chip);
     }
     return RP2040_OK;
 }
