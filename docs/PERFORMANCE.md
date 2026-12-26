@@ -115,6 +115,35 @@ A host build measured the synthetic branch loop at approximately 134.2 ms for
 20 iterations totaling 1,000,000 executed instructions. This is a local
 baseline only, not an H700 result or a gameplay performance claim.
 
+## Core-1 dormant fast path
+
+Thumbulator profiles now hold core1 in PSM reset while leaving the
+`experimental_multicore` model enabled. The machine scheduler skips core1
+when PSM force-off is set, and core1 divider, interrupt, event and GPIO
+maintenance are similarly gated. Clearing the PSM core1 force-off bit
+through the RP2040 atomic clear alias reactivates core1.
+
+One host run with the diagnostic counters enabled measured:
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Synthetic single-core | 65.671599 ms | 67.125291 ms |
+| Synthetic dormant core1 | 81.330645 ms | 68.219127 ms |
+| Synthetic active core1 | 155.989519 ms | 196.189679 ms |
+
+The dormant-core1 result improved by approximately 16.1%. The active-core1
+and single-core measurements did not improve consistently and are not
+performance claims without a larger repeated-host sample.
+
+The RG Cube XX H700 functional benchmark pair used Fifteen as a single-core
+workload and LyteBykes as a core1 grayscale workload. Before the fast path,
+Fifteen and LyteBykes stopped immediately at core fault PC `0x24da`/address
+`d0000008`. After the fast path, both games remained running for 7 seconds
+before the 30-second benchmark timeout boundary; RetroArch reported 7 seconds
+of content runtime for both. These runs confirm the fast path preserves
+core1 launch and eliminate the immediate fault difference, but their runtime
+is too short for reliable wall-clock throughput claims.
+
 After direct fetch, memory, arithmetic, branch and interrupt optimizations,
 the host synthetic benchmark measured approximately 97.81 ms for the same
 20×50,000-step workload.

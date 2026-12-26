@@ -113,7 +113,7 @@ void rp2040_gpio_irq_update(rp2040 *chip)
     for (core = 0; core < 2; ++core) {
         rp2040_cpu *cpu = core == 0 ? &chip->cpu : &chip->core1;
         bool active = false;
-        if (core == 1 && !chip->experimental_multicore) continue;
+        if (core == 1 && !rp2040_core1_running(chip)) continue;
         for (word = 0; word < 4; ++word) {
             uint32_t enabled = chip->peripherals.gpio_irq_enable[core][word];
             if (chip->peripherals.gpio_irq_force[core][word] != 0 ||

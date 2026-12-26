@@ -74,6 +74,11 @@ static inline bool rp2040_other_core_running(const rp2040 *chip)
     return chip->experimental_multicore &&
            (chip->active_core == 1 || (chip->peripherals.psm_force_off & 0x10000u) == 0);
 }
+static inline bool rp2040_core1_running(const rp2040 *chip)
+{
+    return chip->experimental_multicore &&
+           (chip->peripherals.psm_force_off & 0x10000u) == 0;
+}
 rp2040_status rp2040_exception_return(rp2040 *chip, uint32_t sp);
 void rp2040_intercore_update_irq(rp2040 *chip);
 

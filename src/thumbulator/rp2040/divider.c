@@ -117,6 +117,6 @@ rp2040_status rp2040_advance_divider(rp2040 *chip, uint64_t cycles)
 {
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
     advance_divider(&chip->peripherals.divider, cycles);
-    if (chip->experimental_multicore) advance_divider(&chip->core1_divider, cycles);
+    if (rp2040_core1_running(chip)) advance_divider(&chip->core1_divider, cycles);
     return RP2040_OK;
 }

@@ -62,13 +62,17 @@ or the GPL obligations for the combined distribution. For this build:
   [`docs/licenses/MICROPYTHON-MIT.txt`](licenses/MICROPYTHON-MIT.txt) for the
   binary package; individual files still need review for additional notices.
 - MicroPython's enabled regular-expression module includes `lib/re1.5`.
-  The pinned fork contains the module sources but not their referenced
-  `lib/re1.5/LICENSE`. The upstream
+  The pinned TinyCircuits fork is commit
+  `04d97bf4e61a9cb288d8337d3305067b7b668556`. It contains the module sources,
+  but not their referenced `lib/re1.5/LICENSE`; the source history records the
+  code's move into `lib/re1.5` at commit
+  `d1d172f536247df4716b76b105a875477ea75d65`. The upstream
   [re1.5 license](https://github.com/pfalcon/re1.5/blob/master/LICENSE) is
   BSD-3-Clause; its notice is included in
   [`docs/licenses/RE1.5-BSD-3-Clause.txt`](licenses/RE1.5-BSD-3-Clause.txt).
-  The imported files identify Russ Cox and Paul Sokolovsky; verify this notice
-  against the exact upstream revision before the first binary distribution.
+  The imported headers identify Russ Cox and Paul Sokolovsky and refer to that
+  missing license file. This supports the bundled BSD-3-Clause notice, though
+  the exact original license revision remains unavailable in the pinned fork.
 - MicroPython's enabled `uzlib` sources carry the license notice in
   `lib/uzlib/tinflate.c` and related files. The notice is included in
   [`docs/licenses/UZLIB-LICENSE.txt`](licenses/UZLIB-LICENSE.txt); retain it
@@ -79,16 +83,15 @@ or the GPL obligations for the combined distribution. For this build:
   above; the fallback font and libretro header have their separate notices
   described below.
 
-The default tested AArch64 Linux worker dynamically requires the system C and
-math libraries and dynamic loader. An opt-in static worker includes library
-code in the core instead; for example, distributing a worker statically linked
-with LGPL-licensed glibc requires satisfying the applicable relinking and
-source/notice obligations. The core itself still dynamically links the C
-runtime. Exact dependencies and their distribution terms vary with the
-toolchain and platform. Check the actual release binaries and any libraries
-distributed with them. A single core file is not a substitute for
-the applicable notices, GPL corresponding source and installation information
-where required. This is not a complete release license audit or legal advice.
+The release workflow enables `TETRACHEILOSTOMA_STATIC_WORKER`; the inspected
+local AArch64 release-check worker is statically linked, while the libretro
+core itself remains dynamically linked. Static linking can include LGPL
+libraries such as glibc in the embedded worker, which may require relinking
+materials and corresponding source. Record and inspect both final ARM worker
+images and cores from the release toolchains, then provide the applicable
+notices, source and installation information. The exact obligations depend on
+the actual toolchains and distribution. This remains an incomplete release
+license audit, not legal advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit

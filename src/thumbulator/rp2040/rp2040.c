@@ -843,7 +843,7 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
         next = rp2040_atomic_write_value(previous, value, address);
         if (chip->experimental_multicore && chip->active_core == 0 &&
-            (previous & 0x10000u) == 0 && (next & 0x10000u) != 0) {
+            (previous & 0x10000u) != (next & 0x10000u)) {
             rp2040_status status = reset_core1_cpu(chip, &chip->core1);
             if (status != RP2040_OK) return status;
         }
@@ -1720,7 +1720,8 @@ rp2040_status rp2040_send_event(rp2040 *chip)
     }
     chip->cpu.event_pending = true;
     chip->cpu.event_state_known = true;
-    if (chip->experimental_multicore) {
+    if (chip->experimental_multicore &&
+        (chip->peripherals.psm_force_off & 0x10000u) == 0) {
         chip->core1.event_pending = true;
         chip->core1.event_state_known = true;
     }

@@ -101,7 +101,7 @@ rp2040_status rp2040_step(rp2040 *chip)
          chip->peripherals.dma_interrupt_force[0] |
          chip->peripherals.dma_interrupt_force[1]) != 0)
         rp2040_dma_update_irq(chip);
-    if (chip->experimental_multicore)
+    if (rp2040_core1_running(chip))
         rp2040_intercore_update_irq(chip);
     if (!cpu->primask &&
         (cpu->interrupt_pending & cpu->interrupt_enabled) != 0) {

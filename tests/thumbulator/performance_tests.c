@@ -33,7 +33,7 @@ static uint64_t monotonic_nanoseconds(void)
            (uint64_t)now.tv_nsec;
 }
 
-static int run_workload(const char *name, size_t iterations)
+static int run_workload(const char *name, size_t iterations, bool multicore, bool core1_dormant)
 {
     static thumby_machine machine;
     thumby_machine_status status;
@@ -53,6 +53,36 @@ static int run_workload(const char *name, size_t iterations)
         fprintf(stderr, "machine init failed: %d\n", status);
         return 1;
     }
+    if (multicore) {
+        status = thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_STRICT);
+        if (status != THUMBY_MACHINE_OK) {
+            fprintf(stderr, "machine profile failed: %d\n", status);
+            return 1;
+        }
+        if (core1_dormant) {
+            status = rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x2004,
+                                    0x10000u);
+            if (status != RP2040_OK) {
+                fprintf(stderr, "core1 dormant setup failed: %d\n", status);
+                return 1;
+            }
+        }
+        else {
+            status = rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004,
+                                    0x10000u);
+            if (status != RP2040_OK) {
+                fprintf(stderr, "core1 active setup failed: %d\n", status);
+                return 1;
+            }
+            status = rp2040_write32(&machine.chip, RP2040_SRAM_BASE,
+                                    UINT32_C(0xe7fee7fe));
+            if (status != RP2040_OK) {
+                fprintf(stderr, "core1 loop setup failed: %d\n", status);
+                return 1;
+            }
+            machine.chip.core1.registers[15] = RP2040_SRAM_BASE;
+        }
+    }
     thumby_machine_reset_performance(&machine);
     start = monotonic_nanoseconds();
     for (i = 0; i < iterations; ++i) {
@@ -64,6 +94,15 @@ static int run_workload(const char *name, size_t iterations)
     }
     elapsed = monotonic_nanoseconds() - start;
     performance = thumby_machine_get_performance(&machine);
+    if (core1_dormant && performance.core1_steps != 0) {
+        fprintf(stderr, "dormant core1 unexpectedly executed %llu steps\n",
+                (unsigned long long)performance.core1_steps);
+        return 1;
+    }
+    if (multicore && !core1_dormant && performance.core1_steps == 0) {
+        fprintf(stderr, "active core1 did not execute\n");
+        return 1;
+    }
     printf("%s iterations=%zu elapsed_ns=%llu cpu_steps=%llu cpu_instructions=%llu "
            "core1_steps=%llu waiting_steps=%llu clock_advances=%llu "
            "ssi_advances=%llu divider_advances=%llu pwm_advances=%llu "
@@ -95,5 +134,8 @@ int main(void)
         slice_sum += slice;
     }
     if (slice_sum != 50000u) return 1;
-    return run_workload("synthetic-branch-loop", 20);
+    if (run_workload("synthetic-single-core", 20, false, false) != 0) return 1;
+    if (run_workload("synthetic-dormant-core1", 20, true, true) != 0) return 1;
+    if (run_workload("synthetic-active-core1", 20, true, false) != 0) return 1;
+    return 0;
 }

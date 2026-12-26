@@ -87,6 +87,9 @@ thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     if (rp2040_set_experimental_multicore(&machine->chip, true) != RP2040_OK)
         return THUMBY_MACHINE_CPU_ERROR;
+    if (rp2040_write32(&machine->chip, RP2040_PSM_BASE + 0x2004,
+                       0x10000u) != RP2040_OK)
+        return THUMBY_MACHINE_CPU_ERROR;
     if (profile == THUMBY_MACHINE_PROFILE_STRICT)
         return THUMBY_MACHINE_OK;
     if (machine->chip.flash.writable_image == NULL ||
@@ -183,7 +186,9 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 #endif
         machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
         if (machine->cpu_status != RP2040_OK && !machine->core0_waiting) return THUMBY_MACHINE_CPU_ERROR;
-        machine->core1_pending = machine->chip.experimental_multicore;
+        machine->core1_pending =
+            machine->chip.experimental_multicore &&
+            (machine->chip.peripherals.psm_force_off & 0x10000u) == 0;
     }
     if (machine->core1_pending) {
         machine->fault_core = 1;
@@ -236,6 +241,7 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     if (machine->chip.peripherals.divider.cycles_remaining != 0 ||
         machine->chip.peripherals.divider.dirty ||
         (machine->chip.experimental_multicore &&
+         (machine->chip.peripherals.psm_force_off & 0x10000u) == 0 &&
          (machine->chip.core1_divider.cycles_remaining != 0 ||
           machine->chip.core1_divider.dirty))) {
         uint64_t divider_cycles = timing->system_cycles * clock_cycles;
@@ -305,6 +311,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                 machine->chip.peripherals.divider.cycles_remaining != 0 ||
                 machine->chip.peripherals.divider.dirty ||
                 (machine->chip.experimental_multicore &&
+                 (machine->chip.peripherals.psm_force_off & 0x10000u) == 0 &&
                  (machine->chip.core1_divider.cycles_remaining != 0 ||
                   machine->chip.core1_divider.dirty)) ||
                 machine->chip.peripherals.pwm_enabled != 0 ||
