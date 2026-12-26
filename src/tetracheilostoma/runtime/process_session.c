@@ -165,6 +165,7 @@ int tetracheilostoma_process_session_pump(tetracheilostoma_process_session *sess
 int tetracheilostoma_process_session_resume(tetracheilostoma_process_session *session, uint32_t buttons)
 {
     uint8_t payload[4];
+    bool complete;
     int error;
     if (session == NULL || (buttons & ~THUMBULATOR_BUTTON_ALL) != 0) return EINVAL;
     if (session->state != TETRACHEILOSTOMA_PROCESS_READY && session->state != TETRACHEILOSTOMA_PROCESS_FRAME_READY)
@@ -174,6 +175,9 @@ int tetracheilostoma_process_session_resume(tetracheilostoma_process_session *se
                                                 payload, sizeof(payload));
     if (error != 0) return fail(session, error);
     session->state = TETRACHEILOSTOMA_PROCESS_RUNNING;
+    /* Wake the worker this tick. The next pump retries any partial write. */
+    error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
+    if (error != 0) return fail(session, error);
     return 0;
 }
 

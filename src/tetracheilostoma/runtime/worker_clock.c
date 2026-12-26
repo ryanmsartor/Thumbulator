@@ -7,9 +7,9 @@
 #include <stdint.h>
 #include <time.h>
 
-/* The frontend sends the resume packet on its next 60 Hz tick. Allow that
- * normal interval for concurrent audio, then park guest clock readers. */
-enum { FRAME_NS = 1000000000 / 60 };
+/* Allow three frontend ticks for scheduling jitter before treating a
+ * missing resume as a pause. Normal frame waits count toward guest time. */
+enum { PAUSE_THRESHOLD_NS = 50000000 };
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t resumed = PTHREAD_COND_INITIALIZER;
 static uint64_t deadline, paused_ns;
@@ -26,7 +26,7 @@ static uint64_t host_ns(void)
 void tetracheilostoma_worker_clock_wait(void)
 {
     pthread_mutex_lock(&lock);
-    deadline = host_ns() + FRAME_NS;
+    deadline = host_ns() + PAUSE_THRESHOLD_NS;
     pthread_mutex_unlock(&lock);
 }
 
