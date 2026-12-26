@@ -189,16 +189,46 @@ jobs:
               -f sha="$GITHUB_SHA"
           fi
 
-          gh release create "$RELEASE_TAG" \
-            tetracheilostoma.zip \
-            output/cores/tetracheilostoma_libretro.so \
-            output/cores64/tetracheilostoma_libretro.so \
-            SHA256SUMS \
-            --verify-tag \
-            --target "$GITHUB_SHA" \
-            --draft \
-            --title "$title" \
-            --notes "Tetracheilostoma native MicroPython core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
+          release_json=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$RELEASE_TAG" \
+            -f target_commitish="$GITHUB_SHA" \
+            -f name="$title" \
+            -f body="Tetracheilostoma native MicroPython core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow." \
+            -F draft=true)
+          release_id=$(jq -er '.id' <<<"$release_json")
+          upload_url=$(jq -er '.upload_url' <<<"$release_json" | sed 's/{?name,label}//')
+          release_complete=false
+          trap 'if test -n "${release_id:-}" && test "$release_complete" != true; then gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$release_id" >/dev/null 2>&1 || true; fi' EXIT
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Content-Type: application/zip" \
+            --data-binary "@tetracheilostoma.zip" \
+            "$upload_url?name=tetracheilostoma.zip" >/dev/null
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Content-Type: application/octet-stream" \
+            --data-binary "@output/cores/tetracheilostoma_libretro.so" \
+            "$upload_url?name=tetracheilostoma_libretro.so" >/dev/null
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Content-Type: application/octet-stream" \
+            --data-binary "@output/cores64/tetracheilostoma_libretro.so" \
+            "$upload_url?name=tetracheilostoma_libretro-arm64.so" >/dev/null
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Content-Type: text/plain" \
+            --data-binary "@SHA256SUMS" \
+            "$upload_url?name=SHA256SUMS" >/dev/null
+          release_complete=true
 
       - name: Upload Tetracheilostoma workflow artifact
         uses: actions/upload-artifact@v4
