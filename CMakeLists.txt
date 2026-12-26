@@ -505,6 +505,14 @@ if(BUILD_TESTING)
         add_test(NAME tetracheilostoma_process_session COMMAND tetracheilostoma_process_session_tests $<TARGET_FILE:tetracheilostoma_worker>)
         set_tests_properties(tetracheilostoma_process_session PROPERTIES TIMEOUT 10)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            add_executable(tetracheilostoma_worker_clock_tests
+                tests/tetracheilostoma/runtime/worker_clock_tests.c
+                src/tetracheilostoma/runtime/worker_clock.c)
+            target_include_directories(tetracheilostoma_worker_clock_tests PRIVATE src/tetracheilostoma/runtime)
+            target_link_libraries(tetracheilostoma_worker_clock_tests PRIVATE Threads::Threads)
+            target_link_options(tetracheilostoma_worker_clock_tests PRIVATE "LINKER:--wrap=pthread_cond_wait")
+            add_test(NAME tetracheilostoma_worker_clock COMMAND tetracheilostoma_worker_clock_tests)
+            set_tests_properties(tetracheilostoma_worker_clock PROPERTIES TIMEOUT 5)
             if(TETRACHEILOSTOMA_STATIC_WORKER AND CMAKE_READELF)
                 add_test(NAME tetracheilostoma_static_worker_dependencies
                          COMMAND "${CMAKE_COMMAND}" "-DREADELF=${CMAKE_READELF}"
