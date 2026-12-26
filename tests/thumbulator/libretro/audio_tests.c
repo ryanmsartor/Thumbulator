@@ -103,8 +103,11 @@ int main(void)
     thumbulator_firmware_audio_fill_hle(&audio, &chip, hle_samples, 64);
     CHECK(hle_samples[0] == 8192 && hle_samples[1] == 8192);
     slice->active_compare = 0;
+    audio.phase = 1234;
     thumbulator_firmware_audio_fill_hle(&audio, &chip, hle_samples, 64);
     for (i = 0; i < 128; ++i) CHECK(hle_samples[i] == 0);
+    CHECK(audio.phase ==
+          ((uint32_t)(1234u + audio.increment * UINT64_C(64)) & UINT32_C(0xffff)));
     slice->control = 0;
     thumbulator_firmware_audio_fill_hle(&audio, &chip, hle_samples, 64);
     for (i = 0; i < 128; ++i) CHECK(hle_samples[i] == 0);

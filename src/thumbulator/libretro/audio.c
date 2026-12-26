@@ -3,6 +3,8 @@
 
 #include "audio.h"
 
+#include <string.h>
+
 enum { AUDIO_RATE = 48000, BUZZER_PIN = 28, BUZZER_SLICE = 6 };
 
 static bool refresh_audio_configuration(thumbulator_firmware_audio *audio,
@@ -76,10 +78,14 @@ void thumbulator_firmware_audio_fill_hle(thumbulator_firmware_audio *audio, cons
     size_t i;
     if (audio == NULL || chip == NULL || samples == NULL || frames == 0) return;
     if (!refresh_audio_configuration(audio, chip)) {
-        for (i = 0; i < frames; ++i) {
-            samples[2 * i] = 0;
-            samples[2 * i + 1] = 0;
-        }
+        memset(samples, 0, frames * 2 * sizeof(*samples));
+        return;
+    }
+    if (!audio->hle_output_enabled) {
+        audio->phase = (uint32_t)((uint64_t)audio->phase +
+                                  audio->increment * (uint64_t)frames);
+        audio->phase &= UINT32_C(0xffff);
+        memset(samples, 0, frames * 2 * sizeof(*samples));
         return;
     }
     for (i = 0; i < frames; ++i) {
