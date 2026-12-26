@@ -124,3 +124,10 @@ optimized core during a 10-second RetroArch/1nvader sample. RSS was about
 99 MiB in both samples. These H700 values demonstrate one synthetic loop and
 one 1nvader process sample; they do not establish complete game, frame-pacing
 or energy-use improvement.
+
+An RG Cube XX H700 run matrix with MainUI stopped and a 30-second wall timeout
+completed for 1nvader, Fifteen and TinyBlocks. The benchmark driver reported
+30.241 seconds for 1nvader, 30.227 seconds for Fifteen and 30.242 seconds for
+TinyBlocks. RetroArch reported content runtime only through startup/timeout
+cleanup and did not provide a stable frame-pacing counter in these runs.
+These values are bounded process samples, not frame-rate measurements.
