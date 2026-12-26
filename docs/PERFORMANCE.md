@@ -129,6 +129,13 @@ optimized core during a 10-second RetroArch/1nvader sample. RSS was about
 one 1nvader process sample; they do not establish complete game, frame-pacing
 or energy-use improvement.
 
+Opcode profiling identified memory and arithmetic as the largest groups in
+the H700 1nvader sample, followed by shift and logic. Peripheral, display and
+audio costs remain unclassified until counters and frame-pacing data cover
+those paths. Current 60-frame instrumentation records CPU instruction families,
+waiting, clock/peripheral advance calls and display-poll idle calls, but not
+yet display snapshot count, exposure sample count or PWM/audio sample count.
+
 A later H700 direct-loop run after boot-ROM, SRAM, and byte-transfer fast
 paths produced 537864292, 369517333, 250762500, 220998875, 223225500 ns;
 median 250762500 ns. That is approximately 32.57 percent below the earlier
