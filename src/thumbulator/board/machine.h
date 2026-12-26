@@ -28,6 +28,7 @@ typedef enum {
 } thumby_machine_profile;
 
 typedef struct {
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     uint64_t cpu_steps;
     uint64_t core1_steps;
     uint64_t cpu_instructions;
@@ -56,6 +57,7 @@ typedef struct {
     uint64_t retro_run_cpu_steps;
     uint64_t retro_run_elapsed_ns;
     uint64_t retro_run_max_ns;
+#endif
 } thumby_machine_performance;
 
 typedef struct {
@@ -70,7 +72,9 @@ typedef struct {
     bool core0_waiting;
     unsigned fault_core;
     bool initialized;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     thumby_machine_performance performance;
+#endif
     uint64_t clock_cycles_per_step;
     uint32_t clock_cache_ctrl[2];
     uint32_t clock_cache_div[2];
@@ -89,8 +93,10 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
  * The supplied levels persist across steps until changed. */
 thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32_t buttons,
                                                 uint32_t other_gpio_levels);
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 void thumby_machine_reset_performance(thumby_machine *machine);
 thumby_machine_performance thumby_machine_get_performance(const thumby_machine *machine);
+#endif
 /* Configure known compatibility behavior for the selected firmware profile.
  * Strict leaves hardware inputs unavailable unless modeled directly. */
 thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,

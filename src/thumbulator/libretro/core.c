@@ -15,7 +15,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 #include <time.h>
+#endif
 
 enum { CORE_FPS = 60, CORE_RATE = 48000, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS,
        CORE_STEPS = 50000, CORE_PATH_SIZE = 4096 };
@@ -33,6 +35,7 @@ static bool fastforward_warning;
 static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 static uint64_t performance_log_frame;
 static uint64_t performance_retro_run_elapsed_ns(void)
 {
@@ -41,6 +44,7 @@ static uint64_t performance_retro_run_elapsed_ns(void)
     return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
            (uint64_t)now.tv_nsec;
 }
+#endif
 
 static uint64_t image_fingerprint(const uint8_t *data, size_t size)
 {
@@ -333,7 +337,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         session->python_restage_pending = true;
     }
     runtime_failed = false;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     performance_log_frame = 0;
+#endif
     palette = THUMBULATOR_PALETTE_DEFAULT;
     if (!thumbulator_libretro_options_read(environment, &palette)) {
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
@@ -388,9 +394,13 @@ RETRO_API void retro_run(void)
     bool exposure_started = false, exposure_unknown = false, saw_short = false;
     bool options_updated = false;
     char message[160];
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     uint64_t retro_run_started = performance_retro_run_elapsed_ns();
+#endif
     if (session == NULL || runtime_failed) return;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++session->machine.performance.retro_run_frames;
+#endif
     if (!soft_reset_observed && session->machine.chip.peripherals.watchdog_scratch[0] != 0) {
         soft_reset_observed = true;
         if (logger != NULL)
@@ -486,7 +496,9 @@ RETRO_API void retro_run(void)
         } while (remaining != 0);
         samples[2 * i] = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
         samples[2 * i + 1] = samples[2 * i];
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++session->machine.performance.audio_samples;
+#endif
         if (session->machine.display.short_multiplex_seen) {
             session->machine.display.short_multiplex_seen = false;
             session->display_exposure_active = true;
@@ -497,7 +509,9 @@ RETRO_API void retro_run(void)
                 thumbulator_display_exposure_reset(&exposure);
                 exposure_started = true;
             }
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
             ++session->machine.performance.display_exposure_samples;
+#endif
             display_status = thumby_display_snapshot(&session->machine.display, &frame);
             if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
                 exposure_unknown = true;
@@ -513,7 +527,9 @@ RETRO_API void retro_run(void)
         }
     }
     display_status = thumby_display_snapshot(&session->machine.display, &frame);
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++session->machine.performance.display_snapshots;
+#endif
     if (display_status == THUMBY_DISPLAY_OK && exposure_unknown)
         display_status = THUMBY_DISPLAY_INPUT_UNAVAILABLE;
     if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
@@ -566,6 +582,7 @@ RETRO_API void retro_run(void)
     } else {
         for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
     }
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     {
         uint64_t elapsed = performance_retro_run_elapsed_ns();
         if (elapsed >= retro_run_started) {
@@ -575,6 +592,8 @@ RETRO_API void retro_run(void)
                 session->machine.performance.retro_run_max_ns = elapsed;
         }
     }
+#endif
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++performance_log_frame;
     if ((performance_log_frame % 60u) == 0u) {
         thumby_machine_performance performance =
@@ -612,6 +631,7 @@ RETRO_API void retro_run(void)
                    (unsigned long long)performance.retro_run_max_ns);
         }
     }
+#endif
 }
 
 RETRO_API void retro_unload_game(void)

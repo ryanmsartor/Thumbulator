@@ -101,6 +101,11 @@ timing changes.
   `thumbulator_performance`.
 - [x] Idle instruction steps skip timer, DMA, GPIO, inter-core and interrupt
   maintenance that has no active state.
+- [x] Diagnostic counters and wall-clock logging compile behind
+  `THUMBULATOR_PERFORMANCE_DIAGNOSTICS` only.
+- [x] The normal core remains ungated from diagnostics; optional
+  `THUMBULATOR_DIAGNOSTIC_LIBRETRO` builds produce a separate
+  `thumbulator_diagnostic_libretro.so` for profiling.
 - [ ] A host and H700 before/after benchmark is recorded for idle, menu,
   1nvader, Fifteen, TinyBlocks and one busy-peripheral workload.
 - [ ] H700 wall-time and frame-pacing results confirm no remaining hot spot.

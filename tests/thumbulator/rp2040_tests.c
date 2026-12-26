@@ -575,11 +575,16 @@ static int test_thumby_machine(void)
           THUMBY_MACHINE_OK);
     CHECK(machine.chip.flash.image == flash_image && machine.chip.cpu.registers[15] == 0x100);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK &&
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
           machine.clock_cache_valid &&
           machine.clock_cycles_per_step == 0 &&
           machine.performance.ssi_advances == 0 &&
           machine.performance.divider_advances == 0 &&
           machine.performance.dma_advances == 0);
+#else
+          machine.clock_cache_valid &&
+          machine.clock_cycles_per_step == 0);
+#endif
     CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x20) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK &&
@@ -589,9 +594,11 @@ static int test_thumby_machine(void)
     CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 1) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK &&
           machine.clock_cycles_per_step == 1);
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     CHECK(machine.performance.cpu_steps == 0 &&
           machine.performance.clock_advances == 0 &&
           machine.performance.display_polls == 0);
+#endif
     CHECK(thumby_machine_configure_profile(NULL, THUMBY_MACHINE_PROFILE_STRICT) ==
           THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_profile(&machine, (thumby_machine_profile)99) ==

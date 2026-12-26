@@ -149,6 +149,40 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
                    "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_libretro.info" @ONLY)
 endif()
 
+option(THUMBULATOR_DIAGNOSTIC_LIBRETRO "Build a separate Thumbulator performance diagnostic libretro core" OFF)
+if(THUMBULATOR_DIAGNOSTIC_LIBRETRO)
+    if(NOT THUMBULATOR_BUILD_HARDWARE)
+        message(FATAL_ERROR "The Thumbulator diagnostic core requires THUMBULATOR_BUILD_HARDWARE")
+    endif()
+    add_library(thumbulator_diagnostic_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/save_state.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
+    target_include_directories(thumbulator_diagnostic_core PUBLIC src/thumbulator/rp2040 src/thumbulator/board src/thumbulator/devices)
+    target_compile_features(thumbulator_diagnostic_core PUBLIC c_std_11)
+    target_compile_definitions(thumbulator_diagnostic_core PRIVATE THUMBULATOR_PERFORMANCE_DIAGNOSTICS=1)
+    target_link_libraries(thumbulator_diagnostic_core PUBLIC thumby_shared)
+    set_target_properties(thumbulator_diagnostic_core PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+
+    add_library(thumbulator_diagnostic_libretro SHARED src/thumbulator/libretro/core.c src/thumbulator/libretro/audio.c src/thumbulator/libretro/display_exposure.c src/thumbulator/libretro/image_files.c
+                src/thumbulator/libretro/session.c src/thumbulator/libretro/python_game.c
+                src/thumbulator/libretro/companions.c src/shared/libretro/input.c src/shared/libretro/options.c
+                deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
+    target_compile_definitions(thumbulator_diagnostic_libretro PRIVATE
+                               THUMBULATOR_LIBRETRO_HARDWARE=1
+                               THUMBULATOR_PERFORMANCE_DIAGNOSTICS=1
+                               THUMBULATOR_VERSION="${THUMBULATOR_VERSION_FULL}")
+    target_include_directories(thumbulator_diagnostic_libretro PRIVATE src/thumbulator/libretro src/shared/libretro
+                               deps/micropython/lib/littlefs)
+    target_link_libraries(thumbulator_diagnostic_libretro PRIVATE thumbulator_diagnostic_core)
+    set_target_properties(thumbulator_diagnostic_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+
+    configure_file("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info.in"
+                   "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_diagnostic_libretro.info" @ONLY)
+    file(READ "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_diagnostic_libretro.info" THUMBULATOR_DIAGNOSTIC_INFO)
+    string(REPLACE "Thumby (Thumbulator, Experimental)" "Thumby (Thumbulator, Diagnostic)" THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
+    string(REPLACE "Thumbulator (Experimental)" "Thumbulator (Diagnostic)" THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
+    string(REPLACE "Experimental Thumby hardware core." "Diagnostic Thumbulator hardware core." THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_diagnostic_libretro.info" "${THUMBULATOR_DIAGNOSTIC_INFO}")
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -217,10 +251,18 @@ if(BUILD_TESTING)
         add_executable(rp2040_reserved_slot_tests tests/thumbulator/rp2040/reserved_slot_tests.c)
         target_link_libraries(rp2040_reserved_slot_tests PRIVATE thumbulator_core)
         add_test(NAME rp2040_reserved_slots COMMAND rp2040_reserved_slot_tests)
-        add_executable(thumbulator_performance_tests tests/thumbulator/performance_tests.c)
-        target_link_libraries(thumbulator_performance_tests PRIVATE thumbulator_core)
-        add_test(NAME thumbulator_performance COMMAND thumbulator_performance_tests)
-        set_tests_properties(thumbulator_performance PROPERTIES TIMEOUT 10)
+        if(THUMBULATOR_DIAGNOSTIC_LIBRETRO)
+            add_executable(thumbulator_performance_tests tests/thumbulator/performance_tests.c)
+            target_compile_definitions(thumbulator_performance_tests PRIVATE THUMBULATOR_PERFORMANCE_DIAGNOSTICS=1)
+            target_link_libraries(thumbulator_performance_tests PRIVATE thumbulator_diagnostic_core)
+            add_test(NAME thumbulator_performance COMMAND thumbulator_performance_tests)
+            set_tests_properties(thumbulator_performance PROPERTIES TIMEOUT 10)
+            add_executable(rp2040_diagnostic_tests tests/thumbulator/rp2040_tests.c)
+            target_compile_definitions(rp2040_diagnostic_tests PRIVATE THUMBULATOR_PERFORMANCE_DIAGNOSTICS=1)
+            target_link_libraries(rp2040_diagnostic_tests PRIVATE thumbulator_diagnostic_core)
+            add_test(NAME rp2040_diagnostic_reset COMMAND rp2040_diagnostic_tests reset)
+            add_test(NAME rp2040_diagnostic_save_state COMMAND rp2040_diagnostic_tests save-state)
+        endif()
         add_executable(multicore_tests tests/thumbulator/multicore_tests.c)
         target_link_libraries(multicore_tests PRIVATE thumbulator_core)
         add_test(NAME rp2040_multicore COMMAND multicore_tests

@@ -36,7 +36,9 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     machine->core1_pending = false;
     machine->core0_waiting = false;
     machine->fault_core = 0;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     machine->performance = (thumby_machine_performance){ 0 };
+#endif
     machine->clock_cycles_per_step = 0;
     machine->clock_cache_valid = false;
     machine->clock_cache_revision = 0;
@@ -64,6 +66,7 @@ thumby_machine_status thumby_machine_set_buttons(thumby_machine *machine, uint32
     return THUMBY_MACHINE_OK;
 }
 
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 void thumby_machine_reset_performance(thumby_machine *machine)
 {
     if (machine != NULL) machine->performance = (thumby_machine_performance){ 0 };
@@ -73,6 +76,7 @@ thumby_machine_performance thumby_machine_get_performance(const thumby_machine *
 {
     return machine != NULL ? machine->performance : (thumby_machine_performance){ 0 };
 }
+#endif
 
 thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
                                                        thumby_machine_profile profile)
@@ -108,8 +112,11 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
     }
     if (!machine->core1_pending) {
         machine->fault_core = 0;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.cpu_steps;
+#endif
         machine->cpu_status = rp2040_step(&machine->chip);
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         if (machine->cpu_status == RP2040_OK) {
             ++machine->performance.cpu_instructions;
             uint16_t opcode = machine->chip.fault_instruction;
@@ -173,26 +180,35 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
             else
                 ++machine->performance.opcode_unknown;
         }
+#endif
         machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
         if (machine->cpu_status != RP2040_OK && !machine->core0_waiting) return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending = machine->chip.experimental_multicore;
     }
     if (machine->core1_pending) {
         machine->fault_core = 1;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.core1_steps;
+#endif
         machine->cpu_status = rp2040_step_core1(&machine->chip);
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         if (machine->cpu_status == RP2040_OK)
             ++machine->performance.core1_instructions;
+#endif
         if (machine->cpu_status != RP2040_OK && machine->cpu_status != RP2040_WAITING_EVENT)
             return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending = false;
         waiting = machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT;
     } else
         waiting = machine->core0_waiting;
+ #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     if (waiting) ++machine->performance.waiting_steps;
+#endif
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++machine->performance.display_polls;
     if (machine->chip.peripherals.spi[0].tx_count == 0)
         ++machine->performance.display_poll_idle;
+#endif
     machine->display_status = thumby_display_poll(&machine->display, &machine->chip, spi_input);
     if (machine->display_status != THUMBY_DISPLAY_OK) return THUMBY_MACHINE_DISPLAY_ERROR;
     return waiting ? THUMBY_MACHINE_WAITING : THUMBY_MACHINE_OK;
@@ -201,7 +217,9 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
 {
     if (machine == NULL || !machine->initialized || timing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++machine->performance.clock_advances;
+#endif
     thumby_machine_refresh_clock_cache(machine);
     uint64_t clock_cycles = machine->clock_cycles_per_step;
     rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
@@ -209,7 +227,9 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
         machine->chip.flash.quad_continuous) {
         uint64_t ssi_cycles = timing->ssi_cycles * clock_cycles;
         if (ssi_cycles == 0) ssi_cycles = timing->ssi_cycles;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.ssi_advances;
+#endif
         machine->clock_status = rp2040_advance_ssi(&machine->chip, ssi_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
@@ -220,7 +240,9 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
           machine->chip.core1_divider.dirty))) {
         uint64_t divider_cycles = timing->system_cycles * clock_cycles;
         if (divider_cycles == 0) divider_cycles = timing->system_cycles;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.divider_advances;
+#endif
         machine->clock_status = rp2040_advance_divider(&machine->chip, divider_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
@@ -228,21 +250,27 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
         uint64_t pwm_cycles = timing->system_cycles *
                               clock_cycles;
         if (pwm_cycles == 0) pwm_cycles = timing->system_cycles;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.pwm_advances;
         ++machine->performance.pwm_samples;
+#endif
         machine->clock_status = rp2040_advance_pwm(&machine->chip, pwm_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
     uint64_t timer_microseconds = timing->timer_microseconds *
                                   clock_cycles;
     if (timer_microseconds == 0) timer_microseconds = timing->timer_microseconds;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++machine->performance.timer_advances;
+#endif
     machine->clock_status = rp2040_advance_time(&machine->chip, timer_microseconds);
     if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     if (machine->chip.peripherals.dma_active != 0) {
         uint64_t dma_cycles = timing->system_cycles * clock_cycles;
         if (dma_cycles == 0) dma_cycles = timing->system_cycles;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.dma_advances;
+#endif
         machine->clock_status = rp2040_dma_advance_spi_approx(&machine->chip, dma_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
@@ -261,7 +289,9 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     *completed = 0;
     for (i = 0; i < budget; ++i) {
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.retro_run_cpu_steps;
+#endif
         thumby_machine_status status = thumby_machine_step(machine, spi_input);
         if (status == THUMBY_MACHINE_OK ||
             (status == THUMBY_MACHINE_DISPLAY_ERROR &&
