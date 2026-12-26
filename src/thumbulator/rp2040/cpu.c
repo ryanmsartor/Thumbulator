@@ -242,6 +242,13 @@ rp2040_status rp2040_step(rp2040 *chip)
         cpu->registers[REG_PC] = next_pc;
         return RP2040_OK;
     }
+    if ((opcode & 0xffc0u) == 0x42c0u) {
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        (void)add_flags(cpu, cpu->registers[dest], cpu->registers[source]);
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
+    }
 
     if ((opcode & 0xf800u) == 0x6800u) {
         unsigned base = (opcode >> 3) & 7u;
