@@ -497,8 +497,10 @@ The local scan found `machine.freq()` in 24 files, `machine.reset()` in 14,
 limited behavior for frequency, reset, ADC, timers, PWM and UART; it does not
 emulate physical UART traffic. `machine.unique_id()` raises
 `NotImplementedError` because the runtime has no board identity to return.
-Direct memory access is rejected because the runtime has no RP2040 register
-model.
+`machine.mem32` models only the SIO GPIO output latch and its set, clear and
+toggle aliases; `mem8`, `mem16` and other `mem32` addresses raise
+`NotImplementedError`. This bounded model does not connect GPIO state to pins
+or emulate other RP2040 peripherals.
 
 `machine.soft_reset()` ends the current Tetracheilostoma game run with an OK
 status and does not restart the same source. `machine.reset()` remains a

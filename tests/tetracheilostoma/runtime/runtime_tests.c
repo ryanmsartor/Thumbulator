@@ -319,17 +319,50 @@ static int test_machine_mem_is_unsupported(void)
     tetracheilostoma_config config = { .framebuffer = &buffer };
     CHECK(tetracheilostoma_run(&config,
           "from machine import mem8, mem16, mem32\n"
-          "for mem in (mem8, mem16, mem32):\n"
+          "for mem in (mem8, mem16):\n"
           "    try:\n"
-          "        mem[0xD000001C]\n"
+          "        mem[0xD0000010]\n"
           "        assert False\n"
           "    except NotImplementedError:\n"
           "        pass\n"
           "    try:\n"
-          "        mem[0xD000001C] = 4\n"
+          "        mem[0xD0000010] = 4\n"
           "        assert False\n"
           "    except NotImplementedError:\n"
-          "        pass\n") == TETRACHEILOSTOMA_OK);
+          "        pass\n"
+          "try:\n"
+          "    mem32[0x4005007C]\n"
+          "    assert False\n"
+          "except NotImplementedError:\n"
+          "    pass\n"
+          "try:\n"
+          "    mem32[0x4005007C] = 1\n"
+          "    assert False\n"
+          "except NotImplementedError:\n"
+          "    pass\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
+static int test_machine_mem_sio_gpio_out(void)
+{
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import mem32\n"
+          "out = 0xD0000010\n"
+          "mem32[out] = 4\n"
+          "assert mem32[out] == 4\n"
+          "mem32[0xD0000014] = 8\n"
+          "assert mem32[out] == 12\n"
+          "mem32[0xD0000018] = 4\n"
+          "assert mem32[out] == 8\n"
+          "mem32[0xD000001C] = 8\n"
+          "assert mem32[out] == 0\n"
+          "try:\n"
+          "    mem32[out + 1]\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n") == TETRACHEILOSTOMA_OK);
     return 0;
 }
 
@@ -734,6 +767,7 @@ int main(void)
            test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||
+           test_machine_mem_sio_gpio_out() ||
            test_machine_adc() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();
 }

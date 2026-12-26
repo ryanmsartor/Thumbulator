@@ -52,6 +52,11 @@ typedef struct {
     bool active;
 } tetracheilostoma_timer;
 
+typedef struct {
+    mp_obj_base_t base;
+    uint8_t element_size;
+} tetracheilostoma_mem;
+
 enum { TIMER_MAX_INSTANCES = 32, TIMER_ONE_SHOT = 0, TIMER_PERIODIC = 1 };
 
 static mp_obj_type_t pin_type = { { &mp_type_type } };
@@ -60,8 +65,10 @@ static mp_obj_type_t uart_type = { { &mp_type_type } };
 static mp_obj_type_t adc_type = { { &mp_type_type } };
 static mp_obj_type_t pwm_type = { { &mp_type_type } };
 static mp_obj_type_t timer_type = { { &mp_type_type } };
-static mp_obj_type_t unsupported_mem_type = { { &mp_type_type } };
-static mp_obj_base_t unsupported_mem_obj = { &unsupported_mem_type };
+static mp_obj_type_t machine_mem_type = { { &mp_type_type } };
+static tetracheilostoma_mem machine_mem8 = { { &machine_mem_type }, 1 };
+static tetracheilostoma_mem machine_mem16 = { { &machine_mem_type }, 2 };
+static tetracheilostoma_mem machine_mem32 = { { &machine_mem_type }, 4 };
 static tetracheilostoma_timer *timers[TIMER_MAX_INSTANCES];
 static size_t timer_count;
 static tetracheilostoma_pwm_play_fn pwm_play;
@@ -69,6 +76,7 @@ static tetracheilostoma_pwm_stop_fn pwm_stop;
 static void *pwm_context;
 static bool pwm_tone_started;
 static uint32_t pwm_tone_frequency;
+static uint32_t sio_gpio_out;
 
 static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
 {
@@ -662,11 +670,28 @@ static void dict_set(mp_obj_t dict, const char *key, mp_obj_t value)
 
 static mp_obj_t unsupported_mem_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t value)
 {
-    (void)self;
-    (void)index;
-    (void)value;
+    tetracheilostoma_mem *memory = MP_OBJ_TO_PTR(self);
+    mp_int_t address = mp_obj_get_int_truncated(index);
+    if (memory->element_size != 4)
+        mp_raise_msg(&mp_type_NotImplementedError,
+                     MP_ERROR_TEXT("machine.mem8 and machine.mem16 are unsupported"));
+    if ((address & 3) != 0)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("machine.mem32 address is unaligned"));
+    if (value == MP_OBJ_SENTINEL) {
+        if ((uint32_t)address == UINT32_C(0xd0000010))
+            return mp_obj_new_int_from_uint(sio_gpio_out);
+    } else if (value != MP_OBJ_NULL) {
+        uint32_t written = (uint32_t)mp_obj_get_int_truncated(value);
+        switch ((uint32_t)address) {
+            case UINT32_C(0xd0000010): sio_gpio_out = written; return mp_const_none;
+            case UINT32_C(0xd0000014): sio_gpio_out |= written; return mp_const_none;
+            case UINT32_C(0xd0000018): sio_gpio_out &= ~written; return mp_const_none;
+            case UINT32_C(0xd000001c): sio_gpio_out ^= written; return mp_const_none;
+            default: break;
+        }
+    }
     mp_raise_msg(&mp_type_NotImplementedError,
-                 MP_ERROR_TEXT("direct machine memory access is unsupported"));
+                 MP_ERROR_TEXT("unsupported machine.mem32 address"));
 }
 
 void tetracheilostoma_machine_compat_register(void)
@@ -745,11 +770,12 @@ void tetracheilostoma_machine_compat_register(void)
     timer_type.make_new = timer_make_new;
     timer_type.locals_dict = MP_OBJ_TO_PTR(timer_locals);
 
-    unsupported_mem_type.name = qstr_from_str("machine_mem");
-    unsupported_mem_type.subscr = unsupported_mem_subscr;
-    tetracheilostoma_add_attribute(machine, "mem8", MP_OBJ_FROM_PTR(&unsupported_mem_obj));
-    tetracheilostoma_add_attribute(machine, "mem16", MP_OBJ_FROM_PTR(&unsupported_mem_obj));
-    tetracheilostoma_add_attribute(machine, "mem32", MP_OBJ_FROM_PTR(&unsupported_mem_obj));
+    machine_mem_type.name = qstr_from_str("machine_mem");
+    machine_mem_type.subscr = unsupported_mem_subscr;
+    sio_gpio_out = 0;
+    tetracheilostoma_add_attribute(machine, "mem8", MP_OBJ_FROM_PTR(&machine_mem8));
+    tetracheilostoma_add_attribute(machine, "mem16", MP_OBJ_FROM_PTR(&machine_mem16));
+    tetracheilostoma_add_attribute(machine, "mem32", MP_OBJ_FROM_PTR(&machine_mem32));
     tetracheilostoma_add_attribute(machine, "idle", mp_load_attr(platform, qstr_from_str("idle")));
     tetracheilostoma_add_attribute(machine, "PinBase", mp_load_attr(platform, qstr_from_str("PinBase")));
     tetracheilostoma_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
