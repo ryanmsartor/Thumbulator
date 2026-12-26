@@ -587,7 +587,9 @@ trial. These do not establish broad compatibility or fully verify audio,
 interactive controls, reset and unload. Games and assets used for tests are
 not redistributed.
 A local TimePlanner launch imported its sibling `events.py` and then stopped
-when it requested the unavailable system `/lib/font3x5.bin` font.
+when it requested `/lib/font3x5.bin`. The core now stages its built-in small
+font at that path when no system override is available. TimePlanner needs a
+repeat launch to verify the fallback; the previous failure predates it.
 
 ### Next milestones
 

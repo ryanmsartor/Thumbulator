@@ -11,7 +11,7 @@ prediction unless a tested path is named in the cell.
 | --- | --- |
 | V | Verified: a repeatable test covers the named game path. |
 | L | Limited: only the named path or API behavior is established; full gameplay is not. |
-| T | Theoretical: no runtime test; compatibility is predicted from source. |
+| T | Theoretical: no successful game-path test; compatibility is predicted from source. |
 | B | Blocked: a known requirement prevents the recorded entrypoint or path. |
 
 | Tag | Meaning |
@@ -22,11 +22,13 @@ prediction unless a tested path is named in the cell.
 | API / API(x) | Tetracheilostoma machine APIs are incomplete; `x` names the specific limited API(s). |
 | Native | The game uses `micropython.native`; Thumbulator runs firmware code, while Tetracheilostoma strips the decorator and uses bytecode without native speed or semantics. |
 | Viper | Viper or inline assembly is not supported by Tetracheilostoma; Thumbulator coverage depends on the firmware and modeled hardware path. |
-| Thread | Experimental `_thread`; worker lifecycle and shutdown are incomplete. |
+| Thread | `_thread` needs Tetracheilostoma's experimental thread path or Thumbulator's experimental core 1; lifecycle/coverage is incomplete. |
 | Gray | Grayscale implementation or helper compatibility needs validation. |
 | Reset | `machine.reset()` restarts the source; `machine.soft_reset()` ends the current run. |
-| Entry | No canonical `<name>.py` entrypoint. |
-| Font | The local launch requires unavailable `/lib/font3x5.bin`. |
+| Alt | A `.py` entrypoint exists under another name; select that file directly. |
+| Input | The game depends on interactive stdin/serial input, which the core does not provide. |
+| Assets | Required nested game assets are not staged by Tetracheilostoma. |
+| FontFallback | Tetracheilostoma stages a built-in `/lib/font3x5.bin`; the game's use of it still needs a runtime test. |
 | No game trace | No game-level runtime path has been verified. |
 
 Cells use a status code followed by only the relevant tags or tested path.
@@ -170,7 +172,7 @@ Multiple tags are comma-separated. `U` includes the absence of a runtime test;
 | Thasteroids | T · FW | T · U |
 | Thelda | T · FW | T · U |
 | TheTowers | T · FW | T · U |
-| Thexecutor | B · Entry | B · Entry |
+| Thexecutor | B · Alt, Viper, Thread, HW | B · Alt, Viper, Thread, Assets |
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
@@ -181,7 +183,7 @@ Multiple tags are comma-separated. `U` includes the absence of a runtime test;
 | ThumbMat | T · FW | T · U |
 | Thumbs Run | T · FW | T · U |
 | Thumbthello | T · FW | T · U |
-| ThumbWeb | B · Entry | B · Entry |
+| ThumbWeb | B · Alt, Input | B · Alt, Input |
 | Thumby Surf | T · FW | T · U |
 | thumby_smash | T · FW | T · U |
 | ThumbyAI | T · FW | T · U |
@@ -189,10 +191,10 @@ Multiple tags are comma-separated. `U` includes the absence of a runtime test;
 | ThumbyCommand | T · FW | T · U |
 | Thumgeon | L · HW, no game trace | L · API |
 | TicTac | T · FW | T · U |
-| TimePlanner | T · FW | B · Font |
+| TimePlanner | T · FW | T · FontFallback |
 | Tiny_Monster_Trainer | L · HW, no game trace | L · Reset |
 | TinyBlocks | L · title/score/game-over/restart tested; broad game open | L · libretro frame test |
-| TinyBuzzer | B · Entry | B · Entry |
+| TinyBuzzer | T · Alt | T · Alt |
 | TinyCalc | T · FW | L · runtime test |
 | TinyCity | T · FW | T · U |
 | TinyEdit | T · FW | T · U |
