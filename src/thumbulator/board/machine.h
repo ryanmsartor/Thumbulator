@@ -22,11 +22,6 @@ typedef struct {
     uint64_t timer_microseconds;
 } thumby_machine_timing;
 
-typedef enum {
-    THUMBY_MACHINE_PROFILE_STRICT,
-    THUMBY_MACHINE_PROFILE_PINNED_EDITOR
-} thumby_machine_profile;
-
 typedef struct {
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     uint64_t cpu_steps;
@@ -99,10 +94,9 @@ thumby_machine_status thumby_machine_configure_board(thumby_machine *machine);
 void thumby_machine_reset_performance(thumby_machine *machine);
 thumby_machine_performance thumby_machine_get_performance(const thumby_machine *machine);
 #endif
-/* Configure universal board behavior followed by profile-specific compatibility
- * behavior. Both profiles enable multicore, dormant core1 and board QSPI inputs. */
-thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
-                                                       thumby_machine_profile profile);
+/* Apply compatibility behavior only for the pinned boot ROM and editor firmware.
+ * Universal board behavior is configured automatically by thumby_machine_init. */
+thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *machine);
 /* Execute one step per enabled CPU, then service one display transfer, including
  * when all CPUs wait. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */

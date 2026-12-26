@@ -564,6 +564,10 @@ static int test_machine_profile(void)
     put16(0x100, 0xe7fe);
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom),
                               flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.experimental_multicore &&
+          (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
+          machine.chip.qspi_inputs_configured &&
+          machine.chip.qspi_input_levels == 0x3e);
     CHECK(thumby_machine_configure_board(NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_board(&machine) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.experimental_multicore &&
@@ -573,18 +577,14 @@ static int test_machine_profile(void)
           !machine.display.experimental_ssd1315_iref &&
           !machine.display.experimental_short_multiplex &&
           !machine.display.experimental_grayscale_nop);
-    CHECK(thumby_machine_configure_profile(NULL, THUMBY_MACHINE_PROFILE_STRICT) ==
+    CHECK(thumby_machine_configure_pinned_editor(NULL) ==
           THUMBY_MACHINE_INVALID_ARGUMENT);
-    CHECK(thumby_machine_configure_profile(&machine, (thumby_machine_profile)99) ==
-          THUMBY_MACHINE_INVALID_ARGUMENT);
-    CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_STRICT) ==
-          THUMBY_MACHINE_OK);
     CHECK(!machine.display.experimental_ssd1315_iref &&
           !machine.display.experimental_short_multiplex &&
           !machine.display.experimental_grayscale_nop);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) ==
           RP2040_OK);
-    CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_PINNED_EDITOR) ==
+    CHECK(thumby_machine_configure_pinned_editor(&machine) ==
           THUMBY_MACHINE_OK);
     CHECK(machine.chip.experimental_multicore &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
@@ -650,18 +650,14 @@ static int test_thumby_machine(void)
           machine.performance.clock_advances == 0 &&
           machine.performance.display_polls == 0);
 #endif
-    CHECK(thumby_machine_configure_profile(NULL, THUMBY_MACHINE_PROFILE_STRICT) ==
-          THUMBY_MACHINE_INVALID_ARGUMENT);
-    CHECK(thumby_machine_configure_profile(&machine, (thumby_machine_profile)99) ==
-          THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_board(NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_board(&machine) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
           machine.chip.experimental_multicore);
-    CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_STRICT) ==
-          THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_configure_pinned_editor(NULL) ==
+          THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
@@ -671,7 +667,7 @@ static int test_thumby_machine(void)
           !machine.display.experimental_grayscale_nop);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) ==
           RP2040_OK);
-    CHECK(thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_PINNED_EDITOR) ==
+    CHECK(thumby_machine_configure_pinned_editor(&machine) ==
           THUMBY_MACHINE_OK);
     CHECK(machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&

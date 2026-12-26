@@ -285,13 +285,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report("Python content requires the pinned Code Editor ROM and firmware");
         return false;
     }
-    if (thumby_machine_configure_profile(
-            &session->machine,
-            session->storage_persistent ? THUMBY_MACHINE_PROFILE_PINNED_EDITOR :
-                                          THUMBY_MACHINE_PROFILE_STRICT) != THUMBY_MACHINE_OK) {
+    if (session->storage_persistent &&
+        thumby_machine_configure_pinned_editor(&session->machine) != THUMBY_MACHINE_OK) {
         thumbulator_firmware_destroy(session);
         session = NULL;
-        report("could not configure firmware compatibility profile");
+        report("could not configure pinned editor compatibility");
         return false;
     }
     soft_reset_observed = false;
@@ -366,10 +364,8 @@ RETRO_API void retro_reset(void)
                             session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK ||
         rp2040_set_flash_writable(&machine->chip, session->flash,
                                  sizeof(session->flash)) != RP2040_OK ||
-        thumby_machine_configure_profile(
-            machine,
-            session->storage_persistent ? THUMBY_MACHINE_PROFILE_PINNED_EDITOR :
-                                          THUMBY_MACHINE_PROFILE_STRICT) != THUMBY_MACHINE_OK) {
+        (session->storage_persistent &&
+         thumby_machine_configure_pinned_editor(machine) != THUMBY_MACHINE_OK)) {
         fail_runtime("could not reset firmware machine");
         return;
     }

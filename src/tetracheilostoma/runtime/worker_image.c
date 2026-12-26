@@ -7,9 +7,33 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <linux/memfd.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
+
+/* Older glibc headers omit Linux's memfd sealing constants. */
+#ifndef F_ADD_SEALS
+#define F_ADD_SEALS 1033
+#endif
+#ifndef F_SEAL_SEAL
+#define F_SEAL_SEAL 0x0001
+#endif
+#ifndef F_SEAL_SHRINK
+#define F_SEAL_SHRINK 0x0002
+#endif
+#ifndef F_SEAL_GROW
+#define F_SEAL_GROW 0x0004
+#endif
+#ifndef F_SEAL_WRITE
+#define F_SEAL_WRITE 0x0008
+#endif
+
+static int tetracheilostoma_memfd_create(const char *name, unsigned int flags)
+{
+    return (int)syscall(SYS_memfd_create, name, flags);
+}
 
 int tetracheilostoma_worker_image_open(const uint8_t *image, size_t size, int *out)
 {
@@ -19,10 +43,10 @@ int tetracheilostoma_worker_image_open(const uint8_t *image, size_t size, int *o
     *out = -1;
     if (image == NULL || size == 0) return EINVAL;
 #ifdef MFD_EXEC
-    fd = memfd_create("thumbulator-worker", flags | MFD_EXEC);
-    if (fd < 0 && errno == EINVAL) fd = memfd_create("thumbulator-worker", flags);
+    fd = tetracheilostoma_memfd_create("thumbulator-worker", flags | MFD_EXEC);
+    if (fd < 0 && errno == EINVAL) fd = tetracheilostoma_memfd_create("thumbulator-worker", flags);
 #else
-    fd = memfd_create("thumbulator-worker", flags);
+    fd = tetracheilostoma_memfd_create("thumbulator-worker", flags);
 #endif
     if (fd < 0) return errno;
     if (fd < 3) {

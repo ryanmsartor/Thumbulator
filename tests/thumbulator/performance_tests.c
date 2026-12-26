@@ -54,9 +54,9 @@ static int run_workload(const char *name, size_t iterations, bool multicore, boo
         return 1;
     }
     if (multicore) {
-        status = thumby_machine_configure_profile(&machine, THUMBY_MACHINE_PROFILE_STRICT);
+        status = thumby_machine_configure_board(&machine);
         if (status != THUMBY_MACHINE_OK) {
-            fprintf(stderr, "machine profile failed: %d\n", status);
+            fprintf(stderr, "machine board setup failed: %d\n", status);
             return 1;
         }
         if (core1_dormant) {

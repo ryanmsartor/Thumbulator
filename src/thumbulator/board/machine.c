@@ -50,6 +50,10 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     machine->display_status = thumby_display_init(&machine->display);
     if (machine->display_status != THUMBY_DISPLAY_OK) return THUMBY_MACHINE_DISPLAY_ERROR;
     machine->initialized = true;
+    if (thumby_machine_configure_board(machine) != THUMBY_MACHINE_OK) {
+        machine->initialized = false;
+        return THUMBY_MACHINE_CPU_ERROR;
+    }
     return THUMBY_MACHINE_OK;
 }
 
@@ -93,17 +97,12 @@ thumby_machine_status thumby_machine_configure_board(thumby_machine *machine)
     return THUMBY_MACHINE_OK;
 }
 
-thumby_machine_status thumby_machine_configure_profile(thumby_machine *machine,
-                                                       thumby_machine_profile profile)
+thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *machine)
 {
-    if (machine == NULL || !machine->initialized ||
-        (profile != THUMBY_MACHINE_PROFILE_STRICT &&
-         profile != THUMBY_MACHINE_PROFILE_PINNED_EDITOR))
+    if (machine == NULL || !machine->initialized)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     if (thumby_machine_configure_board(machine) != THUMBY_MACHINE_OK)
         return THUMBY_MACHINE_CPU_ERROR;
-    if (profile == THUMBY_MACHINE_PROFILE_STRICT)
-        return THUMBY_MACHINE_OK;
     if (machine->chip.flash.writable_image == NULL ||
         rp2040_set_experimental_editor_flash_program(&machine->chip,
                                                      machine->chip.flash.writable_image,

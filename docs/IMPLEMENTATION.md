@@ -198,22 +198,14 @@ The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
 instructions are fetched on each step.
 
-### Pinned editor compatibility profile
+### Pinned editor compatibility
 
-The pinned Code Editor compatibility profile is selected automatically from
+The pinned Code Editor compatibility exception is selected automatically from
 non-security FNV-1a fingerprints of the boot ROM and decoded firmware. It is
-retained over reset and applies only to matching images. Other ROM/firmware
-images remain in the strict profile and stop on unavailable hardware inputs.
-It supplies:
+retained over reset and applies only to matching images. Universal board setup
+is separate and runs for every ROM/firmware during machine initialization.
+Pinned compatibility supplies:
 
-- Synthetic QSPI levels and flash status/ID, quad-enable status,
-  USB is modeled as disconnected by default,
-  PLL and XOSC lock/STABLE status are derived from canonical control writes.
-  ROSC RANDOMBIT reads advance a deterministic reset-seeded 32-bit PRNG;
-  this is not entropy.
-- RTC setup load and active status derive from control and setup registers; approximate
-  SPI DMA paced by FIFO readiness,   and an unverified SSD1315 IREF command. Known zero-read/write slots for the
-  pinned clock and disconnected USB boot path are handled explicitly.
 - Undocumented short display multiplex values are recorded for grayscale
   initialization. An offscreen parked display is approximated as black;
   other short-multiplex mappings and scan timing remain unsupported. The
@@ -281,9 +273,9 @@ the editor hook signature and has a writable flash image.
   priority-based exception entry and return. GPIO input levels still come
   from the caller-supplied board inputs.
 - Universal board setup enables RP2040 multicore support with core1 held in
-  PSM reset, and configures the Thumby QSPI input pattern `0x3e`. Both strict
-  and pinned-editor firmware profiles use this setup. Pinned-editor-only
-  behavior is limited to the exact-ROM flash-copy hook and display shortcuts.
+  PSM reset, and configures the Thumby QSPI input pattern `0x3e` automatically
+  during machine initialization. Pinned-editor compatibility is limited to
+  the exact-ROM flash-copy hook and display shortcuts.
 - Timer counters, alarms and timer interrupts advance from caller-supplied
   microseconds. SSI and divider clocks are also supplied by the caller; none
   is a cycle-accurate CPU timing model. Machine clock advances are now scaled

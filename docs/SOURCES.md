@@ -43,6 +43,13 @@ descriptions in the [RP2040 datasheet](https://datasheets.raspberrypi.org/rp2040
 particularly sections 2.3, 2.4, and 2.19. This is a documentation reference;
 no implementation code was copied or translated from it.
 
+The Linux worker image uses the kernel UAPI definitions for memfd flags in
+[`linux/memfd.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/memfd.h)
+and file-sealing commands in
+[`linux/fcntl.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/fcntl.h).
+Fallback sealing constant values support older glibc headers; no kernel
+implementation code was copied.
+
 The native development build embeds the pinned Code Editor's
 [`thumbySprite.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py),
 copyright Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits and
@@ -108,13 +115,15 @@ Python 3 in each toolchain container when it is missing. The subsequent
 [run for revision `dfcf94b`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51912519529/job/160501448482)
 failed at the same command, but its logged build script did not contain the
 installer, so it did not exercise that update. The next
-[run at `b5b36c7`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51913149527/job/160502853180)
-did use Python 3, built and linked the ARM64 MicroPython objects, then failed
-when the host `strip` could not read the ARM executable. The CMake MicroPython
-build now passes target-prefixed `strip` and `size` tools. The source archive
-still needs a successful workflow run, and the resulting ARM worker
-dependencies need inspection. This remains an incomplete release license
-audit, not legal advice.
+[run at `aced1d9`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51914009966/job/160505597178)
+used Python 3 and target-prefixed binutils. ARM64 passed; ARMHF then failed
+because the older glibc headers omitted memfd/sealing constants. The worker
+image code now includes Linux's memfd UAPI constants, provides the sealing
+constants missing from old glibc headers, and calls the syscall directly to
+avoid a newer glibc wrapper dependency. The source archive still needs a
+successful workflow run, and the resulting ARM worker dependencies need
+inspection. This remains an incomplete release license audit, not legal
+advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
