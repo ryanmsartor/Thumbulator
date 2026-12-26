@@ -1,4 +1,6 @@
 build/
+build-native-version/
+/thumbulator_libretro.info
 *.o
 *.pyc
 __pycache__/

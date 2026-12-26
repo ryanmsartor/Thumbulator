@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
-file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" THUMBULATOR_VERSION
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/thumbulator_version.txt" THUMBULATOR_VERSION_FULL
     LIMIT_COUNT 1)
-string(STRIP "${THUMBULATOR_VERSION}" THUMBULATOR_VERSION)
-if(NOT THUMBULATOR_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-    message(FATAL_ERROR "version.txt must contain a semantic version such as 1.2.3")
+string(STRIP "${THUMBULATOR_VERSION_FULL}" THUMBULATOR_VERSION_FULL)
+if(NOT THUMBULATOR_VERSION_FULL MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "thumbulator_version.txt must contain a semantic version such as 1.2.3 or 1.2.3-beta")
 endif()
-project(thumbulator VERSION "${THUMBULATOR_VERSION}" LANGUAGES C)
+string(REGEX REPLACE "^([0-9]+\\.[0-9]+\\.[0-9]+).*" "\\1"
+       THUMBULATOR_PROJECT_VERSION "${THUMBULATOR_VERSION_FULL}")
+project(thumbulator VERSION "${THUMBULATOR_PROJECT_VERSION}" LANGUAGES C)
 
 add_library(thumby_shared STATIC src/shared/thumby/framebuffer.c src/shared/thumby/tone.c)
 target_include_directories(thumby_shared PUBLIC src/shared/thumby)
@@ -131,8 +133,10 @@ if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
                                deps/micropython/lib/littlefs)
     target_link_libraries(thumbulator_libretro PRIVATE thumbulator_core)
     set_target_properties(thumbulator_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
-    configure_file("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info"
-                   "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_libretro.info" COPYONLY)
+    target_compile_definitions(thumbulator_libretro PRIVATE
+                               THUMBULATOR_VERSION="${THUMBULATOR_VERSION_FULL}")
+    configure_file("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info.in"
+                   "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_libretro.info" @ONLY)
 endif()
 
 include(CTest)
@@ -143,7 +147,8 @@ if(BUILD_TESTING)
                      "${PROJECT_SOURCE_DIR}/tests/thumbulator/package_release_tests.py")
     add_test(NAME thumbulator_release_metadata
              COMMAND "${Python3_EXECUTABLE}"
-                     "${PROJECT_SOURCE_DIR}/tests/thumbulator/release_metadata_tests.py")
+                     "${PROJECT_SOURCE_DIR}/tests/thumbulator/release_metadata_tests.py"
+                     "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_libretro.info")
     add_executable(tone_tests tests/shared/tone_tests.c)
     target_link_libraries(tone_tests PRIVATE thumby_shared)
     add_test(NAME tone_unit COMMAND tone_tests)
@@ -217,6 +222,8 @@ if(BUILD_TESTING)
         add_test(NAME firmware_audio COMMAND firmware_audio_tests)
         add_executable(firmware_libretro_tests tests/thumbulator/libretro/core_tests.c)
         target_include_directories(firmware_libretro_tests PRIVATE src/shared/libretro)
+        target_compile_definitions(firmware_libretro_tests PRIVATE
+                                   THUMBULATOR_TEST_VERSION="${THUMBULATOR_VERSION_FULL}")
         target_link_libraries(firmware_libretro_tests PRIVATE thumbulator_libretro)
         add_test(NAME firmware_libretro COMMAND firmware_libretro_tests
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"

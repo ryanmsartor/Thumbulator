@@ -348,6 +348,7 @@ int main(int argc, char **argv)
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
     CHECK(strcmp(info.library_name, "Thumbulator (Experimental)") == 0);
+    CHECK(strcmp(info.library_version, THUMBULATOR_TEST_VERSION) == 0);
     CHECK(strcmp(info.valid_extensions, "uf2|py") == 0 && !info.need_fullpath);
     retro_get_system_av_info(&av);
     CHECK(av.geometry.base_width == 72 && av.geometry.base_height == 40);

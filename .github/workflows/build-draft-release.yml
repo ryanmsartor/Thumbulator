@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           test -n "$RELEASE_TAG"
           git check-ref-format "refs/tags/$RELEASE_TAG"
-          version=$(tr -d '\r\n' < version.txt)
+          version=$(tr -d '\r\n' < thumbulator_version.txt)
           printf 'Version: %s\nRelease tag: %s\n' "$version" "$RELEASE_TAG"
           case "$RELEASE_TAG" in
             v"$version"|"$version"|v"$version"-*|"$version"-*) ;;
@@ -146,7 +146,7 @@ jobs:
             --output thumbulator.zip \
             --core-armhf output/cores/thumbulator_libretro.so \
             --core-arm64 output/cores64/thumbulator_libretro.so \
-            --info thumbulator_libretro.info \
+            --info build-arm64/thumbulator_libretro.info \
             --license LICENSE.md \
             --sources docs/SOURCES.md \
             --third-party-notices docs/licenses/THIRD_PARTY_NOTICES.txt

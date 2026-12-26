@@ -4,17 +4,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import re
+import sys
 import unittest
 from pathlib import Path
+
+
+INFO_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
 
 class ReleaseMetadataTests(unittest.TestCase):
     def test_version_and_libretro_metadata(self):
         root = Path(__file__).resolve().parents[2]
-        version = (root / "version.txt").read_text().strip()
-        self.assertRegex(version, r"^[0-9]+\.[0-9]+\.[0-9]+$")
-        info = (root / "thumbulator_libretro.info").read_text()
-        self.assertIn('display_version = "0.1.0-beta"', info)
+        version = (root / "thumbulator_version.txt").read_text().strip()
+        self.assertRegex(version, r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
+        info_path = INFO_PATH or (root / "thumbulator_libretro.info")
+        info = info_path.read_text()
+        self.assertIn(f'display_version = "{version}"', info)
         self.assertIn('savestate = "true"', info)
         self.assertIn('license = "GPLv3+"', info)
         self.assertTrue((root / "LICENSE.md").is_file())
@@ -28,4 +33,5 @@ class ReleaseMetadataTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    sys.argv = sys.argv[:1]
     unittest.main()
