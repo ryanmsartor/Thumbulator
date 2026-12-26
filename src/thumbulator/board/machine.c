@@ -261,6 +261,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     *completed = 0;
     for (i = 0; i < budget; ++i) {
+        ++machine->performance.retro_run_cpu_steps;
         thumby_machine_status status = thumby_machine_step(machine, spi_input);
         if (status == THUMBY_MACHINE_OK ||
             (status == THUMBY_MACHINE_DISPLAY_ERROR &&

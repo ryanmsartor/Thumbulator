@@ -373,6 +373,7 @@ RETRO_API void retro_run(void)
     bool options_updated = false;
     char message[160];
     if (session == NULL || runtime_failed) return;
+    ++session->machine.performance.retro_run_frames;
     if (!soft_reset_observed && session->machine.chip.peripherals.watchdog_scratch[0] != 0) {
         soft_reset_observed = true;
         if (logger != NULL)
