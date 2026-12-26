@@ -1364,6 +1364,15 @@ rp2040_status rp2040_read8(rp2040 *chip, uint32_t address, uint8_t *value)
         *value = 0;
         return RP2040_OK;
     }
+    if (address < RP2040_BOOTROM_SIZE) {
+        *value = chip->bootrom[address];
+        return RP2040_OK;
+    }
+    if (address >= RP2040_SRAM_BASE &&
+        address - RP2040_SRAM_BASE < RP2040_SRAM_SIZE) {
+        *value = chip->sram[address - RP2040_SRAM_BASE];
+        return RP2040_OK;
+    }
     status = memory_at(chip, address, 1, &bytes);
     if (status != RP2040_OK) return status;
     *value = *bytes;
