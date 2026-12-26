@@ -117,13 +117,14 @@ failed at the same command, but its logged build script did not contain the
 installer, so it did not exercise that update. The next
 [run at `aced1d9`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51914009966/job/160505597178)
 used Python 3 and target-prefixed binutils. ARM64 passed; ARMHF then failed
-because the older glibc headers omitted memfd/sealing constants. The worker
-image code now includes Linux's memfd UAPI constants, provides the sealing
-constants missing from old glibc headers, and calls the syscall directly to
-avoid a newer glibc wrapper dependency. The source archive still needs a
-successful workflow run, and the resulting ARM worker dependencies need
-inspection. This remains an incomplete release license audit, not legal
-advice.
+because its headers omitted memfd/sealing constants. The next
+[run at `9a9e1bd`](https://github.com/ryanmsartor/Thumbulator/actions/runs/51959110981/job/160648084632)
+showed that the toolchain also lacks `linux/memfd.h`. The worker image code
+now defines the small set of Linux UAPI constants it uses, so the build does
+not depend on that header, and calls the syscall directly to avoid a newer
+glibc wrapper dependency. The source archive still needs a successful
+workflow run, and the resulting ARM worker dependencies need inspection. This
+remains an incomplete release license audit, not legal advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
