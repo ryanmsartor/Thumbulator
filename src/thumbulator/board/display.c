@@ -3,6 +3,8 @@
 
 #include "display.h"
 
+#include <string.h>
+
 enum { DISPLAY_CS = 16, DISPLAY_DC = 17, DISPLAY_SCK = 18,
        DISPLAY_MOSI = 19, DISPLAY_RESET = 20 };
 
@@ -36,6 +38,8 @@ thumby_display_status thumby_display_init(thumby_display *display)
     display->snapshot_valid = false;
     display->snapshot_revision = 0;
     display->cached_snapshot_revision = 0;
+    display->cached_controller_valid = false;
+    display->cached_controller_valid = false;
     return ssd1306_reset(&display->controller) == SSD1306_OK ?
            THUMBY_DISPLAY_OK : THUMBY_DISPLAY_INVALID_ARGUMENT;
 }
@@ -120,13 +124,14 @@ thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_fr
     const ssd1306 *controller;
     unsigned page, column;
     if (display == NULL || frame == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    controller = &display->controller;
     if (display->snapshot_valid &&
-        display->cached_snapshot_revision == display->snapshot_revision) {
+        display->cached_controller_valid &&
+        memcmp(&display->cached_controller, controller, sizeof(display->cached_controller)) == 0) {
         *frame = display->snapshot_frame;
         return THUMBY_DISPLAY_OK;
     }
     thumby_framebuffer_fill(&result, 0);
-    controller = &display->controller;
     if (!controller->display_on) {
         thumby_framebuffer_fill(&result, 0);
     } else {
@@ -146,6 +151,8 @@ thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_fr
             display->snapshot_frame = result;
             display->cached_snapshot_revision = display->snapshot_revision;
             display->snapshot_valid = true;
+            display->cached_controller = display->controller;
+            display->cached_controller_valid = true;
             return THUMBY_DISPLAY_OK;
         }
         if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||
@@ -181,6 +188,8 @@ thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_fr
             display->snapshot_frame = result;
             display->cached_snapshot_revision = display->snapshot_revision;
             display->snapshot_valid = true;
+            display->cached_controller = display->controller;
+            display->cached_controller_valid = true;
             return THUMBY_DISPLAY_OK;
         }
         for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
@@ -201,5 +210,7 @@ thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_fr
     display->snapshot_frame = result;
     display->cached_snapshot_revision = display->snapshot_revision;
     display->snapshot_valid = true;
+    display->cached_controller = display->controller;
+    display->cached_controller_valid = true;
     return THUMBY_DISPLAY_OK;
 }

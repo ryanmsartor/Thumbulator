@@ -29,6 +29,8 @@ typedef struct {
     uint64_t snapshot_revision;
     uint64_t cached_snapshot_revision;
     bool snapshot_valid;
+    ssd1306 cached_controller;
+    bool cached_controller_valid;
 } thumby_display;
 
 thumby_display_status thumby_display_init(thumby_display *display);
