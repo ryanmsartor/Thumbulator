@@ -12,6 +12,7 @@ enum { TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY = 32768 };
 typedef struct {
     tetracheilostoma_process_session *session;
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
+    uint8_t brightness;
     thumby_tone tone;
     thumbulator_libretro_audio audio;
     uint16_t pwm_audio[TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY];

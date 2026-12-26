@@ -52,12 +52,18 @@ static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, 
     static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
     const uint32_t *pixels = data;
     size_t i;
-    if (palette == THUMBULATOR_PALETTE_DEFAULT) {
+    if (palette == THUMBULATOR_PALETTE_DEFAULT && bridge.brightness == 127) {
         video_refresh(data, width, height, pitch);
         return;
     }
-    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
-        colored[i] = thumbulator_libretro_palette_shade(palette, (uint8_t)pixels[i]);
+    for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i) {
+        uint8_t intensity = (uint8_t)pixels[i];
+        uint32_t color = thumbulator_libretro_palette_lut(palette, intensity);
+        unsigned level = bridge.brightness;
+        colored[i] = (((color >> 16) * level / 127) << 16) |
+                     ((((color >> 8) & 0xffu) * level / 127) << 8) |
+                     ((color & 0xffu) * level / 127);
+    }
     video_refresh(colored, width, height, pitch);
 }
 

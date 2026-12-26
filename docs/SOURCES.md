@@ -161,6 +161,11 @@ The Tetracheilostoma video playback check used the local
 from the same checkout. The worker staged the game and media temporarily.
 The buffer adapters are original implementations.
 
+The Tetracheilostoma startup check used local
+[XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
+The brightness range follows [thumbyGraphics.py](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyGraphics.py#L104-L111).
+Tetracheilostoma uses original code to scale the presented colors.
+
 The optional firmware grayscale test reads local `Thumbdoku/Thumbdoku.py`
 and its companion files from the same games checkout, without redistributing
 them; verify their terms before reuse.

@@ -212,6 +212,12 @@ static int check_loaded_font(const uint8_t glyph[5], const uint8_t arrow[5], boo
     unsigned i, pass;
     int length = snprintf(source, sizeof(source),
         "import thumby\n"
+        "thumby.display.brightness(50)\n"
+        "thumby.display.setFont('/lib/font3x5.bin', 3, 5, 0)\n"
+        "assert thumby.display.textCharCount == 96\n"
+        "thumby.display.setFont('/lib/font8x8.bin', 8, 8, 0)\n"
+        "assert thumby.display.textCharCount == 96\n"
+        "thumby.display.brightness(127)\n"
         "thumby.display.setFont('/lib/font5x7.bin', 5, 7, 1)\n"
         "f = thumby.display.textBitmapFile\n"
         "f.seek(165)\n"

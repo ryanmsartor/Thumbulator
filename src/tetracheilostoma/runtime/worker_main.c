@@ -6,6 +6,7 @@
 #include "worker_files.h"
 #include "runtime.h"
 #include "worker_clock.h"
+#include "assets.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -114,6 +115,12 @@ static bool present(void *context, const thumby_framebuffer *buffer)
     return success;
 }
 
+static bool brightness(void *context, uint8_t level)
+{
+    (void)context;
+    return send_message(TETRACHEILOSTOMA_PROCESS_BRIGHTNESS, &level, 1);
+}
+
 static bool buttons(void *context, uint32_t *value)
 {
     *value = ((worker_context *)context)->buttons;
@@ -178,6 +185,7 @@ int main(void)
     tetracheilostoma_status result;
     tetracheilostoma_config config;
     tetracheilostoma_font font_mappings[2];
+    uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE], large_font[THUMBULATOR_LARGE_FONT_SIZE];
     size_t font_mapping_count = 0;
     thumby_framebuffer framebuffer = { 0 };
     worker_context context = { 0 };
@@ -266,7 +274,18 @@ int main(void)
             if (font_mapping_count == sizeof(font_mappings) / sizeof(font_mappings[0])) break;
         }
     }
+    /* A pre-staged filesystem replaces the inline file table in the start message. */
+    if (start.filesystem_root != NULL) {
+        char path[512];
+        int length = snprintf(path, sizeof(path), "%s/lib/font3x5.bin", start.filesystem_root);
+        if (length > 0 && (size_t)length < sizeof(path) && thumbulator_libretro_read_small_font(path, small_font) == 0)
+            font_mappings[font_mapping_count++] = (tetracheilostoma_font){ "/lib/font3x5.bin", small_font, sizeof(small_font) };
+        length = snprintf(path, sizeof(path), "%s/lib/font8x8.bin", start.filesystem_root);
+        if (length > 0 && (size_t)length < sizeof(path) && thumbulator_libretro_read_large_font(path, large_font) == 0)
+            font_mappings[font_mapping_count++] = (tetracheilostoma_font){ "/lib/font8x8.bin", large_font, sizeof(large_font) };
+    }
     config = (tetracheilostoma_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
+                                         .brightness = brightness,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
                                          .default_font_length = start.font_length,
                                          .fonts = font_mappings, .font_count = font_mapping_count,

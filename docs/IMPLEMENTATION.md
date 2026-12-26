@@ -547,7 +547,9 @@ The worker's standard input reads EOF; interactive console input is
 unsupported.
 
 The display adapter provides fill, pixels, lines, rectangles, bitmap and
-sprite blits, text, frame updates and FPS pacing. It exposes the live
+sprite blits, text, frame updates and FPS pacing. `display.brightness(level)`
+clamps the level to 0–127 and scales the presented palette colors linearly.
+The guest framebuffer retains its original pixel values. The adapter exposes the live
 2bpp framebuffer through `display.display.buffer` and `display.display.shading`;
 `display.display.show()` presents without pacing. Pixel colors are BLACK=0,
 WHITE=1, DARKGRAY=2 and LIGHTGRAY=3. The two 1bpp planes preserve standard

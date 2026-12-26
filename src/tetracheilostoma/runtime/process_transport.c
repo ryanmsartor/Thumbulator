@@ -153,6 +153,7 @@ int tetracheilostoma_process_transport_receive(tetracheilostoma_process_transpor
         if (status == TETRACHEILOSTOMA_PROCESS_MESSAGE_READY) {
             if (reader->type != TETRACHEILOSTOMA_PROCESS_FRAME && reader->type != TETRACHEILOSTOMA_PROCESS_TONE &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_AUDIO &&
+                reader->type != TETRACHEILOSTOMA_PROCESS_BRIGHTNESS &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_FINISH) return EPROTO;
             event->type = reader->type;
             event->length = reader->length;

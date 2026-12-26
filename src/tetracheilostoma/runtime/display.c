@@ -313,6 +313,17 @@ static uint64_t monotonic_ms(void)
     return (uint64_t)value.tv_sec * 1000u + (uint64_t)value.tv_nsec / 1000000u;
 }
 
+static mp_obj_t display_brightness(mp_obj_t value)
+{
+    mp_int_t level = mp_obj_get_int(value);
+    if (level < 0) level = 0;
+    if (level > 127) level = 127;
+    if (active_config->brightness && !active_config->brightness(active_config->context, (uint8_t)level))
+        mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("display brightness failed"));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(display_brightness_obj, display_brightness);
+
 static mp_obj_t display_set_fps(mp_obj_t value)
 {
     mp_float_t fps = mp_obj_get_float(value);
@@ -401,6 +412,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     tetracheilostoma_add_attribute(display, "drawSpriteWithMask", MP_OBJ_FROM_PTR(&display_draw_sprite_mask_obj));
     tetracheilostoma_add_attribute(display, "drawText", MP_OBJ_FROM_PTR(&display_draw_text_obj));
     tetracheilostoma_add_attribute(display, "setFont", MP_OBJ_FROM_PTR(&display_set_font_obj));
+    tetracheilostoma_add_attribute(display, "brightness", MP_OBJ_FROM_PTR(&display_brightness_obj));
     tetracheilostoma_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     tetracheilostoma_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     tetracheilostoma_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));

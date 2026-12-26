@@ -48,6 +48,7 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
     if (bridge == NULL || session == NULL || sample_rate == 0) return false;
     memset(bridge, 0, sizeof(*bridge));
     bridge->session = session;
+    bridge->brightness = 127;
     return thumby_tone_init(&bridge->tone, sample_rate) &&
            thumbulator_libretro_audio_init(&bridge->audio, sample_rate);
 }
@@ -97,6 +98,9 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                 break;
             }
             if (!enqueue_pwm_audio(bridge, &event)) return EPROTO;
+        } else if (event.type == TETRACHEILOSTOMA_PROCESS_BRIGHTNESS) {
+            if (event.payload[0] > 127) return EPROTO;
+            bridge->brightness = event.payload[0];
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
             thumby_framebuffer frame;
             memcpy(frame.pixels, event.payload, THUMBY_FRAMEBUFFER_SIZE);
