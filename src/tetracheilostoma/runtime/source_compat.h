@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 
-/* Returns an owned, same-length source copy with supported native decorators blanked. */
-char *tetracheilostoma_source_strip_native_decorators(const char *source, size_t length);
+/* Returns an owned, same-length source copy with native and Viper decorators blanked. */
+char *tetracheilostoma_source_strip_emit_decorators(const char *source, size_t length);
 
 #endif

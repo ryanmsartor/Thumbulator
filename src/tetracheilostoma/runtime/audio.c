@@ -26,6 +26,12 @@ static mp_obj_t audio_play(mp_obj_t frequency, mp_obj_t duration)
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(audio_play_obj, audio_play);
 
+static mp_obj_t audio_set(mp_obj_t frequency)
+{
+    return audio_play(frequency, mp_obj_new_int_from_uint(UINT32_MAX));
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(audio_set_obj, audio_set);
+
 static mp_obj_t audio_stop(size_t count, const mp_obj_t *args)
 {
     (void)count;
@@ -68,6 +74,8 @@ void tetracheilostoma_audio_register(const tetracheilostoma_config *config)
     mp_obj_t module = mp_obj_new_module(qstr_from_str("thumbyAudio"));
     mp_obj_t audio = mp_obj_new_module(qstr_from_str("_thumbulator_audio"));
     active_config = config;
+    tetracheilostoma_add_attribute(audio, "enabled", mp_obj_new_bool(config->play_tone != NULL));
+    tetracheilostoma_add_attribute(audio, "set", MP_OBJ_FROM_PTR(&audio_set_obj));
     tetracheilostoma_add_attribute(audio, "play", MP_OBJ_FROM_PTR(&audio_play_obj));
     tetracheilostoma_add_attribute(audio, "stop", MP_OBJ_FROM_PTR(&audio_stop_obj));
     tetracheilostoma_add_attribute(audio, "playBlocking", MP_OBJ_FROM_PTR(&audio_play_blocking_obj));

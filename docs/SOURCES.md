@@ -156,6 +156,11 @@ without redistributing it.
 The firmware trace's title-screen fingerprint was checked against the first 24
 rows of `TinyBlocks/TinyBlocks.py` in that local checkout. The game and bitmap
 are not copied into this repository; verify its terms before redistribution.
+The Tetracheilostoma video playback check used the local
+[BadApple directory](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
+from the same checkout. The worker staged the game and media temporarily.
+The buffer adapters are original implementations.
+
 The optional firmware grayscale test reads local `Thumbdoku/Thumbdoku.py`
 and its companion files from the same games checkout, without redistributing
 them; verify their terms before reuse.

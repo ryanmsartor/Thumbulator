@@ -7,11 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool native_decorator_line(const char *source, size_t begin, size_t end)
+static bool decorator_line(const char *source, size_t begin, size_t end, const char *decorator)
 {
-    static const char decorator[] = "@micropython.native";
     size_t pos = begin;
-    size_t decorator_length = sizeof(decorator) - 1;
+    size_t decorator_length = strlen(decorator);
     while (pos < end && (source[pos] == ' ' || source[pos] == '\t')) ++pos;
     if (end - pos < decorator_length || memcmp(source + pos, decorator, decorator_length) != 0)
         return false;
@@ -22,7 +21,7 @@ static bool native_decorator_line(const char *source, size_t begin, size_t end)
     return pos == end || source[pos] == '#';
 }
 
-char *tetracheilostoma_source_strip_native_decorators(const char *source, size_t length)
+char *tetracheilostoma_source_strip_emit_decorators(const char *source, size_t length)
 {
     char *copy = malloc(length == 0 ? 1 : length);
     char quote = 0;
@@ -34,7 +33,8 @@ char *tetracheilostoma_source_strip_native_decorators(const char *source, size_t
         size_t line_end = line_begin;
         size_t pos;
         while (line_end < length && source[line_end] != '\n') ++line_end;
-        if (quote == 0 && native_decorator_line(source, line_begin, line_end)) {
+        if (quote == 0 && (decorator_line(source, line_begin, line_end, "@micropython.native") ||
+                           decorator_line(source, line_begin, line_end, "@micropython.viper"))) {
             size_t blank_end = line_end;
             if (blank_end > line_begin && source[blank_end - 1] == '\r') --blank_end;
             memset(copy + line_begin, ' ', blank_end - line_begin);

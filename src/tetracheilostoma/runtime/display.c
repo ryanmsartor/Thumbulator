@@ -319,13 +319,16 @@ static mp_obj_t display_set_fps(mp_obj_t value)
     double period;
     if (!isfinite(fps))
         mp_raise_ValueError(MP_ERROR_TEXT("invalid frame rate"));
+    mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     if (fps <= 0) {
+        tetracheilostoma_add_attribute(display, "frameRate", MP_OBJ_NEW_SMALL_INT(0));
         frame_period_ms = 0;
         return mp_const_none;
     }
     period = nearbyint(1000.0 / fps);
     if (!isfinite(period) || period > INT_MAX)
         mp_raise_ValueError(MP_ERROR_TEXT("frame interval too long"));
+    tetracheilostoma_add_attribute(display, "frameRate", value);
     frame_period_ms = (uint64_t)period;
     return mp_const_none;
 }
@@ -372,6 +375,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     active_config = config;
     frame_period_ms = 0;
     has_last_update = false;
+    tetracheilostoma_add_attribute(display, "frameRate", MP_OBJ_NEW_SMALL_INT(0));
     tetracheilostoma_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
     tetracheilostoma_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
     tetracheilostoma_add_attribute(display, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));

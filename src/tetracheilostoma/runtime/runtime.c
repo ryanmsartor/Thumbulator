@@ -25,6 +25,8 @@
 #include "py/runtime.h"
 #include "py/stackctrl.h"
 
+void tetracheilostoma_viper_register(void);
+
 static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
 
 static void error_print(void *context, const char *text, size_t length)
@@ -60,7 +62,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         return TETRACHEILOSTOMA_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
         return TETRACHEILOSTOMA_BUSY;
-    compatible_source = tetracheilostoma_source_strip_native_decorators(source, length);
+    compatible_source = tetracheilostoma_source_strip_emit_decorators(source, length);
     if (compatible_source == NULL) {
         atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
         return TETRACHEILOSTOMA_OUT_OF_MEMORY;
@@ -105,6 +107,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
                 mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
                                                                strlen(config->filesystem_import_path)));
             }
+            tetracheilostoma_viper_register();
             tetracheilostoma_machine_compat_register();
             tetracheilostoma_display_register(config);
             tetracheilostoma_buttons_register(config);

@@ -98,7 +98,7 @@ int tetracheilostoma_worker_files_stage(const tetracheilostoma_process_start *st
         {
             size_t name_length = strlen(file.name);
             if (name_length >= 3 && strcmp(file.name + name_length - 3, ".py") == 0) {
-                compatible_source = tetracheilostoma_source_strip_native_decorators(
+                compatible_source = tetracheilostoma_source_strip_emit_decorators(
                     (const char *)file.data, file.length);
                 if (compatible_source == NULL) {
                     error = ENOMEM;

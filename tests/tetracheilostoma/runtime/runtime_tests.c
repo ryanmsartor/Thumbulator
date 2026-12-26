@@ -245,6 +245,31 @@ static int test_native_decorator_fallback(void)
     return 0;
 }
 
+static int test_viper_buffers(void)
+{
+    thumby_framebuffer buffer = {0};
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    static const char source[] =
+        "import thumby, gc\n"
+        "@micropython.viper\n"
+        "def transfer(data):\n"
+        "    ptr16(data)[1] = 0x1234\n"
+        "    ptr8(thumby.display.display.buffer)[0] = ptr8(data)[2]\n"
+        "    return ptr32(data)[0]\n"
+        "assert transfer(bytearray(4)) == 0x12340000\n"
+        "p = ptr16(bytearray(3))\n"
+        "gc.collect()\n"
+        "for i in (-1, 1):\n"
+        "    try: p[i] = 42\n"
+        "    except IndexError: continue\n"
+        "    raise AssertionError\n"
+        "thumby.display.setFPS(30)\n"
+        "assert thumby.display.frameRate == 30\n";
+    CHECK(tetracheilostoma_run(&config, source) == TETRACHEILOSTOMA_OK);
+    CHECK(buffer.pixels[0] == 0x34);
+    return 0;
+}
+
 static int test_viper_smoothstep_reference(void)
 {
     static const char source[] =
@@ -763,7 +788,7 @@ int main(void)
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_native_decorator_fallback() ||
-           test_viper_smoothstep_reference() || test_sprite() || test_text() ||
+           test_viper_buffers() || test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||

@@ -21,7 +21,7 @@ prediction unless a tested path is named in the cell.
 | HW | Direct peripheral access; the model or game-level behavior is incomplete. |
 | API / API(x) | Tetracheilostoma machine APIs are incomplete; `x` names the specific limited API(s). |
 | Native | The game uses `micropython.native`; Thumbulator runs firmware code, while Tetracheilostoma strips the decorator and uses bytecode without native speed or semantics. |
-| Viper | Viper or inline assembly is not supported by Tetracheilostoma; Thumbulator coverage depends on the firmware and modeled hardware path. |
+| Viper | Tetracheilostoma supports bytecode fallback with bounded buffer indexing for some Viper functions. Native Viper and inline assembly remain unsupported. Thumbulator coverage depends on the firmware and modeled hardware path. |
 | Thread | `_thread` needs Tetracheilostoma's experimental thread path or Thumbulator's experimental core 1; lifecycle/coverage is incomplete. |
 | Gray | Grayscale implementation or helper compatibility needs validation. |
 | Reset | `machine.reset()` restarts the source; `machine.soft_reset()` ends the current run. |
@@ -52,7 +52,7 @@ Multiple tags are comma-separated. `U` includes the absence of a runtime test;
 | asteroids | T · FW | T · U |
 | AstroJumper | T · FW | T · U |
 | AstroSpace | T · FW | T · U |
-| BadApple | L · Viper, HW, no game trace | L · Viper, Thread, API |
+| BadApple | L · Viper, HW, no game trace | L · silent video and replay verified locally, threaded audio unavailable |
 | Battery | L · HW, no game trace | L · API |
 | BatteryPet | L · HW, no game trace | L · API |
 | BerryCatch | T · FW | T · U |

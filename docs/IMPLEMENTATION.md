@@ -490,12 +490,18 @@ this environment because it has no ARM cross compiler or 32-bit C sysroot;
 that target-width comparison is still needed before treating this candidate
 as proven.
 
-Steps 1 and 2 are implemented. The source normalizer removes only standalone
-`@micropython.native` decorator lines and preserves line lengths; decorator-like
+The source normalizer removes standalone `@micropython.native` and
+`@micropython.viper` decorator lines and preserves line lengths; decorator-like
 text in triple-quoted strings stays untouched. Step 1 applies to directly
 supplied game source, and step 2 applies to `.py` modules copied into the
 worker-owned staging directory. User-provided filesystem roots remain
 unmodified.
+
+The runtime supplies checked little-endian buffer indexing through `ptr8`,
+`ptr16` and `ptr32`. Ordinary bytecode uses Python integer semantics.
+The `emulator` module lets games select their emulator path. The `_thread`
+module raises `NotImplementedError` on thread creation. BadApple uses its
+silent video path, including the B-button menu and replay.
 
 The local scan found `machine.freq()` in 24 files, `machine.reset()` in 14,
 `ADC` in 8, `Timer` in 5, `PWM` in 4, `UART` in 2, `soft_reset()` in 2 and
