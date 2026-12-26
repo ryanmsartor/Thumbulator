@@ -15,12 +15,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { GAME_FILE_LIMIT = 128, GAME_FILE_SIZE_LIMIT = 256 * 1024 };
+enum { GAME_FILE_LIMIT = 128, GAME_FILE_SIZE_LIMIT = 1024 * 1024 };
 
 static bool supported_name(const char *name)
 {
     static const char *const extensions[] = {
-        ".py", ".mpy", ".bin", ".txt", ".json", ".ujson", ".dat", ".ch8", ".mid", ".tsh", ".bas", ".ima"
+        ".py", ".mpy", ".bin", ".txt", ".json", ".ujson", ".dat", ".ch8",
+        ".mid", ".tsh", ".bas", ".ima", ".mvf", ".zdp"
     };
     const char *extension = strrchr(name, '.');
     size_t i;
@@ -108,6 +109,17 @@ int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_gam
     if (error != 0 || !S_ISREG(status.st_mode)) return error;
     directory = strdup(game_path);
     if (directory == NULL) return ENOMEM;
+    base = strrchr(game_path, '/');
+    base = base == NULL ? (char *)game_path : base + 1;
+    slash = strrchr(directory, '/');
+    if (slash == NULL) {
+        free(directory);
+        directory = strdup(".");
+    } else {
+        if (slash == directory) slash[1] = '\0';
+        else *slash = '\0';
+    }
+    if (directory == NULL) return ENOMEM;
     folder = strrchr(directory, '/');
     folder = folder == NULL ? directory : folder + 1;
     if (folder[0] == '\0' || strcmp(folder, ".") == 0) {
@@ -122,18 +134,6 @@ int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_gam
         if (dot != NULL && dot != fallback_folder) *dot = '\0';
         folder = fallback_folder;
     }
-    slash = strrchr(directory, '/');
-    if (slash == NULL) {
-        free(directory);
-        directory = strdup(".");
-        base = strrchr(game_path, '/');
-        base = base == NULL ? (char *)game_path : base + 1;
-    } else {
-        base = slash + 1;
-        if (slash == directory) slash[1] = '\0';
-        else *slash = '\0';
-    }
-    if (directory == NULL) return ENOMEM;
     directory_fd = open(directory, O_RDONLY | O_CLOEXEC | O_DIRECTORY);
     if (directory_fd < 0) {
         error = errno;
