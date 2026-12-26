@@ -529,12 +529,16 @@ adapter behavior is reported rather than silently simulated.
 
 **Run trusted code only.** Process isolation is not a sandbox and does not
 restrict OS permissions. Reset and unload send SIGKILL and wait for at most
-250 ms for the worker. A timed-out worker is retained for nonblocking reaping
-on later frames; final core teardown closes parent resources and leaves the
-killed child for the host to reap. A child that remains alive past the bound
-can outlive the core until the host reaps it or exits. External reaping and
-`SIGCHLD` auto-reap are supported, but make the exit status unavailable. The
-core remains experimental and is not ready for general distribution.
+250 ms for the worker. If that wait times out while the core remains active,
+the session is retained and later frames retry nonblocking reaping. Staged
+files are removed only after the worker has exited. At final core teardown,
+the core makes one last termination and reap attempt, then closes its parent
+resources. If the worker is still alive, its PID is no longer retained by the
+core and its staged directory is left in place; the worker may outlive the
+frontend until the OS lets it exit. External reaping and `SIGCHLD` auto-reap
+are supported, but make the exit status unavailable. Tests cover prompt
+SIGKILL termination of a busy worker, not a worker that remains alive through
+final teardown. The core remains experimental.
 
 ### Frontend behavior and limitations
 
@@ -593,11 +597,16 @@ repeat launch to verify the fallback; the previous failure predates it.
 
 ### Next milestones
 
-Resolve the unbounded worker shutdown and child-management limitations before
-general frontend distribution. Expand API and game compatibility using
-repeatable local tests, and design game storage and audio timing rather than
-assuming firmware behavior transfers to this core. Save-state feasibility
-remains a separate investigation.
+Shutdown waits are bounded, and tests cover prompt SIGKILL termination. The
+remaining child-management limitation is final teardown after a worker exceeds
+the wait bound: the child and staged directory can outlive the core. If general
+frontend distribution requires guaranteed eventual reaping and directory
+cleanup, add an independent reaper or supervisor and a deterministic delayed-
+reap teardown test. Otherwise, keep this documented as best-effort cleanup for
+the experimental release. Expand API and game compatibility using repeatable
+local tests, and design game storage and audio timing rather than assuming
+firmware behavior transfers to this core. Save-state feasibility remains a
+separate investigation.
 
 ### Save-state investigation
 
