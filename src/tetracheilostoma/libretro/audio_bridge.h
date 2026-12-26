@@ -5,6 +5,7 @@
 #define THUMBULATOR_LIBRETRO_AUDIO_BRIDGE_H
 
 #include "libretro.h"
+#include "audio_filter.h"
 #include "mixer.h"
 
 enum { THUMBULATOR_LIBRETRO_AUDIO_CAPACITY = 2048 };
@@ -20,12 +21,16 @@ typedef enum {
 
 typedef struct {
     tetracheilostoma_mixer mixer;
+    thumbulator_libretro_audio_filter *filter;
     int16_t samples[THUMBULATOR_LIBRETRO_AUDIO_CAPACITY * 2];
     size_t offset;
     size_t count;
+    bool filter_applied;
 } thumbulator_libretro_audio;
 
 bool thumbulator_libretro_audio_init(thumbulator_libretro_audio *audio, uint32_t sample_rate);
+void thumbulator_libretro_audio_set_filter(thumbulator_libretro_audio *audio,
+                                           thumbulator_libretro_audio_filter *filter);
 /* Copies a block into the adapter; PENDING means no samples were consumed. */
 thumbulator_libretro_audio_status thumbulator_libretro_audio_push_samples(thumbulator_libretro_audio *audio,
                                                                          const int16_t *samples,

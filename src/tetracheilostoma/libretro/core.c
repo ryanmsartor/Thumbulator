@@ -64,12 +64,10 @@ static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, 
 
 static size_t RETRO_CALLCONV core_audio_output(const int16_t *samples, size_t frames)
 {
-    int16_t filtered[CORE_AUDIO_FRAMES * 2];
     size_t i;
     if (frames > CORE_AUDIO_FRAMES) return 0;
-    thumbulator_libretro_audio_filter_process(&audio_filter, samples, filtered, frames);
-    if (audio_batch != NULL) return audio_batch(filtered, frames);
-    for (i = 0; i < frames; ++i) audio_sample(filtered[2 * i], filtered[2 * i + 1]);
+    if (audio_batch != NULL) return audio_batch(samples, frames);
+    for (i = 0; i < frames; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
     return frames;
 }
 
@@ -243,6 +241,7 @@ static bool start_session(void)
         report(RETRO_LOG_ERROR, "could not initialize process bridge", 0);
         return false;
     }
+    thumbulator_libretro_audio_set_filter(&bridge.audio, &audio_filter);
     runtime_failed = false;
     audio_backpressure = false;
     return true;

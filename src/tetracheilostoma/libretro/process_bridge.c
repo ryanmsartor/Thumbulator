@@ -18,9 +18,14 @@ static bool enqueue_pwm_audio(tetracheilostoma_libretro_process_bridge *bridge,
                               const tetracheilostoma_process_event *event)
 {
     size_t samples = event->length / 2;
-    size_t i;
-    if (!valid_pwm_audio_event(event) ||
-        samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count) return false;
+    size_t i, available, drop;
+    if (!valid_pwm_audio_event(event) || samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY) return false;
+    available = TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count;
+    if (samples > available) {
+        drop = samples - available;
+        bridge->pwm_read = (bridge->pwm_read + drop) % TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY;
+        bridge->pwm_count -= drop;
+    }
     for (i = 0; i < samples; ++i) {
         size_t index = (bridge->pwm_read + bridge->pwm_count + i) %
                        TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY;
@@ -64,14 +69,6 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
         return EINVAL;
     input_poll();
     if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
-    if (bridge->has_pending_audio_event) {
-        size_t pending_samples = bridge->pending_audio_event.length / 2;
-        if (!valid_pwm_audio_event(&bridge->pending_audio_event)) return EPROTO;
-        if (pending_samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count)
-            goto present;
-        if (!enqueue_pwm_audio(bridge, &bridge->pending_audio_event)) return EPROTO;
-        bridge->has_pending_audio_event = false;
-    }
     for (i = 0; i < 256; ++i) {
         tetracheilostoma_process_event event;
         bool available;
@@ -91,13 +88,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                 bridge->pwm_current_sample = 0;
             }
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_AUDIO) {
-            size_t samples = event.length / 2;
             if (!valid_pwm_audio_event(&event)) return EPROTO;
-            if (samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count) {
-                bridge->pending_audio_event = event;
-                bridge->has_pending_audio_event = true;
-                break;
-            }
             if (!enqueue_pwm_audio(bridge, &event)) return EPROTO;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
             thumby_framebuffer frame;
@@ -112,7 +103,6 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
             break;
         }
     }
-present:
     video(bridge->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge->pixels[0]));
     state = tetracheilostoma_process_session_state(bridge->session);
     if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
@@ -128,7 +118,6 @@ int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_proc
     if (error != 0) return error;
     if (!thumby_tone_stop(&bridge->tone)) return EINVAL;
     bridge->pwm_stream_active = false;
-    bridge->has_pending_audio_event = false;
     bridge->pwm_read = bridge->pwm_count = 0;
     bridge->pwm_resample_phase = 0;
     bridge->pwm_current_sample = 0;
