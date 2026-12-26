@@ -14,7 +14,9 @@ git submodule update --init
 These are the TinyCircuits MicroPython fork and the Thumby Code Editor,
 which provides firmware, API references and test assets. See
 [docs/SOURCES.md](docs/SOURCES.md) for versions and licensing details and
-[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and limitations.
+[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and limitations
+and [docs/GAME_COMPATIBILITY.md](docs/GAME_COMPATIBILITY.md) for theoretical
+game compatibility across both cores.
 
 Core versions come from `thumbulator_version.txt` and
 `tetracheilostoma_version.txt`. CMake uses these values for project/libretro

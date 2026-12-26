@@ -24,6 +24,14 @@ See [IMPLEMENTATION.md](IMPLEMENTATION.md) for current behavior.
 | littlefs | The firmware core links the pinned MicroPython fork's LittleFS v2 code to stage Python content in a session-owned flash image. |
 | Thumby games and Code Editor font assets | Local compatibility test inputs; not redistributed as project files. The separately sourced fallback font is embedded. |
 
+The compatibility matrix in
+[`GAME_COMPATIBILITY.md`](GAME_COMPATIBILITY.md) was derived from the local
+TinyCircuits-Thumby-Games checkout at commit
+`5e1c52ff246d55da4c63d656c778447bbe7ba2f8`, plus the verified test evidence
+and implementation limitations recorded in this repository. It records
+theoretical status and known blockers; it does not claim that untested games
+have been executed.
+
 Thumbulator requires a compatible firmware image and boot ROM. A user-supplied
 image does not itself establish permission to redistribute its contents.
 
