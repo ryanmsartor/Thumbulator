@@ -404,6 +404,19 @@ The scan found nine `@rp2.asm_pio` uses in `MidiPlayer`, `PSdemo` and
 `TinyFreddy`. PIO behavior and the `rp2` module remain unsupported, so decorator
 handling alone would not make those games compatible.
 
+The 399 Viper decorators occur in 49 files. A host Python AST scan classified
+375 functions; three files containing the other 24 decorators do not parse as
+host Python because of indentation or syntax differences. Of the classifiable
+functions, 86 have no `ptr8`, `ptr16` or `ptr32` syntax and no obvious RP2040
+address literal; 10 mention a pointer type only in an annotation or name; 279
+call a pointer cast, including 35 that also contain an obvious RP2040 address
+literal. These are syntax signals for triage, not proof that a function can
+run with ordinary bytecode. In particular, annotations, integer widths,
+overflow and Viper-specific coercions may affect scalar-only functions too.
+The malformed files need a tolerant or source-level follow-up scan before the
+inventory can be considered complete. No game source was copied into this
+repository.
+
 ### Native and Viper compatibility work plan
 
 1. **Run directly supplied `@micropython.native` functions as bytecode.** Blank
@@ -419,7 +432,8 @@ handling alone would not make those games compatible.
 3. **Classify each local `@micropython.viper` function by syntax and behavior.**
    Separate ordinary scalar Python operations from typed-pointer access,
    RP2040 address access and inline assembly. Keep per-game source and test
-   references outside the repository.
+   references outside the repository. The initial syntax triage is recorded
+   above; behavior still needs call-site review for candidate functions.
 4. **Support only a proven bytecode-compatible Viper subset.** Normalize
    functions that use scalar operations and supported annotations, then test
    their outputs against ordinary Python equivalents. Leave functions that
