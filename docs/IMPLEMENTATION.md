@@ -411,10 +411,11 @@ handling alone would not make those games compatible.
    string contents. This does not provide native execution speed or semantics.
    The first implementation covers the main game source; imported modules need
    a separate import-time path.
-2. **Extend native decorator handling to imported game modules.** Find an
-   import hook that can normalize game files without changing MicroPython's
-   global importer behavior. Add tests for package modules, nested imports and
-   syntax errors before extending the compatibility claim.
+2. **Normalize imported game modules in worker staging.** Transform only
+   staged `.py` files in the worker-owned temporary game directory, leaving the
+   original game files untouched. Test package and nested imports. Explicit
+   user-provided filesystem roots remain unchanged until a safe overlay path
+   is available.
 3. **Classify each local `@micropython.viper` function by syntax and behavior.**
    Separate ordinary scalar Python operations from typed-pointer access,
    RP2040 address access and inline assembly. Keep per-game source and test
@@ -435,10 +436,12 @@ handling alone would not make those games compatible.
    Record which source paths and constructs each test exercises, and keep local
    game files and generated residue out of commits.
 
-Step 1 is implemented for the directly supplied game source. The source
-normalizer removes only a standalone `@micropython.native` decorator line and
-preserves its line length; decorator-like text in triple-quoted strings stays
-untouched. Imported modules remain outside this first step.
+Steps 1 and 2 are implemented. The source normalizer removes only standalone
+`@micropython.native` decorator lines and preserves line lengths; decorator-like
+text in triple-quoted strings stays untouched. Step 1 applies to directly
+supplied game source, and step 2 applies to `.py` modules copied into the
+worker-owned staging directory. User-provided filesystem roots remain
+unmodified.
 
 The native adapter currently provides `machine.Pin`, `machine.SPI`,
 `machine.idle` and `machine.mem32`. Among the remaining machine APIs, the scan

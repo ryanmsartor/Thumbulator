@@ -77,7 +77,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
         VERBATIM)
     add_library(tetracheilostoma_frontend STATIC src/tetracheilostoma/runtime/process_protocol.c src/tetracheilostoma/runtime/process_child.c
                 src/tetracheilostoma/runtime/process_transport.c src/tetracheilostoma/runtime/process_session.c src/shared/libretro/input.c
-                src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c src/tetracheilostoma/libretro/game_files.c src/tetracheilostoma/runtime/worker_files.c)
+                src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c src/tetracheilostoma/libretro/game_files.c src/tetracheilostoma/runtime/worker_files.c src/tetracheilostoma/runtime/source_compat.c)
     target_include_directories(tetracheilostoma_frontend PUBLIC src/tetracheilostoma/runtime
                                src/tetracheilostoma/libretro src/shared/libretro)
     target_compile_features(tetracheilostoma_frontend PUBLIC c_std_11)
@@ -86,7 +86,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(tetracheilostoma_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
     endif()
-    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/source_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
+    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
                 src/tetracheilostoma/runtime/session.c src/tetracheilostoma/runtime/mixer.c src/tetracheilostoma/libretro/thread_bridge.c src/tetracheilostoma/libretro/audio_session.c)
     add_dependencies(tetracheilostoma_runtime tetracheilostoma_micropython)
     target_include_directories(tetracheilostoma_runtime PUBLIC src/tetracheilostoma/runtime
@@ -399,6 +399,9 @@ if(BUILD_TESTING)
         add_executable(tetracheilostoma_runtime_tests tests/tetracheilostoma/runtime/runtime_tests.c)
         target_link_libraries(tetracheilostoma_runtime_tests PRIVATE tetracheilostoma_runtime)
         add_test(NAME tetracheilostoma_runtime COMMAND tetracheilostoma_runtime_tests)
+        add_executable(tetracheilostoma_native_import_tests tests/tetracheilostoma/runtime/native_import_tests.c)
+        target_link_libraries(tetracheilostoma_native_import_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_native_imports COMMAND tetracheilostoma_native_import_tests)
         add_executable(tetracheilostoma_session_tests tests/tetracheilostoma/runtime/session_tests.c)
         target_link_libraries(tetracheilostoma_session_tests PRIVATE tetracheilostoma_runtime)
         add_test(NAME tetracheilostoma_session COMMAND tetracheilostoma_session_tests)

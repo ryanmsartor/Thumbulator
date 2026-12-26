@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "worker_files.h"
+#include "source_compat.h"
 
 #include <errno.h>
 #include <dirent.h>
@@ -86,15 +87,31 @@ int tetracheilostoma_worker_files_stage(const tetracheilostoma_process_start *st
     for (i = 0; i < start->file_count; ++i) {
         tetracheilostoma_process_file file;
         const char *basename;
+        char *compatible_source = NULL;
+        const uint8_t *file_data;
         if (start->files != NULL) file = start->files[i];
         else if (!tetracheilostoma_process_start_file(start, i, &file)) {
             error = EPROTO;
             break;
         }
-        error = write_file_at(directory_fd, file.name, file.data, file.length);
+        file_data = file.data;
+        {
+            size_t name_length = strlen(file.name);
+            if (name_length >= 3 && strcmp(file.name + name_length - 3, ".py") == 0) {
+                compatible_source = tetracheilostoma_source_strip_native_decorators(
+                    (const char *)file.data, file.length);
+                if (compatible_source == NULL) {
+                    error = ENOMEM;
+                    break;
+                }
+                file_data = (const uint8_t *)compatible_source;
+            }
+        }
+        error = write_file_at(directory_fd, file.name, file_data, file.length);
         basename = strrchr(file.name, '/');
         if (error == 0 && basename != NULL)
-            error = write_file_at(directory_fd, basename + 1, file.data, file.length);
+            error = write_file_at(directory_fd, basename + 1, file_data, file.length);
+        free(compatible_source);
         if (error != 0) break;
     }
     if (close(directory_fd) != 0 && error == 0) error = errno;
