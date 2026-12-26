@@ -636,6 +636,17 @@ local tests, and design game storage and audio timing rather than assuming
 firmware behavior transfers to this core. Save-state feasibility remains a
 separate investigation.
 
+BadApple's video now completes on the RG Cube XX, but its soundtrack remains
+disabled. The game's `emulator` import is an explicit mute guard; removing that
+guard alone does not enable playback. Its `audio.py` decompresses packed
+4-bit samples and uses a background `_thread` to update PWM duty at 8 kHz.
+This runtime currently disables MicroPython threads, ignores PWM carriers over
+20 kHz, and forwards tone start/stop events instead of sampled audio. The
+soundtrack therefore needs a timed sample-stream path through the worker
+protocol and libretro audio bridge, with buffered delivery that does not rely
+on an 8 kHz Python thread. The authentic local game's audio implementation is
+referenced in [SOURCES.md](SOURCES.md); its assets remain local test material.
+
 ### Save-state investigation
 
 Save states are not implemented. A display update pauses inside a native
