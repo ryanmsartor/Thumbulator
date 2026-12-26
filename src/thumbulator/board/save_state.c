@@ -919,6 +919,8 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     temp_flash = (uint8_t *)malloc(RP2040_FLASH_SIZE);
     if (temp_flash == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
     temp = *machine;
+    temp.display.snapshot_valid = false;
+    temp.display.cached_snapshot_revision = 0;
     temp.performance = (thumby_machine_performance){ 0 };
     temp.clock_cache_valid = false;
     temp.clock_cache_revision = 0;

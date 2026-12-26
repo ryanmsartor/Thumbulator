@@ -33,6 +33,9 @@ thumby_display_status thumby_display_init(thumby_display *display)
     display->short_multiplex_seen = false;
     display->spi_status = RP2040_OK;
     display->rejected_frame = 0;
+    display->snapshot_valid = false;
+    display->snapshot_revision = 0;
+    display->cached_snapshot_revision = 0;
     return ssd1306_reset(&display->controller) == SSD1306_OK ?
            THUMBY_DISPLAY_OK : THUMBY_DISPLAY_INVALID_ARGUMENT;
 }
@@ -80,6 +83,8 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
             display->controller.ssd1315_iref_enabled = display->experimental_ssd1315_iref;
             display->controller.experimental_short_multiplex = display->experimental_short_multiplex;
             display->controller.experimental_grayscale_nop = display->experimental_grayscale_nop;
+            ++display->snapshot_revision;
+            display->snapshot_valid = false;
         }
         display->reset_asserted = true;
     } else {
@@ -99,6 +104,8 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
             display->rejected_frame = frame;
             return THUMBY_DISPLAY_UNSUPPORTED;
         }
+        ++display->snapshot_revision;
+        display->snapshot_valid = false;
         if (display->controller.experimental_short_multiplex &&
             display->controller.multiplex < 15 && display->controller.display_on)
             display->short_multiplex_seen = true;
@@ -107,12 +114,17 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     return display->spi_status == RP2040_OK ? THUMBY_DISPLAY_OK : THUMBY_DISPLAY_SPI_ERROR;
 }
 
-thumby_display_status thumby_display_snapshot(const thumby_display *display, thumby_framebuffer *frame)
+thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_framebuffer *frame)
 {
     thumby_framebuffer result;
     const ssd1306 *controller;
     unsigned page, column;
     if (display == NULL || frame == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
+    if (display->snapshot_valid &&
+        display->cached_snapshot_revision == display->snapshot_revision) {
+        *frame = display->snapshot_frame;
+        return THUMBY_DISPLAY_OK;
+    }
     thumby_framebuffer_fill(&result, 0);
     controller = &display->controller;
     if (!controller->display_on) {
@@ -131,6 +143,9 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
             }
             thumby_framebuffer_fill(&result, 0);
             *frame = result;
+            display->snapshot_frame = result;
+            display->cached_snapshot_revision = display->snapshot_revision;
+            display->snapshot_valid = true;
             return THUMBY_DISPLAY_OK;
         }
         if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||
@@ -163,6 +178,9 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
                 }
             }
             *frame = result;
+            display->snapshot_frame = result;
+            display->cached_snapshot_revision = display->snapshot_revision;
+            display->snapshot_valid = true;
             return THUMBY_DISPLAY_OK;
         }
         for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
@@ -180,5 +198,8 @@ thumby_display_status thumby_display_snapshot(const thumby_display *display, thu
         }
     }
     *frame = result;
+    display->snapshot_frame = result;
+    display->cached_snapshot_revision = display->snapshot_revision;
+    display->snapshot_valid = true;
     return THUMBY_DISPLAY_OK;
 }

@@ -25,6 +25,10 @@ typedef struct {
     bool short_multiplex_seen;
     rp2040_status spi_status;
     uint16_t rejected_frame;
+    thumby_framebuffer snapshot_frame;
+    uint64_t snapshot_revision;
+    uint64_t cached_snapshot_revision;
+    bool snapshot_valid;
 } thumby_display;
 
 thumby_display_status thumby_display_init(thumby_display *display);
@@ -43,6 +47,6 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
 /* Capture a static 72x40 panel mapping. Unsupported configurations and
  * unknown visible RAM leave the destination unchanged. No scan timing or
  * analog intensity is modeled. */
-thumby_display_status thumby_display_snapshot(const thumby_display *display, thumby_framebuffer *frame);
+thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_framebuffer *frame);
 
 #endif
