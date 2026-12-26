@@ -88,6 +88,8 @@ jobs:
             cores-arm64 \
             bash -c '
               set -euo pipefail
+              apt-get update
+              apt-get install -y cmake ninja-build python3 python3-dev
               cmake -S . -B build-arm64-tests -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_TESTING=ON \
                 -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
@@ -107,6 +109,8 @@ jobs:
             cores-armhf \
             bash -c '
               set -euo pipefail
+              apt-get update
+              apt-get install -y cmake ninja-build python3 python3-dev
               cmake -S . -B build-armhf-tests -DCMAKE_BUILD_TYPE=Release \
                 -DBUILD_TESTING=ON \
                 -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
