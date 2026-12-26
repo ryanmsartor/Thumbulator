@@ -66,20 +66,56 @@ jobs:
           gunzip -c "${{ runner.temp }}/cores-arm64.tar.gz" | docker load
           gunzip -c "${{ runner.temp }}/cores-armhf.tar.gz" | docker load
 
-      - name: Run native release tests
+      - name: Set up ARM emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64,arm
+
+      - name: Run native package tests
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build file zip
-          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=ON \
-            -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
-            -DCMAKE_C_FLAGS="-Wno-error=unused-function"
-          cmake --build build-native --parallel "$(nproc)" \
-            --target rp2040_tests rp2040_flash_tests pwm_tests firmware_audio_tests firmware_libretro_tests
-          ctest --test-dir build-native --output-on-failure \
-            -R '^rp2040_(reset|save_state|flash|editor_flash)$|^pwm_unit$|^firmware_(audio|libretro)$'
+          sudo apt-get install -y python3 zip
           python3 -m unittest discover -s tests/thumbulator -p 'package_release_tests.py'
+          python3 tests/thumbulator/release_metadata_tests.py
+
+      - name: Run ARM64 release tests
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "${{ github.workspace }}:/src" \
+            -w /src \
+            cores-arm64 \
+            bash -c '
+              set -euo pipefail
+              cmake -S . -B build-arm64-tests -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_TESTING=ON \
+                -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
+                -DCMAKE_C_FLAGS="-Wno-error=unused-function"
+              cmake --build build-arm64-tests --parallel "$(nproc)" \
+                --target rp2040_tests rp2040_flash_tests pwm_tests firmware_audio_tests firmware_libretro_tests
+              ctest --test-dir build-arm64-tests --output-on-failure \
+                -R "^rp2040_(reset|save_state|flash|editor_flash)$|^pwm_unit$|^firmware_(audio|libretro)$"
+            '
+
+      - name: Run ARMHF release tests
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "${{ github.workspace }}:/src" \
+            -w /src \
+            cores-armhf \
+            bash -c '
+              set -euo pipefail
+              cmake -S . -B build-armhf-tests -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_TESTING=ON \
+                -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
+                -DCMAKE_C_FLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -Wno-error=unused-function"
+              cmake --build build-armhf-tests --parallel "$(nproc)" \
+                --target rp2040_tests rp2040_flash_tests pwm_tests firmware_audio_tests firmware_libretro_tests
+              ctest --test-dir build-armhf-tests --output-on-failure \
+                -R "^rp2040_(reset|save_state|flash|editor_flash)$|^pwm_unit$|^firmware_(audio|libretro)$"
+            '
 
       - name: Build ARM64 core
         run: |

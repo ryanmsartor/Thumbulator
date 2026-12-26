@@ -507,16 +507,10 @@ RETRO_API void retro_run(void)
         display_status = THUMBY_DISPLAY_INPUT_UNAVAILABLE;
     if (display_status == THUMBY_DISPLAY_INPUT_UNAVAILABLE) {
         if (!session->display_wait_reported) {
-            snprintf(message, sizeof(message),
-                     "Thumbulator: display RAM is unknown; using the last known frame or black "
-                     "(active core %u, core0 PC %08x, core1 PC %08x)",
-                     session->machine.chip.active_core,
-                     session->machine.chip.cpu.registers[15],
-                     session->machine.chip.core1.registers[15]);
             if (logger != NULL)
-                logger(RETRO_LOG_WARN, "%s\n", message);
+                logger(RETRO_LOG_WARN, "Thumbulator: display RAM is unknown; using the last known frame or black\n");
             else
-                fprintf(stderr, "%s\n", message);
+                fprintf(stderr, "Thumbulator: display RAM is unknown; using the last known frame or black\n");
             session->display_wait_reported = true;
         }
     } else if (display_status == THUMBY_DISPLAY_UNSUPPORTED) {
