@@ -32,6 +32,7 @@ static bool fastforward_warning;
 static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
+static uint64_t performance_log_frame;
 
 static uint64_t image_fingerprint(const uint8_t *data, size_t size)
 {
@@ -316,6 +317,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         session->python_restage_pending = true;
     }
     runtime_failed = false;
+    performance_log_frame = 0;
     palette = THUMBULATOR_PALETTE_DEFAULT;
     if (!thumbulator_libretro_options_read(environment, &palette)) {
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
@@ -542,6 +544,35 @@ RETRO_API void retro_run(void)
         }
     } else {
         for (i = 0; i < CORE_AUDIO_FRAMES; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
+    }
+    ++performance_log_frame;
+    if ((performance_log_frame % 60u) == 0u) {
+        thumby_machine_performance performance =
+            thumby_machine_get_performance(&session->machine);
+        if (logger != NULL) {
+            logger(RETRO_LOG_INFO,
+                   "Thumbulator: performance cpu=%llu branch=%llu memory=%llu arithmetic=%llu "
+                   "shift=%llu logic=%llu special=%llu unknown=%llu waiting=%llu "
+                   "clock=%llu ssi=%llu divider=%llu pwm=%llu timer=%llu dma=%llu "
+                   "display_poll=%llu display_idle=%llu\n",
+                   (unsigned long long)performance.cpu_instructions,
+                   (unsigned long long)performance.opcode_branch,
+                   (unsigned long long)performance.opcode_memory,
+                   (unsigned long long)performance.opcode_arithmetic,
+                   (unsigned long long)performance.opcode_shift,
+                   (unsigned long long)performance.opcode_logic,
+                   (unsigned long long)performance.opcode_special,
+                   (unsigned long long)performance.opcode_unknown,
+                   (unsigned long long)performance.waiting_steps,
+                   (unsigned long long)performance.clock_advances,
+                   (unsigned long long)performance.ssi_advances,
+                   (unsigned long long)performance.divider_advances,
+                   (unsigned long long)performance.pwm_advances,
+                   (unsigned long long)performance.timer_advances,
+                   (unsigned long long)performance.dma_advances,
+                   (unsigned long long)performance.display_polls,
+                   (unsigned long long)performance.display_poll_idle);
+        }
     }
 }
 

@@ -137,6 +137,17 @@ An H700 direct-loop run after the unconditional-branch fast path produced
 This is approximately 5.40 percent below the preceding fast-memory median
 250762500 ns and approximately 48.56 percent below the pre-performance median.
 
+A 60-frame H700 1nvader sample recorded 3,000,000 executed instructions:
+606,220 branch, 963,245 memory, 518,481 arithmetic, 361,304 shift,
+386,034 logic, 97,499 special and 67,217 unknown. Memory and arithmetic
+instructions are therefore the largest measured categories. The next
+optimization candidates are fast, aligned 32/16/8-bit SRAM loads and stores,
+literal pool loads, and the top arithmetic/logic/shift families. Peripheral
+maintenance and display polling are not the dominant measured cost:
+1,000,000 clock advances and 1,000,000 display polls were reported only
+through the synthetic and H700 process counters; the opcode result identifies
+CPU dispatch and memory work as the primary target.
+
 An RG Cube XX H700 run matrix with MainUI stopped and a 30-second wall timeout
 completed for 1nvader, Fifteen and TinyBlocks. The benchmark driver reported
 30.241 seconds for 1nvader, 30.227 seconds for Fifteen and 30.242 seconds for

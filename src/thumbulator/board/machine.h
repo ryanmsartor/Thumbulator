@@ -41,6 +41,13 @@ typedef struct {
     uint64_t dma_advances;
     uint64_t display_polls;
     uint64_t display_poll_idle;
+    uint64_t opcode_branch;
+    uint64_t opcode_memory;
+    uint64_t opcode_arithmetic;
+    uint64_t opcode_shift;
+    uint64_t opcode_logic;
+    uint64_t opcode_special;
+    uint64_t opcode_unknown;
 } thumby_machine_performance;
 
 typedef struct {

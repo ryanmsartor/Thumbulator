@@ -110,8 +110,69 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
         machine->fault_core = 0;
         ++machine->performance.cpu_steps;
         machine->cpu_status = rp2040_step(&machine->chip);
-        if (machine->cpu_status == RP2040_OK)
+        if (machine->cpu_status == RP2040_OK) {
             ++machine->performance.cpu_instructions;
+            uint16_t opcode = machine->chip.fault_instruction;
+            if ((opcode & 0xf800u) == 0xe000u ||
+                (opcode & 0xf000u) == 0xd000u ||
+                (opcode & 0xf800u) == 0xf000u)
+                ++machine->performance.opcode_branch;
+            else if ((opcode & 0xf800u) == 0x4800u ||
+                     (opcode & 0xf800u) == 0x6800u ||
+                     (opcode & 0xf800u) == 0x6000u ||
+                     (opcode & 0xfe00u) == 0x5000u ||
+                     (opcode & 0xfe00u) == 0x5800u ||
+                     (opcode & 0xfe00u) == 0x5200u ||
+                     (opcode & 0xfe00u) == 0x5a00u ||
+                     (opcode & 0xfe00u) == 0x5400u ||
+                     (opcode & 0xfe00u) == 0x5c00u ||
+                     (opcode & 0xfe00u) == 0x5600u ||
+                     (opcode & 0xf800u) == 0x7800u ||
+                     (opcode & 0xf800u) == 0x7000u ||
+                     (opcode & 0xf800u) == 0x9000u ||
+                     (opcode & 0xf800u) == 0x9800u ||
+                     (opcode & 0xf800u) == 0x8000u ||
+                     (opcode & 0xf800u) == 0x8800u ||
+                     (opcode & 0xf800u) == 0xc000u ||
+                     (opcode & 0xf800u) == 0xc800u)
+                ++machine->performance.opcode_memory;
+            else if ((opcode & 0xfe00u) == 0x1800u ||
+                     (opcode & 0xfe00u) == 0x1a00u ||
+                     (opcode & 0xfe00u) == 0x1c00u ||
+                     (opcode & 0xfe00u) == 0x1e00u ||
+                     (opcode & 0xfe00u) == 0x2800u ||
+                     (opcode & 0xfe00u) == 0x3000u ||
+                     (opcode & 0xfe00u) == 0x3800u ||
+                     (opcode & 0xf800u) == 0x2000u ||
+                     (opcode & 0xf800u) == 0x2800u ||
+                     (opcode & 0xf800u) == 0x3000u ||
+                     (opcode & 0xf800u) == 0x3800u ||
+                     (opcode & 0xf800u) == 0xa000u ||
+                     (opcode & 0xf800u) == 0xa800u)
+                ++machine->performance.opcode_arithmetic;
+            else if ((opcode & 0xf800u) == 0x0000u ||
+                     (opcode & 0xf800u) == 0x0800u ||
+                     (opcode & 0xf800u) == 0x1000u ||
+                     (opcode & 0xffc0u) == 0x4080u ||
+                     (opcode & 0xffc0u) == 0x40c0u ||
+                     (opcode & 0xffc0u) == 0x4100u ||
+                     (opcode & 0xffc0u) == 0x41c0u)
+                ++machine->performance.opcode_shift;
+            else if ((opcode & 0xffc0u) >= 0x4000u &&
+                     (opcode & 0xffc0u) <= 0x43c0u)
+                ++machine->performance.opcode_logic;
+            else if ((opcode & 0xff00u) == 0xb000u ||
+                     (opcode & 0xfe00u) == 0xb400u ||
+                     (opcode & 0xfe00u) == 0xbc00u ||
+                     (opcode & 0xff00u) == 0xbf00u ||
+                     (opcode & 0xff00u) == 0xdf00u ||
+                     (opcode & 0xff00u) == 0xf3bfu ||
+                     (opcode & 0xfff0u) == 0xf380u ||
+                     (opcode & 0xf800u) == 0xf000u)
+                ++machine->performance.opcode_special;
+            else
+                ++machine->performance.opcode_unknown;
+        }
         machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
         if (machine->cpu_status != RP2040_OK && !machine->core0_waiting) return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending = machine->chip.experimental_multicore;
