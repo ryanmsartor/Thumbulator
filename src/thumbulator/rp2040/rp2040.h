@@ -319,6 +319,7 @@ typedef struct {
     uint32_t intercore_errors[2];
     unsigned active_core;
     bool experimental_multicore;
+    uint64_t clock_revision;
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
     uint8_t sram[RP2040_SRAM_SIZE];
     rp2040_flash_state flash;

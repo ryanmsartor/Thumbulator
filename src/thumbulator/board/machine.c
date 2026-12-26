@@ -6,20 +6,9 @@
 static void thumby_machine_refresh_clock_cache(thumby_machine *machine)
 {
     unsigned i;
-    bool changed = !machine->clock_cache_valid;
-    if (!changed) {
-        for (i = 0; i < 2; ++i) {
-            if (machine->clock_cache_ctrl[i] != machine->chip.peripherals.clock_ctrl[i] ||
-                machine->clock_cache_div[i] != machine->chip.peripherals.clock_div[i] ||
-                machine->clock_cache_selected[i] != machine->chip.peripherals.clock_selected[i] ||
-                machine->clock_cache_selected_configured[i] !=
-                    machine->chip.peripherals.clock_selected_configured[i]) {
-                changed = true;
-                break;
-            }
-        }
-    }
-    if (!changed) return;
+    if (machine->clock_cache_valid &&
+        machine->clock_cache_revision == machine->chip.clock_revision)
+        return;
     machine->clock_cycles_per_step =
         rp2040_clock_cycles_per_step(&machine->chip, RP2040_CLOCK_SYS);
     for (i = 0; i < 2; ++i) {
@@ -30,6 +19,7 @@ static void thumby_machine_refresh_clock_cache(thumby_machine *machine)
             machine->chip.peripherals.clock_selected_configured[i];
     }
     machine->clock_cache_valid = true;
+    machine->clock_cache_revision = machine->chip.clock_revision;
 }
 
 thumby_machine_status thumby_machine_init(thumby_machine *machine,
@@ -49,6 +39,7 @@ thumby_machine_status thumby_machine_init(thumby_machine *machine,
     machine->performance = (thumby_machine_performance){ 0 };
     machine->clock_cycles_per_step = 0;
     machine->clock_cache_valid = false;
+    machine->clock_cache_revision = 0;
     machine->cpu_status = rp2040_init(&machine->chip, bootrom, bootrom_size);
     if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     machine->cpu_status = rp2040_attach_flash(&machine->chip, flash, flash_size);

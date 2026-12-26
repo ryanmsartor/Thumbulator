@@ -62,6 +62,7 @@ typedef struct {
     uint32_t clock_cache_selected[2];
     bool clock_cache_selected_configured[2];
     bool clock_cache_valid;
+    uint64_t clock_cache_revision;
 } thumby_machine;
 
 /* The decoded flash image is borrowed and must outlive the machine. Failed

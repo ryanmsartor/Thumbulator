@@ -1279,6 +1279,11 @@ rp2040_status rp2040_write32(rp2040 *chip, uint32_t address, uint32_t value)
             }
         }
         *reg = next;
+        if (reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_REF] ||
+            reg == &chip->peripherals.clock_ctrl[RP2040_CLOCK_SYS] ||
+            reg == &chip->peripherals.clock_div[RP2040_CLOCK_REF] ||
+            reg == &chip->peripherals.clock_div[RP2040_CLOCK_SYS])
+            ++chip->clock_revision;
         if (reg == &chip->peripherals.timer_interrupt_enable ||
             reg == &chip->peripherals.timer_interrupt_force) {
             rp2040_timer_update_irq(chip);
@@ -1478,6 +1483,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     memset(&chip->core1, 0, sizeof(chip->core1));
     memset(chip->intercore_fifo, 0, sizeof(chip->intercore_fifo));
     memset(chip->intercore_errors, 0, sizeof(chip->intercore_errors));
+    ++chip->clock_revision;
     chip->active_core = 0;
     chip->peripherals.wake_enable[0] = UINT32_MAX;
     chip->peripherals.wake_enable[1] = 0x7fff;
@@ -1730,6 +1736,7 @@ rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32
     }
     chip->peripherals.clock_selected[clock] = selected;
     chip->peripherals.clock_selected_configured[clock] = true;
+    ++chip->clock_revision;
     return RP2040_OK;
 }
 

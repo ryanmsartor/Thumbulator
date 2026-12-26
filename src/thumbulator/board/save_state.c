@@ -921,6 +921,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     temp = *machine;
     temp.performance = (thumby_machine_performance){ 0 };
     temp.clock_cache_valid = false;
+    temp.clock_cache_revision = 0;
 
     reader.bytes = data;
     reader.size = size;
