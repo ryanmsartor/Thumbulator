@@ -92,7 +92,7 @@ allowing an optional prerelease suffix,
 checks ARM/aarch64 architecture and glibc floors, and creates or replaces a
 core-specific draft GitHub release.
 
-Each release contains only `<core_name>_libretro.zip`. It expands to:
+Each release includes `<core_name>_libretro.zip`, which expands to:
 
 - `cores/<core_name>_libretro.so` for ARMHF
 - `cores64/<core_name>_libretro.so` for ARM64
@@ -104,6 +104,13 @@ Each release contains only `<core_name>_libretro.zip`. It expands to:
 - `licenses/THIRD_PARTY_NOTICES.txt`
 - `licenses/TOMTHUMB-BSD-3-Clause.txt`
 - `licenses/UZLIB-LICENSE.txt`
+
+The Tetracheilostoma release also attaches
+`tetracheilostoma_source.tar.gz`, containing the project source, the pinned
+MicroPython source and the Code Editor sprite source used by that build. Its
+manifest records the project and submodule revisions and notes the optional
+MicroPython submodules omitted for disabled features. The Thumbulator
+workflow does not currently attach a separate source archive.
 
 Draft beta assets are not a cross-architecture save-state compatibility
 contract. Release candidates should verify the pinned boot ROM, UF2 firmware,

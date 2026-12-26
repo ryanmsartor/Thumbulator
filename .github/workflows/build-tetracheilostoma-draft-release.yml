@@ -174,6 +174,9 @@ jobs:
             --license LICENSE.md \
             --sources docs/SOURCES.md \
             --licenses-dir docs/licenses
+          python3 tools/package-tetracheilostoma-source.py \
+            --output tetracheilostoma_source.tar.gz \
+            --revision "$GITHUB_SHA"
 
       - name: Create or replace Tetracheilostoma draft release
         env:
@@ -199,7 +202,7 @@ jobs:
             -f tag_name="$RELEASE_TAG" \
             -f target_commitish="$GITHUB_SHA" \
             -f name="$title" \
-            -f body="Tetracheilostoma native MicroPython core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow." \
+            -f body="Tetracheilostoma native MicroPython cores for commit $GITHUB_SHA. The binary package and matching Corresponding Source bundle are attached. ARMHF and ARM64 architecture and glibc checks passed in this workflow." \
             -F draft=true)
           release_id=$(jq -er '.id' <<<"$release_json")
           upload_url=$(jq -er '.upload_url' <<<"$release_json" | sed 's/{?name,label}//')
@@ -213,6 +216,13 @@ jobs:
             --header "Content-Type: application/zip" \
             --data-binary "@tetracheilostoma_libretro.zip" \
             "$upload_url?name=tetracheilostoma_libretro.zip" >/dev/null
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Content-Type: application/gzip" \
+            --data-binary "@tetracheilostoma_source.tar.gz" \
+            "$upload_url?name=tetracheilostoma_source.tar.gz" >/dev/null
           release_complete=true
 
       - name: Upload Tetracheilostoma workflow artifact
@@ -221,4 +231,5 @@ jobs:
           name: tetracheilostoma
           path: |
             tetracheilostoma_libretro.zip
+            tetracheilostoma_source.tar.gz
           if-no-files-found: error

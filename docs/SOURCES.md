@@ -83,15 +83,24 @@ or the GPL obligations for the combined distribution. For this build:
   above; the fallback font and libretro header have their separate notices
   described below.
 
-The release workflow enables `TETRACHEILOSTOMA_STATIC_WORKER`; the inspected
-local AArch64 release-check worker is statically linked, while the libretro
-core itself remains dynamically linked. Static linking can include LGPL
-libraries such as glibc in the embedded worker, which may require relinking
-materials and corresponding source. Record and inspect both final ARM worker
-images and cores from the release toolchains, then provide the applicable
-notices, source and installation information. The exact obligations depend on
-the actual toolchains and distribution. This remains an incomplete release
-license audit, not legal advice.
+The release workflow now sets `TETRACHEILOSTOMA_STATIC_WORKER=OFF` and checks
+the embedded worker ELF as well as each libretro core for architecture and
+glibc symbol floors. The inspected local native worker is dynamically linked
+to `libc.so.6` and `libm.so.6`, like a normal Linux executable. This avoids
+embedding static glibc in the release worker, but the cross-toolchain output
+and its shared-library requirements still need inspection when the workflow
+runs. The release workflow packages the cores, info file, license text,
+source inventory and notices in the binary ZIP. It also creates
+`tetracheilostoma_source.tar.gz` from the exact project revision, the full
+pinned MicroPython source tree, and the Code Editor's required
+`thumbySprite.py` and GPL license. Its manifest records both submodule
+revisions and notes that optional nested MicroPython submodules are omitted
+because this Unix build disables their dependent features. The source archive
+is attached to the same release and workflow artifact. This addresses the
+source-bundle gap for the checked-in build inputs. The workflow has not yet
+run with this packaging change, and the ARM cross-toolchain dependencies still
+need inspection. This remains an incomplete release license audit, not legal
+advice.
 
 The optional native compatibility test uses the local, user-supplied
 `1nvader/1nvader.py` from TinyCircuits-Thumby-Games (tested at commit
