@@ -36,10 +36,13 @@ def main():
     parser.add_argument("--core", required=True)
     parser.add_argument("--config", required=True)
     parser.add_argument("--content", required=True)
-    parser.add_argument("--system-dir", required=True)
+    parser.add_argument("--bootrom", required=True)
+    parser.add_argument("--firmware", required=True)
     parser.add_argument("--remote-core", default="/mnt/SDCARD/RetroArch/.retroarch/cores/thumbulator_libretro_benchmark.so")
     parser.add_argument("--remote-content", default="/mnt/SDCARD/RetroArch/.tmp/thumbulator/benchmark-content.py")
+    parser.add_argument("--remote-config", default="/mnt/SDCARD/RetroArch/.tmp/thumbulator/benchmark.cfg")
     args = parser.parse_args()
+    local_config = args.config
 
     serial = args.serial
     mainui_pid = find_mainui(serial)
@@ -58,15 +61,26 @@ def main():
             ["push", args.content, args.remote_content],
             check=True,
         )
+        if local_config:
+            subprocess.run(
+                ["adb"] + (["-s", serial] if serial else []) +
+                ["push", local_config, args.remote_config],
+                check=True,
+            )
+        adb_shell(
+            serial,
+            "mkdir -p /mnt/SDCARD/RetroArch/.tmp/thumbulator; "
+            "echo 'system_directory = \"/mnt/SDCARD/BIOS\"' >> " + args.remote_config,
+        )
         subprocess.run(
             ["adb"] + (["-s", serial] if serial else []) +
-            ["push", args.system_dir + "/thumby/bootrom.bin",
+            ["push", args.bootrom,
              "/mnt/SDCARD/BIOS/thumby/bootrom.bin"],
             check=True,
         )
         subprocess.run(
             ["adb"] + (["-s", serial] if serial else []) +
-            ["push", args.system_dir + "/thumby/ThumbyFirmware.uf2",
+            ["push", args.firmware,
              "/mnt/SDCARD/BIOS/thumby/ThumbyFirmware.uf2"],
             check=True,
         )
@@ -79,7 +93,7 @@ def main():
             "/mnt/SDCARD/Emu/NDS/lib64_Flip:"
             "/usr/lib/aarch64-linux-gnu:/usr/lib "
             "timeout -k 2 -s TERM " + str(args.duration) +
-            " ./ra64.h700 -v -c " + args.config +
+            " ./ra64.h700 -v -c " + args.remote_config +
             " -L " + args.remote_core +
             " " + args.remote_content,
         )
