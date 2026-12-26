@@ -298,6 +298,12 @@ the editor hook signature and has a writable flash image.
   It uses the active buffered TOP and compare values, then does not model
   analog filtering; clock changes, phase and high-frequency aliasing can
   therefore sound incorrect.
+  The Audio Model core option selects the default LLE per-slice PWM sampling or
+  an HLE renderer that captures PWM pin/settings once per 64-sample window.
+  HLE can miss PWM changes shorter than that window and therefore requires a
+  content reload when selected or changed. Machine and session save
+  state does not store the model; serialized audio phase can be restored in
+  either mode.
   Constant output levels are silent. Frontend audio backpressure can drop
   samples and is logged.
 - The display adapter models SPI transfers to an SSD1306-style controller and

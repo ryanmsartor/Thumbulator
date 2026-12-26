@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -16,6 +17,7 @@
 } while (0)
 
 static const char *system_dir;
+static const char *audio_model_option = "LLE";
 static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static unsigned move_audio_frames, move_silent_frames;
@@ -48,6 +50,14 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     }
     if (command == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT)
         return *(const enum retro_pixel_format *)data == RETRO_PIXEL_FORMAT_XRGB8888;
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *variable = data;
+        if (strcmp(variable->key, "thumbulator_audio_model") == 0) {
+            variable->value = audio_model_option;
+            return true;
+        }
+        return false;
+    }
     if (command == RETRO_ENVIRONMENT_SHUTDOWN) {
         ++shutdowns;
         return true;
@@ -194,6 +204,14 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
     return samples != NULL ? frames : 0;
 }
 
+static uint64_t monotonic_nanoseconds(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+           (uint64_t)now.tv_nsec;
+}
+
 static void RETRO_CALLCONV poll(void) {}
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
@@ -211,9 +229,14 @@ int main(int argc, char **argv)
     long length;
     char *source;
     unsigned i;
-    CHECK(argc == 5 &&
+    uint64_t started, elapsed;
+    CHECK((argc == 5 || argc == 6) &&
           (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0 ||
            strcmp(argv[4], "tinyblocks") == 0));
+    if (argc == 6) {
+        CHECK(strcmp(argv[5], "LLE") == 0 || strcmp(argv[5], "HLE") == 0);
+        audio_model_option = argv[5];
+    }
     fifteen = strcmp(argv[4], "fifteen") == 0;
     tinyblocks = strcmp(argv[4], "tinyblocks") == 0;
     system_dir = argv[1];
@@ -236,6 +259,7 @@ int main(int argc, char **argv)
     retro_set_input_poll(poll);
     retro_set_input_state(input);
     retro_init();
+    started = monotonic_nanoseconds();
     CHECK(retro_load_game(&game));
     for (i = 0; i < 4000 && title_frames == 0 && shutdowns == 0; ++i) retro_run();
     if (title_frames == 0 || shutdowns != 0)
@@ -316,6 +340,9 @@ int main(int argc, char **argv)
     CHECK(title_frames != 0 && shutdowns == 0);
     retro_unload_game();
     retro_deinit();
+    elapsed = monotonic_nanoseconds() - started;
+    printf("%s audio_model=%s elapsed_ns=%llu move_audio_frames=%u\n",
+           argv[4], audio_model_option, (unsigned long long)elapsed, move_audio_frames);
     free(source);
     return 0;
 }

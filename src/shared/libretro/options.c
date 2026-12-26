@@ -23,6 +23,13 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
             .values = { { "Disabled", NULL }, { "Enabled", NULL }, { NULL, NULL } },
             .default_value = "Disabled"
         },
+        {
+            .key = "thumbulator_audio_model",
+            .desc = "Audio Model",
+            .info = "Reload content after changing. HLE refreshes PWM settings every 64 samples.",
+            .values = { { "LLE", NULL }, { "HLE", NULL }, { NULL, NULL } },
+            .default_value = "LLE"
+        },
 #endif
         { 0 }
     };
@@ -31,6 +38,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry" },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
+        { "thumbulator_audio_model", "Audio Model; LLE|HLE" },
 #endif
         { NULL, NULL }
     };
@@ -52,6 +60,19 @@ bool thumbulator_libretro_options_read(retro_environment_t environment, thumbula
     else if (strcmp(variable.value, "Terminal") == 0) *palette = THUMBULATOR_PALETTE_TERMINAL;
     else if (strcmp(variable.value, "Virtual") == 0) *palette = THUMBULATOR_PALETTE_VIRTUAL;
     else if (strcmp(variable.value, "Blue Raspberry") == 0) *palette = THUMBULATOR_PALETTE_BLUE_RASPBERRY;
+    else return false;
+    return true;
+}
+
+bool thumbulator_libretro_audio_model_read(retro_environment_t environment,
+                                           thumbulator_audio_model *model)
+{
+    struct retro_variable variable = { "thumbulator_audio_model", NULL };
+    if (environment == NULL || model == NULL) return false;
+    if (!environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) || variable.value == NULL)
+        return true;
+    if (strcmp(variable.value, "LLE") == 0) *model = THUMBULATOR_AUDIO_MODEL_LLE;
+    else if (strcmp(variable.value, "HLE") == 0) *model = THUMBULATOR_AUDIO_MODEL_HLE;
     else return false;
     return true;
 }

@@ -69,7 +69,9 @@ match the pinned Code Editor images. That pinned-image profile supplies known
 compatibility assumptions automatically. A synthetic Python game renders under
 that profile; a local 1nvader test reaches its title and responds to the start
 button, and Fifteen reaches its puzzle grid and moves a tile with sound. Experimental PWM
-audio approximates the GP28 buzzer; timing and game compatibility remain incomplete.
+audio approximates the GP28 buzzer; timing and game compatibility remain
+incomplete. The `Audio Model` option selects per-slice `LLE` sampling or a
+64-sample-cached `HLE` renderer; switching it requires content reload.
 Both processors run automatically with approximate scheduling; multicore timing
 and peripherals remain incomplete.
 

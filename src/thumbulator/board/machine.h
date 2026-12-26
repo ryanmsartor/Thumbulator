@@ -47,6 +47,7 @@ typedef struct {
     uint64_t display_snapshots;
     uint64_t display_exposure_samples;
     uint64_t audio_samples;
+    uint64_t audio_active_samples;
     uint64_t pwm_samples;
     uint64_t retro_run_frames;
     uint64_t retro_run_cpu_steps;

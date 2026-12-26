@@ -240,6 +240,34 @@ TinyBlocks. RetroArch reported content runtime only through startup/timeout
 cleanup and did not provide a stable frame-pacing counter in these runs.
 These values are bounded process samples, not frame-rate measurements.
 
+## H700 HLE audio draft
+
+The Thumbulator HLE audio option keeps PWM/clock inspection at one refresh per
+64 audio samples instead of every slice. The optimized Cortex-A53 build used
+120-second, MainUI-stopped H700 runs.
+
+| Workload | LLE content runtime | HLE content runtime |
+| --- | ---: | ---: |
+| Fifteen silent title path | 105 seconds / 120 wall seconds | 105 seconds / 120 wall seconds |
+
+Fifteen remained silent in this no-input run and showed no whole-second
+throughput difference.
+
+The existing automated TinyBlocks harness supplied A/drop input, verified
+game-over and restart, and counted frames containing nonzero audio samples:
+
+| Model | Harness time | Active-audio frames |
+| --- | ---: | ---: |
+| LLE | 172.869257582 seconds | 205 |
+| HLE | 171.014307748 seconds | 197 |
+
+HLE was 1.07% faster, while its 64-sample refresh window removed 3.9% of
+observed active-audio frames. The draft therefore passes the full TinyBlocks
+audio/start/game-over/restart path but intentionally trades short intra-window
+PWM transitions for a small speed gain. Save-state payloads omit the selected
+model and restore the same audio phase in either mode; changing the option
+requires content reload.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.

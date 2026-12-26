@@ -15,9 +15,17 @@ typedef enum {
     THUMBULATOR_PALETTE_BLUE_RASPBERRY
 } thumbulator_palette;
 
+typedef enum {
+    THUMBULATOR_AUDIO_MODEL_LLE,
+    THUMBULATOR_AUDIO_MODEL_HLE
+} thumbulator_audio_model;
+
 void thumbulator_libretro_options_register(retro_environment_t environment);
 /* An unavailable value leaves the palette unchanged; an unknown value returns false. */
 bool thumbulator_libretro_options_read(retro_environment_t environment, thumbulator_palette *palette);
+/* An unavailable value leaves the model unchanged; an unknown value returns false. */
+bool thumbulator_libretro_audio_model_read(retro_environment_t environment,
+                                           thumbulator_audio_model *model);
 void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *background, uint32_t *foreground);
 uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t intensity);
 uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t intensity);

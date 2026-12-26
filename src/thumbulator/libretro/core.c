@@ -35,6 +35,7 @@ static bool fastforward_warning;
 static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
+static thumbulator_audio_model audio_model;
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
 static uint64_t performance_log_frame;
 static uint64_t performance_retro_run_elapsed_ns(void)
@@ -144,6 +145,7 @@ RETRO_API void retro_init(void)
     struct retro_log_callback callback = { 0 };
     logger = NULL;
     palette = THUMBULATOR_PALETTE_DEFAULT;
+    audio_model = THUMBULATOR_AUDIO_MODEL_LLE;
     soft_reset_observed = false;
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback))
         logger = callback.log;
@@ -339,9 +341,14 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     performance_log_frame = 0;
 #endif
     palette = THUMBULATOR_PALETTE_DEFAULT;
+    audio_model = THUMBULATOR_AUDIO_MODEL_LLE;
     if (!thumbulator_libretro_options_read(environment, &palette)) {
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown palette option\n");
         else fprintf(stderr, "Thumbulator: unknown palette option\n");
+    }
+    if (!thumbulator_libretro_audio_model_read(environment, &audio_model)) {
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio model option\n");
+        else fprintf(stderr, "Thumbulator: unknown audio model option\n");
     }
     thumbulator_libretro_publish_controller_info(environment);
     thumbulator_libretro_publish_input_descriptors(environment);
@@ -394,6 +401,7 @@ RETRO_API void retro_run(void)
     uint64_t retro_run_started = performance_retro_run_elapsed_ns();
 #endif
     if (session == NULL || runtime_failed) return;
+    thumbulator_firmware_audio_begin_frame(&session->audio);
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++session->machine.performance.retro_run_frames;
 #endif
@@ -490,10 +498,13 @@ RETRO_API void retro_run(void)
                 return;
             }
         } while (remaining != 0);
-        samples[2 * i] = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
+        samples[2 * i] = thumbulator_firmware_audio_sample(
+            &session->audio, &session->machine.chip, audio_model);
         samples[2 * i + 1] = samples[2 * i];
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++session->machine.performance.audio_samples;
+        if (samples[2 * i] != 0)
+            ++session->machine.performance.audio_active_samples;
 #endif
         if (session->machine.display.short_multiplex_seen) {
             session->machine.display.short_multiplex_seen = false;
@@ -600,7 +611,7 @@ RETRO_API void retro_run(void)
                    "shift=%llu logic=%llu special=%llu unknown=%llu waiting=%llu "
                    "clock=%llu ssi=%llu divider=%llu pwm=%llu timer=%llu dma=%llu "
                    "display_poll=%llu display_idle=%llu display_snapshot=%llu "
-                   "display_exposure=%llu audio=%llu pwm_sample=%llu "
+                   "display_exposure=%llu audio=%llu audio_active=%llu pwm_sample=%llu "
                    "retro_run_elapsed_ns=%llu retro_run_max_ns=%llu\n",
                    (unsigned long long)performance.cpu_instructions,
                    (unsigned long long)performance.opcode_branch,
@@ -622,6 +633,7 @@ RETRO_API void retro_run(void)
                    (unsigned long long)performance.display_snapshots,
                    (unsigned long long)performance.display_exposure_samples,
                    (unsigned long long)performance.audio_samples,
+                   (unsigned long long)performance.audio_active_samples,
                    (unsigned long long)performance.pwm_samples,
                    (unsigned long long)performance.retro_run_elapsed_ns,
                    (unsigned long long)performance.retro_run_max_ns);

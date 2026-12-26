@@ -97,19 +97,23 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[0].values[4].value, "Blue Raspberry") == 0 &&
             strcmp(definition[1].key, "thumbulator_use_parent") == 0 &&
             strcmp(definition[1].default_value, "Disabled") == 0 &&
-            definition[2].key == NULL;
+            strcmp(definition[2].key, "thumbulator_audio_model") == 0 &&
+            strcmp(definition[2].default_value, "LLE") == 0 &&
+            definition[3].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
         const struct retro_variable *variable = data;
-        bool parent = false, palette = false, multicore = false;
+        bool parent = false, palette = false, audio_model = false, multicore = false;
         for (; variable != NULL && variable->key != NULL; ++variable) {
             if (strcmp(variable->key, "thumbulator_use_parent") == 0) parent = true;
             if (strcmp(variable->key, "thumbulator_palette") == 0 &&
                 strcmp(variable->value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0) palette = true;
+            if (strcmp(variable->key, "thumbulator_audio_model") == 0 &&
+                strcmp(variable->value, "Audio Model; LLE|HLE") == 0) audio_model = true;
             if (strcmp(variable->key, "thumbulator_multicore") == 0) multicore = true;
         }
-        core_options_valid = parent && palette && !multicore;
+        core_options_valid = parent && palette && audio_model && !multicore;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO) {

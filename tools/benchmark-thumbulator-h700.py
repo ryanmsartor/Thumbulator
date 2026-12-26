@@ -41,6 +41,7 @@ def main():
     parser.add_argument("--remote-core", default="/mnt/SDCARD/RetroArch/.retroarch/cores/thumbulator_libretro_benchmark.so")
     parser.add_argument("--remote-content", default="/mnt/SDCARD/RetroArch/.tmp/thumbulator/benchmark-content.py")
     parser.add_argument("--remote-config", default="/mnt/SDCARD/RetroArch/.tmp/thumbulator/benchmark.cfg")
+    parser.add_argument("--audio-model", choices=("LLE", "HLE"))
     args = parser.parse_args()
     local_config = args.config
 
@@ -66,6 +67,17 @@ def main():
                 ["adb"] + (["-s", serial] if serial else []) +
                 ["push", local_config, args.remote_config],
                 check=True,
+            )
+        if args.audio_model:
+            option_file = '"/.config/retroarch/config/Thumbulator (Experimental)/Thumbulator (Experimental).opt"'
+            adb_shell(
+                serial,
+                "mkdir -p '/.config/retroarch/config/Thumbulator (Experimental)'; "
+                "printf '%s\\n' "
+                "'thumbulator_palette = \"Default\"' "
+                "'thumbulator_use_parent = \"Disabled\"' "
+                "'thumbulator_audio_model = \"" + args.audio_model + "\"' "
+                "> " + option_file,
             )
         adb_shell(
             serial,
