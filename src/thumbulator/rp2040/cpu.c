@@ -775,6 +775,8 @@ rp2040_status rp2040_step(rp2040 *chip)
         if (condition_passed(cpu, (opcode >> 8) & 15u)) {
             next_pc = pc + 4 + (uint32_t)offset;
         }
+        cpu->registers[REG_PC] = next_pc;
+        return RP2040_OK;
     } else if ((opcode & 0xf800u) == 0xe000u) {
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
