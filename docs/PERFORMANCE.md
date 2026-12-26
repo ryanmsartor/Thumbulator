@@ -125,6 +125,13 @@ optimized core during a 10-second RetroArch/1nvader sample. RSS was about
 one 1nvader process sample; they do not establish complete game, frame-pacing
 or energy-use improvement.
 
+A later H700 direct-loop run after boot-ROM, SRAM, and byte-transfer fast
+paths produced 537864292, 369517333, 250762500, 220998875, 223225500 ns;
+median 250762500 ns. That is approximately 32.57 percent below the earlier
+current-core median 371966292 ns and approximately 45.63 percent below the
+pre-performance median 461231542 ns. These runs remain synthetic and do not
+replace game/frame-pacing measurements.
+
 An RG Cube XX H700 run matrix with MainUI stopped and a 30-second wall timeout
 completed for 1nvader, Fifteen and TinyBlocks. The benchmark driver reported
 30.241 seconds for 1nvader, 30.227 seconds for Fifteen and 30.242 seconds for
