@@ -19,6 +19,12 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn('license = "GPLv3+"', info)
         self.assertTrue((root / "LICENSE.md").is_file())
         self.assertTrue((root / "docs" / "SOURCES.md").is_file())
+        self.assertTrue((root / "docs" / "licenses" / "THIRD_PARTY_NOTICES.txt").is_file())
+        notices = (root / "docs" / "licenses" / "THIRD_PARTY_NOTICES.txt").read_text()
+        self.assertIn("LittleFS", notices)
+        self.assertIn("libretro.h", notices)
+        self.assertIn("BSD-3-Clause", notices)
+        self.assertIn("MIT", notices)
 
 
 if __name__ == "__main__":

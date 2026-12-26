@@ -531,9 +531,8 @@ and resumption of selected nested bytecode calls and exception handling. It
 does not serialize state, survive process exit, suspend blocked native code,
 or guarantee an exact display boundary. It relies on live pointers and a
 conservatively scanned C-stack root; its stackless/setjmp compiler warnings
-need investigation. The checkpoint test passes with the default CMake build
-settings but segfaults in a Release build; this also occurs before the source
-reorganization. Production save-state support remains disabled.
+need investigation. This prototype is not part of release packaging or release
+validation. Production save-state support remains disabled.
 
 ```sh
 cmake -S . -B build/checkpoint-prototype -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON \

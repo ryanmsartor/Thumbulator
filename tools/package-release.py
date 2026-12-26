@@ -34,6 +34,7 @@ def main():
     parser.add_argument("--info", required=True)
     parser.add_argument("--license", required=True)
     parser.add_argument("--sources", required=True)
+    parser.add_argument("--third-party-notices", required=True)
     args = parser.parse_args()
 
     required = [
@@ -42,6 +43,7 @@ def main():
         (Path(args.info), "libretro info"),
         (Path(args.license), "license"),
         (Path(args.sources), "sources"),
+        (Path(args.third_party_notices), "third-party notices"),
     ]
     for path, label in required:
         if not path.is_file():
@@ -59,6 +61,7 @@ def main():
         (Path(args.info), "info/thumbulator_libretro.info"),
         (Path(args.license), "LICENSE.md"),
         (Path(args.sources), "SOURCES.md"),
+        (Path(args.third_party_notices), "licenses/THIRD_PARTY_NOTICES.txt"),
     ]
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for source, archive_name in entries:

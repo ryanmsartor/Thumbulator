@@ -373,10 +373,11 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
 - [TinyCircuits' MicroPython fork](https://github.com/TinyCircuits/micropython)
   provides the targeted runtime and is included as the
   [`deps/micropython`](../deps/micropython) submodule. Its pinned revision
-  `ef54c1377d35f2eaf35fb94f814df8c81a048239` is on the `thumby-1.19.1`
+  `04d97bf4e61a9cb288d8337d3305067b7b668556` is on the `thumby-1.19.1`
   branch. The Code Editor's `ThumbyFirmware.uf2` contains the build string
-  `MicroPython v1.18-624-gef54c1377 on 2025-03-07`, which identifies the same
-  short revision. This is evidence of a match, not proof of an identical build:
+  `MicroPython v1.18-624-gef54c1377 on 2025-03-07`, which refers to an older
+  short revision; it does not establish that the pinned source exactly matches
+  that firmware build. The firmware and source revisions remain distinct records;
   configuration, local changes, toolchain, and dependencies still need
   verification. Its
   [upstream MicroPython project](https://github.com/micropython/micropython)

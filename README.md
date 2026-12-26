@@ -67,9 +67,8 @@ and peripherals remain incomplete.
 
 ### Draft beta releases
 
-The repository includes a manual GitHub Actions workflow that builds the
-native test suite, ARM64 and ARMHF libretro cores, and a deterministic
-`thumbulator.zip` package:
+The repository includes a manual GitHub Actions workflow that builds ARM64 and
+ARMHF libretro cores and a deterministic `thumbulator.zip` package:
 
 ```text
 Actions -> Build draft release -> Run workflow
@@ -77,15 +76,15 @@ Actions -> Build draft release -> Run workflow
 
 Supply a release tag such as `v0.1.0-beta` and an optional title. The workflow
 validates the tag against `version.txt`, allowing an optional prerelease suffix,
-checks ARM/aarch64 architecture and glibc floors, runs focused
-reset/save-state/flash/audio/libretro tests, and creates or replaces a draft
-GitHub release. The package includes:
+checks ARM/aarch64 architecture and glibc floors, and creates or replaces a
+draft GitHub release. The package includes:
 
 - `cores/thumbulator_libretro.so` for ARMHF
 - `cores64/thumbulator_libretro.so` for ARM64
 - `info/thumbulator_libretro.info`
 - `LICENSE.md`
 - `SOURCES.md`
+- `licenses/THIRD_PARTY_NOTICES.txt`
 - `SHA256SUMS`
 
 Draft beta assets are not a cross-architecture save-state compatibility

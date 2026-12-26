@@ -148,7 +148,8 @@ jobs:
             --core-arm64 output/cores64/thumbulator_libretro.so \
             --info thumbulator_libretro.info \
             --license LICENSE.md \
-            --sources docs/SOURCES.md
+            --sources docs/SOURCES.md \
+            --third-party-notices docs/licenses/THIRD_PARTY_NOTICES.txt
           sha256sum thumbulator.zip output/cores/thumbulator_libretro.so output/cores64/thumbulator_libretro.so \
             > SHA256SUMS
 
@@ -162,14 +163,21 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release delete "$RELEASE_TAG" --yes
           fi
-          git tag --force "$RELEASE_TAG" "$GITHUB_SHA"
-          git push origin "refs/tags/$RELEASE_TAG" --force
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA" \
+              -F force=true
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA"
+          fi
 
           gh release create "$RELEASE_TAG" \
             --verify-tag \
             --draft \
             --title "$title" \
-            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; native tests passed in this workflow."
+            --notes "Thumbulator beta core build for commit $GITHUB_SHA. ARMHF and ARM64 libretro cores are included; architecture and glibc checks passed in this workflow."
           gh release upload "$RELEASE_TAG" \
             thumbulator.zip \
             output/cores/thumbulator_libretro.so \

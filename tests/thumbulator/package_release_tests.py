@@ -23,11 +23,13 @@ class PackageReleaseTests(unittest.TestCase):
             info = temp / "thumbulator-libretro.info"
             license_file = temp / "LICENSE.md"
             sources = temp / "SOURCES.md"
+            third_party_notices = temp / "THIRD_PARTY_NOTICES.txt"
             armhf.write_bytes(b"\x7fELF-armhf")
             arm64.write_bytes(b"\x7fELF-arm64")
             info.write_text("core=test\n")
             license_file.write_text("GPL-3.0-or-later\n")
             sources.write_text("sources\n")
+            third_party_notices.write_text("third-party notices\n")
             archive = temp / "thumbulator.zip"
             result = subprocess.run(
                 [
@@ -39,6 +41,7 @@ class PackageReleaseTests(unittest.TestCase):
                     "--info", str(info),
                     "--license", str(license_file),
                     "--sources", str(sources),
+                    "--third-party-notices", str(third_party_notices),
                 ],
                 check=True,
                 capture_output=True,
@@ -52,6 +55,7 @@ class PackageReleaseTests(unittest.TestCase):
                 self.assertIn("info/thumbulator_libretro.info", names)
                 self.assertIn("LICENSE.md", names)
                 self.assertIn("SOURCES.md", names)
+                self.assertIn("licenses/THIRD_PARTY_NOTICES.txt", names)
             digest = hashlib.sha256(archive.read_bytes()).hexdigest()
             self.assertEqual(len(digest), 64)
 
