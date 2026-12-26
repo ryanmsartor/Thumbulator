@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Tag to create or replace (for example, tetracheilostoma-v0.1.0-beta)
-        required: true
+        description: Optional tag (default tetracheilostoma-v<version>)
+        required: false
+        default: ''
         type: string
       release_name:
         description: Draft release title (blank uses the tag)
@@ -17,7 +18,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tetracheilostoma-draft-release-${{ inputs.release_tag }}
+  group: tetracheilostoma-draft-release
   cancel-in-progress: false
 
 jobs:
@@ -33,6 +34,16 @@ jobs:
         with:
           fetch-depth: 0
           submodules: true
+
+      - name: Resolve Tetracheilostoma release tag
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < tetracheilostoma_version.txt)
+          if test -z "$RELEASE_TAG"; then
+            RELEASE_TAG="tetracheilostoma-v$version"
+            echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          fi
+          printf 'Version: %s\nRelease tag: %s\n' "$version" "$RELEASE_TAG"
 
       - name: Validate Tetracheilostoma release tag and version
         run: |

@@ -80,9 +80,11 @@ Actions -> Build Thumbulator draft release -> Run workflow
 Actions -> Build Tetracheilostoma draft release -> Run workflow
 ```
 
-Supply a release tag such as `thumbulator-v0.1.0-beta` or
-`tetracheilostoma-v0.1.0-beta` and an optional title. Each workflow validates
-the tag against its core-specific version file, allowing an optional prerelease suffix,
+Leave the release tag blank to use `thumbulator-v<version>` or
+`tetracheilostoma-v<version>` from the corresponding version file. A custom tag
+such as `thumbulator-v0.1.0-beta` or `tetracheilostoma-v0.1.0-beta` is also
+accepted. Each workflow validates the tag against its core-specific version file,
+allowing an optional prerelease suffix,
 checks ARM/aarch64 architecture and glibc floors, and creates or replaces a
 core-specific draft GitHub release.
 
