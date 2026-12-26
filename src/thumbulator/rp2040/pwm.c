@@ -14,8 +14,11 @@ void rp2040_pwm_reset(rp2040 *chip)
         chip->peripherals.pwm[i].divider = 0x10;
         chip->peripherals.pwm[i].top = 0xffff;
         chip->peripherals.pwm[i].active_top = 0xffff;
+        chip->peripherals.pwm[i].active_compare = 0;
         chip->peripherals.pwm[i].counter_known = true;
         chip->peripherals.pwm[i].counting_down = false;
+        chip->peripherals.pwm[i].input_high = false;
+        chip->peripherals.pwm[i].input_known = false;
     }
 }
 
@@ -26,7 +29,19 @@ static void set_control(rp2040 *chip, unsigned index, uint32_t value)
     slice->control = value;
     chip->peripherals.pwm_enabled =
         (chip->peripherals.pwm_enabled & ~(1u << index)) | ((value & 1u) << index);
-    if ((value & 1u) == 0 && was_enabled) slice->active_top = slice->top;
+    if ((value & 1u) == 0) {
+        slice->active_top = slice->top;
+        slice->active_compare = slice->compare;
+        if (was_enabled) slice->counting_down = false;
+    } else {
+        slice->active_top = slice->top;
+        slice->active_compare = slice->compare;
+        if ((value >> 8) != 0) {
+            unsigned phase = (value >> 8) & 0xffu;
+            slice->counter = phase <= slice->active_top ? phase : slice->active_top;
+            slice->counting_down = (value & 2u) != 0 && slice->counter == slice->active_top;
+        }
+    }
     if ((value & 1u) != 0 && (slice->divider >> 4) == 0)
         slice->counter_known = false;
     if ((value & 2u) == 0) slice->counting_down = false;
@@ -43,24 +58,69 @@ rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
         uint64_t ticks, remainder, until_wrap;
         uint32_t divisor;
         if ((slice->control & 1u) == 0 || !slice->counter_known) continue;
-        divisor = slice->divider >> 4;
-        if (divisor == 0) {
-            slice->counter_known = false;
-            continue;
+        {
+            unsigned divmode = (slice->control >> 4) & 3u;
+            unsigned pin = i * 2u + 1u;
+            bool input_high = false;
+            if (chip->peripherals.gpio_inputs_configured && pin < 30)
+                input_high = (chip->peripherals.gpio_input_levels & (UINT32_C(1) << pin)) != 0;
+            if (divmode == 1u) {
+                divisor = slice->divider >> 4;
+                if (divisor == 0) {
+                    slice->counter_known = false;
+                    continue;
+                }
+                divisor = slice->divider;
+                ticks = (cycles / divisor) * 16;
+                remainder = (cycles % divisor) * 16 + slice->clock_remainder;
+                ticks += remainder / divisor;
+                slice->clock_remainder = (uint32_t)(remainder % divisor);
+                if (!input_high) ticks = 0;
+            } else if (divmode == 2u || divmode == 3u) {
+                if (!slice->input_known) {
+                    ticks = 0;
+                    slice->input_high = input_high;
+                    slice->input_known = true;
+                } else {
+                    bool rising = !slice->input_high && input_high;
+                    bool falling = slice->input_high && !input_high;
+                    ticks = (divmode == 2u && rising) || (divmode == 3u && falling) ? 1u : 0u;
+                    slice->input_high = input_high;
+                }
+            } else {
+                divisor = slice->divider >> 4;
+                if (divisor == 0) {
+                    slice->counter_known = false;
+                    continue;
+                }
+                divisor = slice->divider;
+                ticks = (cycles / divisor) * 16;
+                remainder = (cycles % divisor) * 16 + slice->clock_remainder;
+                ticks += remainder / divisor;
+                slice->clock_remainder = (uint32_t)(remainder % divisor);
+            }
         }
-        divisor = slice->divider;
-        ticks = (cycles / divisor) * 16;
-        remainder = (cycles % divisor) * 16 + slice->clock_remainder;
-        ticks += remainder / divisor;
-        slice->clock_remainder = (uint32_t)(remainder % divisor);
+        if (ticks == 0) continue;
         if ((slice->control & 2u) != 0) {
             uint64_t period = (uint64_t)slice->active_top * 2u;
             uint64_t position = slice->counting_down ?
                                 (uint64_t)slice->active_top + (uint64_t)slice->active_top - slice->counter :
                                 (uint64_t)slice->counter;
             uint64_t next = position + ticks;
-            if (period != 0) next %= period;
-            if (next >= slice->active_top) {
+            if (period == 0) {
+                slice->counter = 0;
+                slice->counting_down = false;
+                slice->active_top = slice->top;
+                slice->active_compare = slice->compare;
+                continue;
+            }
+            next %= period;
+            if (next == 0) {
+                slice->counter = 0;
+                slice->counting_down = false;
+                slice->active_top = slice->top;
+                slice->active_compare = slice->compare;
+            } else if (next >= slice->active_top) {
                 slice->counting_down = true;
                 slice->counter = (uint32_t)(period - next);
             } else {
@@ -73,6 +133,7 @@ rp2040_status rp2040_advance_pwm(rp2040 *chip, uint64_t cycles)
             if (ticks >= until_wrap) {
                 ticks -= until_wrap;
                 slice->active_top = slice->top;
+                slice->active_compare = slice->compare;
                 slice->counter = (uint32_t)(ticks % (slice->active_top + 1u));
             } else {
                 slice->counter += (uint32_t)ticks;
@@ -126,7 +187,7 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
     }
     slice = &chip->peripherals.pwm[offset / 0x14];
     switch (offset % 0x14) {
-    case 0: reg = &slice->control; mask = 0xff; break;
+    case 0: reg = &slice->control; mask = 0xffffu; break;
     case 4: reg = &slice->divider; mask = 0xfff; break;
     case 8: reg = &slice->counter; mask = 0xffff; break;
     case 12: reg = &slice->compare; mask = UINT32_MAX; break;
@@ -135,7 +196,7 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
     if (reg == &slice->counter && !slice->counter_known && (address & 0x3000u) != 0)
         return rp2040_fault(chip, RP2040_INPUT_UNAVAILABLE, address);
     next = rp2040_atomic_write_value(*reg, value, address) & mask;
-    if (reg == &slice->control && (next & ~UINT32_C(0x4f)) != 0)
+    if (reg == &slice->control && (next & ~UINT32_C(0xffff)) != 0)
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, address);
     if (reg == &slice->control) {
         set_control(chip, offset / 0x14, next);
@@ -147,8 +208,10 @@ rp2040_status rp2040_pwm_write(rp2040 *chip, uint32_t address, uint32_t value)
                 slice->counter_known = false;
         } else if (reg == &slice->counter) {
             slice->counter_known = (slice->control & 1u) == 0 || (slice->divider >> 4) != 0;
-        } else if (reg == &slice->top && (slice->control & 1u) == 0) {
-            slice->active_top = next;
+        } else if (reg == &slice->top) {
+            if ((slice->control & 1u) == 0) slice->active_top = next;
+        } else if (reg == &slice->compare) {
+            if ((slice->control & 1u) == 0) slice->active_compare = next;
         }
     }
     return RP2040_OK;

@@ -46,8 +46,8 @@ int main(void)
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x80, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x2080, 1) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0xa0, &value) == RP2040_OK && value == 0x40);
-    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x78, 0x11) == RP2040_UNSUPPORTED_PERIPHERAL);
-    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x78, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x78, 0x11) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x78, &value) == RP2040_OK && value == 0x11);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x30a0, 0x40) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 0x80, &value) == RP2040_INPUT_UNAVAILABLE);
     CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 0x80, 42) == RP2040_OK);
@@ -101,6 +101,61 @@ int main(void)
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
     CHECK(rp2040_advance_pwm(&chip, 144) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 9) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 12, UINT32_C(0x12345678)) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 12, &value) == RP2040_OK &&
+          value == UINT32_C(0x12345678));
+    CHECK(chip.peripherals.pwm[0].active_top == 9 &&
+          chip.peripherals.pwm[0].active_compare == UINT32_C(0x12345678));
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 5) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 12, UINT32_C(0x01020304)) == RP2040_OK);
+    CHECK(chip.peripherals.pwm[0].active_top == 9 &&
+          chip.peripherals.pwm[0].active_compare == UINT32_C(0x12345678));
+    CHECK(rp2040_advance_pwm(&chip, 160) == RP2040_OK);
+    CHECK(chip.peripherals.pwm[0].active_top == 5 &&
+          chip.peripherals.pwm[0].active_compare == UINT32_C(0x01020304));
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 3) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 3) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 3);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 2);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_advance_pwm(&chip, 1) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 16, 9) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 0x11) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 0);
+    CHECK(rp2040_set_gpio_inputs(&chip, UINT32_C(1) << 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 6);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 0x21) == RP2040_OK);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE + 8, 0) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, UINT32_C(1) << 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 1);
+    CHECK(rp2040_write32(&chip, RP2040_PWM_BASE, 0x31) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, UINT32_C(1) << 1) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_set_gpio_inputs(&chip, 0) == RP2040_OK);
+    CHECK(rp2040_advance_pwm(&chip, 16) == RP2040_OK);
+    CHECK(rp2040_read32(&chip, RP2040_PWM_BASE + 8, &value) == RP2040_OK && value == 3);
     {
         const thumby_machine_timing timing = { 0, 5, 0 };
         CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);

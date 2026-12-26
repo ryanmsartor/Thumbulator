@@ -103,6 +103,8 @@ record contains boot ROM and flash images, SRAM, CPU and core-1 registers,
 peripherals, inter-core state, flash transaction state, display controller
 state, machine scheduling flags and fixed-point firmware-audio phase. A second
 section preserves the firmware session's display/audio and restaging flags.
+The current machine format is version 2 and includes PWM shadow TOP/compare
+and DIVMODE input state.
 The format validates a boot-ROM fingerprint, header and payload sizes, native
 architecture fields, and an FNV checksum before any state is committed.
 It rejects mismatched boot ROMs and flash images, peripheral ABI sizes, active
@@ -220,8 +222,10 @@ Pinned compatibility supplies:
   ROM's `BKPT 27` hook instead copies bytes directly, matching the Code Editor;
   it does not emulate physical flash programming.
 - PWM configuration and buzzer audio use averaged phase timing. Channel A/B
-  compare levels, channel-B enable and PH_CORRECT counting are modeled; DIVMODE,
-  input gating and phase adjustment are not emulated.
+  compare levels, channel-B enable and PH_CORRECT counting are modeled. TOP
+  and compare values are double buffered and load at counter wrap. DIVMODE
+  free-running, B-high, B-rising and B-falling input gating are modeled;
+  fractional divider timing remains averaged.
 - A read-zero/write-ignored reserved clock slot and only a zero write to a
   reserved USB slot.
 
@@ -287,12 +291,13 @@ the editor hook signature and has a writable flash image.
   sigma-delta timing. A zero integer divider reports an unavailable counter.
   Channel B enable, channel-A/B compare levels and PH_CORRECT upward/downward
   counting are modeled for register reads, writes and GP28 buzzer output.
-  DIVMODE, input gating and phase adjustment remain unimplemented.
+  TOP and compare are buffered until wrap. DIVMODE free-running, B-high,
+  B-rising and B-falling input gating are modeled at the scheduler boundary.
   The libretro buzzer renderer samples the GP28 PWM settings throughout each
   frame and derives the system clock from CLK_SYS selected source and divider.
-  It uses the programmed TOP and compare immediately, not
-  their hardware-buffered timing, and does not model analog filtering; clock
-  changes, phase and high-frequency aliasing can therefore sound incorrect.
+  It uses the active buffered TOP and compare values, then does not model
+  analog filtering; clock changes, phase and high-frequency aliasing can
+  therefore sound incorrect.
   Constant output levels are silent. Frontend audio backpressure can drop
   samples and is logged.
 - The display adapter models SPI transfers to an SSD1306-style controller and

@@ -8,7 +8,7 @@
 
 enum {
     THUMBY_SAVE_HEADER_SIZE = 64,
-    THUMBY_SAVE_VERSION = 1,
+    THUMBY_SAVE_VERSION = 2,
     THUMBY_SAVE_MAGIC_SIZE = 8,
     THUMBY_SAVE_CPU_SIZE = 152,
     THUMBY_SAVE_SSD1306_SIZE = 5232,
@@ -603,9 +603,12 @@ static void write_peripherals(thumby_save_writer *writer, const rp2040_periphera
         write_u32(writer, peripherals->pwm[i].compare);
         write_u32(writer, peripherals->pwm[i].top);
         write_u32(writer, peripherals->pwm[i].active_top);
+        write_u32(writer, peripherals->pwm[i].active_compare);
         write_u32(writer, peripherals->pwm[i].clock_remainder);
         write_u32(writer, peripherals->pwm[i].counter_known ? 1u : 0u);
         write_u32(writer, peripherals->pwm[i].counting_down ? 1u : 0u);
+        write_u32(writer, peripherals->pwm[i].input_high ? 1u : 0u);
+        write_u32(writer, peripherals->pwm[i].input_known ? 1u : 0u);
     }
     write_u32(writer, peripherals->pwm_enabled);
 
@@ -780,9 +783,12 @@ static thumby_save_reader *read_peripherals(thumby_save_reader *reader, rp2040_p
         peripherals->pwm[i].compare = read_u32(reader);
         peripherals->pwm[i].top = read_u32(reader);
         peripherals->pwm[i].active_top = read_u32(reader);
+        peripherals->pwm[i].active_compare = read_u32(reader);
         peripherals->pwm[i].clock_remainder = read_u32(reader);
         peripherals->pwm[i].counter_known = read_u32(reader) != 0;
         peripherals->pwm[i].counting_down = read_u32(reader) != 0;
+        peripherals->pwm[i].input_high = read_u32(reader) != 0;
+        peripherals->pwm[i].input_known = read_u32(reader) != 0;
     }
     peripherals->pwm_enabled = read_u32(reader);
 

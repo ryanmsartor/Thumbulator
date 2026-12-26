@@ -5142,6 +5142,11 @@ static int test_machine_save_state(void)
     machine.chip.peripherals.rtc_calendar_configured = true;
     machine.chip.peripherals.pwm[6].counter = 123;
     machine.chip.peripherals.pwm[6].compare = UINT32_C(0x12345678);
+    machine.chip.peripherals.pwm[6].active_compare =
+        machine.chip.peripherals.pwm[6].compare;
+    machine.chip.peripherals.pwm[6].active_top = 17;
+    machine.chip.peripherals.pwm[6].input_high = true;
+    machine.chip.peripherals.pwm[6].input_known = true;
     machine.display.controller.display_on = true;
     machine.display.controller.multiplex = 39;
     machine.display.controller.segment_remap = true;
@@ -5157,6 +5162,12 @@ static int test_machine_save_state(void)
     state = (uint8_t *)malloc(size);
     CHECK(state != NULL);
     CHECK(thumby_machine_save(&machine, state, size) == THUMBY_MACHINE_OK);
+    state[8] = 1;
+    state[9] = 0;
+    state[10] = 0;
+    state[11] = 0;
+    CHECK(thumby_machine_load(&machine, state, size) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    state[8] = 2;
 
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom),
                               flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
@@ -5170,6 +5181,10 @@ static int test_machine_save_state(void)
     CHECK(machine.chip.peripherals.rtc_calendar[0] == UINT32_C(0x007e9121));
     CHECK(machine.chip.peripherals.rtc_calendar[1] == UINT32_C(0x06173b3b));
     CHECK(machine.chip.peripherals.pwm[6].counter == 123);
+    CHECK(machine.chip.peripherals.pwm[6].active_compare == UINT32_C(0x12345678) &&
+          machine.chip.peripherals.pwm[6].active_top == 17 &&
+          machine.chip.peripherals.pwm[6].input_high &&
+          machine.chip.peripherals.pwm[6].input_known);
     CHECK(machine.display.controller.display_on &&
           machine.display.controller.multiplex == 39 &&
           machine.display.controller.segment_remap &&

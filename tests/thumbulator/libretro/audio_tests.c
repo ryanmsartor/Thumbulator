@@ -28,11 +28,14 @@ int main(void)
     slice->control = 1;
     slice->divider = 32;
     slice->top = 62499;
+    slice->active_top = slice->top;
     slice->compare = 31250;
+    slice->active_compare = slice->compare;
     slice->counter_known = true;
     audio.phase = 0;
     slice->control = 64 | 1;
     slice->compare = (31250u << 16) | 10000u;
+    slice->active_compare = slice->compare;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 8192);
     CHECK(audio.cache_valid && audio.increment != 0 &&
           audio.period == slice->top + 1u);
@@ -41,6 +44,7 @@ int main(void)
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);
     slice->control = 1;
     slice->compare = 31250u;
+    slice->active_compare = slice->compare;
     for (i = 0; i < 4800; ++i) {
         sample = thumbulator_firmware_audio_sample(&audio, &chip);
         CHECK(sample == 8192 || sample == -8192);
@@ -59,10 +63,13 @@ int main(void)
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);
     chip.peripherals.gpio_ctrl[28] = 4;
     slice->compare = 0;
+    slice->active_compare = slice->compare;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
     slice->compare = slice->top + 1;
+    slice->active_compare = slice->compare;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
     slice->compare = 31250;
+    slice->active_compare = slice->compare;
     chip.peripherals.gpio_ctrl[28] = 5;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 0);
     chip.peripherals.gpio_ctrl[28] = 4 | (2u << 8);

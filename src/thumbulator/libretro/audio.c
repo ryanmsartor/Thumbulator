@@ -11,9 +11,11 @@ int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, con
     uint32_t ctrl = chip->peripherals.gpio_ctrl[BUZZER_PIN];
     uint32_t output_override = (ctrl >> 8) & 3u;
     uint32_t enable_override = (ctrl >> 12) & 3u;
-    uint32_t period = slice->top + 1u;
+    uint32_t period = slice->active_top + 1u;
     bool channel_b = (slice->control & 64u) != 0;
-    uint32_t compare = channel_b ? (slice->compare >> 16) : (slice->compare & 0xffffu);
+    uint32_t compare = channel_b ?
+                       (slice->active_compare >> 16) :
+                       (slice->active_compare & 0xffffu);
     bool high;
     int16_t sample = 0;
     if ((chip->peripherals.reset_control & RP2040_RESET_PWM) != 0 ||

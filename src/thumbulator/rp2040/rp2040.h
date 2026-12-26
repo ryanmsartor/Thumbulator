@@ -202,9 +202,12 @@ typedef struct {
     uint32_t compare;
     uint32_t top;
     uint32_t active_top;
+    uint32_t active_compare;
     uint32_t clock_remainder;
     bool counter_known;
     bool counting_down;
+    bool input_high;
+    bool input_known;
 } rp2040_pwm_slice;
 
 typedef struct {
