@@ -15,24 +15,19 @@ static bool valid_pwm_audio_event(const tetracheilostoma_process_event *event)
 }
 
 static bool enqueue_pwm_audio(tetracheilostoma_libretro_process_bridge *bridge,
-                              const tetracheilostoma_process_event *event)
+                              const tetracheilostoma_process_event *event, size_t skip_samples)
 {
-    size_t samples = event->length / 2;
-    size_t i, available, drop;
-    if (!valid_pwm_audio_event(event) || samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY) return false;
-    available = TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count;
-    if (samples > available) {
-        drop = samples - available;
-        bridge->pwm_read = (bridge->pwm_read + drop) % TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY;
-        bridge->pwm_count -= drop;
-    }
-    for (i = 0; i < samples; ++i) {
-        size_t index = (bridge->pwm_read + bridge->pwm_count + i) %
+    size_t samples = event->length / 2, i;
+    if (!valid_pwm_audio_event(event) ||
+        skip_samples > samples || samples - skip_samples >
+        TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count) return false;
+    for (i = skip_samples; i < samples; ++i) {
+        size_t index = (bridge->pwm_read + bridge->pwm_count + i - skip_samples) %
                        TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY;
         bridge->pwm_audio[index] = (uint16_t)event->payload[2 * i] |
                                    (uint16_t)event->payload[2 * i + 1] << 8;
     }
-    bridge->pwm_count += samples;
+    bridge->pwm_count += samples - skip_samples;
     bridge->pwm_stream_active = true;
     return true;
 }
@@ -69,6 +64,14 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
         return EINVAL;
     input_poll();
     if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
+    if (bridge->has_pending_audio_event) {
+        size_t pending_samples = bridge->pending_audio_event.length / 2;
+        if (!valid_pwm_audio_event(&bridge->pending_audio_event)) return EPROTO;
+        if (pending_samples > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count)
+            goto present;
+        if (!enqueue_pwm_audio(bridge, &bridge->pending_audio_event, 0)) return EPROTO;
+        bridge->has_pending_audio_event = false;
+    }
     for (i = 0; i < 256; ++i) {
         tetracheilostoma_process_event event;
         bool available;
@@ -88,16 +91,30 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                 bridge->pwm_current_sample = 0;
             }
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_AUDIO) {
+            size_t samples = event.length / 2;
+            size_t skip = bridge->stale_audio_samples < samples ?
+                          (size_t)bridge->stale_audio_samples : samples;
             if (!valid_pwm_audio_event(&event)) return EPROTO;
-            if (bridge->discard_pwm_audio_until_frame) continue;
-            if (!enqueue_pwm_audio(bridge, &event)) return EPROTO;
+            bridge->stale_audio_samples -= skip;
+            if (skip == samples) continue;
+            if (samples - skip > TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY - bridge->pwm_count) {
+                bridge->pending_audio_event = event;
+                bridge->has_pending_audio_event = true;
+                /* Preserve how much of this event still needs to be discarded. */
+                bridge->pending_audio_event.length -= (uint32_t)(skip * 2);
+                if (skip != 0)
+                    memmove(bridge->pending_audio_event.payload,
+                            bridge->pending_audio_event.payload + skip * 2,
+                            bridge->pending_audio_event.length);
+                break;
+            }
+            if (!enqueue_pwm_audio(bridge, &event, skip)) return EPROTO;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
             thumby_framebuffer frame;
             memcpy(frame.pixels, event.payload, THUMBY_FRAMEBUFFER_SIZE);
             memcpy(frame.shading, event.payload + THUMBY_FRAMEBUFFER_SIZE, THUMBY_FRAMEBUFFER_SIZE);
             if (!thumby_framebuffer_xrgb8888(&frame, bridge->pixels, THUMBY_WIDTH,
                                              THUMBY_WIDTH * THUMBY_HEIGHT)) return EPROTO;
-            bridge->discard_pwm_audio_until_frame = false;
             break;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FINISH) {
             bridge->result = (tetracheilostoma_status)tetracheilostoma_process_get_u32(event.payload);
@@ -105,6 +122,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
             break;
         }
     }
+present:
     video(bridge->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge->pixels[0]));
     state = tetracheilostoma_process_session_state(bridge->session);
     if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
@@ -113,14 +131,16 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
 }
 
 void tetracheilostoma_libretro_process_bridge_discard_stale_audio(
-    tetracheilostoma_libretro_process_bridge *bridge)
+    tetracheilostoma_libretro_process_bridge *bridge, uint64_t samples)
 {
     if (bridge == NULL) return;
     bridge->pwm_read = bridge->pwm_count = 0;
     bridge->pwm_resample_phase = 0;
     bridge->pwm_current_sample = 0;
     bridge->pwm_stream_active = false;
-    bridge->discard_pwm_audio_until_frame = true;
+    bridge->has_pending_audio_event = false;
+    bridge->stale_audio_samples = 0;
+    bridge->stale_audio_samples = samples;
     bridge->audio.count = 0;
     bridge->audio.offset = 0;
     bridge->audio.filter_applied = false;
@@ -134,6 +154,7 @@ int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_proc
     if (error != 0) return error;
     if (!thumby_tone_stop(&bridge->tone)) return EINVAL;
     bridge->pwm_stream_active = false;
+    bridge->has_pending_audio_event = false;
     bridge->pwm_read = bridge->pwm_count = 0;
     bridge->pwm_resample_phase = 0;
     bridge->pwm_current_sample = 0;

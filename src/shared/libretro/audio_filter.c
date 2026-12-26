@@ -11,6 +11,13 @@ void thumbulator_libretro_audio_filter_init(thumbulator_libretro_audio_filter *f
     *filter = (thumbulator_libretro_audio_filter){ .sample_rate = sample_rate };
 }
 
+void thumbulator_libretro_audio_filter_reset(thumbulator_libretro_audio_filter *filter)
+{
+    if (filter == NULL) return;
+    filter->state[0] = filter->state[1] = 0;
+    filter->state_valid = false;
+}
+
 void thumbulator_libretro_audio_filter_configure(thumbulator_libretro_audio_filter *filter,
                                                  thumbulator_audio_filter_settings settings)
 {

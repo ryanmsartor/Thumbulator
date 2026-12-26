@@ -18,6 +18,7 @@ typedef struct {
 } thumbulator_libretro_audio_filter;
 
 void thumbulator_libretro_audio_filter_init(thumbulator_libretro_audio_filter *filter, uint32_t sample_rate);
+void thumbulator_libretro_audio_filter_reset(thumbulator_libretro_audio_filter *filter);
 void thumbulator_libretro_audio_filter_configure(thumbulator_libretro_audio_filter *filter,
                                                  thumbulator_audio_filter_settings settings);
 void thumbulator_libretro_audio_filter_process(thumbulator_libretro_audio_filter *filter,

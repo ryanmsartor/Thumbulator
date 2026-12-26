@@ -15,12 +15,14 @@ typedef struct {
     thumby_tone tone;
     thumbulator_libretro_audio audio;
     uint16_t pwm_audio[TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY];
+    tetracheilostoma_process_event pending_audio_event;
     size_t pwm_read;
     size_t pwm_count;
     uint32_t pwm_resample_phase;
     int16_t pwm_current_sample;
     bool pwm_stream_active;
-    bool discard_pwm_audio_until_frame;
+    bool has_pending_audio_event;
+    uint64_t stale_audio_samples;
     tetracheilostoma_status result;
     bool has_result;
 } tetracheilostoma_libretro_process_bridge;
@@ -34,7 +36,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                                              retro_input_poll_t input_poll, retro_input_state_t input_state,
                                              retro_video_refresh_t video);
 void tetracheilostoma_libretro_process_bridge_discard_stale_audio(
-    tetracheilostoma_libretro_process_bridge *bridge);
+    tetracheilostoma_libretro_process_bridge *bridge, uint64_t samples);
 /* Terminates the worker and discards unsubmitted audio; the caller must reap. */
 int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge);
 /* On BACKPRESSURE or INVALID_RESPONSE, flush the retained block before
