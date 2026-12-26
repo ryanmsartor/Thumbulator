@@ -22,8 +22,14 @@ typedef struct {
     mp_int_t id;
 } tetracheilostoma_spi;
 
+typedef struct {
+    mp_obj_base_t base;
+    mp_int_t pin;
+} tetracheilostoma_adc;
+
 static mp_obj_type_t pin_type = { { &mp_type_type } };
 static mp_obj_type_t spi_type = { { &mp_type_type } };
+static mp_obj_type_t adc_type = { { &mp_type_type } };
 
 static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
 {
@@ -178,6 +184,31 @@ static mp_obj_t spi_write_readinto(mp_obj_t self, mp_obj_t write_buffer, mp_obj_
 }
 static MP_DEFINE_CONST_FUN_OBJ_3(spi_write_readinto_obj, spi_write_readinto);
 
+static mp_obj_t adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    mp_arg_t allowed[] = {
+        { qstr_from_str("id"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = mp_const_none } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
+    mp_int_t pin = mp_obj_is_type(values[0].u_obj, &pin_type) ?
+                   mp_obj_get_int(((tetracheilostoma_pin *)MP_OBJ_TO_PTR(values[0].u_obj))->id) :
+                   mp_obj_get_int(values[0].u_obj);
+    if (pin < 26 || pin > 29)
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("ADC pin must be 26, 27, 28 or 29"));
+    tetracheilostoma_adc *adc = mp_obj_malloc(tetracheilostoma_adc, type);
+    adc->pin = pin;
+    return MP_OBJ_FROM_PTR(adc);
+}
+
+static mp_obj_t adc_read_u16(mp_obj_t self)
+{
+    (void)self;
+    /* Stable midrange input for battery and analog-reading game code. */
+    return MP_OBJ_NEW_SMALL_INT(36000);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(adc_read_u16_obj, adc_read_u16);
+
 static mp_int_t machine_frequency_hz = 125000000;
 static bool machine_reset_requested;
 
@@ -252,6 +283,12 @@ void tetracheilostoma_machine_compat_register(void)
     spi_type.make_new = spi_make_new;
     spi_type.locals_dict = MP_OBJ_TO_PTR(spi_locals);
 
+    mp_obj_t adc_locals = mp_obj_new_dict(1);
+    dict_set(adc_locals, "read_u16", MP_OBJ_FROM_PTR(&adc_read_u16_obj));
+    adc_type.name = qstr_from_str("ADC");
+    adc_type.make_new = adc_make_new;
+    adc_type.locals_dict = MP_OBJ_TO_PTR(adc_locals);
+
     tetracheilostoma_add_attribute(machine, "mem8", mp_load_attr(platform, qstr_from_str("mem8")));
     tetracheilostoma_add_attribute(machine, "mem16", mp_load_attr(platform, qstr_from_str("mem16")));
     tetracheilostoma_add_attribute(machine, "mem32", mp_load_attr(platform, qstr_from_str("mem32")));
@@ -260,6 +297,7 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
     tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));
     tetracheilostoma_add_attribute(machine, "SPI", MP_OBJ_FROM_PTR(&spi_type));
+    tetracheilostoma_add_attribute(machine, "ADC", MP_OBJ_FROM_PTR(&adc_type));
     tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
     tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));
 }

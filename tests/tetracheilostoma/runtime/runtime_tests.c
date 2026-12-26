@@ -242,6 +242,25 @@ static int test_machine_reset(void)
     return 0;
 }
 
+static int test_machine_adc(void)
+{
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import ADC, Pin\n"
+          "adc = ADC(26)\n"
+          "assert adc.read_u16() == 36000\n"
+          "assert 0 <= adc.read_u16() <= 65535\n"
+          "assert ADC(Pin(27)).read_u16() == 36000\n"
+          "assert ADC(id=29).read_u16() == 36000\n"
+          "try:\n"
+          "    ADC(25)\n"
+          "    assert False\n"
+          "except ValueError:\n"
+          "    pass\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_sprite(void)
 {
     thumby_framebuffer buffer;
@@ -510,5 +529,5 @@ int main(void)
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_sprite() || test_text() || test_audio() || test_fps() ||
-           test_interrupt() || test_machine_reset();
+           test_interrupt() || test_machine_reset() || test_machine_adc();
 }
