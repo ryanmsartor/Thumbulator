@@ -288,6 +288,17 @@ static int test_machine_reset(void)
     return 0;
 }
 
+static int test_machine_soft_reset(void)
+{
+    thumby_framebuffer buffer;
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run(&config,
+          "from machine import soft_reset\n"
+          "soft_reset()\n"
+          "raise ValueError('execution continued after soft_reset')\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_machine_mem_is_unsupported(void)
 {
     thumby_framebuffer buffer;
@@ -707,7 +718,8 @@ int main(void)
     return test_game_loop() || test_native_decorator_fallback() ||
            test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
-           test_interrupt() || test_machine_reset() || test_machine_mem_is_unsupported() ||
+           test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
+           test_machine_mem_is_unsupported() ||
            test_machine_adc() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();
 }

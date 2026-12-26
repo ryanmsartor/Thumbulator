@@ -15,6 +15,7 @@ void tetracheilostoma_machine_compat_set_audio(tetracheilostoma_pwm_play_fn play
                                                tetracheilostoma_pwm_stop_fn stop, void *context);
 void tetracheilostoma_machine_compat_detach(void);
 bool tetracheilostoma_machine_reset_requested(void);
+bool tetracheilostoma_machine_soft_reset_requested(void);
 void tetracheilostoma_machine_compat_poll(void);
 
 #endif

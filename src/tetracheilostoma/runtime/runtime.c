@@ -121,6 +121,8 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             mp_obj_t exception = MP_OBJ_FROM_PTR(nlr.ret_val);
             if (tetracheilostoma_machine_reset_requested()) {
                 status = TETRACHEILOSTOMA_OK;
+            } else if (tetracheilostoma_machine_soft_reset_requested()) {
+                status = TETRACHEILOSTOMA_OK;
             } else if (!thumbulator_vm_interrupted() ||
                        !mp_obj_is_subclass_fast(MP_OBJ_FROM_PTR(mp_obj_get_type(exception)),
                                                 MP_OBJ_FROM_PTR(&mp_type_KeyboardInterrupt))) {

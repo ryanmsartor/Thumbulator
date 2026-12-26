@@ -587,6 +587,7 @@ void tetracheilostoma_machine_compat_poll(void)
 
 static mp_int_t machine_frequency_hz = 125000000;
 static bool machine_reset_requested;
+static bool machine_soft_reset_requested;
 
 static mp_obj_t machine_reset(void)
 {
@@ -594,6 +595,13 @@ static mp_obj_t machine_reset(void)
     mp_raise_type(&mp_type_KeyboardInterrupt);
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(machine_reset_obj, machine_reset);
+
+static mp_obj_t machine_soft_reset(void)
+{
+    machine_soft_reset_requested = true;
+    mp_raise_type(&mp_type_SystemExit);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(machine_soft_reset_obj, machine_soft_reset);
 
 void tetracheilostoma_machine_compat_set_audio(tetracheilostoma_pwm_play_fn play,
                                                tetracheilostoma_pwm_stop_fn stop, void *context)
@@ -616,6 +624,11 @@ void tetracheilostoma_machine_compat_detach(void)
 bool tetracheilostoma_machine_reset_requested(void)
 {
     return machine_reset_requested;
+}
+
+bool tetracheilostoma_machine_soft_reset_requested(void)
+{
+    return machine_soft_reset_requested;
 }
 
 static mp_obj_t machine_freq(size_t n_args, const mp_obj_t *args)
@@ -652,6 +665,7 @@ static mp_obj_t unsupported_mem_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t v
 void tetracheilostoma_machine_compat_register(void)
 {
     machine_reset_requested = false;
+    machine_soft_reset_requested = false;
     machine_frequency_hz = 125000000;
     timer_count = 0;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
@@ -740,4 +754,5 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "Timer", MP_OBJ_FROM_PTR(&timer_type));
     tetracheilostoma_add_attribute(machine, "freq", MP_OBJ_FROM_PTR(&machine_freq_obj));
     tetracheilostoma_add_attribute(machine, "reset", MP_OBJ_FROM_PTR(&machine_reset_obj));
+    tetracheilostoma_add_attribute(machine, "soft_reset", MP_OBJ_FROM_PTR(&machine_soft_reset_obj));
 }

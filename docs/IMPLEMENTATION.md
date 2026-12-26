@@ -490,15 +490,18 @@ supplied game source, and step 2 applies to `.py` modules copied into the
 worker-owned staging directory. User-provided filesystem roots remain
 unmodified.
 
-The native adapter currently provides `machine.Pin`, `machine.SPI`,
-`machine.idle` and `machine.mem32`. Among the remaining machine APIs, the scan
-found `machine.freq()` in 24 files, `machine.reset()` in 14, `ADC` in 8,
-`Timer` in 5, `PWM` in 4, `UART` in 2, `soft_reset()` in 2 and `unique_id()` in
-1. These counts exclude repeated copies of `thumbyGrayscale.py`. Clock changes
-could use a no-op compatibility function; reset calls need defined emulator
-behavior. ADC, timers, PWM and UART need API-specific emulation or explicit
-unsupported behavior based on their call sites. This inventory records future
-work and does not claim those APIs are implemented.
+The local scan found `machine.freq()` in 24 files, `machine.reset()` in 14,
+`ADC` in 8, `Timer` in 5, `PWM` in 4, `UART` in 2, `soft_reset()` in 2 and
+`unique_id()` in 1. These are call-site counts, excluding repeated copies of
+`thumbyGrayscale.py`, not counts of fully compatible APIs. The adapter defines
+limited behavior for frequency, reset, ADC, timers, PWM and UART; it does not
+provide a board identity or emulate physical UART traffic. Direct memory
+access is rejected because the runtime has no RP2040 register model.
+
+`machine.soft_reset()` ends the current Tetracheilostoma game run with an OK
+status and does not restart the same source. `machine.reset()` remains a
+restart of the current game source. This distinction models the worker's
+single-game execution boundary; it does not launch an OS menu or another game.
 
 The process-backed core sends frames, button levels and tone events between
 the frontend and a worker. The worker is separate so the frontend can
