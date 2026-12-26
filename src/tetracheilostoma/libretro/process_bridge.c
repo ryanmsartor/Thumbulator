@@ -89,6 +89,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
             }
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_AUDIO) {
             if (!valid_pwm_audio_event(&event)) return EPROTO;
+            if (bridge->discard_pwm_audio_until_frame) continue;
             if (!enqueue_pwm_audio(bridge, &event)) return EPROTO;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
             thumby_framebuffer frame;
@@ -96,6 +97,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
             memcpy(frame.shading, event.payload + THUMBY_FRAMEBUFFER_SIZE, THUMBY_FRAMEBUFFER_SIZE);
             if (!thumby_framebuffer_xrgb8888(&frame, bridge->pixels, THUMBY_WIDTH,
                                              THUMBY_WIDTH * THUMBY_HEIGHT)) return EPROTO;
+            bridge->discard_pwm_audio_until_frame = false;
             break;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_FINISH) {
             bridge->result = (tetracheilostoma_status)tetracheilostoma_process_get_u32(event.payload);
@@ -108,6 +110,20 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
     if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
         return tetracheilostoma_process_session_resume(bridge->session, buttons);
     return 0;
+}
+
+void tetracheilostoma_libretro_process_bridge_discard_stale_audio(
+    tetracheilostoma_libretro_process_bridge *bridge)
+{
+    if (bridge == NULL) return;
+    bridge->pwm_read = bridge->pwm_count = 0;
+    bridge->pwm_resample_phase = 0;
+    bridge->pwm_current_sample = 0;
+    bridge->pwm_stream_active = false;
+    bridge->discard_pwm_audio_until_frame = true;
+    bridge->audio.count = 0;
+    bridge->audio.offset = 0;
+    bridge->audio.filter_applied = false;
 }
 
 int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge)

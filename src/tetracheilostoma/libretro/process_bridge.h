@@ -20,6 +20,7 @@ typedef struct {
     uint32_t pwm_resample_phase;
     int16_t pwm_current_sample;
     bool pwm_stream_active;
+    bool discard_pwm_audio_until_frame;
     tetracheilostoma_status result;
     bool has_result;
 } tetracheilostoma_libretro_process_bridge;
@@ -32,6 +33,8 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
 int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_process_bridge *bridge,
                                              retro_input_poll_t input_poll, retro_input_state_t input_state,
                                              retro_video_refresh_t video);
+void tetracheilostoma_libretro_process_bridge_discard_stale_audio(
+    tetracheilostoma_libretro_process_bridge *bridge);
 /* Terminates the worker and discards unsubmitted audio; the caller must reap. */
 int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge);
 /* On BACKPRESSURE or INVALID_RESPONSE, flush the retained block before

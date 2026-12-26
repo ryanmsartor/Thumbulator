@@ -489,13 +489,18 @@ RETRO_API void retro_run(void)
 {
     thumbulator_libretro_audio_status audio_status;
     bool options_updated = false;
+    thumbulator_audio_filter_settings previous_filter_settings;
     int error;
     if (runtime_failed) reap_shutdown_session();
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated) {
+        previous_filter_settings = audio_filter_settings;
         if (!thumbulator_libretro_options_read(environment, &palette))
             report(RETRO_LOG_WARN, "unknown palette option", 0);
         if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings))
             report(RETRO_LOG_WARN, "unknown audio filter option", 0);
+        if (previous_filter_settings.cutoff_hz != audio_filter_settings.cutoff_hz ||
+            previous_filter_settings.mix_percent != audio_filter_settings.mix_percent)
+            tetracheilostoma_libretro_process_bridge_discard_stale_audio(&bridge);
         thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     }
     if (runtime_failed) {

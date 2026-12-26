@@ -16,6 +16,8 @@ void thumbulator_libretro_audio_filter_configure(thumbulator_libretro_audio_filt
 {
     uint64_t numerator, denominator;
     if (filter == NULL) return;
+    if (filter->cutoff_hz != settings.cutoff_hz || filter->mix_percent != settings.mix_percent)
+        filter->state_valid = false;
     if (settings.cutoff_hz == 0 || filter->sample_rate == 0) {
         filter->cutoff_hz = 0;
         filter->alpha_q16 = AUDIO_FILTER_Q16;
@@ -38,10 +40,16 @@ void thumbulator_libretro_audio_filter_process(thumbulator_libretro_audio_filter
             output[i] = input[i];
             filter->state[i & 1u] = input[i];
         }
+        filter->state_valid = true;
         return;
     }
     for (i = 0; i < frames; ++i) {
         unsigned channel;
+        if (!filter->state_valid) {
+            filter->state[0] = input[i * 2];
+            filter->state[1] = input[i * 2 + 1];
+            filter->state_valid = true;
+        }
         for (channel = 0; channel < 2; ++channel) {
             int32_t dry = input[i * 2 + channel];
             int32_t delta = dry - filter->state[channel];
