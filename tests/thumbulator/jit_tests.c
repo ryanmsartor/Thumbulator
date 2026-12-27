@@ -339,6 +339,25 @@ int main(void)
     CHECK(jit.cpu.registers[6] == UINT32_C(0xff80aa80));
     CHECK(jit.cpu.registers[7] == UINT32_C(0xffffaa80));
 
+    /* A short budget must not blacklist a longer block. A flash rewrite
+     * must also clear a cached rejection at the same address. */
+    {
+        static uint8_t flash[RP2040_FLASH_SIZE] = { 1, 0x20, 2, 0x21, 3, 0x22, 0, 0x48 };
+        bool handled;
+        size_t steps;
+        jit.flash.image = flash;
+        jit.flash.xip_read_ready = true;
+        jit.cpu.registers[REG_PC] = RP2040_XIP_BASE;
+        CHECK(rp2040_jit_step_batch(&jit, 2, &steps, &handled) == RP2040_OK && !handled);
+        CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+        CHECK(steps == 3 && jit.cpu.registers[2] == 3);
+        jit.cpu.registers[REG_PC] = RP2040_XIP_BASE + 2;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
+        flash[7] = 0x23;
+        rp2040_jit_cache_invalidate(&jit);
+        CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+        CHECK(steps == 3 && jit.cpu.registers[3] == 0);
+    }
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;

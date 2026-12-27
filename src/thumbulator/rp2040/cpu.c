@@ -93,7 +93,17 @@ static inline bool can_continue(uint16_t opcode)
            (opcode >= 0xe000 && opcode < 0xe800);
 }
 
-static rp2040_status rp2040_step_batch_interpreter(rp2040 *chip, size_t limit, size_t *steps)
+#ifdef THUMBULATOR_JIT_PROFILE
+typedef struct {
+    bool translated;
+    bool sampled;
+    unsigned long long started;
+} batch_profile;
+
+static rp2040_status execute_batch(rp2040 *chip, size_t limit, size_t *steps, batch_profile *profile)
+#else
+rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
+#endif
 {
     rp2040_cpu *cpu;
     rp2040_status status;
@@ -103,21 +113,30 @@ static rp2040_status rp2040_step_batch_interpreter(rp2040 *chip, size_t limit, s
     uint16_t opcode;
     unsigned reg;
     bool exception_taken;
+    bool try_jit;
 
-    if (chip == NULL) {
-        return RP2040_INVALID_ARGUMENT;
-    }
+    if (chip == NULL || steps == NULL || limit == 0) return RP2040_INVALID_ARGUMENT;
     *steps = 1;
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
-    if (rp2040_timer_active_irqs(chip) != 0)
+    try_jit = chip->jit_enabled && !cpu->waiting_for_event && !cpu->waiting_for_interrupt;
+    if (rp2040_timer_active_irqs(chip) != 0) {
         rp2040_timer_update_irq(chip);
-    if (chip->peripherals.gpio_irq_active[chip->active_core])
+        try_jit = false;
+    }
+    if (chip->peripherals.gpio_irq_active[chip->active_core]) {
         rp2040_gpio_irq_repend(chip, chip->active_core);
-    if ((rp2040_dma_active_irqs(chip, 0) | rp2040_dma_active_irqs(chip, 1)) != 0)
+        try_jit = false;
+    }
+    if ((rp2040_dma_active_irqs(chip, 0) | rp2040_dma_active_irqs(chip, 1)) != 0) {
         rp2040_dma_update_irq(chip);
-    if (rp2040_core1_running(chip))
+        try_jit = false;
+    }
+    if (rp2040_core1_running(chip)) {
         rp2040_intercore_update_irq(chip);
+        try_jit = false;
+    }
+    if (cpu->interrupt_pending & cpu->interrupt_enabled) try_jit = false;
     if (!cpu->primask &&
         (cpu->interrupt_pending & cpu->interrupt_enabled) != 0) {
         status = rp2040_service_interrupt(chip, &exception_taken);
@@ -148,13 +167,31 @@ static rp2040_status rp2040_step_batch_interpreter(rp2040 *chip, size_t limit, s
     } else if (pc >= RP2040_XIP_BASE &&
                pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2) {
         const uint8_t *bytes;
-        status = rp2040_xip_read(chip, pc, 2, &bytes);
-        if (status != RP2040_OK) return status;
+        if (chip->flash.xip_read_ready && chip->flash.image != NULL) {
+            bytes = chip->flash.image + (pc - RP2040_XIP_BASE);
+        } else {
+            try_jit = false;
+            status = rp2040_xip_read(chip, pc, 2, &bytes);
+            if (status != RP2040_OK) return status;
+        }
         opcode = (uint16_t)((uint16_t)bytes[0] |
                             ((uint16_t)bytes[1] << 8));
     } else {
+        try_jit = false;
         status = rp2040_read16(chip, pc, &opcode);
         if (status != RP2040_OK) return status;
+    }
+    if (try_jit) {
+        bool handled = rp2040_jit_try_fetched(chip, opcode, limit, steps);
+#ifdef THUMBULATOR_JIT_PROFILE
+        profile->translated = handled;
+        if (profile->sampled) {
+            unsigned long long now = profile_now();
+            rp2040_jit_profile_time(false, now - profile->started);
+            profile->started = now;
+        }
+#endif
+        if (handled) return RP2040_OK;
     }
 dispatch_opcode:
     chip->fault_instruction = opcode;
@@ -850,36 +887,21 @@ advance:
     return RP2040_OK;
 }
 
+#ifdef THUMBULATOR_JIT_PROFILE
 rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
 {
-    bool handled = false;
-    rp2040_status status;
-#ifdef THUMBULATOR_JIT_PROFILE
-    bool sampled = false;
-    unsigned long long started = 0;
-#endif
-    if (chip == NULL || steps == NULL || limit == 0) return RP2040_INVALID_ARGUMENT;
-    if (chip->jit_enabled) {
-#ifdef THUMBULATOR_JIT_PROFILE
-        sampled = rp2040_jit_profile_sample();
-        if (sampled) started = profile_now();
-#endif
-        status = rp2040_jit_step_batch(chip, limit, steps, &handled);
-#ifdef THUMBULATOR_JIT_PROFILE
-        if (sampled) rp2040_jit_profile_time(false, profile_now() - started);
-#endif
-        if (status != RP2040_OK || handled) return status;
+    bool enabled = chip != NULL && chip->jit_enabled;
+    batch_profile profile = { 0 };
+    profile.sampled = enabled && rp2040_jit_profile_sample();
+    if (profile.sampled) profile.started = profile_now();
+    rp2040_status status = execute_batch(chip, limit, steps, &profile);
+    if (enabled && !profile.translated) {
+        if (profile.sampled) rp2040_jit_profile_time(true, profile_now() - profile.started);
+        if (status == RP2040_OK) rp2040_jit_profile_fallback(*steps);
     }
-#ifdef THUMBULATOR_JIT_PROFILE
-    if (sampled) started = profile_now();
-#endif
-    status = rp2040_step_batch_interpreter(chip, limit, steps);
-#ifdef THUMBULATOR_JIT_PROFILE
-    if (sampled) rp2040_jit_profile_time(true, profile_now() - started);
-    if (chip->jit_enabled && status == RP2040_OK) rp2040_jit_profile_fallback(*steps);
-#endif
     return status;
 }
+#endif
 
 rp2040_status rp2040_step(rp2040 *chip)
 {

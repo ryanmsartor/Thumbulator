@@ -683,3 +683,24 @@ matches for these traces, but the interpreter remains faster. The Cube was
 unavailable because the local ADB server could not open its socket; repeat the
 paired production run on H700 before using these numbers to judge device
 performance.
+
+## Shared CPU dispatch and short flash blocks
+
+The CPU checks interrupts and fetches the first opcode once per batch. The JIT
+uses that opcode for cache lookup and translation. A fallback continues with
+the same fetch. The cache also records short flash sequences that ended before
+the instruction budget ran out. Flash invalidation clears these entries.
+
+Two paired runs of the same native AArch64 Release game harness with LLE audio
+and profiling disabled produced these elapsed times in seconds. The second
+build moved decoding behind cache lookup and added a quick rejection for
+memory transfers and indirect branches.
+
+| Game | Interpreter, run 1 | JIT, run 1 | Interpreter, run 2 | JIT, run 2 |
+| --- | ---: | ---: | ---: | ---: |
+| 1nvader | 9.36 | 12.89 | 9.32 | 12.54 |
+| Fifteen | 9.31 | 13.06 | 9.39 | 12.31 |
+
+All traces passed. Compared with the preceding host samples, the final JIT
+times fell by 22% and 25%. The interpreter also ran faster in these samples.
+The final JIT took 34% and 31% longer than the paired interpreter runs.

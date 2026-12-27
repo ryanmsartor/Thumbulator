@@ -73,6 +73,7 @@ typedef struct {
 
 struct rp2040_jit_cache {
     rp2040_jit_block blocks[JIT_CACHE_SIZE];
+    uint32_t short_xip[JIT_CACHE_SIZE];
 };
 
 static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
@@ -94,15 +95,6 @@ static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
     }
     *opcode = (uint16_t)(bytes[0] | (bytes[1] << 8));
     return true;
-}
-
-static bool source_available(const rp2040 *chip, uint32_t pc)
-{
-    return pc < RP2040_BOOTROM_SIZE ||
-           (pc >= RP2040_SRAM_BASE && pc - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) ||
-           (pc >= RP2040_XIP_BASE &&
-            pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2 &&
-            chip->flash.xip_read_ready && chip->flash.image != NULL);
 }
 
 static void finish_conditional_branch(rp2040_cpu *cpu, uint16_t opcode)
@@ -1089,6 +1081,7 @@ void rp2040_jit_cache_invalidate(rp2040 *chip)
 {
     unsigned i;
     if (chip == NULL || chip->jit_cache == NULL) return;
+    memset(chip->jit_cache->short_xip, 0, sizeof(chip->jit_cache->short_xip));
     for (i = 0; i < JIT_CACHE_SIZE; ++i) clear_block(&chip->jit_cache->blocks[i]);
 }
 
@@ -1127,14 +1120,7 @@ failed:
 rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
                                     bool *handled)
 {
-    uint16_t opcodes[JIT_BLOCK_MAX];
-    rp2040_jit_block *block = NULL;
-    struct rp2040_jit_cache *cache;
-    uint32_t pc;
-    unsigned count = 0;
-#if THUMBULATOR_JIT_EARLY_REJECT
     uint16_t first_opcode;
-#endif
     if (chip == NULL || steps == NULL || handled == NULL) return RP2040_INVALID_ARGUMENT;
     *handled = false;
     if (!chip->jit_enabled || !rp2040_jit_host_supported() || limit == 0 ||
@@ -1143,17 +1129,33 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         rp2040_timer_active_irqs(chip) != 0 || chip->peripherals.gpio_irq_active[chip->active_core] ||
         rp2040_dma_active_irqs(chip, 0) != 0 || rp2040_dma_active_irqs(chip, 1) != 0 ||
         rp2040_core1_running(chip)) { PROFILE(guard); return RP2040_OK; }
-    pc = chip->cpu.registers[REG_PC];
-    if (!source_available(chip, pc)) { PROFILE(source); return RP2040_OK; }
-#if THUMBULATOR_JIT_EARLY_REJECT
-    if (!fetch_opcode(chip, pc, &first_opcode) || !is_translatable(first_opcode)) {
-        PROFILE(short);
+    if (!fetch_opcode(chip, chip->cpu.registers[REG_PC], &first_opcode)) {
+        PROFILE(source);
         return RP2040_OK;
     }
+    *handled = rp2040_jit_try_fetched(chip, first_opcode, limit, steps);
+    return RP2040_OK;
+}
+
+bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, size_t *steps)
+{
+    uint16_t opcodes[JIT_BLOCK_MAX];
+    uint32_t pc = chip->cpu.registers[REG_PC];
+    unsigned slot = (pc >> 1) % JIT_CACHE_SIZE;
+    unsigned count = 0;
+    struct rp2040_jit_cache *cache = chip->jit_cache;
+    rp2040_jit_block *block;
+
+    if (cache != NULL && cache->short_xip[slot] == pc && pc != 0) {
+        PROFILE(short);
+        return false;
+    }
+#if THUMBULATOR_JIT_EARLY_REJECT
+    if (first_opcode >= 0x4700u && first_opcode < 0xa000u) return false;
 #endif
-    if (chip->jit_cache == NULL) {
+    if (cache == NULL) {
         chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
-        if (chip->jit_cache == NULL) return RP2040_OK;
+        if (chip->jit_cache == NULL) return false;
     }
     cache = chip->jit_cache;
     {
@@ -1161,7 +1163,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         bool sample_lookup = profile_attempts != 0 && (profile_attempts & 1023u) == 0;
         unsigned long long lookup_start = sample_lookup ? jit_profile_now() : 0;
 #endif
-        rp2040_jit_block *candidate = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
+        rp2040_jit_block *candidate = &cache->blocks[slot];
         bool matches = candidate->valid && candidate->guest_pc == pc;
         /* SRAM is writable by CPU and DMA; verify before using cached code.
          * JIT eligibility excludes the concurrently running second core. */
@@ -1192,18 +1194,17 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
             finish_conditional_branch(&chip->cpu, candidate->opcodes[candidate->count - 1]);
             chip->fault_instruction = candidate->opcodes[candidate->count - 1];
             *steps = candidate->count;
-            *handled = true;
-            return RP2040_OK;
+            return true;
         }
         if (matches) {
             PROFILE(budget);
             /* Respect a shorter scheduler budget than the cached block. */
-            return RP2040_OK;
+            return false;
         }
     }
     while (count < limit && count < JIT_BLOCK_MAX) {
-        uint16_t opcode;
-        if (!fetch_opcode(chip, pc + count * 2u, &opcode)) break;
+        uint16_t opcode = first_opcode;
+        if (count != 0 && !fetch_opcode(chip, pc + count * 2u, &opcode)) break;
         if (!is_translatable(opcode) || (count != 0 && !can_continue(opcode))) {
 #ifdef THUMBULATOR_JIT_PROFILE
             if (count != 0) profile_terminator(opcode);
@@ -1213,10 +1214,15 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         opcodes[count++] = opcode;
         if (!can_continue(opcode)) break;
     }
-    if (count < 3 && (count == 0 || can_continue(opcodes[count - 1])))
-        { PROFILE(short); return RP2040_OK; }
-    if (block == NULL) {
-        block = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
+    if (count < 3 && (count == 0 || can_continue(opcodes[count - 1]))) {
+        /* Flash writes invalidate these tags. A short budget alone is transient. */
+        if (count < limit && pc >= RP2040_XIP_BASE && pc - RP2040_XIP_BASE < RP2040_FLASH_SIZE)
+            cache->short_xip[slot] = pc;
+        PROFILE(short);
+        return false;
+    }
+    {
+        block = &cache->blocks[slot];
         if (block->valid) PROFILE(evictions);
         clear_block(block);
         {
@@ -1228,7 +1234,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
 #ifdef THUMBULATOR_JIT_PROFILE
             profile_compile_ns += jit_profile_now() - started;
 #endif
-            if (!compiled) { PROFILE(failure); return RP2040_OK; }
+            if (!compiled) { PROFILE(failure); return false; }
         }
         PROFILE(compiles);
     }
@@ -1237,6 +1243,5 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     TRANSLATED(count);
     chip->fault_instruction = opcodes[count - 1];
     *steps = count;
-    *handled = true;
-    return RP2040_OK;
+    return true;
 }
