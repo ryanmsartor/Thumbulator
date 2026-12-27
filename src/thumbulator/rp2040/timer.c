@@ -18,28 +18,31 @@ void rp2040_timer_update_irq(rp2040 *chip)
     if (rp2040_other_core_running(chip)) pend_timer_irqs(&chip->core1, active);
 }
 
-bool rp2040_timer_alarm_near(const rp2040 *chip, uint64_t ticks)
+void rp2040_timer_refresh_deadline(rp2040 *chip)
 {
-    uint32_t start;
+    uint32_t start = (uint32_t)chip->peripherals.timer_time;
+    uint64_t nearest = UINT64_C(1) << 32;
     unsigned i;
-    if (chip == NULL || chip->peripherals.timer_armed == 0) return false;
-    start = (uint32_t)chip->peripherals.timer_time;
+    chip->peripherals.timer_next_alarm = start;
     for (i = 0; i < 4; ++i) {
         uint32_t bit = 1u << i;
         uint64_t distance;
         if ((chip->peripherals.timer_armed & bit) == 0) continue;
         distance = (uint32_t)(chip->peripherals.timer_alarm[i] - start);
         if (distance == 0) distance = UINT64_C(1) << 32;
-        if (distance <= ticks) return true;
+        if (distance < nearest) {
+            nearest = distance;
+            chip->peripherals.timer_next_alarm = chip->peripherals.timer_alarm[i];
+        }
     }
-    return false;
 }
 
 void rp2040_timer_advance(rp2040 *chip, uint64_t ticks)
 {
     uint32_t start = (uint32_t)chip->peripherals.timer_time;
     unsigned i;
-    if (chip->peripherals.timer_armed != 0) {
+    bool expires = rp2040_timer_alarm_near(chip, ticks);
+    if (expires) {
         for (i = 0; i < 4; ++i) {
             uint32_t bit = 1u << i;
             uint64_t distance;
@@ -53,6 +56,7 @@ void rp2040_timer_advance(rp2040 *chip, uint64_t ticks)
         }
     }
     chip->peripherals.timer_time += ticks;
+    if (expires) rp2040_timer_refresh_deadline(chip);
     rp2040_timer_update_irq(chip);
 }
 
@@ -87,8 +91,10 @@ rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value)
         }
         chip->peripherals.timer_alarm[alarm] = value;
         chip->peripherals.timer_armed |= 1u << alarm;
+        rp2040_timer_refresh_deadline(chip);
     } else if (offset == 0x20) {
         chip->peripherals.timer_armed &= ~(value & 15u);
+        rp2040_timer_refresh_deadline(chip);
     } else {
         chip->peripherals.timer_interrupt_raw &= ~(value & 15u);
     }

@@ -85,9 +85,11 @@ static int run_workload(const char *name, const uint16_t *program, size_t halfwo
             machine.chip.core1.registers[15] = RP2040_SRAM_BASE;
         }
     }
-    if (alarm_armed &&
-        rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, UINT32_MAX) != RP2040_OK)
-        return 1;
+    if (alarm_armed) {
+        if (rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_TIMER) != RP2040_OK ||
+            rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, UINT32_MAX) != RP2040_OK)
+            return 1;
+    }
     thumby_machine_reset_performance(&machine);
     start = monotonic_nanoseconds();
     for (i = 0; i < iterations; ++i) {

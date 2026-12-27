@@ -106,6 +106,7 @@ static void reset_timer(rp2040 *chip)
     chip->peripherals.timer_interrupt_raw = 0;
     memset(chip->peripherals.timer_alarm, 0, sizeof(chip->peripherals.timer_alarm));
     chip->peripherals.timer_armed = 0;
+    chip->peripherals.timer_next_alarm = 0;
 }
 
 static void reset_rtc(rp2040 *chip)
@@ -1220,6 +1221,7 @@ rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t val
             chip->peripherals.timer_write_low = value;
         } else {
             chip->peripherals.timer_time = ((uint64_t)value << 32) | chip->peripherals.timer_write_low;
+            rp2040_timer_refresh_deadline(chip);
         }
         return RP2040_OK;
     }

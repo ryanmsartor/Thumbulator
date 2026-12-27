@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine.h"
+#include "rp2040_internal.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -960,6 +961,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
                                                  0 };
         if (read_peripherals(&peripheral_reader, &temp.chip.peripherals) == NULL)
             goto invalid;
+        rp2040_timer_refresh_deadline(&temp.chip);
     }
     section = read_bytes(&reader, sizeof(rp2040_divider_state));
     if (section == NULL) goto invalid;

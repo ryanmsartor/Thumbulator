@@ -254,6 +254,7 @@ typedef struct {
     uint32_t timer_interrupt_raw;
     uint32_t timer_alarm[4];
     uint32_t timer_armed;
+    uint32_t timer_next_alarm; /* Derived from the armed alarms and timer time. */
     uint32_t watchdog_scratch[8];
     uint32_t watchdog_tick_control;
     uint32_t watchdog_tick_status;
