@@ -1008,3 +1008,17 @@ profiling disabled. All traces passed.
 The focused equivalence suite includes taken and untaken compare branches,
 carry and signed overflow cases. These timings measure the complete game
 traces and do not isolate flag-store cost from other runtime variation.
+
+## AArch64 block PC updates
+
+The AArch64 emitter writes the next guest PC from the block's cached entry
+address and instruction count. This removes a PC load and addition from
+each generated block. Conditional branches still resolve after the block.
+
+Two paired native AArch64 Release runs with profiling disabled used opposite
+orders. Both game traces and the focused equivalence test passed.
+
+| Game | Previous (s) | Constant PC (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.85, 11.58 | 11.60, 11.46 |
+| Fifteen | 11.53, 11.86 | 11.37, 11.30 |

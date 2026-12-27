@@ -704,11 +704,10 @@ static bool emit_aarch64(rp2040_jit_block *block)
         if ((last & 0xf800u) == 0xe000u)
             delta = (uint32_t)((int32_t)delta + 2 +
                     (int32_t)((last & 0x3ffu) << 1) - (int32_t)((last & 0x400u) << 1));
-        if (!emit_word(&block->code, UINT32_C(0x52800001) | ((delta & 0xffffu) << 5)) ||
-            !emit_word(&block->code, UINT32_C(0x72a00001) | ((delta >> 16) << 5)) ||
-            !emit_word(&block->code, UINT32_C(0xb9400002) | ((pc_offset / 4) << 10)) ||
-            !emit_word(&block->code, UINT32_C(0x0b010042)) ||
-            !emit_word(&block->code, UINT32_C(0xb9000002) | ((pc_offset / 4) << 10)))
+        uint32_t next_pc = block->guest_pc + delta;
+        if (!emit_word(&block->code, UINT32_C(0x52800001) | ((next_pc & 0xffffu) << 5)) ||
+            !emit_word(&block->code, UINT32_C(0x72a00001) | ((next_pc >> 16) << 5)) ||
+            !emit_word(&block->code, UINT32_C(0xb9000001) | ((pc_offset / 4) << 10)))
             return false;
     }
     if (!emit_word(&block->code, UINT32_C(0xd65f03c0))) return false;
