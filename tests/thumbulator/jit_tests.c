@@ -122,6 +122,13 @@ int main(void)
     put16(0x23c, 0x4248); /* NEGS r0, r1 */
     put16(0x23e, 0x43ca); /* MVNS r2, r1 */
     put16(0x240, 0x4588); /* CMP r8, r1 */
+    put16(0x250, 0xa001); /* ADD r0, PC, #4 */
+    put16(0x252, 0xa902); /* ADD r1, SP, #8 */
+    put16(0x254, 0xb002); /* ADD SP, #8 */
+    put16(0x256, 0xb081); /* SUB SP, #4 */
+    put16(0x258, 0x469d); /* MOV SP, r3; aligns SP */
+    put16(0x25a, 0x4601); /* MOV r1, r0 */
+    put16(0x25c, 0x4602); /* MOV r2, r0 */
 
     CHECK(rp2040_init(&interpreter, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_init(&jit, rom, sizeof(rom)) == RP2040_OK);
@@ -274,6 +281,19 @@ int main(void)
     CHECK(jit.cpu.registers[0] == UINT32_C(0xfffffffe));
     CHECK(jit.cpu.registers[2] == UINT32_C(0xfffffffd));
     CHECK(jit.cpu.zero && jit.cpu.carry && !jit.cpu.overflow);
+
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x250;
+    interpreter.cpu.registers[REG_SP] = jit.cpu.registers[REG_SP] = UINT32_C(0x2000);
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = UINT32_C(0x200b);
+    CHECK(compare_batch(1, 1, true) == 0);
+    CHECK(compare_batch(1, 1, true) == 0);
+    CHECK(jit.cpu.registers[1] == UINT32_C(0x2008));
+    CHECK(compare_batch(1, 1, true) == 0);
+    CHECK(compare_batch(1, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_SP] == UINT32_C(0x2004));
+    CHECK(compare_batch(3, 3, true) == 0);
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x258));
+    CHECK(jit.cpu.registers[REG_SP] == UINT32_C(0x2008));
 
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");

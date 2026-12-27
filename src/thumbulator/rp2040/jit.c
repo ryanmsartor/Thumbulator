@@ -172,7 +172,9 @@ typedef enum {
     JIT_BRANCH,
     JIT_CONDITIONAL_BRANCH,
     JIT_ADD_SUB_IMMEDIATE,
-    JIT_ADD_SUB_THREE_OPERAND
+    JIT_ADD_SUB_THREE_OPERAND,
+    JIT_ADDRESS_IMMEDIATE,
+    JIT_SP_ADJUST
 } rp2040_jit_operation;
 
 typedef struct {
@@ -238,6 +240,23 @@ static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruct
         instruction->write_result = true;
         return true;
     }
+    if ((opcode & 0xf000u) == 0xa000u) {
+        instruction->operation = JIT_ADDRESS_IMMEDIATE;
+        instruction->destination = (opcode >> 8) & 7u;
+        instruction->left = (opcode & 0x0800u) ? REG_SP : REG_PC;
+        instruction->immediate = (opcode & 0xffu) << 2;
+        instruction->write_result = true;
+        return true;
+    }
+    if ((opcode & 0xff00u) == 0xb000u) {
+        instruction->operation = JIT_SP_ADJUST;
+        instruction->immediate = (opcode & 0x7fu) << 2;
+        instruction->subtract = (opcode & 0x80u) != 0;
+        instruction->destination = REG_SP;
+        instruction->left = REG_SP;
+        instruction->write_result = true;
+        return true;
+    }
     if ((opcode & 0xe000u) == 0) {
         unsigned operation = (opcode >> 11) & 3u;
         if (operation == 3) return false;
@@ -289,6 +308,7 @@ static bool can_continue(uint16_t opcode)
 {
     if ((opcode & 0xf000u) == 0xd000u) return false;
     if ((opcode & 0xf800u) == 0xe000u) return false;
+    if ((opcode & 0xf000u) == 0xa000u || (opcode & 0xff00u) == 0xb000u) return false;
     return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600 ||
            (opcode >= 0xd000 && opcode < 0xde00) ||
            (opcode >= 0xe000 && opcode < 0xe800);
@@ -386,6 +406,22 @@ static bool emit_aarch64(rp2040_jit_block *block)
         if (instruction.operation == JIT_LSL_REGISTER || instruction.operation == JIT_LSR_REGISTER ||
             instruction.operation == JIT_ASR_REGISTER || instruction.operation == JIT_ROR_REGISTER) {
             if (!emit_register_shift_call(block, opcode)) return false;
+            continue;
+        }
+        if (instruction.operation == JIT_ADDRESS_IMMEDIATE || instruction.operation == JIT_SP_ADJUST) {
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            if (instruction.operation == JIT_ADDRESS_IMMEDIATE && instruction.left == REG_PC) {
+                uint32_t address = ((block->guest_pc + i * 2u + 4u) & ~UINT32_C(3)) + instruction.immediate;
+                if (!emit_word(&block->code, UINT32_C(0x52800001) | ((address & 0xffffu) << 5)) ||
+                    !emit_word(&block->code, UINT32_C(0x72a00001) | ((address >> 16) << 5)) ||
+                    !emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10))) return false;
+            } else {
+                uint32_t source_offset = registers_offset + instruction.left * sizeof(uint32_t);
+                if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((source_offset / 4) << 10)) ||
+                    !emit_word(&block->code, (instruction.subtract ? UINT32_C(0x51000021) : UINT32_C(0x11000021)) |
+                               (instruction.immediate << 10)) ||
+                    !emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10))) return false;
+            }
             continue;
         }
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
@@ -499,6 +535,8 @@ static bool emit_aarch64(rp2040_jit_block *block)
             if (instruction.operation == JIT_HIGH_ADD_REGISTER &&
                 (!emit_word(&block->code, UINT32_C(0xb9400002) | ((destination_offset / 4) << 10)) ||
                  !emit_word(&block->code, UINT32_C(0x0b010042)))) return false;
+            if (instruction.operation != JIT_HIGH_COMPARE && instruction.destination == REG_SP &&
+                !emit_word(&block->code, UINT32_C(0x121e7421))) return false;
             if (instruction.operation != JIT_HIGH_COMPARE &&
                 !emit_word(&block->code, UINT32_C(0xb9000000) |
                            (instruction.operation == JIT_HIGH_ADD_REGISTER ? 2u : 1u) |
@@ -670,6 +708,24 @@ static bool emit_x86_64(rp2040_jit_block *block)
             if (!emit_register_shift_call(block, opcode)) return false;
             continue;
         }
+        if (instruction.operation == JIT_ADDRESS_IMMEDIATE || instruction.operation == JIT_SP_ADJUST) {
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            if (instruction.operation == JIT_ADDRESS_IMMEDIATE && instruction.left == REG_PC) {
+                uint32_t address = ((block->guest_pc + i * 2u + 4u) & ~UINT32_C(3)) + instruction.immediate;
+                if (!emit_store_reg(&block->code, destination_offset, address)) return false;
+            } else {
+                uint32_t source_offset = registers_offset + instruction.left * sizeof(uint32_t);
+                uint8_t load[] = { 0x8b, 0x87, (uint8_t)source_offset, (uint8_t)(source_offset >> 8),
+                                   (uint8_t)(source_offset >> 16), (uint8_t)(source_offset >> 24) };
+                uint8_t arithmetic[] = { 0x81, instruction.subtract ? 0xe8 : 0xc0,
+                    (uint8_t)instruction.immediate, (uint8_t)(instruction.immediate >> 8),
+                    (uint8_t)(instruction.immediate >> 16), (uint8_t)(instruction.immediate >> 24) };
+                if (!emit_bytes(&block->code, load, sizeof(load)) ||
+                    !emit_bytes(&block->code, arithmetic, sizeof(arithmetic)) ||
+                    !emit_x86_store_eax(&block->code, destination_offset)) return false;
+            }
+            continue;
+        }
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
             if (!emit_store_reg(&block->code,
                                 registers_offset + instruction.destination * sizeof(uint32_t),
@@ -762,6 +818,10 @@ static bool emit_x86_64(rp2040_jit_block *block)
                         (uint8_t)(source_offset >> 24) };
                     if (!emit_bytes(&block->code, compare, sizeof(compare))) return false;
                 } else if (!emit_bytes(&block->code, add, sizeof(add))) return false;
+            }
+            if (instruction.operation != JIT_HIGH_COMPARE && instruction.destination == REG_SP) {
+                const uint8_t align_sp[] = { 0x25, 0xfc, 0xff, 0xff, 0xff };
+                if (!emit_bytes(&block->code, align_sp, sizeof(align_sp))) return false;
             }
             if (instruction.operation == JIT_HIGH_COMPARE) {
                 if (!emit_x86_setcc(&block->code, 0x98, (uint32_t)offsetof(rp2040_cpu, negative)) ||
