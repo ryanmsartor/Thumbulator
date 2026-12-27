@@ -624,6 +624,29 @@ example register shifts); memory operations need a helper path that preserves
 bus and peripheral behavior. Repeat the target timing series before deciding
 whether additional interpreter/JIT work has changed throughput.
 
+## JIT cache capacity and live memory
+
+The RG Cube XX ran one profiled JIT firmware trace each for 1nvader and
+Fifteen at each direct-mapped cache capacity. MainUI was stopped for the runs.
+The profiling build used the same H700 compiler flags at every capacity. A
+shell sampler read the harness process's `VmRSS` and `Pss` every 500 ms; these
+are sampled peaks, so short memory spikes may be missed.
+
+| Slots | 1nvader | Fifteen | Peak RSS | Peak PSS | Compiles (1nvader / Fifteen) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 | 79.47 s | 82.19 s | 6.8 MiB | 5.7 MiB | 291,821 / 469,702 |
+| 1,024 | 66.85 s | 68.37 s | 9.7 MiB | 8.6 MiB | 57,781 / 130,289 |
+| 2,048 | 65.20 s | 65.67 s | 12.5 MiB | 11.4 MiB | 28,949 / 58,005 |
+| 4,096 | 64.87 s | 64.84 s | 15.9 MiB | 14.8 MiB | 18,067 / 33,005 |
+
+Increasing the cache from 256 to 1,024 slots cut block compilations and
+evictions sharply and improved both traces by about 15 seconds, at a sampled
+PSS increase of about 2.9 MiB. Moving from 2,048 to 4,096 slots gained less
+than one second while using about 3.4 MiB more PSS. The default is now 4,096
+slots to favor lower compile churn and the best measured runtime. Timings are
+single samples from a profiling build and should be repeated before treating
+the difference as stable.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.
