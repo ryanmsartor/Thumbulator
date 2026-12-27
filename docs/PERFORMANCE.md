@@ -1320,3 +1320,53 @@ boundary; the JIT equivalence test and all game traces passed.
 
 These alternating production AArch64 Release pairs improved by roughly 2–4%.
 They do not establish performance on H700.
+
+## SRAM page-generation experiment
+
+A temporary build tracked a 64-bit generation for each 256-byte SRAM page.
+Cached SRAM blocks recorded the generations covering their instructions;
+CPU, JIT and DMA write paths updated the affected pages, including
+unaligned and multiple-register writes. Counter wrap invalidated the JIT
+cache. This prototype continued to use the existing dispatch policy and did
+not add SRAM block chaining. Its JIT equivalence test passed, including the
+existing CPU-write self-modifying-code cases, and both game traces passed.
+DMA-modified code and save-state restoration were not separately tested.
+
+| Game | Current validation (s) | Page tracking (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.50, 10.13 | 11.62, 11.33 |
+| Fifteen | 10.25, 10.47 | 11.04, 11.07 |
+
+These alternating native AArch64 Release pairs were approximately 6–12%
+slower with tracking. The prototype was removed. The public chip structure
+also exposes the SRAM array, so direct external writes could bypass page
+tracking; safe adoption would need an enforceable mutation interface or
+additional validation. These results do not establish H700 performance.
+
+## Whole-SRAM write generation
+
+A temporary build used one 64-bit generation for all SRAM writes. Cached SRAM
+blocks skipped opcode comparison when their recorded generation matched. A
+write made blocks candidates for rechecking; if their opcodes still matched,
+they were retained and their generation was refreshed. CPU, JIT and DMA
+write paths advanced the generation. The existing JIT equivalence test and
+both game traces passed. Direct writes to the public SRAM array remained an
+unresolved correctness limitation of the prototype.
+
+| Game | Current validation (s) | Global generation (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.86, 10.84 | 11.77, 11.82 |
+| Fifteen | 10.07, 10.39 | 12.16, 11.07 |
+
+These alternating native AArch64 Release pairs were slower with the global
+generation. A separate diagnostic run counted cached SRAM entries that
+skipped validation versus entries rechecked after a write. The two game
+segments are summed below. Diagnostic counters add overhead.
+
+| Game | Validation skipped | Rechecked | Code changed |
+| --- | ---: | ---: | ---: |
+| 1nvader | 6,467,811 | 10,537,365 | 0 |
+| Fifteen | 4,772,728 | 9,524,335 | 0 |
+
+Ordinary writes therefore triggered many rechecks despite unchanged code.
+The slower prototype was removed. H700 was not measured.
