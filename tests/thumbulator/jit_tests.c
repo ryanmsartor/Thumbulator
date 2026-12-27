@@ -141,6 +141,11 @@ int main(void)
     put16(0x272, 0x4600); /* MOV r0, r0; preserves flags */
     put16(0x274, 0x4600); /* MOV r0, r0; preserves flags */
     put16(0x276, 0xa801); /* ADD r0, SP, #4 */
+    put16(0x280, 0xd000); /* BEQ 0x284 */
+    put16(0x282, 0xe001); /* B 0x288 */
+    put16(0x284, 0x2001); /* MOVS r0, #1 */
+    put16(0x286, 0x2002); /* MOVS r0, #2 */
+    put16(0x288, 0x2103); /* MOVS r1, #3 */
 
     CHECK(rp2040_init(&interpreter, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_init(&jit, rom, sizeof(rom)) == RP2040_OK);
@@ -338,6 +343,16 @@ int main(void)
     CHECK(jit.cpu.registers[5] == UINT32_C(0xaa80ff80));
     CHECK(jit.cpu.registers[6] == UINT32_C(0xff80aa80));
     CHECK(jit.cpu.registers[7] == UINT32_C(0xffffaa80));
+
+#if THUMBULATOR_JIT_EARLY_REJECT
+    /* Follow standalone branches within the interpreter's batch budget. */
+    for (unsigned taken = 0; taken < 2; ++taken) {
+        interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x280;
+        interpreter.cpu.zero = jit.cpu.zero = taken != 0;
+        CHECK(compare_batch(3, 3, false) == 0);
+        CHECK(jit.cpu.registers[REG_PC] == (taken ? 0x288u : 0x28au));
+    }
+#endif
 
     /* A short budget must not blacklist a longer block. A flash rewrite
      * must also clear a cached rejection at the same address. */

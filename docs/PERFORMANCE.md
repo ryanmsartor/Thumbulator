@@ -704,3 +704,29 @@ memory transfers and indirect branches.
 All traces passed. Compared with the preceding host samples, the final JIT
 times fell by 22% and 25%. The interpreter also ran faster in these samples.
 The final JIT took 34% and 31% longer than the paired interpreter runs.
+
+## Early dispatch decisions
+
+The next profile covered gameplay and reset combined. Compilation took 0.60 s
+for 1nvader and 0.74 s for Fifteen. Each trace had about 24 million cache hits
+and 137–139 million fallback batches. Sampling every 1,024 attempts gave the
+following mean times in nanoseconds.
+
+| Game | JIT attempt | Lookup | Fallback after attempt |
+| --- | ---: | ---: | ---: |
+| 1nvader | 92 | 50 | 58 |
+| Fifteen | 97 | 49 | 57 |
+
+Lookup is part of the attempt and only sampled when reached. Attempt time
+includes the shared CPU checks and fetch. Fallback timing starts after the
+attempt. The samples include clock overhead and may favor periodic paths.
+
+The CPU now checks the first opcode and budget before calling the translator.
+Standalone branches can run through their targets in the interpreter's batch.
+One native AArch64 Release run per backend with profiling disabled passed both
+traces. JIT elapsed time dropped by 14% and 11% from the preceding run.
+
+| Game | Interpreter | JIT | JIT / Interpreter |
+| --- | ---: | ---: | ---: |
+| 1nvader | 9.39 s | 10.79 s | 1.15x |
+| Fifteen | 9.45 s | 10.98 s | 1.16x |

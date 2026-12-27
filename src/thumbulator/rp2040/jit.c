@@ -56,9 +56,6 @@ void rp2040_jit_profile_fallback(size_t steps)
 #ifndef THUMBULATOR_JIT_CACHE_SIZE
 #define THUMBULATOR_JIT_CACHE_SIZE 4096
 #endif
-#ifndef THUMBULATOR_JIT_EARLY_REJECT
-#define THUMBULATOR_JIT_EARLY_REJECT 1
-#endif
 enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = THUMBULATOR_JIT_CACHE_SIZE, JIT_CODE_CAPACITY = 2048 };
 
 typedef void (*rp2040_jit_function)(rp2040_cpu *cpu);
@@ -1133,7 +1130,8 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         PROFILE(source);
         return RP2040_OK;
     }
-    *handled = rp2040_jit_try_fetched(chip, first_opcode, limit, steps);
+    if (rp2040_jit_candidate(first_opcode, limit))
+        *handled = rp2040_jit_try_fetched(chip, first_opcode, limit, steps);
     return RP2040_OK;
 }
 
@@ -1150,9 +1148,6 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
         PROFILE(short);
         return false;
     }
-#if THUMBULATOR_JIT_EARLY_REJECT
-    if (first_opcode >= 0x4700u && first_opcode < 0xa000u) return false;
-#endif
     if (cache == NULL) {
         chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
         if (chip->jit_cache == NULL) return false;

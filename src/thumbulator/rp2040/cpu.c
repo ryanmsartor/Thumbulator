@@ -181,7 +181,7 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
         status = rp2040_read16(chip, pc, &opcode);
         if (status != RP2040_OK) return status;
     }
-    if (try_jit) {
+    if (try_jit && rp2040_jit_candidate(opcode, limit)) {
         bool handled = rp2040_jit_try_fetched(chip, opcode, limit, steps);
 #ifdef THUMBULATOR_JIT_PROFILE
         profile->translated = handled;
