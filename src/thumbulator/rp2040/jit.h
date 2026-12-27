@@ -10,9 +10,15 @@
 #define THUMBULATOR_JIT_EARLY_REJECT 1
 #endif
 
+static inline bool rp2040_jit_control_transfer(uint16_t opcode)
+{
+    return (opcode & 0xf800u) == 0xf000u || (opcode & 0xff87u) == 0x4700u;
+}
+
 static inline bool rp2040_jit_candidate(uint16_t opcode, size_t limit)
 {
 #if THUMBULATOR_JIT_EARLY_REJECT
+    if (rp2040_jit_control_transfer(opcode)) return true;
     /* Branches terminate translation. The interpreter can follow them
      * within this batch instead of compiling a single PC update. */
     if (opcode >= 0xd000u || (opcode >= 0x4700u && opcode < 0xa000u))

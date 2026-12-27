@@ -1173,12 +1173,39 @@ static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t p
     return &ways[way];
 }
 
+/* Calls and indirect returns end the batch. Leave invalid targets and
+ * exception returns to the interpreter, which owns fault handling. */
+static bool finish_control_transfer(rp2040 *chip, uint32_t pc, uint16_t opcode)
+{
+    uint32_t *regs = chip->cpu.registers;
+    if ((opcode & 0xf800u) == 0xf000u) {
+        uint16_t second;
+        if (!fetch_opcode(chip, pc + 2, &second) || (second & 0xd000u) != 0xd000u)
+            return false;
+        regs[REG_LR] = (pc + 4) | 1u;
+        regs[REG_PC] = rp2040_bl_target(pc, opcode, second);
+    } else {
+        unsigned source = (opcode >> 3) & 15u;
+        uint32_t target = regs[source];
+        if (source == REG_PC || !(target & 1u) ||
+            (chip->cpu.active_exception && target >= UINT32_C(0xfffffff0)))
+            return false;
+        regs[REG_PC] = target & ~UINT32_C(1);
+    }
+    return true;
+}
+
 /* Finish a word transfer at the scheduler boundary only when its address
  * can be resolved without touching the bus or changing peripheral state. */
-static bool finish_word_target(rp2040 *chip, uint32_t target, uint16_t *last)
+static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
 {
     uint16_t opcode;
     if (!fetch_opcode(chip, target, &opcode)) return false;
+    if (rp2040_jit_control_transfer(opcode)) {
+        if (!finish_control_transfer(chip, target, opcode)) return false;
+        *last = opcode;
+        return true;
+    }
     uint32_t *regs = chip->cpu.registers;
     unsigned reg = opcode & 7u;
     uint32_t address;
@@ -1232,7 +1259,7 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             break;
         const rp2040_jit_block *next = lookup_block(chip->jit_cache, target);
         if (next == NULL) {
-            if (finish_word_target(chip, target, &last)) ++completed;
+            if (finish_target(chip, target, &last)) ++completed;
             break;
         }
         if (next->count > limit - completed)
@@ -1254,6 +1281,13 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
     struct rp2040_jit_cache *cache = chip->jit_cache;
     rp2040_jit_block *block;
 
+    if (rp2040_jit_control_transfer(first_opcode)) {
+        if (!finish_control_transfer(chip, pc, first_opcode)) return false;
+        chip->fault_instruction = first_opcode;
+        *steps = 1;
+        TRANSLATED(1);
+        return true;
+    }
     if (cache == NULL) {
         unsigned sets = cache_slots() / 2;
         if (sets == 0) return false;

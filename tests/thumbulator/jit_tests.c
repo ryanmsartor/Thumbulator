@@ -161,6 +161,15 @@ int main(void)
     put16(0x2c6, 0xe000); /* B 0x2ca */
     put16(0x2c8, 0x6848); /* LDR r0, [r1, #4] */
     put16(0x2ca, 0x5889); /* LDR r1, [r1, r2] */
+    put16(0x300, 0xf000); /* BL 0x310 */
+    put16(0x302, 0xf806);
+    put16(0x304, 0x4770); /* BX lr */
+    put16(0x310, 0xf7ff); /* BL 0x304 */
+    put16(0x312, 0xfff8);
+    put16(0x314, 0xf000); /* Invalid BL suffix */
+    put16(0x316, 0x0000);
+    put16(0x318, 0x4600); /* MOV r0, r0 */
+    put16(0x31a, 0xe7f1); /* B 0x300 */
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -382,6 +391,25 @@ int main(void)
     CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
     CHECK(compare_batch(7, 3, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x296 && jit.cpu.registers[0] == 0);
+
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x300;
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x310 && jit.cpu.registers[REG_LR] == 0x305);
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x304 && jit.cpu.registers[REG_LR] == 0x315);
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x314);
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
+    jit.cpu.registers[REG_PC] = 0x304;
+    jit.cpu.registers[REG_LR] = 0x310;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
+    jit.cpu.active_exception = 1;
+    jit.cpu.registers[REG_LR] = UINT32_C(0xfffffff9);
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
+    jit.cpu = interpreter.cpu;
+    jit.cpu.registers[REG_PC] = 0x318;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x310 && jit.cpu.registers[REG_LR] == 0x305);
 
     /* A branch can finish its stack transfer within the remaining budget. */
     jit.cpu.registers[REG_SP] = RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 8;

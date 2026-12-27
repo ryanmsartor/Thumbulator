@@ -843,22 +843,13 @@ opcode_thumb32:
         next_pc = pc + 4;
     } else {
         uint16_t second;
-        uint32_t sign, j1, j2, encoded;
-        int32_t offset;
         status = rp2040_read16(chip, pc + 2, &second);
         if (status != RP2040_OK) return status;
         if ((second & 0xd000u) != 0xd000u) {
             return rp2040_fault(chip, RP2040_UNSUPPORTED_INSTRUCTION, pc);
         }
-        sign = (opcode >> 10) & 1u;
-        j1 = (second >> 13) & 1u;
-        j2 = (second >> 11) & 1u;
-        encoded = (sign << 24) | ((~(j1 ^ sign) & 1u) << 23) |
-                  ((~(j2 ^ sign) & 1u) << 22) | ((opcode & 0x3ffu) << 12) |
-                  ((second & 0x7ffu) << 1);
-        offset = (int32_t)(encoded & 0xffffffu) - (int32_t)(encoded & 0x1000000u);
         cpu->registers[REG_LR] = (pc + 4) | 1u;
-        next_pc = pc + 4 + (uint32_t)offset;
+        next_pc = rp2040_bl_target(pc, opcode, second);
     }
     goto advance;
 

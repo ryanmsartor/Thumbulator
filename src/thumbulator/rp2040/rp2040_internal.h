@@ -72,6 +72,19 @@ static inline uint32_t rp2040_timer_active_irqs(const rp2040 *chip)
 void rp2040_timer_update_irq(rp2040 *chip);
 rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);
+/* BL encodes the two high displacement bits relative to the sign bit. */
+static inline uint32_t rp2040_bl_target(uint32_t pc, uint16_t first, uint16_t second)
+{
+    unsigned sign = (first >> 10) & 1u;
+    unsigned j1 = (second >> 13) & 1u;
+    unsigned j2 = (second >> 11) & 1u;
+    uint32_t encoded = (sign << 24) | ((~(j1 ^ sign) & 1u) << 23) |
+                       ((~(j2 ^ sign) & 1u) << 22) | ((first & 0x3ffu) << 12) |
+                       ((second & 0x7ffu) << 1);
+    int32_t offset = (int32_t)(encoded & 0xffffffu) - (int32_t)(encoded & 0x1000000u);
+    return pc + 4 + (uint32_t)offset;
+}
+
 /* Caller guarantees no intervening peripheral work within the budget. */
 rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps);
 rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken);
