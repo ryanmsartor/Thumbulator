@@ -5,6 +5,7 @@
 
 import argparse
 import hashlib
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -18,12 +19,29 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def add_file(archive, source, archive_name):
+def package_sources(source, source_url):
+    """Rebase repository links from docs/ to the ZIP's flat licenses/ directory."""
+    def rebase(match):
+        target = match.group(1)
+        if target.startswith("licenses/"):
+            target = target.removeprefix("licenses/")
+        elif target == "../LICENSE.md":
+            target = "LICENSE.md"
+        elif target.startswith("../"):
+            target = source_url + "/" + target[3:]
+        elif target.endswith(".md") and "/" not in target:
+            target = source_url + "/docs/" + target
+        return f"]({target})"
+
+    return re.sub(r"\]\(([^)]+)\)", rebase, source.read_text(encoding="utf-8")).encode("utf-8")
+
+
+def add_file(archive, source, archive_name, data=None):
     info = zipfile.ZipInfo(archive_name)
     info.date_time = (1980, 1, 1, 0, 0, 0)
     info.compress_type = zipfile.ZIP_DEFLATED
     info.external_attr = (source.stat().st_mode & 0xFFFF) << 16
-    archive.writestr(info, source.read_bytes())
+    archive.writestr(info, source.read_bytes() if data is None else data)
 
 
 def main():
@@ -35,6 +53,8 @@ def main():
     parser.add_argument("--info", required=True)
     parser.add_argument("--license", required=True)
     parser.add_argument("--sources", required=True)
+    parser.add_argument("--source-url", default="https://github.com/ryanmsartor/Thumbulator/blob/main",
+                        help="Repository file URL prefix for the packaged source inventory")
     parser.add_argument("--licenses-dir", required=True)
     args = parser.parse_args()
 
@@ -84,7 +104,8 @@ def main():
     )
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for source, archive_name in entries:
-            add_file(archive, source, archive_name)
+            data = package_sources(source, args.source_url.rstrip("/")) if archive_name == "licenses/SOURCES.md" else None
+            add_file(archive, source, archive_name, data)
 
     checksum = sha256(output)
     print(checksum)

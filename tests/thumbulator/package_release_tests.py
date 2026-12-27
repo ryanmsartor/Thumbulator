@@ -4,6 +4,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import hashlib
+import posixpath
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,17 +74,13 @@ class PackageReleaseTests(unittest.TestCase):
             armhf = temp / "tetracheilostoma-libretro-armhf.so"
             arm64 = temp / "tetracheilostoma-libretro-arm64.so"
             info = temp / "tetracheilostoma-libretro.info"
-            license_file = temp / "LICENSE.md"
-            sources = temp / "SOURCES.md"
-            licenses_dir = temp / "licenses"
-            licenses_dir.mkdir()
-            third_party_notices = licenses_dir / "THIRD_PARTY_NOTICES.txt"
+            license_file = root / "LICENSE.md"
+            sources = root / "docs" / "SOURCES.md"
+            licenses_dir = root / "docs" / "licenses"
+            source_url = "https://example.org/project/blob/revision"
             armhf.write_bytes(b"\x7fELF-armhf")
             arm64.write_bytes(b"\x7fELF-arm64")
             info.write_text("core=test\n")
-            license_file.write_text("GPL-3.0-or-later\n")
-            sources.write_text("sources\n")
-            third_party_notices.write_text("third-party notices\n")
             archive = temp / "tetracheilostoma_libretro.zip"
             subprocess.run(
                 [
@@ -95,6 +93,7 @@ class PackageReleaseTests(unittest.TestCase):
                     "--info", str(info),
                     "--license", str(license_file),
                     "--sources", str(sources),
+                    "--source-url", source_url,
                     "--licenses-dir", str(licenses_dir),
                 ],
                 check=True,
@@ -109,6 +108,15 @@ class PackageReleaseTests(unittest.TestCase):
                 self.assertIn("licenses/LICENSE.md", names)
                 self.assertIn("licenses/SOURCES.md", names)
                 self.assertIn("licenses/THIRD_PARTY_NOTICES.txt", names)
+                inventory = package.read("licenses/SOURCES.md").decode("utf-8")
+                targets = re.findall(r"\]\(([^)]+)\)", inventory)
+                self.assertIn(source_url + "/docs/IMPLEMENTATION.md", targets)
+                self.assertIn(source_url + "/src/shared/libretro/libretro.h", targets)
+                for target in targets:
+                    if target.startswith("https://"):
+                        continue
+                    path = posixpath.normpath("licenses/" + target.split("#")[0])
+                    self.assertIn(path, names, target)
 
 
 if __name__ == "__main__":

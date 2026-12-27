@@ -37,7 +37,7 @@ and [arm64 definitions](https://github.com/torvalds/linux/blob/master/include/ua
 No kernel implementation code was copied.
 
 Tetracheilostoma embeds the pinned Code Editor's
-[`thumbySprite.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbySprite.py),
+[`thumbySprite.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbySprite.py),
 copyright Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits and
 licensed GPL-3.0-or-later. The build removes its `micropython.native`
 decorators for the host runtime; the remaining source is used as supplied.
@@ -50,7 +50,7 @@ On Linux, the shared core contains the complete native worker executable.
 Embedding it does not remove the licenses of the components in that executable
 or the GPL obligations for the combined distribution. For this build:
 
-- The pinned [TinyCircuits MicroPython fork](../deps/micropython/LICENSE) is
+- The pinned [TinyCircuits MicroPython fork](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/LICENSE) is
   primarily MIT-licensed. The MIT notice is copied into
   [`docs/licenses/MICROPYTHON-MIT.txt`](licenses/MICROPYTHON-MIT.txt) for the
   binary package; individual files still need review for additional notices.
@@ -208,7 +208,7 @@ PLL initialization follows its [PLL implementation](https://github.com/raspberry
 SPI initialization and FIFO usage were checked against its
 [SPI implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_spi/spi.c).
 Timer alarm and interrupt behavior was also checked against the pinned
-MIT-licensed [rp2040js timer](../deps/thumby-code-editor/rp2040js/src/peripherals/timer.ts).
+MIT-licensed [rp2040js timer](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/rp2040js/src/peripherals/timer.ts).
 Barrier and spinlock usage follows its [synchronization header](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_sync/include/hardware/sync.h).
 The XOSC startup
 sequence follows its [XOSC implementation](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_xosc/xosc.c).
@@ -223,7 +223,7 @@ The SDK's [watchdog implementation](https://github.com/raspberrypi/pico-sdk/blob
 describes the watchdog tick.
 
 Thumb instruction encodings and behavior were also checked against the
-MIT-licensed [rp2040js implementation](../deps/thumby-code-editor/rp2040js/src/rp2040.ts)
+MIT-licensed [rp2040js implementation](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/rp2040js/src/rp2040.ts)
 in the pinned Code Editor submodule, including its exception stacking and return
 logic. The
 [Arm instruction reference](https://mikhailarkhipov.github.io/ARM-doc/A32/cmp_r.html)
@@ -251,8 +251,8 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   **License:** the [website repository](https://github.com/TinyCircuits/Thumby-Website)
   has a [GPL-3.0 license file](https://github.com/TinyCircuits/Thumby-Website/blob/main/LICENSE);
   check individual assets and notices.
-- The pinned Thumby API's [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
-  identifies the six button GPIO pins and pull-ups; [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py)
+- The pinned Thumby API's [`thumbyHardware.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyHardware.py)
+  identifies the six button GPIO pins and pull-ups; [`thumbyButton.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyButton.py)
   confirms their active-low behavior. The GPIO mapping is an original implementation.
 - [SSD1306 controller datasheet](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf)
   documents display commands, graphics RAM addressing, segment remapping and COM offset/remapping
@@ -316,9 +316,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
 - [rp2040js](https://github.com/wokwi/rp2040js) is an existing RP2040 emulator
   useful for understanding implementation approaches and testing.
   **License:** [MIT](https://github.com/wokwi/rp2040js/blob/main/LICENSE).
-  The pinned Code Editor's [`bootrom.bin`](../deps/thumby-code-editor/bootrom.bin)
+  The pinned Code Editor's [`bootrom.bin`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/bootrom.bin)
   maps its flash-program entry to `BKPT 27`, handled as a host flash copy by
-  the bundled [`rp2040.ts`](../deps/thumby-code-editor/rp2040js/src/rp2040.ts).
+  the bundled [`rp2040.ts`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/rp2040js/src/rp2040.ts).
   Thumbulator's C implementation of this editor-specific hook is original.
 
 ## Firmware, API and game sources
@@ -327,16 +327,16 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   contains an emulator, firmware images, and
   [Thumby API files](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/tree/master/CoreThumbyFiles/lib),
   including the modified SSD1306 display driver. The
-  [`deps/thumby-code-editor`](../deps/thumby-code-editor) submodule includes
+  [`deps/thumby-code-editor`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/tree/5b3710cc100a5e9aefeb627bb5b4e166abebc879) submodule includes
   the editor repository at `5b3710cc100a5e9aefeb627bb5b4e166abebc879`.
   The original board and framebuffer implementations use
-  [`thumbyHardware.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyHardware.py)
-  and [`thumbyGraphics.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyGraphics.py)
+  [`thumbyHardware.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyHardware.py)
+  and [`thumbyGraphics.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyGraphics.py)
   as references for SPI wiring, pixel layout and drawing. The
   [brightness range](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyGraphics.py#L104-L111)
   comes from the same API. The line drawing test oracle adapts the
   GPL-3.0-or-later routine by Mason Watmough, Jason Marcum and Ben Rose.
-  [`menu.py`](../deps/thumby-code-editor/CoreThumbyFiles/menu.py) supplies
+  [`menu.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/menu.py) supplies
   the boot menu reference.
   The firmware boot test reads the pinned `TClogo.bin`, `thumbyLogo.bin`, and
   `font5x7.bin` assets to verify startup and menu frames, and references
@@ -344,39 +344,39 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   into Thumbulator. Their individual distribution terms still require
   verification.
   The native input adapter follows the public pressed-state API in
-  [`thumbyButton.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyButton.py).
+  [`thumbyButton.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyButton.py).
   The native tone callback follows the nonblocking `play` interface in
-  [`thumbyAudio.py`](../deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyAudio.py).
+  [`thumbyAudio.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyAudio.py).
   **License:** repository [GPL-3.0 license file](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/LICENSE);
   some API files specify GPL-3.0-or-later, while the bundled
   [rp2040js](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/master/rp2040js/LICENSE)
   is MIT. Check each file, firmware image, and asset separately before reuse.
 - [TinyCircuits' MicroPython fork](https://github.com/TinyCircuits/micropython)
   provides the targeted runtime and is included as the
-  [`deps/micropython`](../deps/micropython) submodule. Its pinned revision
+  [`deps/micropython`](https://github.com/TinyCircuits/micropython/tree/04d97bf4e61a9cb288d8337d3305067b7b668556) submodule. Its pinned revision
   `04d97bf4e61a9cb288d8337d3305067b7b668556` is on the `thumby-1.19.1`
   branch. The Code Editor's `ThumbyFirmware.uf2` contains the build string
   `MicroPython v1.18-624-gef54c1377 on 2025-03-07`, which refers to an older
   short revision. The firmware and source revisions are distinct. The
   [upstream MicroPython project](https://github.com/micropython/micropython)
   is also a useful reference. The optional native development build uses the
-  fork's [`ports/unix`](../deps/micropython/ports/unix) directly; it does not
+  fork's [`ports/unix`](https://github.com/TinyCircuits/micropython/tree/04d97bf4e61a9cb288d8337d3305067b7b668556/ports/unix) directly; it does not
   copy its implementation into project source files. The native runtime also
-  references the fork's [embedding example](../deps/micropython/examples/embedding/README.md)
+  references the fork's [embedding example](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/examples/embedding/README.md)
   and Unix port initialization. The execution poll uses MicroPython's
-  [`MICROPY_VM_HOOK_LOOP`](../deps/micropython/py/mpconfig.h) extension point.
+  [`MICROPY_VM_HOOK_LOOP`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/mpconfig.h) extension point.
   The [machine compatibility classes](../src/tetracheilostoma/runtime/machine_compat.c)
   are original code.
   The isolated checkpoint experiment adapts the yield-state handling in
-  [`py/vm.c`](../deps/micropython/py/vm.c); its
+  [`py/vm.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/vm.c); its
   [probe header](../tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h) retains the
   upstream copyright and MIT notice. It is not part of the production runtime.
   The native variant also enables the fork's existing optional
-  [`random` helpers](../deps/micropython/extmod/modurandom.c); no random
+  [`random` helpers](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/modurandom.c); no random
   implementation is copied. The fork's
-  [`framebuf` module](../deps/micropython/extmod/modframebuf.c) was reviewed
+  [`framebuf` module](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/modframebuf.c) was reviewed
   and is excluded from the build.
-  **License:** primarily [MIT](../deps/micropython/LICENSE), with listed
+  **License:** primarily [MIT](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/LICENSE), with listed
   exceptions and third-party components under other terms.
 - [Thumby grayscale library](https://github.com/Timendus/thumby-grayscale)
   and its [`thumbyGrayscale.py`](https://github.com/Timendus/thumby-grayscale/blob/main/lib/thumbyGrayscale.py)

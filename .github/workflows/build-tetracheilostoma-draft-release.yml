@@ -181,6 +181,7 @@ jobs:
             --info build-arm64/tetracheilostoma_libretro.info \
             --license LICENSE.md \
             --sources docs/SOURCES.md \
+            --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" \
             --licenses-dir docs/licenses
           python3 tools/package-tetracheilostoma-source.py \
             --output tetracheilostoma_source.tar.gz \

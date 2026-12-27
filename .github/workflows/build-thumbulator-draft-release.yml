@@ -161,6 +161,7 @@ jobs:
             --info build-arm64/thumbulator_libretro.info \
             --license LICENSE.md \
             --sources docs/SOURCES.md \
+            --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" \
             --licenses-dir docs/licenses
 
       - name: Create or replace Thumbulator draft release
