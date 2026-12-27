@@ -749,3 +749,22 @@ coverage still costs about a second per trace compared with the preceding
 JIT samples. Selecting the branch target directly from AArch64 flags took
 12.17 and 11.95 s in the paired comparison. The dispatcher retains the C
 condition check.
+
+## Cache capacity with branch chaining
+
+Two native AArch64 Release runs per game and capacity used the two-way cache
+with profiling disabled. The second pass reversed the order. The host uses
+16 KiB pages. Peak RSS and PSS are the largest process samples across both
+games, read from `smaps_rollup` every 250 ms.
+
+| Slots | 1nvader (s) | Fifteen (s) | Peak RSS (MiB) | Peak PSS (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 4,096 | 11.92–11.98 | 11.97–12.04 | 61.1 | 59.9 |
+| 8,192 | 11.55–11.70 | 11.51–11.71 | 81.4 | 80.2 |
+| 16,384 | 11.43–11.43 | 11.26–11.34 | 92.6 | 91.4 |
+
+The larger caches helped both traces. Each compiled block occupies a page,
+so a full 8,192-slot cache would use 128 MiB of code on this host and 32 MiB
+with 4 KiB pages. The default now uses up to 8,192 slots with a 64 MiB cap
+on executable mappings. The cap excludes metadata, emulator state and the
+frontend. The sweep used explicit slot counts before the cache layout change.

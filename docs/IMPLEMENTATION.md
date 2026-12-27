@@ -231,8 +231,11 @@ interpreter's batch boundary, and the board's normal clock advancement by
 returning the translated instruction count to the scheduler.
 
 The native code cache is per RP2040 instance and excluded from save-state data.
-The default 4,096 slots form 2,048 pairs. Each pair replaces its less recently
-used block on a miss.
+The default cache holds up to 8,192 slots in pairs. Each pair replaces its
+less recently used block on a miss. The JIT halves the slot count as needed
+to keep executable mappings within 64 MiB. This gives 4,096 slots on hosts
+with 16 KiB pages. The power-of-two `THUMBULATOR_JIT_CACHE_SIZE` override
+sets an explicit slot count for benchmarking.
 It is discarded on reset, reinitialization, and unload, and invalidated when
 flash is attached, written, or restored. Native memory is writable only during
 emission and executable only after finalization. An interpreter fallback

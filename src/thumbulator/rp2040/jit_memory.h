@@ -15,6 +15,8 @@ typedef struct {
     bool executable;
 } rp2040_jit_code;
 
+size_t rp2040_jit_page_size(void);
+
 /* Reserve a writable code area. It must be sealed before it can be executed. */
 bool rp2040_jit_code_create(rp2040_jit_code *code, size_t capacity);
 void *rp2040_jit_code_emit(rp2040_jit_code *code, const void *bytes, size_t size);

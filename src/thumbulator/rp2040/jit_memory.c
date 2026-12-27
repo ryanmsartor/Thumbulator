@@ -11,19 +11,29 @@
 #include <unistd.h>
 #endif
 
+size_t rp2040_jit_page_size(void)
+{
+#if defined(__unix__) || defined(__APPLE__)
+    long page = sysconf(_SC_PAGESIZE);
+    return page > 0 ? (size_t)page : 0;
+#else
+    return 0;
+#endif
+}
+
 bool rp2040_jit_code_create(rp2040_jit_code *code, size_t capacity)
 {
 #if defined(__unix__) || defined(__APPLE__)
-    long page_size;
+    size_t page_size;
     size_t mapping_size;
     void *address;
     if (code == NULL || capacity == 0) return false;
     memset(code, 0, sizeof(*code));
-    page_size = sysconf(_SC_PAGESIZE);
-    if (page_size <= 0 || (size_t)page_size > SIZE_MAX / 2) return false;
-    if (capacity > SIZE_MAX - ((size_t)page_size - 1)) return false;
-    mapping_size = ((capacity + (size_t)page_size - 1) / (size_t)page_size) *
-                   (size_t)page_size;
+    page_size = rp2040_jit_page_size();
+    if (page_size == 0 || page_size > SIZE_MAX / 2) return false;
+    if (capacity > SIZE_MAX - (page_size - 1)) return false;
+    mapping_size = ((capacity + page_size - 1) / page_size) *
+                   page_size;
 #if defined(MAP_ANONYMOUS)
     address = mmap(NULL, mapping_size, PROT_READ | PROT_WRITE,
                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);

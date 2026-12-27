@@ -53,12 +53,28 @@ void rp2040_jit_profile_fallback(size_t steps)
 
 /* A 32-op register arithmetic block needs at most 52 bytes per op on AArch64,
  * plus a 20-byte PC update/return. 2 KiB leaves room for that 1,684-byte case. */
-#ifndef THUMBULATOR_JIT_CACHE_SIZE
-#define THUMBULATOR_JIT_CACHE_SIZE 4096
-#endif
-enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = THUMBULATOR_JIT_CACHE_SIZE, JIT_CODE_CAPACITY = 2048 };
+enum { JIT_BLOCK_MAX = 32, JIT_CODE_CAPACITY = 2048 };
 
-_Static_assert(JIT_CACHE_SIZE >= 2 && JIT_CACHE_SIZE % 2 == 0, "JIT cache needs pairs of slots");
+#ifdef THUMBULATOR_JIT_CACHE_SIZE
+_Static_assert(THUMBULATOR_JIT_CACHE_SIZE >= 2 &&
+               (THUMBULATOR_JIT_CACHE_SIZE & (THUMBULATOR_JIT_CACHE_SIZE - 1)) == 0,
+               "JIT cache size must be a power of two");
+#endif
+
+static unsigned cache_slots(void)
+{
+#ifdef THUMBULATOR_JIT_CACHE_SIZE
+    return THUMBULATOR_JIT_CACHE_SIZE;
+#else
+    /* Each block occupies one page. Keep the code mappings within 64 MiB
+     * and use at most 8,192 slots on hosts with small pages. */
+    size_t page = rp2040_jit_page_size();
+    if (page == 0) return 0;
+    unsigned slots = 8192;
+    while (slots >= 2 && page > (64u * 1024u * 1024u) / slots) slots /= 2;
+    return slots;
+#endif
+}
 
 typedef void (*rp2040_jit_function)(rp2040_cpu *cpu);
 
@@ -71,9 +87,10 @@ typedef struct {
 } rp2040_jit_block;
 
 struct rp2040_jit_cache {
-    rp2040_jit_block blocks[JIT_CACHE_SIZE];
-    uint32_t short_xip[JIT_CACHE_SIZE];
-    uint8_t recent[JIT_CACHE_SIZE / 2];
+    unsigned set_count;
+    uint32_t *short_xip;
+    uint8_t *recent;
+    rp2040_jit_block blocks[];
 };
 
 static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
@@ -1080,17 +1097,19 @@ static void clear_block(rp2040_jit_block *block)
 
 void rp2040_jit_cache_invalidate(rp2040 *chip)
 {
-    unsigned i;
     if (chip == NULL || chip->jit_cache == NULL) return;
-    memset(chip->jit_cache->short_xip, 0, sizeof(chip->jit_cache->short_xip));
-    for (i = 0; i < JIT_CACHE_SIZE; ++i) clear_block(&chip->jit_cache->blocks[i]);
+    struct rp2040_jit_cache *cache = chip->jit_cache;
+    memset(cache->short_xip, 0, cache->set_count * 2 * sizeof(*cache->short_xip));
+    memset(cache->recent, 0, cache->set_count);
+    for (unsigned i = 0; i < cache->set_count * 2; ++i) clear_block(&cache->blocks[i]);
 }
 
 void rp2040_jit_cache_destroy(rp2040 *chip)
 {
-    unsigned i;
     if (chip == NULL || chip->jit_cache == NULL) return;
-    for (i = 0; i < JIT_CACHE_SIZE; ++i) clear_block(&chip->jit_cache->blocks[i]);
+    rp2040_jit_cache_invalidate(chip);
+    free(chip->jit_cache->short_xip);
+    free(chip->jit_cache->recent);
     free(chip->jit_cache);
     chip->jit_cache = NULL;
 }
@@ -1143,7 +1162,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
  * from the next replacement without moving executable mappings. */
 static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t pc)
 {
-    unsigned set = (pc >> 1) % (JIT_CACHE_SIZE / 2);
+    unsigned set = (pc >> 1) & (cache->set_count - 1);
     rp2040_jit_block *ways = &cache->blocks[set * 2];
     unsigned way = cache->recent[set];
     if (!ways[way].valid || ways[way].guest_pc != pc) {
@@ -1186,20 +1205,32 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
 {
     uint16_t opcodes[JIT_BLOCK_MAX];
     uint32_t pc = chip->cpu.registers[REG_PC];
-    unsigned slot = (pc >> 1) % JIT_CACHE_SIZE;
+    unsigned slot;
     unsigned count = 0;
     struct rp2040_jit_cache *cache = chip->jit_cache;
     rp2040_jit_block *block;
 
-    if (cache != NULL && cache->short_xip[slot] == pc && pc != 0) {
+    if (cache == NULL) {
+        unsigned sets = cache_slots() / 2;
+        if (sets == 0) return false;
+        cache = calloc(1, sizeof(*cache) + sets * 2 * sizeof(cache->blocks[0]));
+        if (cache == NULL) return false;
+        cache->short_xip = calloc(sets * 2, sizeof(*cache->short_xip));
+        cache->recent = calloc(sets, sizeof(*cache->recent));
+        if (cache->short_xip == NULL || cache->recent == NULL) {
+            free(cache->short_xip);
+            free(cache->recent);
+            free(cache);
+            return false;
+        }
+        cache->set_count = sets;
+        chip->jit_cache = cache;
+    }
+    slot = (pc >> 1) & (cache->set_count * 2 - 1);
+    if (cache->short_xip[slot] == pc && pc != 0) {
         PROFILE(short);
         return false;
     }
-    if (cache == NULL) {
-        chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
-        if (chip->jit_cache == NULL) return false;
-    }
-    cache = chip->jit_cache;
     {
 #ifdef THUMBULATOR_JIT_PROFILE
         bool sample_lookup = profile_attempts != 0 && (profile_attempts & 1023u) == 0;
@@ -1260,7 +1291,7 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
         return false;
     }
     {
-        unsigned set = slot % (JIT_CACHE_SIZE / 2);
+        unsigned set = slot & (cache->set_count - 1);
         cache->recent[set] ^= 1u;
         block = &cache->blocks[set * 2 + cache->recent[set]];
         if (block->valid) PROFILE(evictions);
