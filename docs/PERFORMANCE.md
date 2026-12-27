@@ -899,3 +899,35 @@ game. Another 546,000 in 1nvader and 530,000 in Fifteen followed one
 register instruction after PUSH. The corresponding counts for immediate
 word loads were 592,000 and 576,000. These short sequences are candidates
 for a shared dispatch path.
+
+## Register moves between PUSH and a word load
+
+Two sequences dominated the profile. In 1nvader, MOVS r5, #15 preceded
+a literal load 545,892 times and LSLS r6, r2, #0 preceded an immediate
+word load 576,858 times. Fifteen recorded 530,254 and 560,758 respectively.
+
+The experiment checked the next opcode after PUSH and completed the move
+and load in one batch. The first version fetched the load twice. The revised
+version reused the fetched opcode. Native AArch64 Release timings in seconds
+with profiling disabled were as follows.
+
+| Version | 1nvader control → experiment | Fifteen control → experiment |
+| --- | ---: | ---: |
+| Initial | 11.57 → 12.07 | 12.02 → 11.98 |
+| Single fetch, first pair | 11.49 → 11.39 | 11.70 → 11.36 |
+| Single fetch, reversed order | 11.46 → 11.62 | 11.76 → 11.79 |
+
+The results varied by run order. The experiment was removed.
+
+Caching the two opcodes at XIP targets after PUSH avoided 2,238,930 CPU
+batches in 1nvader and 2,175,420 in Fifteen. The dispatcher still read the
+load value on every visit. Three paired native AArch64 Release runs with
+profiling disabled gave these results in seconds.
+
+| Game | Control | Cached sequences |
+| --- | ---: | ---: |
+| 1nvader | 11.45, 11.43, 11.63 | 11.31, 11.34, 11.71 |
+| Fifteen | 11.44, 11.52, 11.31 | 11.87, 11.56, 11.57 |
+
+All traces passed. The cached path slowed Fifteen in every pair and was
+removed. The batch count alone did not predict elapsed time.
