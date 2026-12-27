@@ -189,6 +189,12 @@ int main(void)
     put16(0x352, 0x2102); /* MOVS r1, #2 */
     put16(0x354, 0x2203); /* MOVS r2, #3 */
     put16(0x356, 0x4800); /* LDR literal */
+    put16(0x360, 0xf7ff); /* BL 0x320 */
+    put16(0x362, 0xffde);
+    put16(0x364, 0x2001); /* MOVS r0, #1 */
+    put16(0x366, 0x2102); /* MOVS r1, #2 */
+    put16(0x368, 0x2203); /* MOVS r2, #3 */
+    put16(0x36a, 0x4800); /* LDR literal */
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -482,6 +488,18 @@ int main(void)
     jit.cpu.registers[REG_PC] = 0x330;
     CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
     CHECK(steps == 3 && jit.cpu.registers[REG_SP] == top - 16 && jit.fault_instruction == 0xb585);
+
+    /* A call can push LR, pop PC and resume in a cached caller. */
+    jit.cpu.registers[REG_SP] = top;
+    jit.cpu.registers[REG_PC] = 0x364;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    jit.cpu.registers[REG_PC] = 0x360;
+    CHECK(rp2040_jit_step_batch(&jit, 6, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 6 && jit.cpu.registers[REG_PC] == 0x36a && jit.cpu.registers[REG_SP] == top);
+    CHECK(jit.cpu.registers[REG_LR] == 0x365 && jit.fault_instruction == 0x2203);
+    jit.cpu.registers[REG_PC] = 0x360;
+    CHECK(rp2040_jit_step_batch(&jit, 2, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 2 && jit.cpu.registers[REG_PC] == 0x322 && jit.cpu.registers[REG_SP] == top - 16);
 
     /* Reject the whole operation before a fault or exception return. */
     jit.cpu.registers[REG_SP] = top - 4;

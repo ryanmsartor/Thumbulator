@@ -1251,7 +1251,10 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
         if (block == NULL) {
             if (!finish_target(chip, target, &last)) break;
             ++completed;
-            if (!rp2040_jit_control_transfer(last)) break;
+            /* A validated PUSH or POP touches only SRAM. Keep the original
+             * budget and recheck the destination before following it. */
+            if (!rp2040_jit_control_transfer(last) && (last & 0xf600u) != 0xb400u)
+                break;
             continue;
         }
         if (block->count > limit - completed) break;

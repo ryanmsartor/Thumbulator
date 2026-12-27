@@ -866,3 +866,19 @@ Separate profiles counted CPU batch attempts across gameplay and reset.
 Only 2,941 and 2,592 additional cache hits occurred respectively. Most
 of the reduction came from combining dispatch work around transfers.
 The timing changes are small relative to run-to-run variation.
+
+## Continuing through stack frames
+
+The exit profile found 2,186,764 PUSH targets after BL in 1nvader and
+2,100,448 in Fifteen. After BX the most frequent target was an SP-relative
+word load. The dispatcher now continues after validated PUSH and POP
+instructions within a chain. Separate profiles counted fewer CPU batches
+across startup, gameplay and reset.
+
+| Game | Previous JIT (s) | Stack continuation (s) | CPU batches avoided |
+| --- | ---: | ---: | ---: |
+| 1nvader | 11.63, 11.62 | 11.50, 11.47 | 1,353,980 |
+| Fifteen | 11.48, 11.75 | 11.42, 11.41 | 1,291,568 |
+
+Both native AArch64 Release pairs passed with profiling disabled and
+opposite run orders. The gains were small and varied between runs.
