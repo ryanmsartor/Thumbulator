@@ -17,6 +17,7 @@ static unsigned long long profile_guard, profile_source, profile_short, profile_
 static unsigned long long profile_attempts, profile_jit_ns, profile_jit_samples;
 static unsigned long long profile_fallback_ns, profile_fallback_samples;
 static unsigned long long profile_compile_ns;
+static unsigned long long profile_lookup_ns, profile_lookup_samples;
 static unsigned long long jit_profile_now(void)
 {
     struct timespec now;
@@ -527,10 +528,12 @@ void rp2040_jit_destroy(rp2040 *chip)
 #ifdef THUMBULATOR_JIT_PROFILE
     if (chip->jit_enabled) fprintf(stderr, "jit_profile hits=%llu compiles=%llu evictions=%llu translated=%llu fallbacks=%llu interpreted=%llu guard=%llu source=%llu short=%llu budget=%llu failure=%llu\n", profile_hits, profile_compiles, profile_evictions, profile_translated, profile_fallbacks, profile_interpreted, profile_guard, profile_source, profile_short, profile_budget, profile_failure);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_timing attempts=%llu jit_samples=%llu jit_ns=%llu fallback_samples=%llu fallback_ns=%llu compile_ns=%llu\n", profile_attempts, profile_jit_samples, profile_jit_ns, profile_fallback_samples, profile_fallback_ns, profile_compile_ns);
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile_lookup samples=%llu elapsed_ns=%llu\n", profile_lookup_samples, profile_lookup_ns);
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
     profile_attempts = profile_jit_ns = profile_jit_samples = profile_fallback_ns = profile_fallback_samples = 0;
     profile_compile_ns = 0;
+    profile_lookup_ns = profile_lookup_samples = 0;
 #endif
     rp2040_jit_cache_destroy(chip);
     chip->jit_enabled = false;
@@ -614,8 +617,20 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     }
     cache = chip->jit_cache;
     {
+#ifdef THUMBULATOR_JIT_PROFILE
+        bool sample_lookup = profile_attempts != 0 && (profile_attempts & 1023u) == 0;
+        unsigned long long lookup_start = sample_lookup ? jit_profile_now() : 0;
+#endif
         rp2040_jit_block *candidate = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
-        if (candidate->valid && candidate->guest_pc == pc && candidate->count <= limit) {
+        bool matches = candidate->valid && candidate->guest_pc == pc;
+        bool fits = matches && candidate->count <= limit;
+#ifdef THUMBULATOR_JIT_PROFILE
+        if (sample_lookup) {
+            profile_lookup_ns += jit_profile_now() - lookup_start;
+            ++profile_lookup_samples;
+        }
+#endif
+        if (fits) {
             PROFILE(hits);
             TRANSLATED(candidate->count);
             ((rp2040_jit_function)candidate->code.address)(&chip->cpu);
@@ -624,7 +639,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
             *handled = true;
             return RP2040_OK;
         }
-        if (candidate->valid && candidate->guest_pc == pc) {
+        if (matches) {
             PROFILE(budget);
             /* Respect a shorter scheduler budget than the cached block. */
             return RP2040_OK;

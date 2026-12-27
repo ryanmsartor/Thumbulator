@@ -554,6 +554,19 @@ For these experiments, compiler definitions `THUMBULATOR_JIT_CACHE_SIZE` and
 diagnostics sample attempts deterministically and use process-wide counters;
 they are intended for single-instance experiments, not production telemetry.
 
+A subsequent alternating 1nvader run with 256 entries measured 51.49, 51.56,
+51.57, and 50.68 seconds, in the order rejection on, off, off, on. These
+two samples per variant are insufficient to establish a small performance
+effect. Early rejection remains enabled pending broader measurements.
+
+A separate diagnostic run sampled the indexed slot and tag/budget checks
+every 1,024 JIT attempts, when an attempt reached the lookup. Across its two
+trace segments, 19,767 lookup samples accumulated 1,746,122 ns, or about
+88 ns per sampled interval. Each interval includes two clock reads and
+instrumentation, so this is not the net cost of the lookup. The lookup
+sample is also conditional on reaching the cache, and periodic sampling may
+be biased. The diagnostic run passed its game trace.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.
