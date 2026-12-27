@@ -640,7 +640,7 @@ static bool emit_x86_64(rp2040_jit_block *block)
                     !emit_x86_setcc(&block->code, 0x94, (uint32_t)offsetof(rp2040_cpu, zero))) return false;
             } else if (!emit_x86_setcc(&block->code, 0x98, (uint32_t)offsetof(rp2040_cpu, negative)) ||
                        !emit_x86_setcc(&block->code, 0x94, (uint32_t)offsetof(rp2040_cpu, zero)) ||
-                       !emit_x86_setcc(&block->code, 0x92, (uint32_t)offsetof(rp2040_cpu, carry)) ||
+                       !emit_x86_setcc(&block->code, 0x93, (uint32_t)offsetof(rp2040_cpu, carry)) ||
                        !emit_x86_setcc(&block->code, 0x90, (uint32_t)offsetof(rp2040_cpu, overflow))) return false;
         } else if (instruction.operation == JIT_HIGH_MOV_REGISTER ||
                    instruction.operation == JIT_HIGH_ADD_REGISTER ||
