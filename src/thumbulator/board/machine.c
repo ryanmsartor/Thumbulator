@@ -115,10 +115,9 @@ thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *mac
 }
 
 
-thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
+static inline thumby_machine_status step_initialized(thumby_machine *machine, uint16_t spi_input)
 {
     bool waiting;
-    if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
     /* SIO and pad changes invalidate the inputs. Otherwise the CPU already
      * re-pends active GPIO IRQs without scanning the pin configuration. */
     if (machine->gpio_configured &&
@@ -238,6 +237,12 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
     return waiting ? THUMBY_MACHINE_WAITING : THUMBY_MACHINE_OK;
 }
 
+thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
+{
+    if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    return step_initialized(machine, spi_input);
+}
+
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
 {
     if (machine == NULL || !machine->initialized || timing == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
@@ -301,13 +306,23 @@ thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thum
     return machine->clock_status == RP2040_OK ? THUMBY_MACHINE_OK : THUMBY_MACHINE_CLOCK_ERROR;
 }
 
+static thumby_machine_status advance_batch(thumby_machine *machine,
+                                           const thumby_machine_timing *timing, size_t steps)
+{
+    const thumby_machine_timing batch = {
+        timing->ssi_cycles * steps,
+        timing->system_cycles * steps,
+        timing->timer_microseconds * steps
+    };
+    return thumby_machine_advance(machine, &batch);
+}
+
 thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                                          uint16_t spi_input, const thumby_machine_timing *timing,
                                          size_t *completed)
 {
     size_t i;
     size_t pending_steps = 0;
-    thumby_machine_timing pending = { 0, 0, 0 };
     enum { THUMBY_CLOCK_BATCH_STEPS = 64 };
     if (machine == NULL || !machine->initialized || timing == NULL || completed == NULL)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
@@ -316,7 +331,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.retro_run_cpu_steps;
 #endif
-        thumby_machine_status status = thumby_machine_step(machine, spi_input);
+        thumby_machine_status status = step_initialized(machine, spi_input);
         if (status == THUMBY_MACHINE_OK ||
             (status == THUMBY_MACHINE_DISPLAY_ERROR &&
              !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) ++*completed;
@@ -327,7 +342,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
             if (machine->chip.peripherals.timer_armed != 0) {
                 thumby_machine_refresh_clock_cache(machine);
                 uint64_t timer_ticks =
-                    pending.timer_microseconds +
+                    pending_steps * timing->timer_microseconds +
                     timing->timer_microseconds * machine->clock_cycles_per_step;
                 timer_alarm_near =
                     rp2040_timer_alarm_near(&machine->chip, timer_ticks);
@@ -346,29 +361,24 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                 machine->chip.peripherals.rtc_active;
             if (clock_work_active) {
                 if (pending_steps != 0) {
-                    status = thumby_machine_advance(machine, &pending);
+                    status = advance_batch(machine, timing, pending_steps);
                     if (status != THUMBY_MACHINE_OK) return status;
                     pending_steps = 0;
-                    pending = (thumby_machine_timing){ 0, 0, 0 };
                 }
                 status = thumby_machine_advance(machine, timing);
                 if (status != THUMBY_MACHINE_OK) return status;
             } else {
-                pending.ssi_cycles += timing->ssi_cycles;
-                pending.system_cycles += timing->system_cycles;
-                pending.timer_microseconds += timing->timer_microseconds;
                 ++pending_steps;
                 if (pending_steps >= THUMBY_CLOCK_BATCH_STEPS) {
-                    status = thumby_machine_advance(machine, &pending);
+                    status = advance_batch(machine, timing, pending_steps);
                     if (status != THUMBY_MACHINE_OK) return status;
                     pending_steps = 0;
-                    pending = (thumby_machine_timing){ 0, 0, 0 };
                 }
             }
         }
     }
     if (pending_steps != 0) {
-        thumby_machine_status status = thumby_machine_advance(machine, &pending);
+        thumby_machine_status status = advance_batch(machine, timing, pending_steps);
         if (status != THUMBY_MACHINE_OK) return status;
     }
     return THUMBY_MACHINE_OK;
