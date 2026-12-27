@@ -3,6 +3,7 @@
 
 #include "rp2040_internal.h"
 #include "cpu_dispatch.h"
+#include "jit.h"
 
 #include <string.h>
 
@@ -83,7 +84,7 @@ static inline bool can_continue(uint16_t opcode)
            (opcode >= 0xe000 && opcode < 0xe800);
 }
 
-rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
+static rp2040_status rp2040_step_batch_interpreter(rp2040 *chip, size_t limit, size_t *steps)
 {
     rp2040_cpu *cpu;
     rp2040_status status;
@@ -838,6 +839,18 @@ advance:
         }
     }
     return RP2040_OK;
+}
+
+rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
+{
+    bool handled = false;
+    rp2040_status status;
+    if (chip == NULL || steps == NULL || limit == 0) return RP2040_INVALID_ARGUMENT;
+    if (chip->jit_enabled) {
+        status = rp2040_jit_step_batch(chip, limit, steps, &handled);
+        if (status != RP2040_OK || handled) return status;
+    }
+    return rp2040_step_batch_interpreter(chip, limit, steps);
 }
 
 rp2040_status rp2040_step(rp2040 *chip)

@@ -20,6 +20,11 @@ typedef enum {
     THUMBULATOR_AUDIO_MODEL_HLE
 } thumbulator_audio_model;
 
+typedef enum {
+    THUMBULATOR_EXECUTION_INTERPRETER,
+    THUMBULATOR_EXECUTION_JIT
+} thumbulator_execution_backend;
+
 typedef struct {
     uint32_t cutoff_hz;
     unsigned mix_percent;
@@ -31,6 +36,8 @@ bool thumbulator_libretro_options_read(retro_environment_t environment, thumbula
 /* An unavailable value leaves the model unchanged; an unknown value returns false. */
 bool thumbulator_libretro_audio_model_read(retro_environment_t environment,
                                            thumbulator_audio_model *model);
+bool thumbulator_libretro_execution_backend_read(retro_environment_t environment,
+                                                 thumbulator_execution_backend *backend);
 /* Missing option values leave the supplied settings unchanged. */
 bool thumbulator_libretro_audio_filter_read(retro_environment_t environment,
                                             thumbulator_audio_filter_settings *settings);

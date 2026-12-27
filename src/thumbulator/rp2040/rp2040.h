@@ -79,7 +79,8 @@ typedef enum {
     RP2040_PERIPHERAL_IN_RESET,
     RP2040_INPUT_UNAVAILABLE,
     RP2040_UNSUPPORTED_EXCEPTION,
-    RP2040_WAITING_EVENT
+    RP2040_WAITING_EVENT,
+    RP2040_UNSUPPORTED_BACKEND
 } rp2040_status;
 
 typedef rp2040_status (*rp2040_reserved_read_fn)(void *context, uint32_t address, uint32_t *value);
@@ -315,6 +316,8 @@ typedef struct {
     unsigned count;
 } rp2040_intercore_fifo;
 
+struct rp2040_jit_cache;
+
 typedef struct {
     rp2040_cpu cpu;
     rp2040_cpu core1;
@@ -332,6 +335,8 @@ typedef struct {
     bool qspi_inputs_configured;
     bool usb_disconnected;
     bool experimental_core1_dormant;
+    bool jit_enabled;
+    struct rp2040_jit_cache *jit_cache;
     rp2040_reserved_read_fn reserved_read;
     rp2040_reserved_write_fn reserved_write;
     void *reserved_context;
@@ -342,7 +347,13 @@ typedef struct {
 
 /* PC is the next instruction address, not the pipelined PC value.
  * A failed step leaves PC at the instruction that could not execute. */
+/* Before reinitializing a chip that used JIT, call rp2040_jit_destroy first. */
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
+/* Select the experimental native backend. Unsupported instructions continue
+ * through the interpreter; the option is off by default. */
+rp2040_status rp2040_set_jit_enabled(rp2040 *chip, bool enabled);
+/* Release native translation mappings before discarding or reinitializing a chip. */
+void rp2040_jit_destroy(rp2040 *chip);
 /* Optional experimental handlers for the undocumented clock +0x4c and USB
  * +0x88 slots only. NULL handlers leave accesses unmapped. Context must remain
  * valid until handlers are replaced or the chip is reinitialized. */

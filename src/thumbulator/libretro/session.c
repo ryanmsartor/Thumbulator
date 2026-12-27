@@ -49,6 +49,9 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
 
 void thumbulator_firmware_destroy(thumbulator_firmware_session *session)
 {
-    if (session != NULL) free(session->python_source);
+    if (session != NULL) {
+        rp2040_jit_destroy(&session->machine.chip);
+        free(session->python_source);
+    }
     free(session);
 }

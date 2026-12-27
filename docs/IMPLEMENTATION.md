@@ -216,17 +216,18 @@ block so the next guest PC is looked up again. This keeps interrupt checks,
 clock advancement, display service, and core scheduling at the current board
 boundaries.
 
-The cache must be owned by a machine instance, excluded from save-state data,
-and discarded on reset or restore. Since flash may be writable, translated
-code must also be invalidated when its source bytes change; writable blocks
-must never be executed from stale translations. The interpreter remains the
-fallback for writable or unsupported source regions. Native code memory must
-be writable only during emission and executable only after finalization.
-Initial translation should cover a deliberately small Thumb subset, with
-state-equivalence checks against the interpreter before expanding coverage.
+Backend choice is the `CPU Backend` libretro option, defaulting to
+`Interpreter`. `JIT (experimental)` is available on POSIX x86-64 and AArch64
+hosts. Its initial translator compiles straight runs of Thumb `MOVS Rd, #imm`
+from boot ROM or XIP flash; other instructions and instruction sources use the
+interpreter. It preserves the board's normal batch budget and clock advancement
+by returning the translated instruction count to the scheduler.
 
-This is a design boundary, not a claim that a JIT backend is implemented or
-available yet.
+The native code cache is per RP2040 instance and excluded from save-state data.
+It is discarded when the machine is reinitialized or unloaded, and invalidated
+when flash is attached, written, or restored. Native memory is writable only
+during emission and executable only after finalization. This small subset is a
+correctness and integration starting point, not yet a broad acceleration path.
 
 ### Pinned editor compatibility
 

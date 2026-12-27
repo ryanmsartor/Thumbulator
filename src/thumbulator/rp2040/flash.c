@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "rp2040_internal.h"
+#include "jit.h"
 
 #include <string.h>
 
@@ -31,6 +32,7 @@ rp2040_status rp2040_attach_flash(rp2040 *chip, const uint8_t *image, size_t siz
     if (chip->peripherals.ssi.tx_active) {
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
+    rp2040_jit_cache_invalidate(chip);
     chip->flash.image = image;
     chip->flash.writable_image = NULL;
     chip->flash.editor_program_image = NULL;
@@ -92,6 +94,7 @@ rp2040_status rp2040_editor_flash_program(rp2040 *chip)
         source - RP2040_SRAM_BASE > RP2040_SRAM_SIZE ||
         count > RP2040_SRAM_SIZE - (source - RP2040_SRAM_BASE))
         return rp2040_fault(chip, RP2040_UNSUPPORTED_PERIPHERAL, chip->cpu.registers[REG_PC]);
+    rp2040_jit_cache_invalidate(chip);
     memcpy(chip->flash.writable_image + offset,
            chip->sram + (source - RP2040_SRAM_BASE), count);
     return RP2040_OK;
@@ -154,10 +157,12 @@ void rp2040_flash_deselect(rp2040 *chip)
     } else if (chip->flash.phase == FLASH_WRITE_DISABLE) {
         chip->flash.write_enabled = false;
     } else if (chip->flash.phase == FLASH_ERASE_READY) {
+        rp2040_jit_cache_invalidate(chip);
         memset(chip->flash.writable_image + (chip->flash.address & ~UINT32_C(4095)), 0xff, 4096);
         chip->flash.write_enabled = false;
     } else if (chip->flash.phase == FLASH_PROGRAM_DATA && chip->flash.program_has_data) {
         uint32_t page = chip->flash.address & ~UINT32_C(255);
+        rp2040_jit_cache_invalidate(chip);
         for (i = 0; i < 256; ++i) {
             if (chip->flash.program_written[i])
                 chip->flash.writable_image[page + i] &= chip->flash.program_data[i];

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "rp2040_internal.h"
+#include "jit.h"
 
 #include <string.h>
 
@@ -1837,6 +1838,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
         return RP2040_INVALID_ARGUMENT;
     }
     memmove(chip->bootrom, bootrom, RP2040_BOOTROM_SIZE);
+    chip->jit_enabled = false;
+    chip->jit_cache = NULL;
     memset(&chip->cpu, 0, sizeof(chip->cpu));
     memset(chip->sram, 0, sizeof(chip->sram));
     memset(chip->peripherals.watchdog_scratch, 0, sizeof(chip->peripherals.watchdog_scratch));

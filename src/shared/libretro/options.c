@@ -47,6 +47,15 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
             .values = { { "LLE", NULL }, { "HLE", NULL }, { NULL, NULL } },
             .default_value = "LLE"
         },
+#ifndef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
+        {
+            .key = "thumbulator_execution_backend",
+            .desc = "CPU Backend",
+            .info = "JIT translates supported register instruction runs. Unsupported instructions use the interpreter.",
+            .values = { { "Interpreter", NULL }, { "JIT (experimental)", NULL }, { NULL, NULL } },
+            .default_value = "Interpreter"
+        },
+#endif
 #endif
         { 0 }
     };
@@ -58,6 +67,9 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
         { "thumbulator_audio_model", "Audio Model; LLE|HLE" },
+#ifndef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
+        { "thumbulator_execution_backend", "CPU Backend; Interpreter|JIT (experimental)" },
+#endif
 #endif
         { NULL, NULL }
     };
@@ -92,6 +104,21 @@ bool thumbulator_libretro_audio_model_read(retro_environment_t environment,
         return true;
     if (strcmp(variable.value, "LLE") == 0) *model = THUMBULATOR_AUDIO_MODEL_LLE;
     else if (strcmp(variable.value, "HLE") == 0) *model = THUMBULATOR_AUDIO_MODEL_HLE;
+    else return false;
+    return true;
+}
+
+bool thumbulator_libretro_execution_backend_read(retro_environment_t environment,
+                                                 thumbulator_execution_backend *backend)
+{
+    struct retro_variable variable = { "thumbulator_execution_backend", NULL };
+    if (environment == NULL || backend == NULL) return false;
+    if (!environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) || variable.value == NULL)
+        return true;
+    if (strcmp(variable.value, "Interpreter") == 0)
+        *backend = THUMBULATOR_EXECUTION_INTERPRETER;
+    else if (strcmp(variable.value, "JIT (experimental)") == 0)
+        *backend = THUMBULATOR_EXECUTION_JIT;
     else return false;
     return true;
 }

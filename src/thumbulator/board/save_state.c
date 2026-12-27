@@ -3,6 +3,7 @@
 
 #include "machine.h"
 #include "rp2040_internal.h"
+#include "jit.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -1028,6 +1029,7 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     if (reader.offset != size) goto invalid;
     if (validate_loaded_machine(&temp) != THUMBY_MACHINE_OK) goto invalid;
 
+    rp2040_jit_cache_invalidate(&machine->chip);
     memcpy(flash_backing, temp_flash, RP2040_FLASH_SIZE);
     temp.chip.flash.image = flash_backing;
     temp.chip.flash.writable_image = flash_backing;

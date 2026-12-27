@@ -37,6 +37,7 @@ static bool soft_reset_observed;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static thumbulator_audio_model audio_model;
+static thumbulator_execution_backend execution_backend;
 static thumbulator_libretro_audio_filter audio_filter;
 static thumbulator_audio_filter_settings audio_filter_settings;
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
@@ -149,6 +150,7 @@ RETRO_API void retro_init(void)
     logger = NULL;
     palette = THUMBULATOR_PALETTE_DEFAULT;
     audio_model = THUMBULATOR_AUDIO_MODEL_LLE;
+    execution_backend = THUMBULATOR_EXECUTION_INTERPRETER;
     thumbulator_libretro_audio_filter_init(&audio_filter, CORE_RATE);
     audio_filter_settings = (thumbulator_audio_filter_settings){ 0, 50 };
     thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
@@ -357,6 +359,17 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio model option\n");
         else fprintf(stderr, "Thumbulator: unknown audio model option\n");
     }
+    if (!thumbulator_libretro_execution_backend_read(environment, &execution_backend)) {
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown CPU backend option\n");
+        else fprintf(stderr, "Thumbulator: unknown CPU backend option\n");
+        execution_backend = THUMBULATOR_EXECUTION_INTERPRETER;
+    }
+    if (rp2040_set_jit_enabled(&session->machine.chip,
+                               execution_backend == THUMBULATOR_EXECUTION_JIT) != RP2040_OK) {
+        execution_backend = THUMBULATOR_EXECUTION_INTERPRETER;
+        if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: JIT backend unavailable on this host\n");
+        else fprintf(stderr, "Thumbulator: JIT backend unavailable on this host\n");
+    }
     if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings)) {
         if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio filter option\n");
         else fprintf(stderr, "Thumbulator: unknown audio filter option\n");
@@ -379,6 +392,7 @@ RETRO_API void retro_reset(void)
     thumby_machine *machine;
     if (session == NULL) return;
     machine = &session->machine;
+    rp2040_jit_destroy(&machine->chip);
     if (thumby_machine_init(machine, machine->chip.bootrom, sizeof(machine->chip.bootrom),
                             session->flash, sizeof(session->flash)) != THUMBY_MACHINE_OK ||
         rp2040_set_flash_writable(&machine->chip, session->flash,
@@ -386,6 +400,11 @@ RETRO_API void retro_reset(void)
         (session->storage_persistent &&
          thumby_machine_configure_pinned_editor(machine) != THUMBY_MACHINE_OK)) {
         fail_runtime("could not reset firmware machine");
+        return;
+    }
+    if (rp2040_set_jit_enabled(&machine->chip,
+                              execution_backend == THUMBULATOR_EXECUTION_JIT) != RP2040_OK) {
+        fail_runtime("could not restore CPU backend after reset");
         return;
     }
     runtime_failed = false;
@@ -431,6 +450,18 @@ RETRO_API void retro_run(void)
         if (!thumbulator_libretro_audio_filter_read(environment, &audio_filter_settings)) {
             if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown audio filter option\n");
             else fprintf(stderr, "Thumbulator: unknown audio filter option\n");
+        }
+        if (!thumbulator_libretro_execution_backend_read(environment, &execution_backend)) {
+            if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: unknown CPU backend option\n");
+            else fprintf(stderr, "Thumbulator: unknown CPU backend option\n");
+            execution_backend = THUMBULATOR_EXECUTION_INTERPRETER;
+        }
+        if (rp2040_set_jit_enabled(&session->machine.chip,
+                                  execution_backend == THUMBULATOR_EXECUTION_JIT) != RP2040_OK) {
+            execution_backend = THUMBULATOR_EXECUTION_INTERPRETER;
+            rp2040_set_jit_enabled(&session->machine.chip, false);
+            if (logger != NULL) logger(RETRO_LOG_WARN, "Thumbulator: JIT backend unavailable on this host\n");
+            else fprintf(stderr, "Thumbulator: JIT backend unavailable on this host\n");
         }
         thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);
     }
