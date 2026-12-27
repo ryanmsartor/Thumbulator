@@ -200,6 +200,10 @@ int main(void)
     put16(0x3a2, 0xd100); /* BNE 0x3a6 */
     put16(0x3a4, 0x7000); /* STRB ends the batch */
     put16(0x3a6, 0x7000);
+    put16(0x3b0, 0x2000); /* MOVS r0, #0 preserves C and V */
+    put16(0x3b2, 0x3001); /* ADDS r0, #1 */
+    put16(0x3b4, 0x30ff); /* ADDS r0, #255 */
+    put16(0x3b6, 0x2101); /* MOVS r1, #1 */
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -447,6 +451,18 @@ int main(void)
     CHECK(jit.cpu.registers[REG_PC] == 0x304 && jit.cpu.registers[REG_LR] == 0x315);
     CHECK(compare_batch(1, 1, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x314);
+
+    /* MOVS immediate preserves C/V; ADDS immediate updates NZCV. */
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3b0;
+    interpreter.cpu.registers[0] = jit.cpu.registers[0] = UINT32_C(0x7fffffff);
+    interpreter.cpu.carry = jit.cpu.carry = true;
+    interpreter.cpu.overflow = jit.cpu.overflow = true;
+    CHECK(compare_batch(4, 4, true) == 0);
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x100));
+    CHECK(jit.cpu.registers[1] == 1);
+    CHECK(!jit.cpu.carry && !jit.cpu.overflow && !jit.cpu.negative && !jit.cpu.zero);
+    jit.cpu.registers[REG_PC] = 0x314;
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
     jit.cpu.registers[REG_PC] = 0x334;
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);

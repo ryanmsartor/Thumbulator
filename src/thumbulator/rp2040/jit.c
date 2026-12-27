@@ -1216,6 +1216,29 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         return true;
     }
     uint32_t *regs = chip->cpu.registers;
+    if ((opcode & 0xf800u) == 0x2000u) { /* MOVS immediate */
+        uint32_t value = opcode & 0xffu;
+        regs[(opcode >> 8) & 7u] = value;
+        chip->cpu.negative = false;
+        chip->cpu.zero = value == 0;
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
+    if ((opcode & 0xf800u) == 0x3000u) { /* ADDS immediate */
+        unsigned dest = (opcode >> 8) & 7u;
+        uint32_t left = regs[dest];
+        uint32_t right = opcode & 0xffu;
+        uint32_t value = left + right;
+        regs[dest] = value;
+        chip->cpu.negative = (value >> 31) != 0;
+        chip->cpu.zero = value == 0;
+        chip->cpu.carry = (uint64_t)left + right > UINT32_MAX;
+        chip->cpu.overflow = ((~(left ^ right) & (left ^ value)) >> 31) != 0;
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
     if ((opcode & 0xf800u) == 0x0000u) { /* LSLS immediate */
         unsigned shift = (opcode >> 6) & 31u;
         unsigned source = (opcode >> 3) & 7u;
@@ -1414,7 +1437,8 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                 (last & 0xf800u) != 0x7000u &&
                 !((last & 0xf200u) == 0x5000u && ((last >> 9) & 7u) == 2u) &&
                 (last & 0xf800u) != 0x0000u && (last & 0xf800u) != 0x1800u &&
-                (last & 0xff00u) != 0x4600u)
+                (last & 0xff00u) != 0x4600u && (last & 0xf800u) != 0x2000u &&
+                (last & 0xf800u) != 0x3000u)
                 {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE
