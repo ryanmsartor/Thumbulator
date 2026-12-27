@@ -817,3 +817,36 @@ million for Fifteen, including the dispatcher loads.
 | --- | ---: | ---: | ---: |
 | 1nvader | 11.89, 11.84 | 11.41, 11.43 | 53.2% |
 | Fifteen | 11.72, 11.84 | 11.35, 11.48 | 51.5% |
+
+## Byte loads and word stores at branch targets
+
+Three native AArch64 Release comparisons used the register-relative load
+build as the control. Each pair used the same game trace with profiling
+disabled. Times are control followed by experiment in seconds.
+
+| Experiment | 1nvader | Fifteen |
+| --- | ---: | ---: |
+| Immediate and indexed byte loads and SRAM word stores | 11.45 → 11.60 | 11.45 → 11.55 |
+| Immediate byte loads and SRAM word stores | 11.89 → 11.62 | 11.75 → 11.92 |
+| Immediate byte loads only | 11.60 → 11.70 | 11.42 → 11.69 |
+
+All traces passed. The experiments produced no consistent improvement across
+the two games, so the dispatcher retains the previous transfer coverage.
+
+## Calls, returns and register lists
+
+The dispatcher handles BL, BX, PUSH, POP, LDM and STM at batch entry or
+at an uncached branch target. Standalone transfers bypass block lookup.
+All native AArch64 Release traces passed with profiling disabled. The two
+final pairs used opposite run orders.
+
+| Game | Before (s) | With all six (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.47, 11.43 | 11.77, 11.75 |
+| Fifteen | 11.35, 11.48 | 11.71, 11.85 |
+
+The first implementation routed standalone transfers through the block
+cache and took 12.15 s and 12.02 s respectively. Bypassing that call
+recovered some time. The final dispatcher still costs about 3% on both
+games. The next comparison should isolate the cost of returning to the
+scheduler after calls and register-list transfers.
