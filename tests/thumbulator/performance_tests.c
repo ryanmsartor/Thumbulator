@@ -34,7 +34,7 @@ static uint64_t monotonic_nanoseconds(void)
 }
 
 static int run_workload(const char *name, const uint16_t *program, size_t halfwords,
-                        bool multicore, bool core1_dormant)
+                        bool multicore, bool core1_dormant, bool alarm_armed)
 {
     const size_t iterations = 20;
     static thumby_machine machine;
@@ -85,11 +85,14 @@ static int run_workload(const char *name, const uint16_t *program, size_t halfwo
             machine.chip.core1.registers[15] = RP2040_SRAM_BASE;
         }
     }
+    if (alarm_armed &&
+        rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, UINT32_MAX) != RP2040_OK)
+        return 1;
     thumby_machine_reset_performance(&machine);
     start = monotonic_nanoseconds();
     for (i = 0; i < iterations; ++i) {
         status = thumby_machine_run(&machine, 50000, 0, &timing, &completed);
-        if (status != THUMBY_MACHINE_OK) {
+        if (status != THUMBY_MACHINE_OK || completed != 50000) {
             fprintf(stderr, "machine run failed: %d\n", status);
             return 1;
         }
@@ -148,10 +151,12 @@ int main(void)
         slice_sum += slice;
     }
     if (slice_sum != 50000u) return 1;
-    if (run_workload("synthetic-single-core", branch_loop, 1, false, false) != 0) return 1;
-    if (run_workload("synthetic-dormant-core1", branch_loop, 1, true, true) != 0) return 1;
-    if (run_workload("synthetic-active-core1", branch_loop, 1, true, false) != 0) return 1;
+    if (run_workload("synthetic-single-core", branch_loop, 1, false, false, false) != 0) return 1;
+    if (run_workload("synthetic-dormant-core1", branch_loop, 1, true, true, false) != 0) return 1;
+    if (run_workload("synthetic-active-core1", branch_loop, 1, true, false, false) != 0) return 1;
     if (run_workload("synthetic-mixed-thumb", mixed_loop,
-                     sizeof(mixed_loop) / sizeof(mixed_loop[0]), false, false) != 0) return 1;
+                     sizeof(mixed_loop) / sizeof(mixed_loop[0]), false, false, false) != 0) return 1;
+    if (run_workload("synthetic-armed-timer", mixed_loop,
+                     sizeof(mixed_loop) / sizeof(mixed_loop[0]), false, false, true) != 0) return 1;
     return 0;
 }
