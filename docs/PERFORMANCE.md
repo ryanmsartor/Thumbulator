@@ -800,3 +800,20 @@ backend order. Both games passed.
 | --- | ---: | ---: | ---: |
 | 1nvader | 12.00, 12.00 | 11.85, 11.81 | 51.5% |
 | Fifteen | 12.15, 12.07 | 11.73, 11.93 | 49.6% |
+
+## Register-relative loads at branch targets
+
+The dispatcher now handles word loads with immediate and register offsets
+at uncached branch targets. Immediate loads permit unaligned SRAM reads.
+Register offsets and XIP reads require word alignment. XIP must already be
+ready. The transfer ends the batch.
+
+Two native AArch64 Release pairs per game ran in opposite orders with
+profiling disabled. Both games passed. A separate profile counted 4.54
+million additional instructions on the JIT path for 1nvader and 4.52
+million for Fifteen, including the dispatcher loads.
+
+| Game | Stack transfers only (s) | With register-relative loads (s) | JIT path share |
+| --- | ---: | ---: | ---: |
+| 1nvader | 11.89, 11.84 | 11.41, 11.43 | 53.2% |
+| Fifteen | 11.72, 11.84 | 11.35, 11.48 | 51.5% |

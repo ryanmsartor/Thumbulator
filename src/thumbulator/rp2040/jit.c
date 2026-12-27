@@ -1173,20 +1173,41 @@ static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t p
     return &ways[way];
 }
 
-/* A stack transfer is a scheduler boundary. Finish it here only when the
- * entire word is in SRAM. Other addresses need the interpreter's bus path. */
-static bool finish_stack_target(rp2040 *chip, uint32_t target, uint16_t *last)
+/* Finish a word transfer at the scheduler boundary only when its address
+ * can be resolved without touching the bus or changing peripheral state. */
+static bool finish_word_target(rp2040 *chip, uint32_t target, uint16_t *last)
 {
     uint16_t opcode;
-    if (!fetch_opcode(chip, target, &opcode) || (opcode & 0xf000u) != 0x9000u)
+    if (!fetch_opcode(chip, target, &opcode)) return false;
+    uint32_t *regs = chip->cpu.registers;
+    unsigned reg = opcode & 7u;
+    uint32_t address;
+    bool store = false;
+    bool immediate = false;
+    if ((opcode & 0xf000u) == 0x9000u) {
+        address = regs[REG_SP] + ((opcode & 255u) << 2);
+        reg = (opcode >> 8) & 7u;
+        store = (opcode & 0x0800u) == 0;
+    } else if ((opcode & 0xf800u) == 0x6800u) {
+        address = regs[(opcode >> 3) & 7u] + (((opcode >> 6) & 31u) << 2);
+        immediate = true;
+    } else if ((opcode & 0xfe00u) == 0x5800u) {
+        address = regs[(opcode >> 3) & 7u] + regs[(opcode >> 6) & 7u];
+    } else {
         return false;
-    uint32_t offset = chip->cpu.registers[REG_SP] + ((opcode & 255u) << 2) - RP2040_SRAM_BASE;
-    if (offset > RP2040_SRAM_SIZE - 4 || (offset & 3u) != 0) return false;
-    unsigned reg = (opcode >> 8) & 7u;
-    if (opcode & 0x0800u)
-        chip->cpu.registers[reg] = rp2040_read_le32(&chip->sram[offset]);
-    else
-        rp2040_write_le32(&chip->sram[offset], chip->cpu.registers[reg]);
+    }
+    uint32_t offset = address - RP2040_SRAM_BASE;
+    if (offset <= RP2040_SRAM_SIZE - 4) {
+        /* Only immediate LDR permits unaligned SRAM words. */
+        if (!immediate && (offset & 3u) != 0) return false;
+        if (store) rp2040_write_le32(&chip->sram[offset], regs[reg]);
+        else regs[reg] = rp2040_read_le32(&chip->sram[offset]);
+    } else {
+        offset = address - RP2040_XIP_BASE;
+        if (store || (address & 3u) != 0 || offset > RP2040_FLASH_SIZE - 4 ||
+            !chip->flash.xip_read_ready || chip->flash.image == NULL) return false;
+        regs[reg] = rp2040_read_le32(&chip->flash.image[offset]);
+    }
     chip->cpu.registers[REG_PC] = target + 2;
     *last = opcode;
     return true;
@@ -1211,7 +1232,7 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             break;
         const rp2040_jit_block *next = lookup_block(chip->jit_cache, target);
         if (next == NULL) {
-            if (finish_stack_target(chip, target, &last)) ++completed;
+            if (finish_word_target(chip, target, &last)) ++completed;
             break;
         }
         if (next->count > limit - completed)
