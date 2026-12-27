@@ -74,7 +74,16 @@ static bool condition_passed(const rp2040_cpu *cpu, unsigned condition)
     }
 }
 
-rp2040_status rp2040_step(rp2040 *chip)
+/* Only register operations and branches with no exception or peripheral
+ * side effects can continue without returning to the board scheduler. */
+static inline bool can_continue(uint16_t opcode)
+{
+    return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600 ||
+           (opcode >= 0xd000 && opcode < 0xde00) ||
+           (opcode >= 0xe000 && opcode < 0xe800);
+}
+
+rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
 {
     rp2040_cpu *cpu;
     rp2040_status status;
@@ -88,6 +97,7 @@ rp2040_status rp2040_step(rp2040 *chip)
     if (chip == NULL) {
         return RP2040_INVALID_ARGUMENT;
     }
+    *steps = 1;
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
     if (rp2040_timer_active_irqs(chip) != 0)
@@ -136,6 +146,7 @@ rp2040_status rp2040_step(rp2040 *chip)
         status = rp2040_read16(chip, pc, &opcode);
         if (status != RP2040_OK) return status;
     }
+dispatch_opcode:
     chip->fault_instruction = opcode;
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
@@ -296,8 +307,8 @@ opcode_unconditional_branch:
     {
         int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
                          (int32_t)((opcode & 0x400u) << 1);
-        cpu->registers[REG_PC] = pc + 4 + (uint32_t)offset;
-        return RP2040_OK;
+        next_pc = pc + 4 + (uint32_t)offset;
+        goto advance;
     }
 
 opcode_data_processing:
@@ -809,5 +820,28 @@ opcode_unsupported:
 
 advance:
     cpu->registers[REG_PC] = next_pc;
+    if (*steps < limit && can_continue(opcode)) {
+        const uint8_t *bytes;
+        pc = next_pc;
+        if (pc < RP2040_BOOTROM_SIZE)
+            bytes = &chip->bootrom[pc];
+        else if (pc - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2)
+            bytes = &chip->sram[pc - RP2040_SRAM_BASE];
+        else if (chip->flash.xip_read_ready && pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2)
+            bytes = &chip->flash.image[pc - RP2040_XIP_BASE];
+        else
+            return RP2040_OK;
+        opcode = (uint16_t)(bytes[0] | (bytes[1] << 8));
+        if (can_continue(opcode)) {
+            ++*steps;
+            goto dispatch_opcode;
+        }
+    }
     return RP2040_OK;
+}
+
+rp2040_status rp2040_step(rp2040 *chip)
+{
+    size_t steps;
+    return rp2040_step_batch(chip, 1, &steps);
 }

@@ -72,6 +72,8 @@ static inline uint32_t rp2040_timer_active_irqs(const rp2040 *chip)
 void rp2040_timer_update_irq(rp2040 *chip);
 rp2040_status rp2040_timer_read(rp2040 *chip, uint32_t address, uint32_t *value);
 rp2040_status rp2040_timer_write(rp2040 *chip, uint32_t address, uint32_t value);
+/* Caller guarantees no intervening peripheral work within the budget. */
+rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps);
 rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken);
 rp2040_status rp2040_enter_exception(rp2040 *chip, unsigned exception, uint32_t return_pc);
 void rp2040_timer_refresh_deadline(rp2040 *chip);

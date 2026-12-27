@@ -86,6 +86,27 @@ static int test_shift_and_memory(void)
     return 0;
 }
 
+static int test_bounded_dispatch(void)
+{
+    const uint32_t pc = RP2040_SRAM_BASE;
+    size_t steps;
+    chip.cpu.registers[REG_PC] = pc;
+    chip.cpu.registers[1] = pc + 0x100;
+    put16(pc, 0x2001);     /* MOVS r0, #1 */
+    put16(pc + 2, 0x3002); /* ADDS r0, #2 */
+    put16(pc + 4, 0x6008); /* STR r0, [r1] */
+    put16(pc + 6, 0xe7fe); /* B . */
+    CHECK(rp2040_step_batch(&chip, 8, &steps) == RP2040_OK && steps == 2);
+    CHECK(chip.cpu.registers[REG_PC] == pc + 4 && chip.cpu.registers[0] == 3);
+    CHECK(rp2040_step_batch(&chip, 8, &steps) == RP2040_OK && steps == 1);
+    CHECK(chip.sram[0x100] == 3);
+    CHECK(rp2040_step_batch(&chip, 7, &steps) == RP2040_OK && steps == 7);
+    CHECK(chip.cpu.registers[REG_PC] == pc + 6);
+    put16(pc + 6, 0xde00);
+    CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
+    return 0;
+}
+
 int main(void)
 {
     rom[3] = RP2040_SRAM_BASE >> 24;
@@ -118,5 +139,6 @@ int main(void)
           chip.cpu.registers[REG_PC] == RP2040_SRAM_BASE + 14);
     CHECK(test_shared_prefixes() == 0);
     CHECK(test_shift_and_memory() == 0);
+    CHECK(test_bounded_dispatch() == 0);
     return 0;
 }

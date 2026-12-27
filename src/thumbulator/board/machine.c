@@ -115,7 +115,8 @@ thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *mac
 }
 
 
-static inline thumby_machine_status step_initialized(thumby_machine *machine, uint16_t spi_input)
+static inline thumby_machine_status step_initialized(thumby_machine *machine, uint16_t spi_input,
+                                              size_t limit, size_t *steps)
 {
     bool waiting;
     /* SIO and pad changes invalidate the inputs. Otherwise the CPU already
@@ -131,7 +132,7 @@ static inline thumby_machine_status step_initialized(thumby_machine *machine, ui
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.cpu_steps;
 #endif
-        machine->cpu_status = rp2040_step(&machine->chip);
+        machine->cpu_status = rp2040_step_batch(&machine->chip, limit, steps);
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         if (machine->cpu_status == RP2040_OK) {
             ++machine->performance.cpu_instructions;
@@ -240,7 +241,8 @@ static inline thumby_machine_status step_initialized(thumby_machine *machine, ui
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input)
 {
     if (machine == NULL || !machine->initialized) return THUMBY_MACHINE_INVALID_ARGUMENT;
-    return step_initialized(machine, spi_input);
+    size_t steps;
+    return step_initialized(machine, spi_input, 1, &steps);
 }
 
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing)
@@ -331,10 +333,25 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.retro_run_cpu_steps;
 #endif
-        thumby_machine_status status = step_initialized(machine, spi_input);
+        size_t steps = 1, limit = 1;
+#ifndef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
+        /* Diagnostic builds count individual opcodes. The normal build can
+         * stay in the CPU until a side effect or the next batch boundary. */
+        const rp2040 *chip = &machine->chip;
+        const rp2040_peripherals *p = &chip->peripherals;
+        if (!machine->core1_pending && !rp2040_core1_running(chip) &&
+            !p->spi[0].tx_count && !p->timer_armed && !p->pwm_enabled &&
+            !p->dma_active && !p->rtc_active && !p->divider.cycles_remaining &&
+            !p->divider.dirty && !p->ssi.tx_active && !p->ssi.tx_count && !p->ssi.rx_count) {
+            limit = THUMBY_CLOCK_BATCH_STEPS - pending_steps;
+            if (limit > budget - i) limit = budget - i;
+        }
+#endif
+        thumby_machine_status status = step_initialized(machine, spi_input, limit, &steps);
+        i += steps - 1;
         if (status == THUMBY_MACHINE_OK ||
             (status == THUMBY_MACHINE_DISPLAY_ERROR &&
-             !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) ++*completed;
+             !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) *completed += steps;
         if (status != THUMBY_MACHINE_OK) return status;
         {
             rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
@@ -368,7 +385,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                 status = thumby_machine_advance(machine, timing);
                 if (status != THUMBY_MACHINE_OK) return status;
             } else {
-                ++pending_steps;
+                pending_steps += steps;
                 if (pending_steps >= THUMBY_CLOCK_BATCH_STEPS) {
                     status = advance_batch(machine, timing, pending_steps);
                     if (status != THUMBY_MACHINE_OK) return status;
