@@ -105,6 +105,28 @@ static bool source_available(const rp2040 *chip, uint32_t pc)
             chip->flash.xip_read_ready && chip->flash.image != NULL);
 }
 
+static void finish_conditional_branch(rp2040_cpu *cpu, uint16_t opcode)
+{
+    unsigned condition = (opcode >> 8) & 15u;
+    bool taken;
+    if ((opcode & 0xf000u) != 0xd000u || condition >= 14u) return;
+    switch (condition >> 1) {
+    case 0: taken = cpu->zero; break;
+    case 1: taken = cpu->carry; break;
+    case 2: taken = cpu->negative; break;
+    case 3: taken = cpu->overflow; break;
+    case 4: taken = cpu->carry && !cpu->zero; break;
+    case 5: taken = cpu->negative == cpu->overflow; break;
+    default: taken = !cpu->zero && cpu->negative == cpu->overflow; break;
+    }
+    if (condition & 1u) taken = !taken;
+    if (taken) {
+        int32_t offset = (int32_t)((opcode & 0x7fu) << 1) -
+                         (int32_t)((opcode & 0x80u) << 1);
+        cpu->registers[REG_PC] += (uint32_t)(offset + 2);
+    }
+}
+
 static bool is_mov_immediate(uint16_t opcode)
 {
     return (opcode & 0xf800u) == 0x2000u;
@@ -138,6 +160,8 @@ typedef enum {
     JIT_OR_REGISTER,
     JIT_BIC_REGISTER,
     JIT_MUL_REGISTER,
+    JIT_BRANCH,
+    JIT_CONDITIONAL_BRANCH,
     JIT_ADD_SUB_IMMEDIATE,
     JIT_ADD_SUB_THREE_OPERAND
 } rp2040_jit_operation;
@@ -156,6 +180,14 @@ typedef struct {
 static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruction)
 {
     unsigned high_operation, destination, source;
+    if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14u) {
+        instruction->operation = JIT_CONDITIONAL_BRANCH;
+        return true;
+    }
+    if ((opcode & 0xf800u) == 0xe000u) {
+        instruction->operation = JIT_BRANCH;
+        return true;
+    }
     if ((opcode & 0xfc00u) == 0x4000u) {
         unsigned operation = (opcode >> 6) & 15u;
         if (operation != 0 && operation != 1 && operation != 8 &&
@@ -235,6 +267,8 @@ static bool is_translatable(uint16_t opcode)
 
 static bool can_continue(uint16_t opcode)
 {
+    if ((opcode & 0xf000u) == 0xd000u) return false;
+    if ((opcode & 0xf800u) == 0xe000u) return false;
     return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600 ||
            (opcode >= 0xd000 && opcode < 0xde00) ||
            (opcode >= 0xe000 && opcode < 0xe800);
@@ -259,6 +293,7 @@ static bool emit_aarch64(rp2040_jit_block *block)
         uint16_t opcode = block->opcodes[i];
         rp2040_jit_instruction instruction;
         if (!decode_instruction(opcode, &instruction)) return false;
+        if (instruction.operation == JIT_BRANCH || instruction.operation == JIT_CONDITIONAL_BRANCH) continue;
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
             uint32_t reg_offset = registers_offset + instruction.destination * sizeof(uint32_t);
             unsigned immediate = instruction.immediate;
@@ -409,7 +444,13 @@ static bool emit_aarch64(rp2040_jit_block *block)
         }
     }
     {
-        if (!emit_word(&block->code, UINT32_C(0x52800001) | ((block->count * 2u) << 5)) ||
+        uint16_t last = block->opcodes[block->count - 1];
+        uint32_t delta = block->count * 2u;
+        if ((last & 0xf800u) == 0xe000u)
+            delta = (uint32_t)((int32_t)delta + 2 +
+                    (int32_t)((last & 0x3ffu) << 1) - (int32_t)((last & 0x400u) << 1));
+        if (!emit_word(&block->code, UINT32_C(0x52800001) | ((delta & 0xffffu) << 5)) ||
+            !emit_word(&block->code, UINT32_C(0x72a00001) | ((delta >> 16) << 5)) ||
             !emit_word(&block->code, UINT32_C(0xb9400002) | ((pc_offset / 4) << 10)) ||
             !emit_word(&block->code, UINT32_C(0x0b010042)) ||
             !emit_word(&block->code, UINT32_C(0xb9000002) | ((pc_offset / 4) << 10)))
@@ -464,6 +505,7 @@ static bool emit_x86_64(rp2040_jit_block *block)
         uint16_t opcode = block->opcodes[i];
         rp2040_jit_instruction instruction;
         if (!decode_instruction(opcode, &instruction)) return false;
+        if (instruction.operation == JIT_BRANCH || instruction.operation == JIT_CONDITIONAL_BRANCH) continue;
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
             if (!emit_store_reg(&block->code,
                                 registers_offset + instruction.destination * sizeof(uint32_t),
@@ -605,9 +647,15 @@ static bool emit_x86_64(rp2040_jit_block *block)
         }
     }
     {
+        uint16_t last = block->opcodes[block->count - 1];
+        uint32_t delta = block->count * 2u;
+        if ((last & 0xf800u) == 0xe000u)
+            delta = (uint32_t)((int32_t)delta + 2 +
+                    (int32_t)((last & 0x3ffu) << 1) - (int32_t)((last & 0x400u) << 1));
         uint8_t add[] = { 0x81, 0x87, (uint8_t)pc_offset, (uint8_t)(pc_offset >> 8),
                           (uint8_t)(pc_offset >> 16), (uint8_t)(pc_offset >> 24),
-                          (uint8_t)(block->count * 2u), 0, 0, 0 };
+                          (uint8_t)delta, (uint8_t)(delta >> 8),
+                          (uint8_t)(delta >> 16), (uint8_t)(delta >> 24) };
         if (!emit_bytes(&block->code, add, sizeof(add))) return false;
     }
     {
@@ -709,6 +757,48 @@ failed:
     return false;
 }
 
+/* Transfers end the scheduler batch, so mapped I/O and faults are observed at
+ * the same boundary as in the interpreter. */
+static rp2040_status execute_word_transfer(rp2040 *chip, uint32_t pc,
+                                           uint16_t opcode, bool *handled)
+{
+    unsigned kind = opcode & 0xf800u;
+    unsigned reg;
+    uint32_t address, value;
+    bool load;
+    rp2040_status status;
+    if (kind != 0x4800u && kind != 0x6000u && kind != 0x6800u &&
+        kind != 0x9000u && kind != 0x9800u) return RP2040_OK;
+    *handled = true;
+    chip->fault_instruction = opcode;
+    load = kind == 0x4800u || kind == 0x6800u || kind == 0x9800u;
+    if (kind == 0x6000u || kind == 0x6800u) {
+        reg = opcode & 7u;
+        address = chip->cpu.registers[(opcode >> 3) & 7u] + (((opcode >> 6) & 31u) << 2);
+        if (address - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 4) {
+            uint8_t *bytes = &chip->sram[address - RP2040_SRAM_BASE];
+            if (load) chip->cpu.registers[reg] = rp2040_read_le32(bytes);
+            else rp2040_write_le32(bytes, chip->cpu.registers[reg]);
+            chip->cpu.registers[REG_PC] = pc + 2;
+            return RP2040_OK;
+        }
+    } else {
+        reg = (opcode >> 8) & 7u;
+        address = kind == 0x4800u ? ((pc + 4) & ~UINT32_C(3)) + ((opcode & 255u) << 2) :
+                  chip->cpu.registers[REG_SP] + ((opcode & 255u) << 2);
+    }
+    if (load) {
+        status = rp2040_load32(chip, address, &value);
+        if (status == RP2040_OK) chip->cpu.registers[reg] = value;
+    } else if (kind == 0x6000u) {
+        status = rp2040_write32_mapped(chip, address, chip->cpu.registers[reg]);
+    } else {
+        status = rp2040_store32(chip, address, chip->cpu.registers[reg]);
+    }
+    if (status == RP2040_OK) chip->cpu.registers[REG_PC] = pc + 2;
+    return status;
+}
+
 rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
                                     bool *handled)
 {
@@ -730,6 +820,16 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         rp2040_core1_running(chip)) { PROFILE(guard); return RP2040_OK; }
     pc = chip->cpu.registers[REG_PC];
     if (!source_available(chip, pc)) { PROFILE(source); return RP2040_OK; }
+    {
+        uint16_t opcode;
+        if (fetch_opcode(chip, pc, &opcode)) {
+            rp2040_status status = execute_word_transfer(chip, pc, opcode, handled);
+            if (*handled) {
+                *steps = 1;
+                return status;
+            }
+        }
+    }
 #if THUMBULATOR_JIT_EARLY_REJECT
     if (!fetch_opcode(chip, pc, &first_opcode) || !is_translatable(first_opcode)) {
         PROFILE(short);
@@ -774,6 +874,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
             PROFILE(hits);
             TRANSLATED(candidate->count);
             ((rp2040_jit_function)candidate->code.address)(&chip->cpu);
+            finish_conditional_branch(&chip->cpu, candidate->opcodes[candidate->count - 1]);
             chip->fault_instruction = candidate->opcodes[candidate->count - 1];
             *steps = candidate->count;
             *handled = true;
@@ -817,6 +918,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         PROFILE(compiles);
     }
     ((rp2040_jit_function)block->code.address)(&chip->cpu);
+    finish_conditional_branch(&chip->cpu, opcodes[count - 1]);
     TRANSLATED(count);
     chip->fault_instruction = opcodes[count - 1];
     *steps = count;
