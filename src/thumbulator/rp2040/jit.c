@@ -137,8 +137,12 @@ static bool is_mov_immediate(uint16_t opcode)
 static bool is_word_transfer(uint16_t opcode)
 {
     unsigned kind = opcode & 0xf800u;
+    if (kind == 0x5000u) {
+        unsigned operation = (opcode >> 9) & 7u;
+        return operation == 0 || operation == 4;
+    }
     return kind == 0x4800u || kind == 0x6000u || kind == 0x6800u ||
-           kind == 0x5000u || kind == 0x5800u || kind == 0x9000u || kind == 0x9800u;
+           kind == 0x9000u || kind == 0x9800u;
 }
 
 static bool decode_high_register(uint16_t opcode, unsigned *operation,
@@ -818,7 +822,7 @@ static rp2040_status execute_word_transfer(rp2040 *chip, uint32_t pc,
     uint32_t address, value;
     bool load;
     rp2040_status status;
-    if (kind != 0x4800u && kind != 0x5000u && kind != 0x5800u && kind != 0x6000u && kind != 0x6800u &&
+    if (kind != 0x4800u && kind != 0x5000u && kind != 0x6000u && kind != 0x6800u &&
         kind != 0x9000u && kind != 0x9800u) return RP2040_OK;
     *handled = true;
     chip->fault_instruction = opcode;
