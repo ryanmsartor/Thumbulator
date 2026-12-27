@@ -1222,3 +1222,101 @@ CPU-error exit, with both execution backends.
 One additional interpreter pair per game, run without concurrent builds, gave
 1nvader 8.86 → 8.63 s and Fifteen 9.02 → 8.49 s. Single pairs are not
 enough to establish a stable interpreter speedup.
+
+## Profile after deferred RTC advancement
+
+A native AArch64 production JIT trace of 1nvader was sampled with
+`perf record -e task-clock:u -F 99` after the deferred RTC change. The trace
+passed in 10.70 seconds; 992 samples were captured without reported loss.
+
+| Symbol | Samples |
+| --- | ---: |
+| `rp2040_step_batch` | 32.46% |
+| `retro_run` | 18.15% |
+| `thumby_machine_advance` | 12.60% |
+| `rp2040_jit_try_block` | 12.00% |
+| `execute_blocks` | 10.99% |
+| `rp2040_rtc_advance` | 0.60% |
+
+These are sampled self costs with compiler inlining, not a precise breakdown
+of source-level operations. Native generated blocks appear as individual
+anonymous JIT addresses, so their total and call relationships require
+separate attribution. This host profile does not establish H700 costs. CPU
+batch dispatch and JIT entry are candidates for further investigation.
+
+A follow-up annotation of `rp2040_jit_try_block` attributed 119 samples to
+that symbol. Its entry saves several registers and reserves 224 stack bytes;
+the cache-hit and rejection paths both pay that cost. The short-block tag
+load and the first cache-way validity load also appear among the most sampled
+instructions. Individual instruction samples are sparse and subject to skid,
+so this identifies candidates rather than establishing their cost. Splitting
+cold compilation and allocation out of the cache-hit path is a possible
+experiment; it must preserve SRAM validation and the existing rejection
+policy and should be judged on production game timings.
+
+A production experiment moved block compilation into a separate non-inlined
+function so its temporary opcode buffer was absent from the cache-hit path.
+The compiler also inlined JIT lookup into its caller. JIT equivalence and all
+1nvader and Fifteen traces passed. Alternating native AArch64 Release runs
+produced these elapsed times:
+
+| Game | Control (s) | Compilation split (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.80, 10.48 | 11.19, 10.87 |
+| Fifteen | 10.34, 10.34 | 10.58, 11.05 |
+
+Every experimental sample was slower than its adjacent control, so the split
+was removed. Inlining and code layout changed along with the stack frame;
+these timings do not isolate which change caused the regression. H700 was
+not measured.
+
+## JIT chain exit profile
+
+Additional counters under `THUMBULATOR_JIT_PROFILE` classified exits from
+`execute_blocks`. A diagnostic AArch64 run of each game included gameplay
+and reset-to-title segments; counts below sum the two segments. Diagnostic
+builds add overhead and do not measure production speed.
+
+| Exit reason | 1nvader | Fifteen |
+| --- | ---: | ---: |
+| Translated block ended without a branch | 11,394,610 | 10,967,937 |
+| Scheduler budget exhausted | 364,603 | 335,852 |
+| Destination outside chainable code sources | 15,406,940 | 12,878,860 |
+| Destination not cached or not handled | 6,594,296 | 6,281,934 |
+| Single destination instruction completed | 14,199,443 | 14,014,850 |
+| Cached block exceeds remaining budget | 277,751 | 269,152 |
+
+Every source exit in these traces targeted SRAM. An experiment allowed
+chaining to an already cached SRAM block after checking all its opcodes; an
+uncached or changed target returned to normal dispatch. JIT equivalence and
+both game traces passed. Production AArch64 timings were:
+
+| Game | Control (s) | SRAM chaining (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.03, 10.95 | 10.84, 11.01 |
+| Fifteen | 10.90, 10.82 | 10.68, 10.83 |
+
+These pairs do not demonstrate a reliable gain, so the experiment was removed.
+The counters remain available for diagnosis; H700 was not measured.
+
+## Continue after validated word loads
+
+The most frequent completed destination instructions in the preceding
+profile were word loads. For example, `LDR r3, [r4, #16]` and
+`LDR r3, [sp, #8]` accounted for approximately 2.72 million and 2.70
+million exits in the 1nvader trace. Exact-opcode counters are available
+only in `THUMBULATOR_JIT_PROFILE` builds.
+
+The JIT now continues within the existing scheduler budget after a word load
+that was resolved against SRAM, boot ROM or ready flash. Peripheral accesses
+and unsupported addresses still return to normal dispatch. A focused test
+compares consecutive loads with the interpreter and checks the peripheral
+boundary; the JIT equivalence test and all game traces passed.
+
+| Game | Control (s) | Load continuation (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.55, 10.68 | 10.13, 10.43 |
+| Fifteen | 10.35, 10.41 | 9.97, 10.05 |
+
+These alternating production AArch64 Release pairs improved by roughly 2–4%.
+They do not establish performance on H700.

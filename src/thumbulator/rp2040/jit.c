@@ -20,6 +20,10 @@ static unsigned long long profile_compile_ns;
 static unsigned long long profile_lookup_ns, profile_lookup_samples;
 static unsigned long long profile_native_ns, profile_native_samples, profile_native_instructions;
 static unsigned long long profile_terminators[65536];
+static unsigned long long profile_exit_nonbranch, profile_exit_limit, profile_exit_source;
+static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit_budget;
+static unsigned long long profile_exit_source_sram;
+static unsigned long long profile_exit_transfer_opcodes[65536];
 static void profile_terminator(uint16_t opcode)
 {
     unsigned key = (opcode & 0xfc00u) == 0x4000u ? (opcode & 0xffc0u) : (opcode & 0xf800u);
@@ -1066,6 +1070,18 @@ void rp2040_jit_destroy(rp2040 *chip)
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_timing attempts=%llu jit_samples=%llu jit_ns=%llu fallback_samples=%llu fallback_ns=%llu compile_ns=%llu\n", profile_attempts, profile_jit_samples, profile_jit_ns, profile_fallback_samples, profile_fallback_ns, profile_compile_ns);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_lookup samples=%llu elapsed_ns=%llu\n", profile_lookup_samples, profile_lookup_ns);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_native samples=%llu instructions=%llu elapsed_ns=%llu\n", profile_native_samples, profile_native_instructions, profile_native_ns);
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile_exit nonbranch=%llu limit=%llu source=%llu miss=%llu transfer=%llu budget=%llu\n", profile_exit_nonbranch, profile_exit_limit, profile_exit_source, profile_exit_miss, profile_exit_transfer, profile_exit_budget);
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile_exit_source sram=%llu\n", profile_exit_source_sram);
+    if (chip->jit_enabled) {
+        for (unsigned rank = 0; rank < 12; ++rank) {
+            unsigned best = 0;
+            for (unsigned i = 1; i < 65536; ++i)
+                if (profile_exit_transfer_opcodes[i] > profile_exit_transfer_opcodes[best]) best = i;
+            if (!profile_exit_transfer_opcodes[best]) break;
+            fprintf(stderr, "jit_profile_exit_opcode opcode=%04x count=%llu\n", best, profile_exit_transfer_opcodes[best]);
+            profile_exit_transfer_opcodes[best] = 0;
+        }
+    }
     if (chip->jit_enabled) {
         unsigned rank;
         for (rank = 0; rank < 20; ++rank) {
@@ -1077,6 +1093,10 @@ void rp2040_jit_destroy(rp2040 *chip)
             profile_terminators[best] = 0;
         }
     }
+    profile_exit_nonbranch = profile_exit_limit = profile_exit_source = 0;
+    profile_exit_miss = profile_exit_transfer = profile_exit_budget = 0;
+    profile_exit_source_sram = 0;
+    memset(profile_exit_transfer_opcodes, 0, sizeof(profile_exit_transfer_opcodes));
     memset(profile_terminators, 0, sizeof(profile_terminators));
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
@@ -1256,25 +1276,39 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             }
 #endif
             completed += block->count;
-            if (!is_branch(last)) break;
+            if (!is_branch(last)) { PROFILE(exit_nonbranch); break; }
             finish_conditional_branch(&chip->cpu, last);
         }
-        if (completed == limit) break;
+        if (completed == limit) { PROFILE(exit_limit); break; }
         uint32_t target = chip->cpu.registers[REG_PC];
         if (target >= RP2040_BOOTROM_SIZE &&
             (target - RP2040_XIP_BASE > RP2040_FLASH_SIZE - 2 || !chip->flash.xip_read_ready))
-            break;
+            {
+                PROFILE(exit_source);
+#ifdef THUMBULATOR_JIT_PROFILE
+                if (target - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) PROFILE(exit_source_sram);
+#endif
+                break;
+            }
         block = lookup_block(chip->jit_cache, target);
         if (block == NULL) {
-            if (!finish_target(chip, target, &last)) break;
+            if (!finish_target(chip, target, &last)) { PROFILE(exit_miss); break; }
             ++completed;
-            /* A validated PUSH or POP touches only SRAM. Keep the original
-             * budget and recheck the destination before following it. */
-            if (!rp2040_jit_control_transfer(last) && (last & 0xf600u) != 0xb400u)
-                break;
+            /* Validated PUSH, POP and word loads have no peripheral effects.
+             * Continue within the original budget and check each destination. */
+            if (!rp2040_jit_control_transfer(last) && (last & 0xf600u) != 0xb400u &&
+                (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
+                (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u)
+                {
+                    PROFILE(exit_transfer);
+#ifdef THUMBULATOR_JIT_PROFILE
+                    ++profile_exit_transfer_opcodes[last];
+#endif
+                    break;
+                }
             continue;
         }
-        if (block->count > limit - completed) break;
+        if (block->count > limit - completed) { PROFILE(exit_budget); break; }
         PROFILE(hits);
     }
     chip->fault_instruction = last;

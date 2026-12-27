@@ -559,6 +559,26 @@ int main(void)
         CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x2aa && jit.fault_instruction == 0xe7f9);
     }
 
+    /* Follow consecutive validated word loads after a branch, up to budget. */
+    jit.cpu.registers[REG_PC] = 0x2c0;
+    jit.cpu.registers[1] = RP2040_SRAM_BASE;
+    jit.cpu.registers[2] = 4;
+    rp2040_write_le32(&jit.sram[4], UINT32_C(0x12345678));
+    rp2040_write_le32(&interpreter.sram[4], UINT32_C(0x12345678));
+    interpreter.cpu = jit.cpu;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 4 && jit.cpu.registers[REG_PC] == 0x2cc);
+    for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+    CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x12345678));
+    CHECK(jit.cpu.registers[1] == UINT32_C(0x12345678));
+
+    /* Peripheral loads still stop before accessing the bus. */
+    jit.cpu.registers[REG_PC] = 0x2c0;
+    jit.cpu.registers[1] = RP2040_TIMER_BASE;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 2 && jit.cpu.registers[REG_PC] == 0x2c8);
+
     /* Only immediate word loads allow unaligned SRAM. The indexed form
      * aliases the base and destination, so compute the address first. */
     jit.cpu.registers[REG_PC] = 0x2c0;
