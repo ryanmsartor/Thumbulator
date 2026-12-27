@@ -18,6 +18,7 @@ static unsigned long long profile_attempts, profile_jit_ns, profile_jit_samples;
 static unsigned long long profile_fallback_ns, profile_fallback_samples;
 static unsigned long long profile_compile_ns;
 static unsigned long long profile_lookup_ns, profile_lookup_samples;
+static unsigned long long profile_native_ns, profile_native_samples, profile_native_instructions;
 static unsigned long long profile_terminators[65536];
 static void profile_terminator(uint16_t opcode)
 {
@@ -1071,6 +1072,7 @@ void rp2040_jit_destroy(rp2040 *chip)
     if (chip->jit_enabled) fprintf(stderr, "jit_profile hits=%llu compiles=%llu evictions=%llu translated=%llu fallbacks=%llu interpreted=%llu guard=%llu source=%llu short=%llu budget=%llu failure=%llu\n", profile_hits, profile_compiles, profile_evictions, profile_translated, profile_fallbacks, profile_interpreted, profile_guard, profile_source, profile_short, profile_budget, profile_failure);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_timing attempts=%llu jit_samples=%llu jit_ns=%llu fallback_samples=%llu fallback_ns=%llu compile_ns=%llu\n", profile_attempts, profile_jit_samples, profile_jit_ns, profile_fallback_samples, profile_fallback_ns, profile_compile_ns);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_lookup samples=%llu elapsed_ns=%llu\n", profile_lookup_samples, profile_lookup_ns);
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile_native samples=%llu instructions=%llu elapsed_ns=%llu\n", profile_native_samples, profile_native_instructions, profile_native_ns);
     if (chip->jit_enabled) {
         unsigned rank;
         for (rank = 0; rank < 20; ++rank) {
@@ -1088,6 +1090,7 @@ void rp2040_jit_destroy(rp2040 *chip)
     profile_attempts = profile_jit_ns = profile_jit_samples = profile_fallback_ns = profile_fallback_samples = 0;
     profile_compile_ns = 0;
     profile_lookup_ns = profile_lookup_samples = 0;
+    profile_native_ns = profile_native_samples = profile_native_instructions = 0;
 #endif
     rp2040_jit_cache_destroy(chip);
     chip->jit_enabled = false;
@@ -1246,7 +1249,19 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
     for (;;) {
         if (block) {
             last = block->opcodes[block->count - 1];
+#ifdef THUMBULATOR_JIT_PROFILE
+            static unsigned long long native_calls;
+            bool sample_native = (++native_calls & 1023u) == 0;
+            unsigned long long native_start = sample_native ? jit_profile_now() : 0;
+#endif
             ((rp2040_jit_function)block->code.address)(&chip->cpu);
+#ifdef THUMBULATOR_JIT_PROFILE
+            if (sample_native) {
+                profile_native_ns += jit_profile_now() - native_start;
+                profile_native_instructions += block->count;
+                ++profile_native_samples;
+            }
+#endif
             completed += block->count;
             if (!is_branch(last)) break;
             finish_conditional_branch(&chip->cpu, last);

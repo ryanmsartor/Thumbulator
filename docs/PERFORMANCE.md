@@ -931,3 +931,41 @@ profiling disabled gave these results in seconds.
 
 All traces passed. The cached path slowed Fifteen in every pair and was
 removed. The batch count alone did not predict elapsed time.
+
+## Native block and lookup samples
+
+Every 1,024th generated-block call was timed separately from sampled cache
+lookups. Each row combines gameplay and reset in one native AArch64 diagnostic
+run. Timing includes clock overhead, and the samples cover different paths.
+
+| Game | Native calls sampled | Guest instructions per call | Native ns per call | Lookup ns per sample |
+| --- | ---: | ---: | ---: | ---: |
+| 1nvader | 48,531 | 2.64 | 55.5 | 47.6 |
+| Fifteen | 45,276 | 2.58 | 55.2 | 47.1 |
+
+The samples identify short generated blocks and lookup overhead as areas to
+investigate. They do not isolate either cost from timer overhead.
+
+An experiment cached one successor pointer per block, validating its PC and
+updating the replacement state on each hit. Two paired native AArch64 Release
+runs with profiling disabled produced the following elapsed times in seconds.
+
+| Game | Control | Cached successor |
+| --- | ---: | ---: |
+| 1nvader | 11.43, 11.43 | 11.56, 11.45 |
+| Fifteen | 11.34, 11.42 | 11.48, 11.46 |
+
+Both game traces passed. The cached successor path was removed after it was
+slower in both run orders.
+
+An AArch64 emitter experiment omitted N and Z stores for an immediate MOVS
+when the next instruction was another immediate MOVS. Two paired Release
+runs, in opposite orders, produced these elapsed times in seconds.
+
+| Game | Control | Reduced flag stores |
+| --- | ---: | ---: |
+| 1nvader | 11.71, 11.36 | 11.40, 11.38 |
+| Fifteen | 11.32, 11.37 | 11.35, 11.27 |
+
+Both game traces and the focused JIT equivalence suite passed. The timing
+differences were inconsistent, so the experiment was removed.
