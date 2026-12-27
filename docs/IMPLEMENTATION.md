@@ -219,9 +219,10 @@ boundaries.
 Backend choice is the `CPU Backend` libretro option, defaulting to
 `Interpreter`. `JIT (experimental)` is available on POSIX x86-64 and AArch64
 hosts. Its initial translator compiles straight runs of Thumb `MOVS Rd, #imm`
-from boot ROM or XIP flash; other instructions and instruction sources use the
-interpreter. It preserves the board's normal batch budget and clock advancement
-by returning the translated instruction count to the scheduler.
+and high-register `MOV`/`ADD` operations that do not touch PC, from boot ROM or
+XIP flash; other instructions and instruction sources use the interpreter. It
+preserves the board's normal batch budget and clock advancement by returning
+the translated instruction count to the scheduler.
 
 The native code cache is per RP2040 instance and excluded from save-state data.
 It is discarded when the machine is reinitialized or unloaded, and invalidated

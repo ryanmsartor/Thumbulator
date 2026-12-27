@@ -49,6 +49,25 @@ static bool is_mov_immediate(uint16_t opcode)
     return (opcode & 0xf800u) == 0x2000u;
 }
 
+static bool decode_high_register(uint16_t opcode, unsigned *operation,
+                                 unsigned *destination, unsigned *source)
+{
+    if ((opcode & 0xfc00u) != 0x4400u) return false;
+    *operation = (opcode >> 8) & 3u;
+    *source = (opcode >> 3) & 15u;
+    *destination = (opcode & 7u) | ((opcode >> 4) & 8u);
+    /* CMP writes flags and BX changes control flow. ADD/MOV to PC branch. */
+    return (*operation == 0 || *operation == 2) &&
+           *destination != REG_PC && *source != REG_PC;
+}
+
+static bool is_translatable(uint16_t opcode)
+{
+    unsigned operation, destination, source;
+    return is_mov_immediate(opcode) ||
+           decode_high_register(opcode, &operation, &destination, &source);
+}
+
 #if defined(__aarch64__)
 static bool emit_word(rp2040_jit_code *code, uint32_t word)
 {
@@ -64,19 +83,35 @@ static bool emit_aarch64(rp2040_jit_block *block)
     const uint32_t pc_offset = registers_offset + REG_PC * sizeof(uint32_t);
     for (i = 0; i < block->count; ++i) {
         uint16_t opcode = block->opcodes[i];
-        unsigned reg = (opcode >> 8) & 7u;
-        unsigned immediate = opcode & 0xffu;
-        uint32_t reg_offset = registers_offset + reg * sizeof(uint32_t);
-        uint32_t mov_value = UINT32_C(0x52800001) | (immediate << 5);
-        uint32_t store_reg = UINT32_C(0xb9000001) | ((reg_offset / 4) << 10);
-        uint32_t mov_zero = UINT32_C(0x52800001) | ((immediate == 0 ? 1u : 0u) << 5);
-        uint32_t store_zero = UINT32_C(0x39000001) | (zero_offset << 10);
-        uint32_t mov_negative = UINT32_C(0x52800001);
-        uint32_t store_negative = UINT32_C(0x39000001) | (negative_offset << 10);
-        if (!emit_word(&block->code, mov_value) || !emit_word(&block->code, store_reg) ||
-            !emit_word(&block->code, mov_zero) || !emit_word(&block->code, store_zero) ||
-            !emit_word(&block->code, mov_negative) || !emit_word(&block->code, store_negative))
-            return false;
+        if (is_mov_immediate(opcode)) {
+            unsigned reg = (opcode >> 8) & 7u;
+            unsigned immediate = opcode & 0xffu;
+            uint32_t reg_offset = registers_offset + reg * sizeof(uint32_t);
+            uint32_t mov_value = UINT32_C(0x52800001) | (immediate << 5);
+            uint32_t store_reg = UINT32_C(0xb9000001) | ((reg_offset / 4) << 10);
+            uint32_t mov_zero = UINT32_C(0x52800001) | ((immediate == 0 ? 1u : 0u) << 5);
+            uint32_t store_zero = UINT32_C(0x39000001) | (zero_offset << 10);
+            uint32_t mov_negative = UINT32_C(0x52800001);
+            uint32_t store_negative = UINT32_C(0x39000001) | (negative_offset << 10);
+            if (!emit_word(&block->code, mov_value) || !emit_word(&block->code, store_reg) ||
+                !emit_word(&block->code, mov_zero) || !emit_word(&block->code, store_zero) ||
+                !emit_word(&block->code, mov_negative) || !emit_word(&block->code, store_negative))
+                return false;
+        } else {
+            unsigned operation, destination, source;
+            uint32_t destination_offset, source_offset;
+            if (!decode_high_register(opcode, &operation, &destination, &source)) return false;
+            destination_offset = registers_offset + destination * sizeof(uint32_t);
+            source_offset = registers_offset + source * sizeof(uint32_t);
+            if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((source_offset / 4) << 10)))
+                return false;
+            if (operation == 0 &&
+                (!emit_word(&block->code, UINT32_C(0xb9400002) | ((destination_offset / 4) << 10)) ||
+                 !emit_word(&block->code, UINT32_C(0x0b010042)))) return false;
+            if (!emit_word(&block->code, UINT32_C(0xb9000000) |
+                           (operation == 0 ? 2u : 1u) |
+                           ((destination_offset / 4) << 10))) return false;
+        }
     }
     if (!emit_word(&block->code, UINT32_C(0x52800001) | ((block->count * 2u) << 5)) ||
         !emit_word(&block->code, UINT32_C(0xb9400002) | ((pc_offset / 4) << 10)) ||
@@ -115,13 +150,41 @@ static bool emit_x86_64(rp2040_jit_block *block)
     const uint32_t pc_offset = registers_offset + REG_PC * sizeof(uint32_t);
     for (i = 0; i < block->count; ++i) {
         uint16_t opcode = block->opcodes[i];
-        unsigned reg = (opcode >> 8) & 7u;
-        unsigned immediate = opcode & 0xffu;
-        if (!emit_store_reg(&block->code,
-                            registers_offset + reg * sizeof(uint32_t), immediate) ||
-            !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, zero), immediate == 0) ||
-            !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, negative), false))
-            return false;
+        if (is_mov_immediate(opcode)) {
+            unsigned reg = (opcode >> 8) & 7u;
+            unsigned immediate = opcode & 0xffu;
+            if (!emit_store_reg(&block->code,
+                                registers_offset + reg * sizeof(uint32_t), immediate) ||
+                !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, zero), immediate == 0) ||
+                !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, negative), false))
+                return false;
+        } else {
+            unsigned operation, destination, source;
+            uint32_t destination_offset, source_offset;
+            uint8_t load[] = { 0x8b, 0x87, 0, 0, 0, 0 };
+            uint8_t add[] = { 0x03, 0x87, 0, 0, 0, 0 };
+            uint8_t store[] = { 0x89, 0x87, 0, 0, 0, 0 };
+            if (!decode_high_register(opcode, &operation, &destination, &source)) return false;
+            destination_offset = registers_offset + destination * sizeof(uint32_t);
+            source_offset = registers_offset + source * sizeof(uint32_t);
+            load[2] = (uint8_t)source_offset;
+            load[3] = (uint8_t)(source_offset >> 8);
+            load[4] = (uint8_t)(source_offset >> 16);
+            load[5] = (uint8_t)(source_offset >> 24);
+            if (!emit_bytes(&block->code, load, sizeof(load))) return false;
+            if (operation == 0) {
+                add[2] = (uint8_t)destination_offset;
+                add[3] = (uint8_t)(destination_offset >> 8);
+                add[4] = (uint8_t)(destination_offset >> 16);
+                add[5] = (uint8_t)(destination_offset >> 24);
+                if (!emit_bytes(&block->code, add, sizeof(add))) return false;
+            }
+            store[2] = (uint8_t)destination_offset;
+            store[3] = (uint8_t)(destination_offset >> 8);
+            store[4] = (uint8_t)(destination_offset >> 16);
+            store[5] = (uint8_t)(destination_offset >> 24);
+            if (!emit_bytes(&block->code, store, sizeof(store))) return false;
+        }
     }
     {
         uint8_t add[] = { 0x81, 0x87, (uint8_t)pc_offset, (uint8_t)(pc_offset >> 8),
@@ -229,7 +292,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     pc = chip->cpu.registers[REG_PC];
     while (count < limit && count < JIT_BLOCK_MAX) {
         uint16_t opcode;
-        if (!fetch_opcode(chip, pc + count * 2u, &opcode) || !is_mov_immediate(opcode)) break;
+        if (!fetch_opcode(chip, pc + count * 2u, &opcode) || !is_translatable(opcode)) break;
         opcodes[count++] = opcode;
     }
     if (count < 3) return RP2040_OK;
