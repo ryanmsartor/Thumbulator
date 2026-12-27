@@ -1577,10 +1577,14 @@ static void rp2040_rtc_advance(rp2040 *chip, uint64_t microseconds)
         return;
     }
 
-    whole_seconds = microseconds / UINT64_C(1000000);
-    fractional_microseconds = microseconds % UINT64_C(1000000);
-    chip->peripherals.rtc_source_ticks += whole_seconds * UINT64_C(46875);
-    {
+    if (microseconds < UINT64_C(1000000) && chip->peripherals.rtc_source_remainder < 1000000u) {
+        uint64_t ticks = microseconds * UINT64_C(46875) + chip->peripherals.rtc_source_remainder;
+        chip->peripherals.rtc_source_ticks += ticks / UINT64_C(1000000);
+        chip->peripherals.rtc_source_remainder = (uint32_t)(ticks % UINT64_C(1000000));
+    } else {
+        whole_seconds = microseconds / UINT64_C(1000000);
+        fractional_microseconds = microseconds % UINT64_C(1000000);
+        chip->peripherals.rtc_source_ticks += whole_seconds * UINT64_C(46875);
         uint64_t fractional_ticks = fractional_microseconds * UINT64_C(46875);
         chip->peripherals.rtc_source_ticks += fractional_ticks / UINT64_C(1000000);
         chip->peripherals.rtc_source_remainder +=

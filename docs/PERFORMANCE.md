@@ -1127,3 +1127,24 @@ orders and passed both game traces.
 One paired interpreter run took 9.44 → 9.38 s for 1nvader and 9.45 → 9.34 s
 for Fifteen. The RTC test checks that repeated fractional advances match one
 combined advance. These host measurements do not establish H700 performance.
+
+## RTC fractional tick fast path
+
+For advances under one second with a normalized saved remainder, the RTC
+combines fractional ticks and the existing remainder before division. Larger
+advances and non-normalized remainders retain the previous calculation. The
+state format and units are unchanged.
+
+Three paired native AArch64 Release JIT runs per game used alternating
+orders. All game traces passed. The first experimental samples were 15.78 s
+and 16.34 s while their controls were 11.89 s and 12.00 s. The next two
+pairs produced the following times in seconds.
+
+| Game | Control | Fractional fast path |
+| --- | ---: | ---: |
+| 1nvader | 11.40, 11.31 | 10.87, 10.76 |
+| Fifteen | 11.81, 11.27 | 11.30, 10.75 |
+
+The initial outliers make the magnitude uncertain. RTC tests cover fractional
+remainders and the one-second boundary. These are host timings, not H700
+results.

@@ -48,6 +48,21 @@ int main(void)
         CHECK(chip.peripherals.rtc_calendar[0] == batched.peripherals.rtc_calendar[0]);
         CHECK(chip.peripherals.rtc_calendar[1] == batched.peripherals.rtc_calendar[1]);
     }
+    {
+        const uint64_t elapsed[] = { 1, 17, 999999, 1000000, 1000001 };
+        static rp2040 initial;
+        initial = chip;
+        initial.peripherals.rtc_clkdiv_m1 = 65535;
+        for (unsigned i = 0; i < sizeof(elapsed) / sizeof(elapsed[0]); ++i) {
+            chip = initial;
+            chip.peripherals.rtc_source_ticks = 0;
+            chip.peripherals.rtc_source_remainder = 123456;
+            uint64_t scaled = elapsed[i] * UINT64_C(46875) + 123456;
+            CHECK(rp2040_advance_time(&chip, elapsed[i]) == RP2040_OK);
+            CHECK(chip.peripherals.rtc_source_ticks == scaled / 1000000);
+            CHECK(chip.peripherals.rtc_source_remainder == scaled % 1000000);
+        }
+    }
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
