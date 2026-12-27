@@ -76,6 +76,9 @@ static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
     if (pc < RP2040_BOOTROM_SIZE) {
         if (pc > RP2040_BOOTROM_SIZE - 2) return false;
         bytes = &chip->bootrom[pc];
+    } else if (pc >= RP2040_SRAM_BASE &&
+               pc - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) {
+        bytes = &chip->sram[pc - RP2040_SRAM_BASE];
     } else if (pc >= RP2040_XIP_BASE &&
                pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2 &&
                chip->flash.xip_read_ready && chip->flash.image != NULL) {
@@ -90,6 +93,7 @@ static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
 static bool source_available(const rp2040 *chip, uint32_t pc)
 {
     return pc < RP2040_BOOTROM_SIZE ||
+           (pc >= RP2040_SRAM_BASE && pc - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) ||
            (pc >= RP2040_XIP_BASE &&
             pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2 &&
             chip->flash.xip_read_ready && chip->flash.image != NULL);
@@ -623,6 +627,21 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
 #endif
         rp2040_jit_block *candidate = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
         bool matches = candidate->valid && candidate->guest_pc == pc;
+        /* SRAM is writable by CPU and DMA; verify before using cached code.
+         * JIT eligibility excludes the concurrently running second core. */
+        if (matches && pc >= RP2040_SRAM_BASE &&
+            pc - RP2040_SRAM_BASE < RP2040_SRAM_SIZE) {
+            unsigned i;
+            for (i = 0; i < candidate->count; ++i) {
+                uint16_t current;
+                if (!fetch_opcode(chip, pc + i * 2u, &current) ||
+                    current != candidate->opcodes[i]) {
+                    clear_block(candidate);
+                    matches = false;
+                    break;
+                }
+            }
+        }
         bool fits = matches && candidate->count <= limit;
 #ifdef THUMBULATOR_JIT_PROFILE
         if (sample_lookup) {

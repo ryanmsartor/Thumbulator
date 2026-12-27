@@ -557,7 +557,7 @@ they are intended for single-instance experiments, not production telemetry.
 A subsequent alternating 1nvader run with 256 entries measured 51.49, 51.56,
 51.57, and 50.68 seconds, in the order rejection on, off, off, on. These
 two samples per variant are insufficient to establish a small performance
-effect. Early rejection remains enabled pending broader measurements.
+effect. Revisit early rejection later; it is not a current optimization focus.
 
 A separate diagnostic run sampled the indexed slot and tag/budget checks
 every 1,024 JIT attempts, when an attempt reached the lookup. Across its two
@@ -566,6 +566,23 @@ trace segments, 19,767 lookup samples accumulated 1,746,122 ns, or about
 instrumentation, so this is not the net cost of the lookup. The lookup
 sample is also conditional on reaching the cache, and periodic sampling may
 be biased. The diagnostic run passed its game trace.
+
+The JIT now also translates SRAM code. Before executing a cached SRAM block,
+it compares the current guest opcodes with the cached instruction sequence and
+recompiles on a mismatch. This handles writes without requiring write-path
+invalidation; it also adds work to SRAM cache hits. On the Cube, single JIT
+samples after this change passed 1nvader in 56.78 s and Fifteen in 55.71 s,
+versus earlier 256-entry samples around 51 s. The runs were not interleaved,
+so they establish neither the exact regression nor its cause. Future work
+should profile SRAM coverage and compare write-tracking approaches with this
+correctness baseline. The interpreter remains the default.
+
+An experimental cache of untranslatable short sequences measured 51.40 s for
+1nvader and 50.99 s for Fifteen, within the earlier range, and was removed.
+Increasing the native block cache from 256 to 1,024 entries measured 51.33,
+49.92, 49.79, and 51.03 s in 256/1024/1024/256 order for 1nvader; one paired
+Fifteen run measured 50.63 s (1024) and 50.87 s (256). The default remains
+256 entries given the limited sample and increased memory footprint.
 
 ## Benchmark reproducibility checklist
 

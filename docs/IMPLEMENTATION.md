@@ -221,8 +221,11 @@ Backend choice is the `CPU Backend` libretro option, defaulting to
 hosts. Its translator compiles straight runs of Thumb `MOVS Rd, #imm`,
 immediate `LSL`/`LSR`/`ASR`, immediate `CMP`/`ADDS`/`SUBS`, low-register
 three-operand `ADDS`/`SUBS`, and high-register `MOV`/`ADD` operations that do
-not touch PC from boot ROM or XIP flash; other instructions and instruction
-sources use the interpreter. It preserves arithmetic and shift flags, the
+not touch PC from boot ROM, XIP flash, or SRAM; other instructions and instruction
+sources use the interpreter. SRAM blocks compare their cached guest opcodes
+against current SRAM on every cache hit, so CPU, DMA, and other writes are
+observed before native code executes. The existing JIT eligibility checks keep
+the second core inactive. It preserves arithmetic and shift flags, the
 interpreter's batch boundary, and the board's normal clock advancement by
 returning the translated instruction count to the scheduler.
 

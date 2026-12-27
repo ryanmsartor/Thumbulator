@@ -131,6 +131,46 @@ int main(void)
     CHECK(jit.cpu.registers[7] == UINT32_C(0xc0000000));
     CHECK(!jit.cpu.zero && jit.cpu.negative && jit.cpu.carry && !jit.cpu.overflow);
 
+    /* A budget-limited scan must not prevent a later, longer translation. */
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x100;
+    CHECK(compare_batch(2, 2, false) == 0);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x100;
+    CHECK(compare_batch(6, 3, true) == 0);
+
+    /* Invalidation permits translation after the instruction stream changes. */
+    interpreter.bootrom[0x136] = jit.bootrom[0x136] = 0x00;
+    interpreter.bootrom[0x137] = jit.bootrom[0x137] = 0x48; /* LDR literal */
+    interpreter.bootrom[0x132] = jit.bootrom[0x132] = 0x01;
+    interpreter.bootrom[0x133] = jit.bootrom[0x133] = 0x20;
+    interpreter.bootrom[0x134] = jit.bootrom[0x134] = 0x02;
+    interpreter.bootrom[0x135] = jit.bootrom[0x135] = 0x21;
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x132;
+    CHECK(compare_batch(6, 2, false) == 0);
+    interpreter.bootrom[0x136] = jit.bootrom[0x136] = 0x03;
+    interpreter.bootrom[0x137] = jit.bootrom[0x137] = 0x22;
+    rp2040_jit_cache_invalidate(&jit);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x132;
+    CHECK(compare_batch(3, 3, true) == 0);
+
+    /* SRAM blocks must be rechecked after guest writes, including middle ops. */
+    CHECK(rp2040_write32(&interpreter, RP2040_SRAM_BASE, UINT32_C(0x21022001)) == RP2040_OK);
+    CHECK(rp2040_write32(&jit, RP2040_SRAM_BASE, UINT32_C(0x21022001)) == RP2040_OK);
+    CHECK(rp2040_write32(&interpreter, RP2040_SRAM_BASE + 4, UINT32_C(0x44802203)) == RP2040_OK);
+    CHECK(rp2040_write32(&jit, RP2040_SRAM_BASE + 4, UINT32_C(0x44802203)) == RP2040_OK);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = RP2040_SRAM_BASE;
+    CHECK(compare_batch(6, 3, true) == 0);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = RP2040_SRAM_BASE;
+    CHECK(compare_batch(6, 3, true) == 0); /* cached */
+    CHECK(rp2040_write32(&interpreter, RP2040_SRAM_BASE, UINT32_C(0x21092001)) == RP2040_OK);
+    CHECK(rp2040_write32(&jit, RP2040_SRAM_BASE, UINT32_C(0x21092001)) == RP2040_OK);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = RP2040_SRAM_BASE;
+    CHECK(compare_batch(6, 3, true) == 0);
+    CHECK(jit.cpu.registers[1] == 9);
+    CHECK(rp2040_write32(&interpreter, RP2040_SRAM_BASE + 4, UINT32_C(0x44804800)) == RP2040_OK);
+    CHECK(rp2040_write32(&jit, RP2040_SRAM_BASE + 4, UINT32_C(0x44804800)) == RP2040_OK);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = RP2040_SRAM_BASE;
+    CHECK(compare_batch(6, 2, false) == 0); /* changed to a non-translatable instruction */
+
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;
