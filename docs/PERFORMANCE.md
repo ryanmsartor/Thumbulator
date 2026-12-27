@@ -1437,3 +1437,25 @@ JIT disabled; a JIT-disabled guard was not separately tested. All measured
 pairs regressed, so the prototype and its temporary test were removed.
 The measurements do not isolate page-check overhead from compiler and data
 layout effects, and do not establish H700 performance.
+
+## Continue after validated SRAM stores
+
+The current exit profile's leading one-instruction exits were `STR` forms:
+`0x9313` (`STR r3, [sp, #0x4c]`) and `0x900e` (`STR r0, [sp, #0x38]`),
+followed by `STM`. The dispatcher already validates aligned SRAM destinations
+before completing these operations. The JIT now continues within the remaining
+budget after validated SP-relative stores and multiple-register transfers;
+other mapped destinations still return to normal dispatch. Cached SRAM
+blocks continue to undergo opcode validation after writes.
+
+The JIT equivalence test and both game traces passed. Two alternating
+production native AArch64 Release pairs gave:
+
+| Game | Before (s) | Store continuation (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.25, 10.24 | 10.10, 10.69 |
+| Fifteen | 10.36, 10.67 | 9.95, 10.20 |
+
+Fifteen improved in both pairs; 1nvader was mixed. The samples support
+keeping this small continuation path provisionally, but do not establish a
+reliable overall gain or H700 performance.

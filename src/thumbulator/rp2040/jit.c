@@ -1295,10 +1295,12 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             if (!finish_target(chip, target, &last)) { PROFILE(exit_miss); break; }
             ++completed;
             /* Validated PUSH, POP and word loads have no peripheral effects.
-             * Continue within the original budget and check each destination. */
+             * Continue after loads and validated SRAM stores; recheck every cached destination. */
             if (!rp2040_jit_control_transfer(last) && (last & 0xf600u) != 0xb400u &&
                 (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
-                (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u)
+                (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&
+                !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
+                !((last & 0xf000u) == 0xc000u))
                 {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE
