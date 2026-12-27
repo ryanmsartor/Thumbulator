@@ -74,8 +74,7 @@ incomplete. The `Audio Model` option selects per-slice `LLE` sampling or a
 64-sample-cached `HLE` renderer; switching it requires content reload.
 The `CPU Backend` option defaults to `Interpreter`; `JIT (experimental)`
 translates straight runs of immediate moves and high-register moves/adds on
-supported hosts, optionally ending in an unconditional branch, and falls back
-to the interpreter for other instructions.
+supported hosts, and falls back to the interpreter for other instructions.
 Both processors run automatically with approximate scheduling; multicore timing
 and peripherals remain incomplete.
 

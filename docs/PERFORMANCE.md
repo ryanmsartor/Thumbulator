@@ -434,6 +434,36 @@ failures also occurred at the same assertions on the reference build:
 The dispatch, clock timing and multicore checks passed with both direct
 dispatch and the portable switch.
 
+## Initial opt-in JIT blocks
+
+The first native translator handles straight runs of `MOVS Rd, #imm` and
+high-register `MOV`/`ADD` that do not touch PC. Other operations use the
+interpreter. `rp2040_jit_tests` compares register state, flags, PC, fault
+instruction and batch counts with the interpreter, including the boundary
+where high-register ADD ends an interpreter batch. The focused test passes on
+the native AArch64 host and under QEMU x86-64.
+
+`thumbulator_jit_benchmark` runs three synthetic 32-instruction streams for
+6.4 million guest instructions per sample and reports the median of three
+samples after warming the JIT cache. This isolates dispatch and register
+execution; it excludes the board scheduler, peripherals and game code. The
+Release build used GCC 14.2 with `-O3 -DNDEBUG -mcpu=cortex-a53
+-mtune=cortex-a53 -flto`. It ran natively on an AArch64 Linux host, not on the
+RG Cube XX.
+
+| Synthetic stream | Interpreter | JIT | Speedup |
+| --- | ---: | ---: | ---: |
+| 32 MOVS | 29.477 ms | 7.152 ms | 4.12x |
+| 32 high-register MOV | 42.324 ms | 4.019 ms | 10.53x |
+| Mixed MOVS/high-register MOV | 37.699 ms | 5.744 ms | 6.56x |
+
+The JIT equivalence and libretro option tests pass. Twenty-eight other host
+suite tests passed. The remaining full-suite coverage is incomplete: three
+known fixture/framebuffer failures remain, and the firmware libretro test did
+not finish during this run. These synthetic results do not predict game-level
+speedup; the next measurement should use a verified Cube XX connection and
+the same interpreter/JIT game checkpoints.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.

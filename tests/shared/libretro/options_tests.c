@@ -3,6 +3,7 @@
 
 #include "options.h"
 #include <stdio.h>
+#include <string.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -11,9 +12,51 @@
     } \
 } while (0)
 
+static const char *backend_option = "Interpreter";
+static bool saw_jit_option;
+
+static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
+{
+    if (command == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
+        *(unsigned *)data = 2;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2) {
+        const struct retro_core_option_v2_definition *definition =
+            ((const struct retro_core_options_v2 *)data)->definitions;
+        for (; definition != NULL && definition->key != NULL; ++definition) {
+            if (strcmp(definition->key, "thumbulator_execution_backend") == 0) {
+                saw_jit_option = strcmp(definition->default_value, "Interpreter") == 0 &&
+                                 strcmp(definition->values[1].value,
+                                        "JIT (experimental)") == 0;
+            }
+        }
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
+        struct retro_variable *variable = data;
+        if (strcmp(variable->key, "thumbulator_execution_backend") == 0) {
+            variable->value = backend_option;
+            return true;
+        }
+    }
+    return false;
+}
+
 int main(void)
 {
     unsigned intensity;
+    thumbulator_execution_backend backend = THUMBULATOR_EXECUTION_JIT;
+    thumbulator_libretro_options_register(option_environment);
+    CHECK(saw_jit_option);
+    CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
+    CHECK(backend == THUMBULATOR_EXECUTION_INTERPRETER);
+    backend_option = "JIT (experimental)";
+    CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
+    CHECK(backend == THUMBULATOR_EXECUTION_JIT);
+    backend_option = "unknown";
+    CHECK(!thumbulator_libretro_execution_backend_read(option_environment, &backend));
+    CHECK(backend == THUMBULATOR_EXECUTION_JIT);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_DEFAULT, 0) == 0);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_DEFAULT, 255) == 0x00ffffff);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LIGHT, 0) == 0x00ffffff);

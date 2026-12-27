@@ -95,11 +95,17 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[0].values[2].value, "Terminal") == 0 &&
             strcmp(definition[0].values[3].value, "Virtual") == 0 &&
             strcmp(definition[0].values[4].value, "Blue Raspberry") == 0 &&
-            strcmp(definition[1].key, "thumbulator_use_parent") == 0 &&
-            strcmp(definition[1].default_value, "Disabled") == 0 &&
-            strcmp(definition[2].key, "thumbulator_audio_model") == 0 &&
-            strcmp(definition[2].default_value, "LLE") == 0 &&
-            definition[3].key == NULL;
+            strcmp(definition[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
+            strcmp(definition[1].default_value, "Off") == 0 &&
+            strcmp(definition[2].key, "thumbulator_audio_filter_mix") == 0 &&
+            strcmp(definition[2].default_value, "50%") == 0 &&
+            strcmp(definition[3].key, "thumbulator_use_parent") == 0 &&
+            strcmp(definition[3].default_value, "Disabled") == 0 &&
+            strcmp(definition[4].key, "thumbulator_audio_model") == 0 &&
+            strcmp(definition[4].default_value, "LLE") == 0 &&
+            strcmp(definition[5].key, "thumbulator_execution_backend") == 0 &&
+            strcmp(definition[5].default_value, "Interpreter") == 0 &&
+            definition[6].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {

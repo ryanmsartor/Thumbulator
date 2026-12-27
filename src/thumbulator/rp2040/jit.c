@@ -73,20 +73,14 @@ static bool is_translatable(uint16_t opcode)
 {
     unsigned operation, destination, source;
     return is_mov_immediate(opcode) ||
-           decode_high_register(opcode, &operation, &destination, &source) ||
-           (opcode & 0xf800u) == 0xe000u;
+           decode_high_register(opcode, &operation, &destination, &source);
 }
 
-static bool is_unconditional_branch(uint16_t opcode)
+static bool can_continue(uint16_t opcode)
 {
-    return (opcode & 0xf800u) == 0xe000u;
-}
-
-static uint32_t unconditional_branch_target(uint32_t pc, uint16_t opcode)
-{
-    int32_t offset = opcode & 0x7ffu;
-    if ((offset & 0x400) != 0) offset -= 0x800;
-    return pc + 4u + (uint32_t)(offset * 2);
+    return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600 ||
+           (opcode >= 0xd000 && opcode < 0xde00) ||
+           (opcode >= 0xe000 && opcode < 0xe800);
 }
 
 #if defined(__aarch64__)
@@ -104,14 +98,7 @@ static bool emit_aarch64(rp2040_jit_block *block)
     const uint32_t pc_offset = registers_offset + REG_PC * sizeof(uint32_t);
     for (i = 0; i < block->count; ++i) {
         uint16_t opcode = block->opcodes[i];
-        if (is_unconditional_branch(opcode)) {
-            uint32_t target = unconditional_branch_target(block->guest_pc + i * 2u, opcode);
-            uint32_t mov_low = UINT32_C(0x52800001) | ((target & 0xffffu) << 5);
-            uint32_t mov_high = UINT32_C(0x72a00001) | (((target >> 16) & 0xffffu) << 5);
-            uint32_t store_pc = UINT32_C(0xb9000001) | ((pc_offset / 4) << 10);
-            if (!emit_word(&block->code, mov_low) || !emit_word(&block->code, mov_high) ||
-                !emit_word(&block->code, store_pc)) return false;
-        } else if (is_mov_immediate(opcode)) {
+        if (is_mov_immediate(opcode)) {
             unsigned reg = (opcode >> 8) & 7u;
             unsigned immediate = opcode & 0xffu;
             uint32_t reg_offset = registers_offset + reg * sizeof(uint32_t);
@@ -141,7 +128,7 @@ static bool emit_aarch64(rp2040_jit_block *block)
                            ((destination_offset / 4) << 10))) return false;
         }
     }
-    if (!is_unconditional_branch(block->opcodes[block->count - 1])) {
+    {
         if (!emit_word(&block->code, UINT32_C(0x52800001) | ((block->count * 2u) << 5)) ||
             !emit_word(&block->code, UINT32_C(0xb9400002) | ((pc_offset / 4) << 10)) ||
             !emit_word(&block->code, UINT32_C(0x0b010042)) ||
@@ -189,9 +176,6 @@ static bool emit_x86_64(rp2040_jit_block *block)
                 !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, zero), immediate == 0) ||
                 !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, negative), false))
                 return false;
-        } else if (is_unconditional_branch(opcode)) {
-            uint32_t target = unconditional_branch_target(block->guest_pc + i * 2u, opcode);
-            if (!emit_store_reg(&block->code, pc_offset, target)) return false;
         } else {
             unsigned operation, destination, source;
             uint32_t destination_offset, source_offset;
@@ -220,7 +204,7 @@ static bool emit_x86_64(rp2040_jit_block *block)
             if (!emit_bytes(&block->code, store, sizeof(store))) return false;
         }
     }
-    if (!is_unconditional_branch(block->opcodes[block->count - 1])) {
+    {
         uint8_t add[] = { 0x81, 0x87, (uint8_t)pc_offset, (uint8_t)(pc_offset >> 8),
                           (uint8_t)(pc_offset >> 16), (uint8_t)(pc_offset >> 24),
                           (uint8_t)(block->count * 2u), 0, 0, 0 };
@@ -314,7 +298,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     unsigned count = 0, i;
     if (chip == NULL || steps == NULL || handled == NULL) return RP2040_INVALID_ARGUMENT;
     *handled = false;
-    if (!chip->jit_enabled || !rp2040_jit_host_supported() || limit < 3 ||
+    if (!chip->jit_enabled || !rp2040_jit_host_supported() || limit == 0 ||
         chip->cpu.waiting_for_event || chip->cpu.waiting_for_interrupt ||
         (chip->cpu.interrupt_pending & chip->cpu.interrupt_enabled) != 0 ||
         rp2040_timer_active_irqs(chip) != 0 || chip->peripherals.gpio_irq_active[chip->active_core] ||
@@ -344,10 +328,12 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     while (count < limit && count < JIT_BLOCK_MAX) {
         uint16_t opcode;
         if (!fetch_opcode(chip, pc + count * 2u, &opcode) || !is_translatable(opcode)) break;
+        if (count != 0 && !can_continue(opcode)) break;
         opcodes[count++] = opcode;
-        if (is_unconditional_branch(opcode)) break;
+        if (!can_continue(opcode)) break;
     }
-    if (count < 3) return RP2040_OK;
+    if (count < 3 && (count == 0 || can_continue(opcodes[count - 1])))
+        return RP2040_OK;
     if (block == NULL) {
         block = &cache->blocks[cache->next++ % JIT_CACHE_SIZE];
         clear_block(block);
