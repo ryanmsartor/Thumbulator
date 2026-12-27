@@ -18,6 +18,12 @@ static unsigned long long profile_attempts, profile_jit_ns, profile_jit_samples;
 static unsigned long long profile_fallback_ns, profile_fallback_samples;
 static unsigned long long profile_compile_ns;
 static unsigned long long profile_lookup_ns, profile_lookup_samples;
+static unsigned long long profile_terminators[65536];
+static void profile_terminator(uint16_t opcode)
+{
+    unsigned key = (opcode & 0xfc00u) == 0x4000u ? (opcode & 0xffc0u) : (opcode & 0xf800u);
+    ++profile_terminators[key];
+}
 static unsigned long long jit_profile_now(void)
 {
     struct timespec now;
@@ -124,6 +130,9 @@ typedef enum {
     JIT_HIGH_MOV_REGISTER,
     JIT_HIGH_ADD_REGISTER,
     JIT_COMPARE_IMMEDIATE,
+    JIT_COMPARE_REGISTER,
+    JIT_AND_REGISTER,
+    JIT_EOR_REGISTER,
     JIT_ADD_SUB_IMMEDIATE,
     JIT_ADD_SUB_THREE_OPERAND
 } rp2040_jit_operation;
@@ -142,6 +151,19 @@ typedef struct {
 static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruction)
 {
     unsigned high_operation, destination, source;
+    if ((opcode & 0xfc00u) == 0x4000u) {
+        unsigned operation = (opcode >> 6) & 15u;
+        if (operation != 0 && operation != 1 && operation != 10) return false;
+        instruction->operation = operation == 0 ? JIT_AND_REGISTER :
+                                 operation == 1 ? JIT_EOR_REGISTER : JIT_COMPARE_REGISTER;
+        instruction->destination = opcode & 7u;
+        instruction->left = instruction->destination;
+        instruction->right = (opcode >> 3) & 7u;
+        instruction->right_is_immediate = false;
+        instruction->subtract = operation == 10;
+        instruction->write_result = operation != 10;
+        return true;
+    }
     if ((opcode & 0xf800u) == 0x1800u) {
         instruction->operation = JIT_ADD_SUB_THREE_OPERAND;
         instruction->destination = opcode & 7u;
@@ -302,7 +324,10 @@ static bool emit_aarch64(rp2040_jit_block *block)
                            ((destination_offset / 4) << 10))) return false;
         } else {
             uint32_t left_offset = registers_offset + instruction.left * sizeof(uint32_t);
-            bool compare = instruction.operation == JIT_COMPARE_IMMEDIATE;
+            bool compare = instruction.operation == JIT_COMPARE_IMMEDIATE ||
+                           instruction.operation == JIT_COMPARE_REGISTER;
+            bool logic = instruction.operation == JIT_AND_REGISTER ||
+                         instruction.operation == JIT_EOR_REGISTER;
             bool subtract = compare || instruction.subtract;
             if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((left_offset / 4) << 10)))
                 return false;
@@ -315,7 +340,9 @@ static bool emit_aarch64(rp2040_jit_block *block)
                 uint32_t base = subtract ? UINT32_C(0x71000021) : UINT32_C(0x31000021);
                 if (!emit_word(&block->code, base | (instruction.immediate << 10))) return false;
             } else {
-                uint32_t arithmetic = subtract ? UINT32_C(0x6b020021) : UINT32_C(0x2b020021);
+                uint32_t arithmetic = logic ? (instruction.operation == JIT_AND_REGISTER ?
+                                      UINT32_C(0x0a020021) : UINT32_C(0x4a020021)) :
+                                      (subtract ? UINT32_C(0x6b020021) : UINT32_C(0x2b020021));
                 if (!emit_word(&block->code, arithmetic)) return false;
             }
             if (instruction.write_result && !compare) {
@@ -323,12 +350,13 @@ static bool emit_aarch64(rp2040_jit_block *block)
                 if (!emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10)))
                     return false;
             }
+            if (logic && !emit_word(&block->code, UINT32_C(0x7100003f))) return false;
             if (!emit_word(&block->code, UINT32_C(0xd53b4203))) return false;
             {
                 const uint32_t shifts[] = { 31, 30, 29, 28 };
                 const uint32_t offsets[] = { negative_offset, zero_offset, carry_offset, overflow_offset };
                 unsigned flag;
-                for (flag = 0; flag < 4; ++flag) {
+                for (flag = 0; flag < (logic ? 2u : 4u); ++flag) {
                     uint32_t shift = shifts[flag];
                     uint32_t extract = UINT32_C(0x53000002) |
                                         (shift << 16) | (shift << 10) | (3u << 5);
@@ -461,7 +489,10 @@ static bool emit_x86_64(rp2040_jit_block *block)
             if (!emit_x86_store_eax(&block->code, destination_offset)) return false;
         } else {
             uint32_t left_offset = registers_offset + instruction.left * sizeof(uint32_t);
-            bool compare = instruction.operation == JIT_COMPARE_IMMEDIATE;
+            bool compare = instruction.operation == JIT_COMPARE_IMMEDIATE ||
+                           instruction.operation == JIT_COMPARE_REGISTER;
+            bool logic = instruction.operation == JIT_AND_REGISTER ||
+                         instruction.operation == JIT_EOR_REGISTER;
             bool subtract = compare || instruction.subtract;
             uint8_t load[] = { 0x8b, 0x87, (uint8_t)left_offset, (uint8_t)(left_offset >> 8),
                                (uint8_t)(left_offset >> 16), (uint8_t)(left_offset >> 24) };
@@ -477,7 +508,8 @@ static bool emit_x86_64(rp2040_jit_block *block)
             } else {
                 uint32_t right_offset = registers_offset + instruction.right * sizeof(uint32_t);
                 uint8_t arithmetic[] = {
-                    subtract ? 0x2b : 0x03, 0x87, (uint8_t)right_offset,
+                    logic ? (instruction.operation == JIT_AND_REGISTER ? 0x23 : 0x33) :
+                    (subtract ? 0x2b : 0x03), 0x87, (uint8_t)right_offset,
                     (uint8_t)(right_offset >> 8), (uint8_t)(right_offset >> 16),
                     (uint8_t)(right_offset >> 24)
                 };
@@ -489,9 +521,9 @@ static bool emit_x86_64(rp2040_jit_block *block)
                 return false;
             if (!emit_x86_setcc(&block->code, 0x98, (uint32_t)offsetof(rp2040_cpu, negative)) ||
                 !emit_x86_setcc(&block->code, 0x94, (uint32_t)offsetof(rp2040_cpu, zero)) ||
-                !emit_x86_setcc(&block->code, subtract ? 0x93 : 0x92,
+                (!logic && (!emit_x86_setcc(&block->code, subtract ? 0x93 : 0x92,
                                 (uint32_t)offsetof(rp2040_cpu, carry)) ||
-                !emit_x86_setcc(&block->code, 0x90, (uint32_t)offsetof(rp2040_cpu, overflow)))
+                !emit_x86_setcc(&block->code, 0x90, (uint32_t)offsetof(rp2040_cpu, overflow)))))
                 return false;
         }
     }
@@ -533,6 +565,18 @@ void rp2040_jit_destroy(rp2040 *chip)
     if (chip->jit_enabled) fprintf(stderr, "jit_profile hits=%llu compiles=%llu evictions=%llu translated=%llu fallbacks=%llu interpreted=%llu guard=%llu source=%llu short=%llu budget=%llu failure=%llu\n", profile_hits, profile_compiles, profile_evictions, profile_translated, profile_fallbacks, profile_interpreted, profile_guard, profile_source, profile_short, profile_budget, profile_failure);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_timing attempts=%llu jit_samples=%llu jit_ns=%llu fallback_samples=%llu fallback_ns=%llu compile_ns=%llu\n", profile_attempts, profile_jit_samples, profile_jit_ns, profile_fallback_samples, profile_fallback_ns, profile_compile_ns);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_lookup samples=%llu elapsed_ns=%llu\n", profile_lookup_samples, profile_lookup_ns);
+    if (chip->jit_enabled) {
+        unsigned rank;
+        for (rank = 0; rank < 20; ++rank) {
+            unsigned i, best = 0;
+            for (i = 1; i < 65536; ++i)
+                if (profile_terminators[i] > profile_terminators[best]) best = i;
+            if (profile_terminators[best] == 0) break;
+            fprintf(stderr, "jit_profile_terminator opcode=%04x scans=%llu\n", best, profile_terminators[best]);
+            profile_terminators[best] = 0;
+        }
+    }
+    memset(profile_terminators, 0, sizeof(profile_terminators));
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
     profile_attempts = profile_jit_ns = profile_jit_samples = profile_fallback_ns = profile_fallback_samples = 0;
@@ -666,8 +710,13 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     }
     while (count < limit && count < JIT_BLOCK_MAX) {
         uint16_t opcode;
-        if (!fetch_opcode(chip, pc + count * 2u, &opcode) || !is_translatable(opcode)) break;
-        if (count != 0 && !can_continue(opcode)) break;
+        if (!fetch_opcode(chip, pc + count * 2u, &opcode)) break;
+        if (!is_translatable(opcode) || (count != 0 && !can_continue(opcode))) {
+#ifdef THUMBULATOR_JIT_PROFILE
+            if (count != 0) profile_terminator(opcode);
+#endif
+            break;
+        }
         opcodes[count++] = opcode;
         if (!can_continue(opcode)) break;
     }

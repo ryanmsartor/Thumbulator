@@ -584,6 +584,23 @@ Increasing the native block cache from 256 to 1,024 entries measured 51.33,
 Fifteen run measured 50.63 s (1024) and 50.87 s (256). The default remains
 256 entries given the limited sample and increased memory footprint.
 
+The SRAM-enabled JIT profile counted the opcode families that stopped a block
+scan after at least one supported instruction. In the first 1nvader segment,
+conditional branches (`d000` mask) stopped 3.34 million scans, register CMP
+1.68 million, stack-relative stores 1.63 million, immediate word loads 1.43
+million, register AND 1.10 million and register EOR 0.98 million. Fifteen's
+first segment showed the same prominent families. Counts represent scans, not
+dynamic executions or cache hits; memory and branch families remain limited by
+the scheduler boundary. Based on these profiles, the JIT now supports register
+CMP, AND and EOR in straight-line blocks.
+
+Both Cube game traces passed with this coverage. Single non-interleaved JIT
+samples were 60.91 s for 1nvader and 59.98 s for Fifteen, versus earlier
+SRAM-enabled samples of 56.78 s and 55.71 s. This does not establish a
+speedup, and timing variations and increased compilation work may contribute.
+Next profile translated block execution, compilation churn and SRAM validation
+with the new coverage before claiming a performance improvement.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.

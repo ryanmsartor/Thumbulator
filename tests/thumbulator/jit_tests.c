@@ -82,6 +82,13 @@ int main(void)
     put16(0x12a, 0x1067); /* ASRS r7, r4, #1 */
     put16(0x12c, 0x1025); /* ASRS r5, r4, #0 (32) */
     put16(0x12e, 0x4480); /* terminal high-register ADD */
+    put16(0x200, 0x4008); /* ANDS r0, r1 */
+    put16(0x202, 0x404a); /* EORS r2, r1 */
+    put16(0x204, 0x4282); /* CMP r2, r0 */
+    put16(0x206, 0x4480); /* batch boundary */
+    put16(0x210, 0x4008); /* ANDS r0, r1 */
+    put16(0x212, 0x404a); /* EORS r2, r1 */
+    put16(0x214, 0x460b); /* MOV r3, r1; preserves flags */
 
     CHECK(rp2040_init(&interpreter, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_init(&jit, rom, sizeof(rom)) == RP2040_OK);
@@ -170,6 +177,29 @@ int main(void)
     CHECK(rp2040_write32(&jit, RP2040_SRAM_BASE + 4, UINT32_C(0x44804800)) == RP2040_OK);
     interpreter.cpu.registers[15] = jit.cpu.registers[15] = RP2040_SRAM_BASE;
     CHECK(compare_batch(6, 2, false) == 0); /* changed to a non-translatable instruction */
+
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x200;
+    interpreter.cpu.registers[0] = jit.cpu.registers[0] = UINT32_C(0xf000000f);
+    interpreter.cpu.registers[1] = jit.cpu.registers[1] = UINT32_C(0x80000003);
+    interpreter.cpu.registers[2] = jit.cpu.registers[2] = UINT32_C(0x7fffffff);
+    interpreter.cpu.carry = jit.cpu.carry = true;
+    interpreter.cpu.overflow = jit.cpu.overflow = true;
+    CHECK(compare_batch(6, 3, true) == 0);
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x80000003));
+    CHECK(jit.cpu.registers[2] == UINT32_C(0xfffffffc));
+    CHECK(jit.cpu.carry && !jit.cpu.overflow && !jit.cpu.zero && !jit.cpu.negative);
+
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x210;
+    interpreter.cpu.registers[0] = jit.cpu.registers[0] = UINT32_MAX;
+    interpreter.cpu.registers[1] = jit.cpu.registers[1] = UINT32_C(0x80000000);
+    interpreter.cpu.registers[2] = jit.cpu.registers[2] = 0;
+    interpreter.cpu.carry = jit.cpu.carry = true;
+    interpreter.cpu.overflow = jit.cpu.overflow = true;
+    CHECK(compare_batch(3, 3, true) == 0);
+    CHECK(jit.cpu.negative && !jit.cpu.zero && jit.cpu.carry && jit.cpu.overflow);
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x210;
+    CHECK(compare_batch(3, 3, true) == 0);
+    CHECK(!jit.cpu.negative && jit.cpu.zero && jit.cpu.carry && jit.cpu.overflow);
 
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");

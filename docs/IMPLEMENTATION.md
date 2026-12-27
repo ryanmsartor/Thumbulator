@@ -220,9 +220,10 @@ Backend choice is the `CPU Backend` libretro option, defaulting to
 `Interpreter`. `JIT (experimental)` is available on POSIX x86-64 and AArch64
 hosts. Its translator compiles straight runs of Thumb `MOVS Rd, #imm`,
 immediate `LSL`/`LSR`/`ASR`, immediate `CMP`/`ADDS`/`SUBS`, low-register
-three-operand `ADDS`/`SUBS`, and high-register `MOV`/`ADD` operations that do
-not touch PC from boot ROM, XIP flash, or SRAM; other instructions and instruction
-sources use the interpreter. SRAM blocks compare their cached guest opcodes
+three-operand `ADDS`/`SUBS`, register `CMP`/`AND`/`EOR`, and high-register
+`MOV`/`ADD` operations that do not touch PC from boot ROM, XIP flash, or SRAM;
+other instructions and instruction sources use the interpreter. SRAM blocks
+compare their cached guest opcodes
 against current SRAM on every cache hit, so CPU, DMA, and other writes are
 observed before native code executes. The existing JIT eligibility checks keep
 the second core inactive. It preserves arithmetic and shift flags, the
