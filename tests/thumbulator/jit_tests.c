@@ -137,6 +137,10 @@ int main(void)
     put16(0x26a, 0xbf00); /* NOP */
     put16(0x26c, 0xba4e); /* REV16 r6, r1 */
     put16(0x26e, 0xbacf); /* REVSH r7, r1 */
+    put16(0x270, 0x418a); /* SBCS r2, r1 */
+    put16(0x272, 0x4600); /* MOV r0, r0; preserves flags */
+    put16(0x274, 0x4600); /* MOV r0, r0; preserves flags */
+    put16(0x276, 0xa801); /* ADD r0, SP, #4 */
 
     CHECK(rp2040_init(&interpreter, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_init(&jit, rom, sizeof(rom)) == RP2040_OK);
@@ -236,6 +240,20 @@ int main(void)
     CHECK(jit.cpu.registers[0] == UINT32_C(0x80000003));
     CHECK(jit.cpu.registers[2] == UINT32_C(0xfffffffc));
     CHECK(jit.cpu.carry && !jit.cpu.overflow && !jit.cpu.zero && !jit.cpu.negative);
+
+    /* SBC consumes carry as no-borrow; a clear input carry must borrow one. */
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x270;
+    interpreter.cpu.registers[1] = jit.cpu.registers[1] = 0;
+    interpreter.cpu.registers[2] = jit.cpu.registers[2] = 0;
+    interpreter.cpu.carry = jit.cpu.carry = false;
+    CHECK(compare_batch(3, 3, true) == 0);
+    CHECK(jit.cpu.registers[2] == UINT32_MAX);
+    CHECK(jit.cpu.negative && !jit.cpu.zero && !jit.cpu.carry && !jit.cpu.overflow);
+
+    interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x276;
+    interpreter.cpu.registers[REG_SP] = jit.cpu.registers[REG_SP] = UINT32_C(0x2000);
+    CHECK(compare_batch(1, 1, true) == 0);
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x2004));
 
     interpreter.cpu.registers[15] = jit.cpu.registers[15] = 0x210;
     interpreter.cpu.registers[0] = jit.cpu.registers[0] = UINT32_MAX;

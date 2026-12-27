@@ -655,3 +655,31 @@ the difference as stable.
 - Run idle/menu, 1nvader, Fifteen, TinyBlocks and one busy-peripheral workload.
 - Capture wall time, CPU ticks, RSS, opcode-family counters and frame-pacing.
 - Repeat at least five times and report median plus range, not a single value.
+
+## Correctness fixes found by production game traces
+
+Release AArch64 differential runs of the local 1nvader and Fifteen firmware
+traces initially stalled before the title screen with JIT enabled. A temporary
+per-block interpreter comparison exposed three state mismatches: the AArch64
+SBC emitter extracted carry from bit 3 instead of bit 0, the x86-64 SBC emitter
+used the no-borrow input as a borrow bit without inverting it, and the SP-based
+address decoder left its subtract field uninitialized. The decoder now clears
+instruction fields before decoding, and both SBC emitters follow the
+interpreter's carry convention. Regression tests cover SBC with carry clear
+and SP-relative ADD.
+
+The focused JIT equivalence test passes on AArch64 and x86-64. The production
+Release AArch64 game harness passes both games in both backends. One local
+native AArch64 sample per backend measured the complete harness trace
+(startup, gameplay input, reset and return to title):
+
+| Game | Interpreter | JIT | JIT / Interpreter |
+| --- | ---: | ---: | ---: |
+| 1nvader | 9.92 s | 16.15 s | 1.63x |
+| Fifteen | 10.01 s | 16.52 s | 1.65x |
+
+These are single host samples, not Cube XX timings or medians. Behavior now
+matches for these traces, but the interpreter remains faster. The Cube was
+unavailable because the local ADB server could not open its socket; repeat the
+paired production run on H700 before using these numbers to judge device
+performance.

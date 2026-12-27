@@ -199,6 +199,7 @@ typedef struct {
 static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruction)
 {
     unsigned high_operation, destination, source;
+    *instruction = (rp2040_jit_instruction){ 0 };
     if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14u) {
         instruction->operation = JIT_CONDITIONAL_BRANCH;
         return true;
@@ -272,6 +273,7 @@ static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruct
         instruction->destination = (opcode >> 8) & 7u;
         instruction->left = (opcode & 0x0800u) ? REG_SP : REG_PC;
         instruction->immediate = (opcode & 0xffu) << 2;
+        instruction->subtract = false;
         instruction->write_result = true;
         return true;
     }
@@ -596,7 +598,7 @@ static bool emit_aarch64(rp2040_jit_block *block)
             if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((left_offset / 4) << 10)) ||
                 !emit_word(&block->code, UINT32_C(0xb9400002) | ((right_offset / 4) << 10)) ||
                 !emit_word(&block->code, UINT32_C(0x39400003) | (carry_offset << 10)) ||
-                !emit_word(&block->code, UINT32_C(0x53030c63)) ||
+                !emit_word(&block->code, UINT32_C(0x53030863)) ||
                 !emit_word(&block->code, UINT32_C(0xd51b4203)) ||
                 !emit_word(&block->code, instruction.operation == JIT_ADC_REGISTER ?
                            UINT32_C(0x3a020021) : UINT32_C(0x7a020021)) ||
@@ -922,11 +924,14 @@ static bool emit_x86_64(rp2040_jit_block *block)
             uint8_t carry_in[] = { 0x0f, 0xba, 0xa7, (uint8_t)carry_offset,
                                    (uint8_t)(carry_offset >> 8), (uint8_t)(carry_offset >> 16),
                                    (uint8_t)(carry_offset >> 24), 0 };
+            const uint8_t invert_carry[] = { 0xf5 };
             uint8_t arithmetic[] = { instruction.operation == JIT_ADC_REGISTER ? 0x13 : 0x1b,
                 0x87, (uint8_t)right_offset, (uint8_t)(right_offset >> 8),
                 (uint8_t)(right_offset >> 16), (uint8_t)(right_offset >> 24) };
             if (!emit_bytes(&block->code, load, sizeof(load)) ||
                 !emit_bytes(&block->code, carry_in, sizeof(carry_in)) ||
+                (instruction.operation == JIT_SBC_REGISTER &&
+                 !emit_bytes(&block->code, invert_carry, sizeof(invert_carry))) ||
                 !emit_bytes(&block->code, arithmetic, sizeof(arithmetic)) ||
                 !emit_x86_store_eax(&block->code, left_offset) ||
                 !emit_x86_setcc(&block->code, 0x98, (uint32_t)offsetof(rp2040_cpu, negative)) ||
