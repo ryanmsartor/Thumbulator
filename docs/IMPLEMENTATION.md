@@ -200,6 +200,34 @@ The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
 instructions are fetched on each step.
 
+### Experimental JIT direction
+
+The interpreter remains the default execution backend. The JIT will be an
+opt-in backend selected at build time, with unsupported host architectures or
+instruction blocks falling back to the interpreter. Its first target is the
+RG Cube XX's AArch64 host; a portable interpreter build must remain available
+for other targets and as the correctness reference.
+
+Translation must preserve the scheduler's existing instruction budget and
+return to the board after memory operations, exceptions, waits, and other
+peripheral-visible instructions. Only straight-line blocks of supported
+register operations are candidates initially. Branches end a translated
+block so the next guest PC is looked up again. This keeps interrupt checks,
+clock advancement, display service, and core scheduling at the current board
+boundaries.
+
+The cache must be owned by a machine instance, excluded from save-state data,
+and discarded on reset or restore. Since flash may be writable, translated
+code must also be invalidated when its source bytes change; writable blocks
+must never be executed from stale translations. The interpreter remains the
+fallback for writable or unsupported source regions. Native code memory must
+be writable only during emission and executable only after finalization.
+Initial translation should cover a deliberately small Thumb subset, with
+state-equivalence checks against the interpreter before expanding coverage.
+
+This is a design boundary, not a claim that a JIT backend is implemented or
+available yet.
+
 ### Pinned editor compatibility
 
 The pinned Code Editor compatibility exception is selected automatically from
