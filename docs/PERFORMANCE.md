@@ -601,6 +601,29 @@ speedup, and timing variations and increased compilation work may contribute.
 Next profile translated block execution, compilation churn and SRAM validation
 with the new coverage before claiming a performance improvement.
 
+## Register ALU coverage checkpoint
+
+The next 1nvader candidate-ending profile found ORR (`4300`) at 65,998 scans
+and BIC (`4380`) at 44,613. A later profile after adding those operations found
+register ASR (`4100`) at 40,779 and MUL (`4340`) at 33,374. TST and CMN were
+outside the reported top 20. The JIT now translates TST, CMN, ORR, BIC and MUL
+alongside CMP, AND and EOR. These counters describe candidate scans stopped by
+an opcode, not dynamic instruction counts or cache misses.
+
+The expanded register operations pass differential tests on AArch64 and x86-64
+emitters. On the RG Cube XX, the complete JIT firmware traces passed: 1nvader
+took 62.55 s and Fifteen took 61.03 s. Interpreter controls from the same
+harness took 40.76 s for each game. These single runs put the JIT at about
+1.53x and 1.50x the interpreter time respectively; expanded opcode coverage
+has not yielded a measured speedup yet. MainUI was stopped during each device
+trace and resumed afterward.
+
+The remaining frequent candidate endings are mostly branches and memory
+operations. The next register-only candidates need flag-sensitive tests (for
+example register shifts); memory operations need a helper path that preserves
+bus and peripheral behavior. Repeat the target timing series before deciding
+whether additional interpreter/JIT work has changed throughput.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.
