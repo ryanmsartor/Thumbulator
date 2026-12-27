@@ -39,6 +39,10 @@ void rp2040_jit_profile_time(bool fallback, unsigned long long ns)
     if (fallback) { profile_fallback_ns += ns; ++profile_fallback_samples; }
     else { profile_jit_ns += ns; ++profile_jit_samples; }
 }
+void rp2040_jit_profile_transfer(void)
+{
+    ++profile_translated;
+}
 void rp2040_jit_profile_fallback(size_t steps)
 {
     ++profile_fallbacks;
@@ -93,7 +97,7 @@ struct rp2040_jit_cache {
     rp2040_jit_block blocks[];
 };
 
-static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
+bool rp2040_jit_fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
 {
     const uint8_t *bytes;
     if ((pc & 1u) != 0) return false;
@@ -1149,7 +1153,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         rp2040_timer_active_irqs(chip) != 0 || chip->peripherals.gpio_irq_active[chip->active_core] ||
         rp2040_dma_active_irqs(chip, 0) != 0 || rp2040_dma_active_irqs(chip, 1) != 0 ||
         rp2040_core1_running(chip)) { PROFILE(guard); return RP2040_OK; }
-    if (!fetch_opcode(chip, chip->cpu.registers[REG_PC], &first_opcode)) {
+    if (!rp2040_jit_fetch_opcode(chip, chip->cpu.registers[REG_PC], &first_opcode)) {
         PROFILE(source);
         return RP2040_OK;
     }
@@ -1173,34 +1177,17 @@ static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t p
     return &ways[way];
 }
 
-/* Calls and indirect returns end the batch. Leave invalid targets and
- * exception returns to the interpreter, which owns fault handling. */
-static bool finish_control_transfer(rp2040 *chip, uint32_t pc, uint16_t opcode)
-{
-    uint32_t *regs = chip->cpu.registers;
-    if ((opcode & 0xf800u) == 0xf000u) {
-        uint16_t second;
-        if (!fetch_opcode(chip, pc + 2, &second) || (second & 0xd000u) != 0xd000u)
-            return false;
-        regs[REG_LR] = (pc + 4) | 1u;
-        regs[REG_PC] = rp2040_bl_target(pc, opcode, second);
-    } else {
-        unsigned source = (opcode >> 3) & 15u;
-        uint32_t target = regs[source];
-        if (source == REG_PC || !(target & 1u) ||
-            (chip->cpu.active_exception && target >= UINT32_C(0xfffffff0)))
-            return false;
-        regs[REG_PC] = target & ~UINT32_C(1);
-    }
-    return true;
-}
-
-/* Finish a word transfer at the scheduler boundary only when its address
+/* Finish a transfer at the scheduler boundary only when its address
  * can be resolved without touching the bus or changing peripheral state. */
 static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
 {
     uint16_t opcode;
-    if (!fetch_opcode(chip, target, &opcode)) return false;
+    if (!rp2040_jit_fetch_opcode(chip, target, &opcode)) return false;
+    if (rp2040_jit_multiple(opcode)) {
+        if (!rp2040_jit_transfer_multiple(chip, target, opcode)) return false;
+        *last = opcode;
+        return true;
+    }
     if (rp2040_jit_control_transfer(opcode)) {
         if (!finish_control_transfer(chip, target, opcode)) return false;
         *last = opcode;
@@ -1272,7 +1259,7 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
     *steps = completed;
 }
 
-bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, size_t *steps)
+bool rp2040_jit_try_block(rp2040 *chip, uint16_t first_opcode, size_t limit, size_t *steps)
 {
     uint16_t opcodes[JIT_BLOCK_MAX];
     uint32_t pc = chip->cpu.registers[REG_PC];
@@ -1281,13 +1268,6 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
     struct rp2040_jit_cache *cache = chip->jit_cache;
     rp2040_jit_block *block;
 
-    if (rp2040_jit_control_transfer(first_opcode)) {
-        if (!finish_control_transfer(chip, pc, first_opcode)) return false;
-        chip->fault_instruction = first_opcode;
-        *steps = 1;
-        TRANSLATED(1);
-        return true;
-    }
     if (cache == NULL) {
         unsigned sets = cache_slots() / 2;
         if (sets == 0) return false;
@@ -1323,7 +1303,7 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
             unsigned i;
             for (i = 0; i < candidate->count; ++i) {
                 uint16_t current;
-                if (!fetch_opcode(chip, pc + i * 2u, &current) ||
+                if (!rp2040_jit_fetch_opcode(chip, pc + i * 2u, &current) ||
                     current != candidate->opcodes[i]) {
                     clear_block(candidate);
                     matches = false;
@@ -1351,7 +1331,7 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
     }
     while (count < limit && count < JIT_BLOCK_MAX) {
         uint16_t opcode = first_opcode;
-        if (count != 0 && !fetch_opcode(chip, pc + count * 2u, &opcode)) break;
+        if (count != 0 && !rp2040_jit_fetch_opcode(chip, pc + count * 2u, &opcode)) break;
         if ((count != 0 && !can_continue(opcode) && !is_branch(opcode)) || !is_translatable(opcode)) {
 #ifdef THUMBULATOR_JIT_PROFILE
             if (count != 0) profile_terminator(opcode);

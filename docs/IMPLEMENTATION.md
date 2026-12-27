@@ -230,6 +230,12 @@ the second core inactive. It preserves arithmetic and shift flags, the
 interpreter's batch boundary, and the board's normal clock advancement by
 returning the translated instruction count to the scheduler.
 
+The dispatcher handles BL, BX, PUSH, POP, LDM and STM directly at batch
+entry or at an uncached branch target. These instructions end the batch.
+Multiple-register transfers require a complete aligned SRAM range. Invalid
+targets, exception returns and accesses requiring the bus go to the interpreter
+before the dispatcher changes registers or memory.
+
 The native code cache is per RP2040 instance and excluded from save-state data.
 The default cache holds up to 8,192 slots in pairs. Each pair replaces its
 less recently used block on a miss. The JIT halves the slot count as needed

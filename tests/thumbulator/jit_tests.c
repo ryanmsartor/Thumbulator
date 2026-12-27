@@ -170,6 +170,18 @@ int main(void)
     put16(0x316, 0x0000);
     put16(0x318, 0x4600); /* MOV r0, r0 */
     put16(0x31a, 0xe7f1); /* B 0x300 */
+    put16(0x320, 0xb585); /* PUSH {r0,r2,r7,lr} */
+    put16(0x322, 0xbd85); /* POP {r0,r2,r7,pc} */
+    put16(0x324, 0xc385); /* STM r3!, {r0,r2,r7} */
+    put16(0x326, 0xcb85); /* LDM r3!, {r0,r2,r7} */
+    put16(0x328, 0xcb09); /* LDM r3, {r0,r3} */
+    put16(0x32a, 0xc308); /* Invalid STM with base in list */
+    put16(0x32c, 0xb400); /* Empty PUSH */
+    put16(0x32e, 0xbd00); /* POP {pc} */
+    put16(0x330, 0x4600); /* MOV r0, r0 */
+    put16(0x332, 0xe7f5); /* B 0x320 */
+    put16(0x334, 0xf3ef); /* MRS prefix with invalid second halfword */
+    put16(0x336, 0xd000);
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -400,6 +412,8 @@ int main(void)
     CHECK(compare_batch(4, 1, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x314);
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
+    jit.cpu.registers[REG_PC] = 0x334;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
     jit.cpu.registers[REG_PC] = 0x304;
     jit.cpu.registers[REG_LR] = 0x310;
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
@@ -410,6 +424,51 @@ int main(void)
     jit.cpu.registers[REG_PC] = 0x318;
     CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
     CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x310 && jit.cpu.registers[REG_LR] == 0x305);
+
+    const uint32_t top = RP2040_SRAM_BASE + RP2040_SRAM_SIZE;
+    jit.cpu.registers[REG_PC] = 0x320;
+    jit.cpu.registers[REG_SP] = top;
+    jit.cpu.registers[REG_LR] = 0x325;
+    jit.cpu.registers[0] = 11;
+    jit.cpu.registers[2] = 22;
+    jit.cpu.registers[7] = 77;
+    interpreter.cpu = jit.cpu;
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_SP] == top - 16);
+    CHECK(memcmp(&jit.sram[RP2040_SRAM_SIZE - 16], &interpreter.sram[RP2040_SRAM_SIZE - 16], 16) == 0);
+    jit.cpu.registers[0] = interpreter.cpu.registers[0] = 0;
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x324 && jit.cpu.registers[0] == 11);
+    CHECK(jit.cpu.registers[REG_SP] == top);
+    jit.cpu.registers[3] = interpreter.cpu.registers[3] = top - 12;
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[3] == top);
+    CHECK(memcmp(&jit.sram[RP2040_SRAM_SIZE - 12], &interpreter.sram[RP2040_SRAM_SIZE - 12], 12) == 0);
+    jit.cpu.registers[3] = interpreter.cpu.registers[3] = top - 12;
+    jit.cpu.registers[7] = interpreter.cpu.registers[7] = 0;
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[7] == 77 && jit.cpu.registers[3] == top);
+    jit.cpu.registers[3] = interpreter.cpu.registers[3] = top - 12;
+    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(jit.cpu.registers[3] == 22);
+    jit.cpu.registers[REG_PC] = 0x330;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 3 && jit.cpu.registers[REG_SP] == top - 16 && jit.fault_instruction == 0xb585);
+
+    /* Reject the whole operation before a fault or exception return. */
+    jit.cpu.registers[REG_SP] = top - 4;
+    jit.cpu.active_exception = 1;
+    rp2040_write_le32(&jit.sram[RP2040_SRAM_SIZE - 4], UINT32_C(0xfffffff9));
+    jit.cpu.registers[3] = top - 4;
+    const unsigned rejected[] = { 0x322, 0x324, 0x326, 0x32a, 0x32c, 0x32e };
+    for (unsigned i = 0; i < sizeof(rejected) / sizeof(rejected[0]); ++i) {
+        jit.cpu.registers[REG_PC] = rejected[i];
+        rp2040_cpu before = jit.cpu;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
+        CHECK(memcmp(&before, &jit.cpu, sizeof(before)) == 0);
+        CHECK(rp2040_read_le32(&jit.sram[RP2040_SRAM_SIZE - 4]) == UINT32_C(0xfffffff9));
+    }
+    jit.cpu.active_exception = 0;
 
     /* A branch can finish its stack transfer within the remaining budget. */
     jit.cpu.registers[REG_SP] = RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 8;
