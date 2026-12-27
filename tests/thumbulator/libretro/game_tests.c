@@ -18,6 +18,7 @@
 
 static const char *system_dir;
 static const char *audio_model_option = "LLE";
+static const char *execution_backend_option = "Interpreter";
 static uint8_t font[480];
 static unsigned title_frames, gameplay_frames, move_frames, shutdowns;
 static unsigned move_audio_frames, move_silent_frames;
@@ -54,6 +55,10 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         struct retro_variable *variable = data;
         if (strcmp(variable->key, "thumbulator_audio_model") == 0) {
             variable->value = audio_model_option;
+            return true;
+        }
+        if (strcmp(variable->key, "thumbulator_execution_backend") == 0) {
+            variable->value = execution_backend_option;
             return true;
         }
         return false;
@@ -230,12 +235,17 @@ int main(int argc, char **argv)
     char *source;
     unsigned i;
     uint64_t started, elapsed;
-    CHECK((argc == 5 || argc == 6) &&
+    CHECK(argc >= 5 && argc <= 7 &&
           (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0 ||
            strcmp(argv[4], "tinyblocks") == 0));
-    if (argc == 6) {
-        CHECK(strcmp(argv[5], "LLE") == 0 || strcmp(argv[5], "HLE") == 0);
-        audio_model_option = argv[5];
+    for (i = 5; i < (unsigned)argc; ++i) {
+        if (strcmp(argv[i], "LLE") == 0 || strcmp(argv[i], "HLE") == 0)
+            audio_model_option = argv[i];
+        else if (strcmp(argv[i], "Interpreter") == 0 ||
+                 strcmp(argv[i], "JIT (experimental)") == 0)
+            execution_backend_option = argv[i];
+        else
+            CHECK(false);
     }
     fifteen = strcmp(argv[4], "fifteen") == 0;
     tinyblocks = strcmp(argv[4], "tinyblocks") == 0;
@@ -341,8 +351,9 @@ int main(int argc, char **argv)
     retro_unload_game();
     retro_deinit();
     elapsed = monotonic_nanoseconds() - started;
-    printf("%s audio_model=%s elapsed_ns=%llu move_audio_frames=%u\n",
-           argv[4], audio_model_option, (unsigned long long)elapsed, move_audio_frames);
+    printf("%s audio_model=%s cpu_backend=%s elapsed_ns=%llu move_audio_frames=%u\n",
+           argv[4], audio_model_option, execution_backend_option,
+           (unsigned long long)elapsed, move_audio_frames);
     free(source);
     return 0;
 }

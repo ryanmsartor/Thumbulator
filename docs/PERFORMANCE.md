@@ -436,12 +436,16 @@ dispatch and the portable switch.
 
 ## Initial opt-in JIT blocks
 
-The first native translator handles straight runs of `MOVS Rd, #imm` and
-high-register `MOV`/`ADD` that do not touch PC. Other operations use the
-interpreter. `rp2040_jit_tests` compares register state, flags, PC, fault
-instruction and batch counts with the interpreter, including the boundary
-where high-register ADD ends an interpreter batch. The focused test passes on
-the native AArch64 host and under QEMU x86-64.
+The first native translator handled straight runs of `MOVS Rd, #imm` and
+high-register `MOV`/`ADD` that do not touch PC. It now also translates
+immediate `LSL`/`LSR`/`ASR`, immediate `CMP`/`ADDS`/`SUBS`, and low-register
+three-operand `ADDS`/`SUBS`.
+`rp2040_jit_tests` compares register state, flags, PC, fault instruction and
+batch counts with the interpreter, including arithmetic edge flags and the
+boundary where high-register ADD ends an interpreter batch. The focused test
+passes on the native AArch64 host and under QEMU x86-64. The synthetic timing
+table below predates the added arithmetic and shift operations and the larger
+generated-code capacity.
 
 `thumbulator_jit_benchmark` runs three synthetic 32-instruction streams for
 6.4 million guest instructions per sample and reports the median of three
@@ -461,8 +465,21 @@ The JIT equivalence and libretro option tests pass. Twenty-eight other host
 suite tests passed. The remaining full-suite coverage is incomplete: three
 known fixture/framebuffer failures remain, and the firmware libretro test did
 not finish during this run. These synthetic results do not predict game-level
-speedup; the next measurement should use a verified Cube XX connection and
-the same interpreter/JIT game checkpoints.
+speedup. The latest Cube XX comparison used the same full firmware harness
+path (startup, title, gameplay input, reset) with each backend. Both
+real-game traces passed:
+
+| RG Cube XX game trace | Interpreter | JIT | JIT / Interpreter |
+| --- | ---: | ---: | ---: |
+| 1nvader | 45.81 s | 65.53 s | 1.43x |
+| Fifteen | 45.09 s | 65.55 s | 1.45x |
+
+These are single elapsed-time samples, not medians, and the harness measures
+completion time rather than frame pacing. Earlier paired samples were also
+slower with JIT, though the exact times varied. The corrected expanded
+translator remains about 43–45% slower on these traces. Profile translation
+hit rate and time in translated versus fallback paths on a sustained game
+trace before deciding whether to add more operations or change dispatch.
 
 ## Benchmark reproducibility checklist
 

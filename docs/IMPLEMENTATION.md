@@ -202,11 +202,11 @@ instructions are fetched on each step.
 
 ### Experimental JIT direction
 
-The interpreter remains the default execution backend. The JIT will be an
-opt-in backend selected at build time, with unsupported host architectures or
-instruction blocks falling back to the interpreter. Its first target is the
-RG Cube XX's AArch64 host; a portable interpreter build must remain available
-for other targets and as the correctness reference.
+The interpreter remains the default execution backend. The JIT is opt-in
+through a libretro option, with unsupported host architectures or instruction
+blocks falling back to the interpreter. Its first target is the RG Cube XX's
+AArch64 host; a portable interpreter build remains available for other targets
+and as the correctness reference.
 
 Translation must preserve the scheduler's existing instruction budget and
 return to the board after memory operations, exceptions, waits, and other
@@ -218,17 +218,21 @@ boundaries.
 
 Backend choice is the `CPU Backend` libretro option, defaulting to
 `Interpreter`. `JIT (experimental)` is available on POSIX x86-64 and AArch64
-hosts. Its initial translator compiles straight runs of Thumb `MOVS Rd, #imm`
-and high-register `MOV`/`ADD` operations that do not touch PC from boot ROM or
-XIP flash; other instructions and instruction sources use the interpreter. It
-preserves the interpreter's batch boundary and the board's normal clock
-advancement by returning the translated instruction count to the scheduler.
+hosts. Its translator compiles straight runs of Thumb `MOVS Rd, #imm`,
+immediate `LSL`/`LSR`/`ASR`, immediate `CMP`/`ADDS`/`SUBS`, low-register
+three-operand `ADDS`/`SUBS`, and high-register `MOV`/`ADD` operations that do
+not touch PC from boot ROM or XIP flash; other instructions and instruction
+sources use the interpreter. It preserves arithmetic and shift flags, the
+interpreter's batch boundary, and the board's normal clock advancement by
+returning the translated instruction count to the scheduler.
 
 The native code cache is per RP2040 instance and excluded from save-state data.
 It is discarded on reset, reinitialization, and unload, and invalidated when
 flash is attached, written, or restored. Native memory is writable only during
-emission and executable only after finalization. This small subset is a
-correctness and integration starting point, not yet a broad acceleration path.
+emission and executable only after finalization. An interpreter fallback
+leaves existing cache entries intact; the bounded cache replaces entries only
+when translating a new block. This small subset is a correctness and
+integration starting point, not yet a broad acceleration path.
 
 ### Pinned editor compatibility
 

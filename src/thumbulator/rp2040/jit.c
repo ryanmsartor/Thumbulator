@@ -9,7 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = 16, JIT_CODE_CAPACITY = 1024 };
+/* A 32-op register arithmetic block needs at most 52 bytes per op on AArch64,
+ * plus a 20-byte PC update/return. 2 KiB leaves room for that 1,684-byte case. */
+enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = 16, JIT_CODE_CAPACITY = 2048 };
 
 typedef void (*rp2040_jit_function)(rp2040_cpu *cpu);
 
@@ -69,11 +71,87 @@ static bool decode_high_register(uint16_t opcode, unsigned *operation,
            *destination != REG_PC && *source != REG_PC;
 }
 
+typedef enum {
+    JIT_MOVS_IMMEDIATE,
+    JIT_LSL_IMMEDIATE,
+    JIT_LSR_IMMEDIATE,
+    JIT_ASR_IMMEDIATE,
+    JIT_HIGH_MOV_REGISTER,
+    JIT_HIGH_ADD_REGISTER,
+    JIT_COMPARE_IMMEDIATE,
+    JIT_ADD_SUB_IMMEDIATE,
+    JIT_ADD_SUB_THREE_OPERAND
+} rp2040_jit_operation;
+
+typedef struct {
+    rp2040_jit_operation operation;
+    unsigned destination;
+    unsigned left;
+    unsigned right;
+    unsigned immediate;
+    bool right_is_immediate;
+    bool subtract;
+    bool write_result;
+} rp2040_jit_instruction;
+
+static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruction)
+{
+    unsigned high_operation, destination, source;
+    if ((opcode & 0xf800u) == 0x1800u) {
+        instruction->operation = JIT_ADD_SUB_THREE_OPERAND;
+        instruction->destination = opcode & 7u;
+        instruction->left = (opcode >> 3) & 7u;
+        instruction->right_is_immediate = ((opcode >> 10) & 1u) != 0;
+        instruction->right = (opcode >> 6) & 7u;
+        instruction->immediate = instruction->right;
+        instruction->subtract = ((opcode >> 9) & 1u) != 0;
+        instruction->write_result = true;
+        return true;
+    }
+    if ((opcode & 0xe000u) == 0) {
+        unsigned operation = (opcode >> 11) & 3u;
+        if (operation == 3) return false;
+        instruction->operation = operation == 0 ? JIT_LSL_IMMEDIATE :
+                                 operation == 1 ? JIT_LSR_IMMEDIATE : JIT_ASR_IMMEDIATE;
+        instruction->destination = opcode & 7u;
+        instruction->right = (opcode >> 3) & 7u;
+        instruction->immediate = (opcode >> 6) & 31u;
+        return true;
+    }
+    if (is_mov_immediate(opcode)) {
+        instruction->operation = JIT_MOVS_IMMEDIATE;
+        instruction->destination = (opcode >> 8) & 7u;
+        instruction->immediate = opcode & 0xffu;
+        return true;
+    }
+    if ((opcode & 0xe000u) == 0x2000u) {
+        unsigned operation = (opcode >> 11) & 3u;
+        instruction->destination = (opcode >> 8) & 7u;
+        instruction->left = instruction->destination;
+        instruction->immediate = opcode & 0xffu;
+        instruction->right_is_immediate = true;
+        instruction->subtract = operation == 3;
+        instruction->write_result = operation >= 2;
+        instruction->operation = operation == 1 ? JIT_COMPARE_IMMEDIATE :
+                                 JIT_ADD_SUB_IMMEDIATE;
+        return true;
+    }
+    if (decode_high_register(opcode, &high_operation, &destination, &source)) {
+        instruction->operation = high_operation == 0 ? JIT_HIGH_ADD_REGISTER : JIT_HIGH_MOV_REGISTER;
+        instruction->destination = destination;
+        instruction->left = destination;
+        instruction->right = source;
+        instruction->subtract = false;
+        instruction->write_result = true;
+        return true;
+    }
+    return false;
+}
+
 static bool is_translatable(uint16_t opcode)
 {
-    unsigned operation, destination, source;
-    return is_mov_immediate(opcode) ||
-           decode_high_register(opcode, &operation, &destination, &source);
+    rp2040_jit_instruction instruction;
+    return decode_instruction(opcode, &instruction);
 }
 
 static bool can_continue(uint16_t opcode)
@@ -95,13 +173,16 @@ static bool emit_aarch64(rp2040_jit_block *block)
     const uint32_t registers_offset = (uint32_t)offsetof(rp2040_cpu, registers);
     const uint32_t zero_offset = (uint32_t)offsetof(rp2040_cpu, zero);
     const uint32_t negative_offset = (uint32_t)offsetof(rp2040_cpu, negative);
+    const uint32_t carry_offset = (uint32_t)offsetof(rp2040_cpu, carry);
+    const uint32_t overflow_offset = (uint32_t)offsetof(rp2040_cpu, overflow);
     const uint32_t pc_offset = registers_offset + REG_PC * sizeof(uint32_t);
     for (i = 0; i < block->count; ++i) {
         uint16_t opcode = block->opcodes[i];
-        if (is_mov_immediate(opcode)) {
-            unsigned reg = (opcode >> 8) & 7u;
-            unsigned immediate = opcode & 0xffu;
-            uint32_t reg_offset = registers_offset + reg * sizeof(uint32_t);
+        rp2040_jit_instruction instruction;
+        if (!decode_instruction(opcode, &instruction)) return false;
+        if (instruction.operation == JIT_MOVS_IMMEDIATE) {
+            uint32_t reg_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            unsigned immediate = instruction.immediate;
             uint32_t mov_value = UINT32_C(0x52800001) | (immediate << 5);
             uint32_t store_reg = UINT32_C(0xb9000001) | ((reg_offset / 4) << 10);
             uint32_t mov_zero = UINT32_C(0x52800001) | ((immediate == 0 ? 1u : 0u) << 5);
@@ -112,20 +193,105 @@ static bool emit_aarch64(rp2040_jit_block *block)
                 !emit_word(&block->code, mov_zero) || !emit_word(&block->code, store_zero) ||
                 !emit_word(&block->code, mov_negative) || !emit_word(&block->code, store_negative))
                 return false;
-        } else {
-            unsigned operation, destination, source;
-            uint32_t destination_offset, source_offset;
-            if (!decode_high_register(opcode, &operation, &destination, &source)) return false;
-            destination_offset = registers_offset + destination * sizeof(uint32_t);
-            source_offset = registers_offset + source * sizeof(uint32_t);
+        } else if (instruction.operation == JIT_LSL_IMMEDIATE ||
+                   instruction.operation == JIT_LSR_IMMEDIATE ||
+                   instruction.operation == JIT_ASR_IMMEDIATE) {
+            uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            unsigned shift = instruction.immediate;
+            bool lsl = instruction.operation == JIT_LSL_IMMEDIATE;
+            bool lsr = instruction.operation == JIT_LSR_IMMEDIATE;
             if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((source_offset / 4) << 10)))
                 return false;
-            if (operation == 0 &&
+            if (!lsl || shift != 0) {
+                unsigned bit = lsl ? 32u - shift : shift == 0 ? 31u : shift - 1u;
+                uint32_t carry_extract = UINT32_C(0x53000002) |
+                                         (bit << 16) | (bit << 10) | (1u << 5);
+                uint32_t carry_store = UINT32_C(0x39000002) | (carry_offset << 10);
+                if (!emit_word(&block->code, carry_extract) ||
+                    !emit_word(&block->code, carry_store)) return false;
+            }
+            if (lsl && shift != 0) {
+                uint32_t immr = (32u - shift) & 31u;
+                uint32_t imms = 31u - shift;
+                uint32_t shifted = UINT32_C(0x53000021) | (immr << 16) | (imms << 10);
+                if (!emit_word(&block->code, shifted)) return false;
+            } else if (lsr && shift == 0) {
+                if (!emit_word(&block->code, UINT32_C(0x2a1f03e1))) return false;
+            } else if (lsr) {
+                uint32_t shifted = UINT32_C(0x53000021) | (shift << 16) | (31u << 10);
+                if (!emit_word(&block->code, shifted)) return false;
+            } else if (!lsl) {
+                unsigned effective_shift = shift == 0 ? 31u : shift;
+                uint32_t shifted = UINT32_C(0x13000021) |
+                                   (effective_shift << 16) | (31u << 10);
+                if (!emit_word(&block->code, shifted)) return false;
+            }
+            if (!emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10)) ||
+                !emit_word(&block->code, UINT32_C(0x7100003f)) ||
+                !emit_word(&block->code, UINT32_C(0xd53b4203))) return false;
+            {
+                const uint32_t shifts[] = { 31, 30 };
+                const uint32_t offsets[] = { negative_offset, zero_offset };
+                unsigned flag;
+                for (flag = 0; flag < 2; ++flag) {
+                    uint32_t bit = shifts[flag];
+                    uint32_t extract = UINT32_C(0x53000002) |
+                                       (bit << 16) | (bit << 10) | (3u << 5);
+                    uint32_t store = UINT32_C(0x39000002) | (offsets[flag] << 10);
+                    if (!emit_word(&block->code, extract) || !emit_word(&block->code, store))
+                        return false;
+                }
+            }
+        } else if (instruction.operation == JIT_HIGH_MOV_REGISTER ||
+                   instruction.operation == JIT_HIGH_ADD_REGISTER) {
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
+            if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((source_offset / 4) << 10)))
+                return false;
+            if (instruction.operation == JIT_HIGH_ADD_REGISTER &&
                 (!emit_word(&block->code, UINT32_C(0xb9400002) | ((destination_offset / 4) << 10)) ||
                  !emit_word(&block->code, UINT32_C(0x0b010042)))) return false;
             if (!emit_word(&block->code, UINT32_C(0xb9000000) |
-                           (operation == 0 ? 2u : 1u) |
+                           (instruction.operation == JIT_HIGH_ADD_REGISTER ? 2u : 1u) |
                            ((destination_offset / 4) << 10))) return false;
+        } else {
+            uint32_t left_offset = registers_offset + instruction.left * sizeof(uint32_t);
+            bool compare = instruction.operation == JIT_COMPARE_IMMEDIATE;
+            bool subtract = compare || instruction.subtract;
+            if (!emit_word(&block->code, UINT32_C(0xb9400001) | ((left_offset / 4) << 10)))
+                return false;
+            if (!instruction.right_is_immediate) {
+                uint32_t right_offset = registers_offset + instruction.right * sizeof(uint32_t);
+                if (!emit_word(&block->code, UINT32_C(0xb9400002) | ((right_offset / 4) << 10)))
+                    return false;
+            }
+            if (instruction.right_is_immediate) {
+                uint32_t base = subtract ? UINT32_C(0x71000021) : UINT32_C(0x31000021);
+                if (!emit_word(&block->code, base | (instruction.immediate << 10))) return false;
+            } else {
+                uint32_t arithmetic = subtract ? UINT32_C(0x6b020021) : UINT32_C(0x2b020021);
+                if (!emit_word(&block->code, arithmetic)) return false;
+            }
+            if (instruction.write_result && !compare) {
+                uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+                if (!emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10)))
+                    return false;
+            }
+            if (!emit_word(&block->code, UINT32_C(0xd53b4203))) return false;
+            {
+                const uint32_t shifts[] = { 31, 30, 29, 28 };
+                const uint32_t offsets[] = { negative_offset, zero_offset, carry_offset, overflow_offset };
+                unsigned flag;
+                for (flag = 0; flag < 4; ++flag) {
+                    uint32_t shift = shifts[flag];
+                    uint32_t extract = UINT32_C(0x53000002) |
+                                        (shift << 16) | (shift << 10) | (3u << 5);
+                    uint32_t store = UINT32_C(0x39000002) | (offsets[flag] << 10);
+                    if (!emit_word(&block->code, extract) || !emit_word(&block->code, store))
+                        return false;
+                }
+            }
         }
     }
     {
@@ -161,6 +327,20 @@ static bool emit_store_bool(rp2040_jit_code *code, uint32_t offset, bool value)
     return emit_bytes(code, bytes, sizeof(bytes));
 }
 
+static bool emit_x86_store_eax(rp2040_jit_code *code, uint32_t offset)
+{
+    uint8_t store[] = { 0x89, 0x87, (uint8_t)offset, (uint8_t)(offset >> 8),
+                        (uint8_t)(offset >> 16), (uint8_t)(offset >> 24) };
+    return emit_bytes(code, store, sizeof(store));
+}
+
+static bool emit_x86_setcc(rp2040_jit_code *code, uint8_t condition, uint32_t offset)
+{
+    uint8_t set[] = { 0x0f, condition, 0x87, (uint8_t)offset, (uint8_t)(offset >> 8),
+                      (uint8_t)(offset >> 16), (uint8_t)(offset >> 24) };
+    return emit_bytes(code, set, sizeof(set));
+}
+
 static bool emit_x86_64(rp2040_jit_block *block)
 {
     unsigned i;
@@ -168,40 +348,106 @@ static bool emit_x86_64(rp2040_jit_block *block)
     const uint32_t pc_offset = registers_offset + REG_PC * sizeof(uint32_t);
     for (i = 0; i < block->count; ++i) {
         uint16_t opcode = block->opcodes[i];
-        if (is_mov_immediate(opcode)) {
-            unsigned reg = (opcode >> 8) & 7u;
-            unsigned immediate = opcode & 0xffu;
+        rp2040_jit_instruction instruction;
+        if (!decode_instruction(opcode, &instruction)) return false;
+        if (instruction.operation == JIT_MOVS_IMMEDIATE) {
             if (!emit_store_reg(&block->code,
-                                registers_offset + reg * sizeof(uint32_t), immediate) ||
-                !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, zero), immediate == 0) ||
+                                registers_offset + instruction.destination * sizeof(uint32_t),
+                                instruction.immediate) ||
+                !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, zero), instruction.immediate == 0) ||
                 !emit_store_bool(&block->code, (uint32_t)offsetof(rp2040_cpu, negative), false))
                 return false;
-        } else {
-            unsigned operation, destination, source;
-            uint32_t destination_offset, source_offset;
-            uint8_t load[] = { 0x8b, 0x87, 0, 0, 0, 0 };
-            uint8_t add[] = { 0x03, 0x87, 0, 0, 0, 0 };
-            uint8_t store[] = { 0x89, 0x87, 0, 0, 0, 0 };
-            if (!decode_high_register(opcode, &operation, &destination, &source)) return false;
-            destination_offset = registers_offset + destination * sizeof(uint32_t);
-            source_offset = registers_offset + source * sizeof(uint32_t);
-            load[2] = (uint8_t)source_offset;
-            load[3] = (uint8_t)(source_offset >> 8);
-            load[4] = (uint8_t)(source_offset >> 16);
-            load[5] = (uint8_t)(source_offset >> 24);
+        } else if (instruction.operation == JIT_LSL_IMMEDIATE ||
+                   instruction.operation == JIT_LSR_IMMEDIATE ||
+                   instruction.operation == JIT_ASR_IMMEDIATE) {
+            uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            unsigned shift = instruction.immediate;
+            bool lsl = instruction.operation == JIT_LSL_IMMEDIATE;
+            bool lsr = instruction.operation == JIT_LSR_IMMEDIATE;
+            uint8_t load[] = { 0x8b, 0x87, (uint8_t)source_offset, (uint8_t)(source_offset >> 8),
+                               (uint8_t)(source_offset >> 16), (uint8_t)(source_offset >> 24) };
             if (!emit_bytes(&block->code, load, sizeof(load))) return false;
-            if (operation == 0) {
-                add[2] = (uint8_t)destination_offset;
-                add[3] = (uint8_t)(destination_offset >> 8);
-                add[4] = (uint8_t)(destination_offset >> 16);
-                add[5] = (uint8_t)(destination_offset >> 24);
+            if (lsl && shift == 0) {
+                /* LSL #0 preserves carry. */
+            } else if (shift == 0) {
+                const uint8_t test_sign[] = { 0x0f, 0xba, 0xe0, 0x1f };
+                if (!emit_bytes(&block->code, test_sign, sizeof(test_sign)) ||
+                    !emit_x86_setcc(&block->code, 0x92, (uint32_t)offsetof(rp2040_cpu, carry)))
+                    return false;
+                if (lsr) {
+                    const uint8_t zero[] = { 0x31, 0xc0 };
+                    if (!emit_bytes(&block->code, zero, sizeof(zero))) return false;
+                } else {
+                    const uint8_t arithmetic_shift[] = { 0xc1, 0xf8, 0x1f };
+                    if (!emit_bytes(&block->code, arithmetic_shift, sizeof(arithmetic_shift)))
+                        return false;
+                }
+            } else {
+                uint8_t shift_bytes[] = {
+                    0xc1, lsl ? 0xe0 : (lsr ? 0xe8 : 0xf8), (uint8_t)shift
+                };
+                if (!emit_bytes(&block->code, shift_bytes, sizeof(shift_bytes)) ||
+                    !emit_x86_setcc(&block->code, 0x92, (uint32_t)offsetof(rp2040_cpu, carry)))
+                    return false;
+            }
+            if (!emit_x86_store_eax(&block->code, destination_offset)) return false;
+            {
+                const uint8_t test_result[] = { 0x85, 0xc0 };
+                if (!emit_bytes(&block->code, test_result, sizeof(test_result)) ||
+                    !emit_x86_setcc(&block->code, 0x98, (uint32_t)offsetof(rp2040_cpu, negative)) ||
+                    !emit_x86_setcc(&block->code, 0x94, (uint32_t)offsetof(rp2040_cpu, zero)))
+                    return false;
+            }
+        } else if (instruction.operation == JIT_HIGH_MOV_REGISTER ||
+                   instruction.operation == JIT_HIGH_ADD_REGISTER) {
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
+            uint8_t load[] = { 0x8b, 0x87, (uint8_t)source_offset, (uint8_t)(source_offset >> 8),
+                               (uint8_t)(source_offset >> 16), (uint8_t)(source_offset >> 24) };
+            if (!emit_bytes(&block->code, load, sizeof(load))) return false;
+            if (instruction.operation == JIT_HIGH_ADD_REGISTER) {
+                uint8_t add[] = { 0x03, 0x87, (uint8_t)destination_offset,
+                                  (uint8_t)(destination_offset >> 8),
+                                  (uint8_t)(destination_offset >> 16),
+                                  (uint8_t)(destination_offset >> 24) };
                 if (!emit_bytes(&block->code, add, sizeof(add))) return false;
             }
-            store[2] = (uint8_t)destination_offset;
-            store[3] = (uint8_t)(destination_offset >> 8);
-            store[4] = (uint8_t)(destination_offset >> 16);
-            store[5] = (uint8_t)(destination_offset >> 24);
-            if (!emit_bytes(&block->code, store, sizeof(store))) return false;
+            if (!emit_x86_store_eax(&block->code, destination_offset)) return false;
+        } else {
+            uint32_t left_offset = registers_offset + instruction.left * sizeof(uint32_t);
+            bool compare = instruction.operation == JIT_COMPARE_IMMEDIATE;
+            bool subtract = compare || instruction.subtract;
+            uint8_t load[] = { 0x8b, 0x87, (uint8_t)left_offset, (uint8_t)(left_offset >> 8),
+                               (uint8_t)(left_offset >> 16), (uint8_t)(left_offset >> 24) };
+            if (!emit_bytes(&block->code, load, sizeof(load))) return false;
+            if (instruction.right_is_immediate) {
+                uint32_t immediate = instruction.immediate;
+                uint8_t arithmetic[] = {
+                    compare ? 0x3d : (subtract ? 0x2d : 0x05),
+                    (uint8_t)immediate, (uint8_t)(immediate >> 8),
+                    (uint8_t)(immediate >> 16), (uint8_t)(immediate >> 24)
+                };
+                if (!emit_bytes(&block->code, arithmetic, sizeof(arithmetic))) return false;
+            } else {
+                uint32_t right_offset = registers_offset + instruction.right * sizeof(uint32_t);
+                uint8_t arithmetic[] = {
+                    subtract ? 0x2b : 0x03, 0x87, (uint8_t)right_offset,
+                    (uint8_t)(right_offset >> 8), (uint8_t)(right_offset >> 16),
+                    (uint8_t)(right_offset >> 24)
+                };
+                if (!emit_bytes(&block->code, arithmetic, sizeof(arithmetic))) return false;
+            }
+            if (instruction.write_result && !compare &&
+                !emit_x86_store_eax(&block->code,
+                                    registers_offset + instruction.destination * sizeof(uint32_t)))
+                return false;
+            if (!emit_x86_setcc(&block->code, 0x98, (uint32_t)offsetof(rp2040_cpu, negative)) ||
+                !emit_x86_setcc(&block->code, 0x94, (uint32_t)offsetof(rp2040_cpu, zero)) ||
+                !emit_x86_setcc(&block->code, subtract ? 0x93 : 0x92,
+                                (uint32_t)offsetof(rp2040_cpu, carry)) ||
+                !emit_x86_setcc(&block->code, 0x90, (uint32_t)offsetof(rp2040_cpu, overflow)))
+                return false;
         }
     }
     {
