@@ -768,3 +768,35 @@ so a full 8,192-slot cache would use 128 MiB of code on this host and 32 MiB
 with 4 KiB pages. The default now uses up to 8,192 slots with a 64 MiB cap
 on executable mappings. The cap excludes metadata, emulator state and the
 frontend. The sweep used explicit slot counts before the cache layout change.
+
+## Stack transfers at JIT exits
+
+An exit profile counted the next instruction when a translated batch ended
+with budget remaining. Across gameplay and reset, SP-relative word loads
+accounted for 10.20 million exits in 1nvader and 8.79 million in Fifteen.
+All addressed SRAM. About 88% and 87% respectively followed a branch.
+
+Native AArch64 Release traces with profiling disabled took 14.01 s and
+14.66 s when standalone stack transfers were compiled. Restricting stack
+transfers to the end of blocks with at least three register instructions
+reduced those times to 12.21 s and 11.99 s. The preceding samples were
+11.97 s and 11.95 s. Each timing is a single run.
+
+The restricted path added 751,101 translated instructions in 1nvader and
+650,164 in Fifteen, about 0.3 percentage points of coverage in each game.
+The next opportunity is to handle stack loads at branch targets without
+compiling one-instruction blocks. The block-end emitter was removed.
+
+The JIT dispatcher now finishes an aligned SRAM stack transfer at an
+uncached branch target when the budget permits. The transfer ends the batch.
+The profile counted 5.95 million additional instructions handled by the JIT
+path in 1nvader and 5.94 million in Fifteen. These transfers run in the
+dispatcher, so the counters include them alongside generated instructions.
+
+Two paired native AArch64 Release runs with profiling disabled used opposite
+backend order. Both games passed.
+
+| Game | Restored JIT (s) | With branch target transfers (s) | JIT path share |
+| --- | ---: | ---: | ---: |
+| 1nvader | 12.00, 12.00 | 11.85, 11.81 | 51.5% |
+| Fifteen | 12.15, 12.07 | 11.73, 11.93 | 49.6% |

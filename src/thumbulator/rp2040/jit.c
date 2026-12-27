@@ -1173,14 +1173,33 @@ static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t p
     return &ways[way];
 }
 
-/* Only follow already compiled targets. A cache miss returns to the
- * scheduler, and writable SRAM goes through the normal opcode checks. */
+/* A stack transfer is a scheduler boundary. Finish it here only when the
+ * entire word is in SRAM. Other addresses need the interpreter's bus path. */
+static bool finish_stack_target(rp2040 *chip, uint32_t target, uint16_t *last)
+{
+    uint16_t opcode;
+    if (!fetch_opcode(chip, target, &opcode) || (opcode & 0xf000u) != 0x9000u)
+        return false;
+    uint32_t offset = chip->cpu.registers[REG_SP] + ((opcode & 255u) << 2) - RP2040_SRAM_BASE;
+    if (offset > RP2040_SRAM_SIZE - 4 || (offset & 3u) != 0) return false;
+    unsigned reg = (opcode >> 8) & 7u;
+    if (opcode & 0x0800u)
+        chip->cpu.registers[reg] = rp2040_read_le32(&chip->sram[offset]);
+    else
+        rp2040_write_le32(&chip->sram[offset], chip->cpu.registers[reg]);
+    chip->cpu.registers[REG_PC] = target + 2;
+    *last = opcode;
+    return true;
+}
+
+/* Writable SRAM code goes through the normal opcode checks. */
 static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                            size_t limit, size_t *steps)
 {
     size_t completed = 0;
+    uint16_t last;
     for (;;) {
-        uint16_t last = block->opcodes[block->count - 1];
+        last = block->opcodes[block->count - 1];
         ((rp2040_jit_function)block->code.address)(&chip->cpu);
         completed += block->count;
         if (!is_branch(last)) break;
@@ -1191,12 +1210,16 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             (target - RP2040_XIP_BASE > RP2040_FLASH_SIZE - 2 || !chip->flash.xip_read_ready))
             break;
         const rp2040_jit_block *next = lookup_block(chip->jit_cache, target);
-        if (next == NULL || next->count > limit - completed)
+        if (next == NULL) {
+            if (finish_stack_target(chip, target, &last)) ++completed;
+            break;
+        }
+        if (next->count > limit - completed)
             break;
         PROFILE(hits);
         block = next;
     }
-    chip->fault_instruction = block->opcodes[block->count - 1];
+    chip->fault_instruction = last;
     TRANSLATED(completed);
     *steps = completed;
 }

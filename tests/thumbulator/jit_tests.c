@@ -150,6 +150,13 @@ int main(void)
     put16(0x292, 0x2800); /* CMP r0, #0 */
     put16(0x294, 0xd1fc); /* BNE 0x290 */
     put16(0x296, 0x4800); /* LDR literal, interpreter boundary */
+    put16(0x2a0, 0x2007); /* MOVS r0, #7 */
+    put16(0x2a2, 0xe001); /* B 0x2a8 */
+    put16(0x2b0, 0x2100); /* MOVS r1, #0 */
+    put16(0x2b2, 0x4600); /* MOV r0, r0 */
+    put16(0x2b4, 0xe7f9); /* B 0x2aa */
+    put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
+    put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
     CHECK(rp2040_init(&interpreter, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_init(&jit, rom, sizeof(rom)) == RP2040_OK);
@@ -369,6 +376,26 @@ int main(void)
     CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
     CHECK(compare_batch(7, 3, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x296 && jit.cpu.registers[0] == 0);
+
+    /* A branch can finish its stack transfer within the remaining budget. */
+    jit.cpu.registers[REG_SP] = RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 8;
+    jit.cpu.registers[REG_PC] = 0x2a0;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x2aa && jit.fault_instruction == 0x9001);
+    jit.cpu.registers[REG_PC] = 0x2b0;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 4 && jit.cpu.registers[1] == 7 && jit.fault_instruction == 0x9901);
+    jit.cpu.registers[REG_PC] = 0x2b0;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x2aa && jit.cpu.registers[1] == 0);
+    const uint32_t invalid_sp[] = { RP2040_SRAM_BASE + 1, RP2040_SRAM_BASE + RP2040_SRAM_SIZE - 4,
+                                    UINT32_C(0x40000000) };
+    for (unsigned i = 0; i < 3; ++i) {
+        jit.cpu.registers[REG_PC] = 0x2b0;
+        jit.cpu.registers[REG_SP] = invalid_sp[i];
+        CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+        CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x2aa && jit.fault_instruction == 0xe7f9);
+    }
 
     /* A short budget must not blacklist a longer block. A flash rewrite
      * must also clear a cached rejection at the same address. */
