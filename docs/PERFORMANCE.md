@@ -730,3 +730,22 @@ traces. JIT elapsed time dropped by 14% and 11% from the preceding run.
 | --- | ---: | ---: | ---: |
 | 1nvader | 9.39 s | 10.79 s | 1.15x |
 | Fifteen | 9.45 s | 10.98 s | 1.16x |
+
+## Branch chaining and cache collisions
+
+The JIT now includes branches at the end of register blocks and follows
+cached targets within the remaining scheduler budget. Profiles include
+startup, gameplay and reset. The two-way cache keeps 4,096 slots and adds
+2 KiB of replacement metadata.
+
+| Game | Translated before | Translated after | Compiles with chaining, direct | Compiles with chaining, two-way |
+| --- | ---: | ---: | ---: | ---: |
+| 1nvader | 19.0% | 49.4% | 145,293 | 40,733 |
+| Fifteen | 17.4% | 47.2% | 138,800 | 38,798 |
+
+Native AArch64 Release runs without profiling took 11.87 and 11.99 s for
+1nvader and 11.88 and 11.93 s for Fifteen. Both traces passed. The wider
+coverage still costs about a second per trace compared with the preceding
+JIT samples. Selecting the branch target directly from AArch64 flags took
+12.17 and 11.95 s in the paired comparison. The dispatcher retains the C
+condition check.

@@ -58,6 +58,8 @@ void rp2040_jit_profile_fallback(size_t steps)
 #endif
 enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = THUMBULATOR_JIT_CACHE_SIZE, JIT_CODE_CAPACITY = 2048 };
 
+_Static_assert(JIT_CACHE_SIZE >= 2 && JIT_CACHE_SIZE % 2 == 0, "JIT cache needs pairs of slots");
+
 typedef void (*rp2040_jit_function)(rp2040_cpu *cpu);
 
 typedef struct {
@@ -71,6 +73,7 @@ typedef struct {
 struct rp2040_jit_cache {
     rp2040_jit_block blocks[JIT_CACHE_SIZE];
     uint32_t short_xip[JIT_CACHE_SIZE];
+    uint8_t recent[JIT_CACHE_SIZE / 2];
 };
 
 static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
@@ -322,14 +325,15 @@ static bool is_translatable(uint16_t opcode)
     return decode_instruction(opcode, &instruction);
 }
 
+static bool is_branch(uint16_t opcode)
+{
+    return (opcode >= 0xd000 && opcode < 0xde00) ||
+           (opcode >= 0xe000 && opcode < 0xe800);
+}
+
 static bool can_continue(uint16_t opcode)
 {
-    if ((opcode & 0xf000u) == 0xd000u) return false;
-    if ((opcode & 0xf800u) == 0xe000u) return false;
-    if ((opcode & 0xf000u) == 0xa000u || (opcode & 0xff00u) == 0xb000u) return false;
-    return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600 ||
-           (opcode >= 0xd000 && opcode < 0xde00) ||
-           (opcode >= 0xe000 && opcode < 0xe800);
+    return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600;
 }
 
 static void jit_apply_register_shift(rp2040_cpu *cpu, uint16_t opcode)
@@ -1135,6 +1139,49 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     return RP2040_OK;
 }
 
+/* Keep the last two blocks mapping to a set. A hit protects its way
+ * from the next replacement without moving executable mappings. */
+static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t pc)
+{
+    unsigned set = (pc >> 1) % (JIT_CACHE_SIZE / 2);
+    rp2040_jit_block *ways = &cache->blocks[set * 2];
+    unsigned way = cache->recent[set];
+    if (!ways[way].valid || ways[way].guest_pc != pc) {
+        way ^= 1u;
+        if (!ways[way].valid || ways[way].guest_pc != pc) return NULL;
+        cache->recent[set] = way;
+    }
+    return &ways[way];
+}
+
+/* Only follow already compiled targets. A cache miss returns to the
+ * scheduler, and writable SRAM goes through the normal opcode checks. */
+static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
+                           size_t limit, size_t *steps)
+{
+    size_t completed = 0;
+    for (;;) {
+        uint16_t last = block->opcodes[block->count - 1];
+        ((rp2040_jit_function)block->code.address)(&chip->cpu);
+        completed += block->count;
+        if (!is_branch(last)) break;
+        finish_conditional_branch(&chip->cpu, last);
+        if (completed == limit) break;
+        uint32_t target = chip->cpu.registers[REG_PC];
+        if (target >= RP2040_BOOTROM_SIZE &&
+            (target - RP2040_XIP_BASE > RP2040_FLASH_SIZE - 2 || !chip->flash.xip_read_ready))
+            break;
+        const rp2040_jit_block *next = lookup_block(chip->jit_cache, target);
+        if (next == NULL || next->count > limit - completed)
+            break;
+        PROFILE(hits);
+        block = next;
+    }
+    chip->fault_instruction = block->opcodes[block->count - 1];
+    TRANSLATED(completed);
+    *steps = completed;
+}
+
 bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, size_t *steps)
 {
     uint16_t opcodes[JIT_BLOCK_MAX];
@@ -1158,8 +1205,8 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
         bool sample_lookup = profile_attempts != 0 && (profile_attempts & 1023u) == 0;
         unsigned long long lookup_start = sample_lookup ? jit_profile_now() : 0;
 #endif
-        rp2040_jit_block *candidate = &cache->blocks[slot];
-        bool matches = candidate->valid && candidate->guest_pc == pc;
+        rp2040_jit_block *candidate = lookup_block(cache, pc);
+        bool matches = candidate != NULL;
         /* SRAM is writable by CPU and DMA; verify before using cached code.
          * JIT eligibility excludes the concurrently running second core. */
         if (matches && pc >= RP2040_SRAM_BASE &&
@@ -1184,11 +1231,7 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
 #endif
         if (fits) {
             PROFILE(hits);
-            TRANSLATED(candidate->count);
-            ((rp2040_jit_function)candidate->code.address)(&chip->cpu);
-            finish_conditional_branch(&chip->cpu, candidate->opcodes[candidate->count - 1]);
-            chip->fault_instruction = candidate->opcodes[candidate->count - 1];
-            *steps = candidate->count;
+            execute_blocks(chip, candidate, limit, steps);
             return true;
         }
         if (matches) {
@@ -1200,7 +1243,7 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
     while (count < limit && count < JIT_BLOCK_MAX) {
         uint16_t opcode = first_opcode;
         if (count != 0 && !fetch_opcode(chip, pc + count * 2u, &opcode)) break;
-        if (!is_translatable(opcode) || (count != 0 && !can_continue(opcode))) {
+        if ((count != 0 && !can_continue(opcode) && !is_branch(opcode)) || !is_translatable(opcode)) {
 #ifdef THUMBULATOR_JIT_PROFILE
             if (count != 0) profile_terminator(opcode);
 #endif
@@ -1217,7 +1260,9 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
         return false;
     }
     {
-        block = &cache->blocks[slot];
+        unsigned set = slot % (JIT_CACHE_SIZE / 2);
+        cache->recent[set] ^= 1u;
+        block = &cache->blocks[set * 2 + cache->recent[set]];
         if (block->valid) PROFILE(evictions);
         clear_block(block);
         {
@@ -1233,10 +1278,6 @@ bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t first_opcode, size_t limit, s
         }
         PROFILE(compiles);
     }
-    ((rp2040_jit_function)block->code.address)(&chip->cpu);
-    finish_conditional_branch(&chip->cpu, opcodes[count - 1]);
-    TRANSLATED(count);
-    chip->fault_instruction = opcodes[count - 1];
-    *steps = count;
+    execute_blocks(chip, block, limit, steps);
     return true;
 }

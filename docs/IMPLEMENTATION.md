@@ -210,11 +210,11 @@ and as the correctness reference.
 
 Translation must preserve the scheduler's existing instruction budget and
 return to the board after memory operations, exceptions, waits, and other
-peripheral-visible instructions. Only straight-line blocks of supported
-register operations are candidates initially. Branches end a translated
-block so the next guest PC is looked up again. This keeps interrupt checks,
-clock advancement, display service, and core scheduling at the current board
-boundaries.
+peripheral-visible instructions. A conditional or unconditional branch can
+end a translated block. The dispatcher follows a cached boot ROM or XIP
+target when the entire next block fits the remaining budget. It returns the
+total instruction count to the board. SRAM targets return to the normal
+dispatch path for opcode validation.
 
 Backend choice is the `CPU Backend` libretro option, defaulting to
 `Interpreter`. `JIT (experimental)` is available on POSIX x86-64 and AArch64
@@ -231,6 +231,8 @@ interpreter's batch boundary, and the board's normal clock advancement by
 returning the translated instruction count to the scheduler.
 
 The native code cache is per RP2040 instance and excluded from save-state data.
+The default 4,096 slots form 2,048 pairs. Each pair replaces its less recently
+used block on a miss.
 It is discarded on reset, reinitialization, and unload, and invalidated when
 flash is attached, written, or restored. Native memory is writable only during
 emission and executable only after finalization. An interpreter fallback

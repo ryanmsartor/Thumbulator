@@ -146,6 +146,10 @@ int main(void)
     put16(0x284, 0x2001); /* MOVS r0, #1 */
     put16(0x286, 0x2002); /* MOVS r0, #2 */
     put16(0x288, 0x2103); /* MOVS r1, #3 */
+    put16(0x290, 0x3801); /* SUBS r0, #1 */
+    put16(0x292, 0x2800); /* CMP r0, #0 */
+    put16(0x294, 0xd1fc); /* BNE 0x290 */
+    put16(0x296, 0x4800); /* LDR literal, interpreter boundary */
 
     CHECK(rp2040_init(&interpreter, rom, sizeof(rom)) == RP2040_OK);
     CHECK(rp2040_init(&jit, rom, sizeof(rom)) == RP2040_OK);
@@ -353,6 +357,18 @@ int main(void)
         CHECK(jit.cpu.registers[REG_PC] == (taken ? 0x288u : 0x28au));
     }
 #endif
+
+    /* Two iterations fit in seven steps. The last iteration exits the loop. */
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x290;
+    interpreter.cpu.registers[0] = jit.cpu.registers[0] = 3;
+    size_t steps;
+    bool handled;
+    CHECK(rp2040_jit_step_batch(&jit, 7, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 6 && jit.cpu.registers[REG_PC] == 0x290);
+    CHECK(rp2040_step_batch(&interpreter, 6, &steps) == RP2040_OK && steps == 6);
+    CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    CHECK(compare_batch(7, 3, true) == 0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x296 && jit.cpu.registers[0] == 0);
 
     /* A short budget must not blacklist a longer block. A flash rewrite
      * must also clear a cached rejection at the same address. */
