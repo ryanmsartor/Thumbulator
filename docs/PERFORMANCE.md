@@ -1370,3 +1370,70 @@ segments are summed below. Diagnostic counters add overhead.
 
 Ordinary writes therefore triggered many rechecks despite unchanged code.
 The slower prototype was removed. H700 was not measured.
+
+## SRAM code and write layout
+
+A temporary `THUMBULATOR_SRAM_LAYOUT_PROFILE` build recorded SRAM writes from
+CPU, DMA and JIT memory paths and marked bytes covered by compiled SRAM
+blocks. The diagnostic game traces passed. Each game produced a gameplay
+segment and a reset-to-title segment; counts below refer to the first segment.
+Code pages are 256 bytes. A page counts as written after translation if any
+byte in it was written after the first instruction on that page was compiled.
+
+| Game | Translated pages | Pages written after translation | Recorded cache hits on those pages after their first write |
+| --- | ---: | ---: | ---: |
+| 1nvader | 94 | 5 | 95 |
+| Fifteen | 79 | 5 | 221 |
+
+For comparison, the runs recorded 8,527,365 and 7,098,534 SRAM block entries
+respectively, including first compilation. The last column counts cache hits
+only and classifies a block by its first page; it is not a count of invalidated
+blocks or a complete cross-page safety check. In both runs, five pages had
+writes after translation, including 66,246 byte-write operations to addresses
+previously marked as translated instructions. A byte-write count includes
+repeated writes and does not establish that values changed or that modified
+instructions were later executed.
+
+The first two 4 KiB regions, `0x20000000` and `0x20001000`, accounted for
+7,783,662 recorded SRAM block entries in 1nvader and 6,608,481 in Fifteen;
+none of their translated 256-byte pages was written after its first
+translation in these traces. At 4 KiB granularity, however, all 16 regions
+containing translated pages had writes somewhere in the region during each
+segment, mostly before translation. The same two-game observation held in
+the reset-to-title segments: five 256-byte pages were written after
+translation, and their subsequent recorded cache hits numbered 7 and 5.
+
+These results suggest small code pages are often stable after loading and
+could motivate a selective tracking experiment. They do not establish the
+provenance of SRAM instructions, cover all games, track external direct SRAM
+writes or save-state copies, or prove immutability. The counters are
+process-wide diagnostics, not production timings; they were removed after the
+experiment. Actual guest writes to code must still invalidate or revalidate
+cached instructions.
+
+## Track only translated SRAM pages
+
+A temporary build tracked 256-byte pages only after a block containing code
+on that page was compiled. Writes to unwatched pages checked the page marker
+but did not update a generation. Cached blocks recorded both endpoint page
+generations and rechecked instructions if either changed. CPU, DMA and JIT
+write paths handled writes spanning page boundaries. A generation overflow
+invalidated the cache. Public direct SRAM writes remained an unresolved
+correctness limitation.
+
+The JIT equivalence test passed, including a temporary test in which a DMA
+write changed an instruction on the second page of a cached block. Both
+game traces passed. Two alternating production AArch64 Release JIT pairs
+produced these elapsed times:
+
+| Game | Current validation (s) | Tracked pages (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.59, 10.05 | 11.95, 11.35 |
+| Fifteen | 9.90, 9.92 | 11.06, 11.70 |
+
+One interpreter pair per game took 8.55 → 10.39 s for 1nvader and
+8.52 → 9.70 s for Fifteen. The prototype's write checks remained active with
+JIT disabled; a JIT-disabled guard was not separately tested. All measured
+pairs regressed, so the prototype and its temporary test were removed.
+The measurements do not isolate page-check overhead from compiler and data
+layout effects, and do not establish H700 performance.
