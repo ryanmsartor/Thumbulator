@@ -328,6 +328,9 @@ typedef struct {
     unsigned active_core;
     bool experimental_multicore;
     uint64_t clock_revision;
+    /* Transient board-run batching state, never part of a save state. */
+    uint64_t rtc_deferred_microseconds;
+    bool rtc_defer;
     uint8_t bootrom[RP2040_BOOTROM_SIZE];
     uint8_t sram[RP2040_SRAM_SIZE];
     rp2040_flash_state flash;
@@ -391,6 +394,7 @@ rp2040_status rp2040_set_experimental_multicore(rp2040 *chip, bool enabled);
 rp2040_status rp2040_step_core1(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds);
+void rp2040_flush_deferred_rtc(rp2040 *chip);
 /* Advance automatic SSI transfers by externally supplied SSI input clock cycles. */
 rp2040_status rp2040_advance_ssi(rp2040 *chip, uint64_t cycles);
 /* Advance the SIO divider by externally supplied system clock cycles. */

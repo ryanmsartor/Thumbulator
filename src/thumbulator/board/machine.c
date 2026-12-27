@@ -335,10 +335,16 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
 {
     size_t i;
     size_t pending_steps = 0;
+    thumby_machine_status result = THUMBY_MACHINE_OK;
+    bool defer_rtc;
     enum { THUMBY_CLOCK_BATCH_STEPS = 64 };
     if (machine == NULL || !machine->initialized || timing == NULL || completed == NULL)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
     *completed = 0;
+    /* External handlers can inspect chip state while the machine is running. */
+    defer_rtc = !machine->chip.rtc_defer && !machine->chip.reserved_read &&
+                !machine->chip.reserved_write;
+    if (defer_rtc) machine->chip.rtc_defer = true;
     for (i = 0; i < budget; ++i) {
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.retro_run_cpu_steps;
@@ -367,7 +373,7 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
         if (status == THUMBY_MACHINE_OK ||
             (status == THUMBY_MACHINE_DISPLAY_ERROR &&
              !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) *completed += steps;
-        if (status != THUMBY_MACHINE_OK) return status;
+        if (status != THUMBY_MACHINE_OK) { result = status; goto finish; }
         {
             /* A multi-instruction run already proved the entire interval idle. */
             bool clock_work_active = machine->chip.peripherals.rtc_active ||
@@ -382,19 +388,19 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
             if (clock_work_active) {
                 if (pending_steps != 0) {
                     status = advance_batch(machine, timing, pending_steps);
-                    if (status != THUMBY_MACHINE_OK) return status;
+                    if (status != THUMBY_MACHINE_OK) { result = status; goto finish; }
                     pending_steps = 0;
                 }
                 /* Register-only runs cannot observe the RTC between steps.
                  * Advance its fractional clock by the full elapsed interval. */
                 status = steps == 1 ? thumby_machine_advance(machine, timing) :
                                       advance_batch(machine, timing, steps);
-                if (status != THUMBY_MACHINE_OK) return status;
+                if (status != THUMBY_MACHINE_OK) { result = status; goto finish; }
             } else {
                 pending_steps += steps;
                 if (pending_steps >= THUMBY_CLOCK_BATCH_STEPS) {
                     status = advance_batch(machine, timing, pending_steps);
-                    if (status != THUMBY_MACHINE_OK) return status;
+                    if (status != THUMBY_MACHINE_OK) { result = status; goto finish; }
                     pending_steps = 0;
                 }
             }
@@ -402,7 +408,12 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
     }
     if (pending_steps != 0) {
         thumby_machine_status status = advance_batch(machine, timing, pending_steps);
-        if (status != THUMBY_MACHINE_OK) return status;
+        if (status != THUMBY_MACHINE_OK) { result = status; goto finish; }
     }
-    return THUMBY_MACHINE_OK;
+finish:
+    if (defer_rtc) {
+        rp2040_flush_deferred_rtc(&machine->chip);
+        machine->chip.rtc_defer = false;
+    }
+    return result;
 }

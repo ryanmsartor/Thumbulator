@@ -1198,3 +1198,27 @@ focused clock timing test passed.
 These paired native AArch64 Release runs used opposite orders. The results
 were mixed, so the shortcut was removed. The broad `rp2040_tests` binary
 stopped at the previously reported framebuffer assertion at line 92.
+
+## Deferred RTC advancement
+
+The board run loop accumulates elapsed RTC time and flushes it before RTC
+register accesses, reset-register writes, public RTC changes and every run
+exit. Timer advancement remains immediate. Deferral is disabled when an
+external reserved-register handler can observe the chip. The transient
+accumulator is not serialized; the saved RTC fields are current on run exit.
+
+Two alternating pairs of production native AArch64 Release JIT game traces
+produced these elapsed times in seconds:
+
+| Game | Control | Deferred RTC |
+| --- | ---: | ---: |
+| 1nvader | 12.45, 11.40 | 11.07, 11.15 |
+| Fifteen | 11.54, 11.93 | 11.08, 11.02 |
+
+All traces passed. These are host measurements, not H700 results. RTC tests
+compare immediate and deferred state through register reads, writes and a
+CPU-error exit, with both execution backends.
+
+One additional interpreter pair per game, run without concurrent builds, gave
+1nvader 8.86 → 8.63 s and Fifteen 9.02 → 8.49 s. Single pairs are not
+enough to establish a stable interpreter speedup.

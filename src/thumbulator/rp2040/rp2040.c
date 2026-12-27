@@ -389,6 +389,8 @@ rp2040_status rp2040_read32_mapped(rp2040 *chip, uint32_t address, uint32_t *val
     uint32_t mask;
     rp2040_status status;
 
+    if ((address & ~UINT32_C(0x3fff)) == RP2040_RTC_BASE)
+        rp2040_flush_deferred_rtc(chip);
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
@@ -788,6 +790,9 @@ rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t val
     uint32_t mask;
     uint32_t *reg;
 
+    if ((address & ~UINT32_C(0x3fff)) == RP2040_RTC_BASE ||
+        (address & ~UINT32_C(0x3fff)) == RP2040_RESETS_BASE)
+        rp2040_flush_deferred_rtc(chip);
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
@@ -1416,6 +1421,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     if (chip == NULL) {
         return RP2040_INVALID_ARGUMENT;
     }
+    rp2040_flush_deferred_rtc(chip);
     if (chip->peripherals.ssi.quad_active) {
         return RP2040_UNSUPPORTED_PERIPHERAL;
     }
@@ -1606,6 +1612,13 @@ static void rp2040_rtc_advance(rp2040 *chip, uint64_t microseconds)
     }
 }
 
+void rp2040_flush_deferred_rtc(rp2040 *chip)
+{
+    uint64_t microseconds = chip->rtc_deferred_microseconds;
+    chip->rtc_deferred_microseconds = 0;
+    if (microseconds != 0) rp2040_rtc_advance(chip, microseconds);
+}
+
 rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
 {
     if (chip == NULL) {
@@ -1615,7 +1628,13 @@ rp2040_status rp2040_advance_time(rp2040 *chip, uint64_t microseconds)
         chip->peripherals.timer_pause == 0) {
         rp2040_timer_advance(chip, microseconds);
     }
-    rp2040_rtc_advance(chip, microseconds);
+    if (chip->rtc_defer && microseconds < UINT64_C(1000000) &&
+        chip->rtc_deferred_microseconds < UINT64_C(1000000) - microseconds) {
+        chip->rtc_deferred_microseconds += microseconds;
+    } else {
+        rp2040_flush_deferred_rtc(chip);
+        rp2040_rtc_advance(chip, microseconds);
+    }
     return RP2040_OK;
 }
 
@@ -1634,6 +1653,7 @@ rp2040_status rp2040_set_rtc_active(rp2040 *chip, bool active)
     if (chip == NULL) {
         return RP2040_INVALID_ARGUMENT;
     }
+    rp2040_flush_deferred_rtc(chip);
     if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_RTC_BASE + 0x0c);
     }
@@ -1648,6 +1668,7 @@ rp2040_status rp2040_set_rtc_calendar(rp2040 *chip, uint32_t date, uint32_t time
         (time & ~UINT32_C(0x071f3f3f)) != 0) {
         return RP2040_INVALID_ARGUMENT;
     }
+    rp2040_flush_deferred_rtc(chip);
     if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0) {
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_RTC_BASE + 0x1c);
     }
@@ -1663,6 +1684,7 @@ rp2040_status rp2040_complete_rtc_load(rp2040 *chip, uint32_t date, uint32_t tim
 {
     rp2040_status status;
     if (chip == NULL) return RP2040_INVALID_ARGUMENT;
+    rp2040_flush_deferred_rtc(chip);
     if ((chip->peripherals.reset_control & RP2040_RESET_RTC) != 0)
         return rp2040_fault(chip, RP2040_PERIPHERAL_IN_RESET, RP2040_RTC_BASE + 0x0c);
     if ((chip->peripherals.rtc_ctrl & 0x10u) == 0) return RP2040_INVALID_ARGUMENT;
@@ -1847,6 +1869,8 @@ rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size)
     memmove(chip->bootrom, bootrom, RP2040_BOOTROM_SIZE);
     chip->jit_enabled = false;
     chip->jit_cache = NULL;
+    chip->rtc_defer = false;
+    chip->rtc_deferred_microseconds = 0;
     memset(&chip->cpu, 0, sizeof(chip->cpu));
     memset(chip->sram, 0, sizeof(chip->sram));
     memset(chip->peripherals.watchdog_scratch, 0, sizeof(chip->peripherals.watchdog_scratch));
