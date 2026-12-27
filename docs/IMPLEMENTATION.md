@@ -225,9 +225,9 @@ preserves the board's normal batch budget and clock advancement by returning
 the translated instruction count to the scheduler.
 
 The native code cache is per RP2040 instance and excluded from save-state data.
-It is discarded when the machine is reinitialized or unloaded, and invalidated
-when flash is attached, written, or restored. Native memory is writable only
-during emission and executable only after finalization. This small subset is a
+It is discarded on reset, reinitialization, and unload, and invalidated when
+flash is attached, written, or restored. Native memory is writable only during
+emission and executable only after finalization. This small subset is a
 correctness and integration starting point, not yet a broad acceleration path.
 
 ### Pinned editor compatibility

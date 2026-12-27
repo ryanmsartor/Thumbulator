@@ -1430,6 +1430,7 @@ rp2040_status rp2040_reset(rp2040 *chip)
     if ((vector & 1u) == 0) {
         return rp2040_fault(chip, RP2040_INVALID_RESET_VECTOR, 4);
     }
+    rp2040_jit_cache_invalidate(chip);
     memset(&chip->cpu, 0, sizeof(chip->cpu));
     memset(&chip->core1, 0, sizeof(chip->core1));
     memset(chip->intercore_fifo, 0, sizeof(chip->intercore_fifo));

@@ -44,6 +44,14 @@ static bool fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
     return true;
 }
 
+static bool source_available(const rp2040 *chip, uint32_t pc)
+{
+    return pc < RP2040_BOOTROM_SIZE ||
+           (pc >= RP2040_XIP_BASE &&
+            pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2 &&
+            chip->flash.xip_read_ready && chip->flash.image != NULL);
+}
+
 static bool is_mov_immediate(uint16_t opcode)
 {
     return (opcode & 0xf800u) == 0x2000u;
@@ -266,13 +274,6 @@ failed:
     return false;
 }
 
-static bool block_matches(const rp2040_jit_block *block, uint32_t pc,
-                          const uint16_t *opcodes, unsigned count)
-{
-    return block->valid && block->guest_pc == pc && block->count == count &&
-           memcmp(block->opcodes, opcodes, count * sizeof(opcodes[0])) == 0;
-}
-
 rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
                                     bool *handled)
 {
@@ -290,23 +291,32 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         rp2040_dma_active_irqs(chip, 0) != 0 || rp2040_dma_active_irqs(chip, 1) != 0 ||
         rp2040_core1_running(chip)) return RP2040_OK;
     pc = chip->cpu.registers[REG_PC];
-    while (count < limit && count < JIT_BLOCK_MAX) {
-        uint16_t opcode;
-        if (!fetch_opcode(chip, pc + count * 2u, &opcode) || !is_translatable(opcode)) break;
-        opcodes[count++] = opcode;
-    }
-    if (count < 3) return RP2040_OK;
+    if (!source_available(chip, pc)) return RP2040_OK;
     if (chip->jit_cache == NULL) {
         chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
         if (chip->jit_cache == NULL) return RP2040_OK;
     }
     cache = chip->jit_cache;
     for (i = 0; i < JIT_CACHE_SIZE; ++i) {
-        if (block_matches(&cache->blocks[i], pc, opcodes, count)) {
-            block = &cache->blocks[i];
-            break;
+        rp2040_jit_block *candidate = &cache->blocks[i];
+        if (candidate->valid && candidate->guest_pc == pc && candidate->count <= limit) {
+            ((rp2040_jit_function)candidate->code.address)(&chip->cpu);
+            chip->fault_instruction = candidate->opcodes[candidate->count - 1];
+            *steps = candidate->count;
+            *handled = true;
+            return RP2040_OK;
+        }
+        if (candidate->valid && candidate->guest_pc == pc) {
+            /* Respect a shorter scheduler budget than the cached block. */
+            return RP2040_OK;
         }
     }
+    while (count < limit && count < JIT_BLOCK_MAX) {
+        uint16_t opcode;
+        if (!fetch_opcode(chip, pc + count * 2u, &opcode) || !is_translatable(opcode)) break;
+        opcodes[count++] = opcode;
+    }
+    if (count < 3) return RP2040_OK;
     if (block == NULL) {
         block = &cache->blocks[cache->next++ % JIT_CACHE_SIZE];
         clear_block(block);
