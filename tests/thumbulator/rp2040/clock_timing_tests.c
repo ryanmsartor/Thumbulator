@@ -14,6 +14,33 @@
     } \
 } while (0)
 
+static int test_rtc_batch(thumby_machine *machine)
+{
+    const thumby_machine_timing timing = { 1, 2, 1 };
+    rp2040 *chip = &machine->chip;
+    size_t completed;
+    CHECK(rp2040_write32(chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_RTC) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_RTC_BASE, 46874) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_RTC_BASE + 4, 0x00202401) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_RTC_BASE + 8, 0x01020304) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_RTC_BASE + 0x0c, 0x11) == RP2040_OK);
+    CHECK(rp2040_advance_time(chip, 999990) == RP2040_OK);
+    chip->cpu.registers[1] = RP2040_RTC_BASE + 0x1c;
+    for (unsigned i = 0; i < 10; ++i) {
+        chip->bootrom[0x100 + 2 * i] = 1;
+        chip->bootrom[0x101 + 2 * i] = 0x30; /* ADDS r0, #1 */
+    }
+    chip->bootrom[0x114] = 0x0a;
+    chip->bootrom[0x115] = 0x68; /* LDR r2, [r1] */
+    CHECK(thumby_machine_run(machine, 11, 0, &timing, &completed) == THUMBY_MACHINE_OK);
+    CHECK(completed == 11 && chip->cpu.registers[2] == 0x01020305);
+    CHECK(chip->peripherals.rtc_source_ticks == 0 && chip->peripherals.rtc_source_remainder == 46875);
+    CHECK(rp2040_write32(chip, RP2040_RTC_BASE + 0x0c, 0) == RP2040_OK);
+    chip->cpu.registers[15] = 0x100;
+    chip->cpu.registers[0] = 0;
+    return 0;
+}
+
 static int test_alarm_deadline(thumby_machine *machine)
 {
     rp2040 *chip = &machine->chip;
@@ -34,6 +61,21 @@ static int test_alarm_deadline(thumby_machine *machine)
     CHECK(chip->peripherals.timer_armed == 1);
     CHECK(rp2040_advance_time(chip, UINT64_C(0x100000000)) == RP2040_OK);
     CHECK(chip->peripherals.timer_armed == 0);
+    /* An armed alarm must interrupt a register-only loop before step 18. */
+    const thumby_machine_timing timing = { 1, 2, 1 };
+    size_t completed;
+    chip->bootrom[0x100] = 1;
+    chip->bootrom[0x101] = 0x30; /* ADDS r0, #1 */
+    chip->bootrom[0x102] = 0xfd;
+    chip->bootrom[0x103] = 0xe7; /* B 0x100 */
+    CHECK(rp2040_write32(chip, RP2040_TIMER_BASE + 0x34, 3) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_TIMER_BASE + 0x10,
+                         (uint32_t)chip->peripherals.timer_time + 17) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_TIMER_BASE + 0x38, 1) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_NVIC_ISER, 1) == RP2040_OK);
+    CHECK(thumby_machine_run(machine, 64, 0, &timing, &completed) == THUMBY_MACHINE_CPU_ERROR);
+    CHECK(machine->cpu_status == RP2040_UNSUPPORTED_EXCEPTION && completed == 17);
+    CHECK(chip->cpu.registers[0] == 9);
     return 0;
 }
 
@@ -61,5 +103,6 @@ int main(void)
     CHECK(machine.clock_cache_valid && machine.clock_cache_revision ==
           machine.chip.clock_revision &&
           machine.clock_cycles_per_step == 1);
+    CHECK(test_rtc_batch(&machine) == 0);
     return test_alarm_deadline(&machine);
 }

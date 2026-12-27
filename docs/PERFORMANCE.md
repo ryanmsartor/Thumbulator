@@ -370,6 +370,70 @@ Code Editor checkout had these SHA-256 fingerprints.
 - `bootrom.bin` — `410efe8897a7c901e5b666d87787714c9782cf26a0ebf388865e1b0a26075f88`
 - `ThumbyFirmware.uf2` — `210e5075ec393754632c1b1acdcee337f20768e6ab231249c6c09794097cf6e6`
 
+## H700 bounded interpreter runs
+
+The reference is `790f417`. The optimized build combines the cached timer
+deadline, reduced board scheduling work and bounded register instruction
+runs. A run stops before memory access, an exception or a wait. The board
+also limits the run to the remaining instruction budget and the next clock
+batch. A distant alarm permits a run. When the RTC is active, the board
+advances it over the entire run before the next guest instruction can
+observe the calendar.
+
+Use `thumbulator_interpreter_benchmark` with
+`THUMBULATOR_DIAGNOSTIC_LIBRETRO=ON` to time the production interpreter.
+The separate `thumbulator_performance_tests` executable counts each opcode
+and uses single stepping. Both execute 20 runs of 50,000 instructions.
+
+The RG Cube XX used the conservative governor with MainUI stopped.
+The static AArch64 executables used GCC 14.2 and
+`-O3 -DNDEBUG -mcpu=cortex-a53 -mtune=cortex-a53 -flto`. The synthetic
+results are medians of seven interleaved samples in milliseconds per million
+instructions, including the first sample at the idle clock.
+
+| Production workload | Reference | Bounded runs with RTC and alarm support |
+| --- | ---: | ---: |
+| Branch loop | 90.83 | 28.52 |
+| Mixed register loop | 98.48 | 25.20 |
+| Mixed loop with distant alarm | 118.21 | 25.77 |
+
+The timer cache alone made little difference. In a separate six-run
+diagnostic comparison the armed loop took 152.89 ms before the cache and
+152.53 ms after it. The cache allows the scheduler to check a whole run
+against one deadline.
+
+An instrumented host run of the first 300 1nvader frames found the RTC
+active on 14,780,061 of 14,913,791 scheduler calls. Initially only 143,911
+of 15 million instructions ran in groups of two or more. Allowing RTC
+advancement across register runs raised that count to 8,413,460 (56.1%).
+The timing tests check the first RTC read after a second boundary and the
+instruction count at an alarm interrupt.
+
+The firmware harness used the same local games and firmware listed above
+with LLE audio. Each cell is one elapsed time in seconds through the game's
+checks and reset, including startup. These traces measure time to complete
+the workload. They do not measure frame rate or establish run-to-run variance.
+
+| Game | Reference | Register runs without RTC batching | Final | Time saved |
+| --- | ---: | ---: | ---: | ---: |
+| 1nvader | 52.88 | 57.74 | 40.91 | 22.6% |
+| Fifteen | 51.48 | 54.96 | 40.22 | 21.9% |
+| TinyBlocks | 116.51 | 123.74 | 106.62 | 8.5% |
+
+All three traces passed. Fifteen and TinyBlocks retained their respective
+2 and 205 active-audio frames. The intermediate slowdown shows the cost of
+checking eligibility when almost every instruction takes the single-step
+path. The next useful comparison is a JIT against this interpreter, using
+the same game checkpoints and a separate count of time spent in memory and
+peripheral handlers.
+
+The host suite passed 32 of 36 checks outside the three game runs. The four
+failures also occurred at the same assertions on the reference build:
+`rp2040_unit` (framebuffer color), `rp2040_bootrom` (missing input),
+`firmware_libretro` (option list) and `firmware_files` (invalid ROM).
+The dispatch, clock timing and multicore checks passed with both direct
+dispatch and the portable switch.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.

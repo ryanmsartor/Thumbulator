@@ -116,7 +116,7 @@ thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *mac
 
 
 static inline thumby_machine_status step_initialized(thumby_machine *machine, uint16_t spi_input,
-                                              size_t limit, size_t *steps)
+                                                     size_t limit, size_t *steps)
 {
     bool waiting;
     /* SIO and pad changes invalidate the inputs. Otherwise the CPU already
@@ -319,6 +319,16 @@ static thumby_machine_status advance_batch(thumby_machine *machine,
     return thumby_machine_advance(machine, &batch);
 }
 
+static inline bool peripherals_busy(const rp2040 *chip)
+{
+    const rp2040_peripherals *p = &chip->peripherals;
+    return p->ssi.tx_active || p->ssi.tx_count || p->ssi.rx_count ||
+           p->divider.cycles_remaining || p->divider.dirty ||
+           p->pwm_enabled || p->dma_active ||
+           (rp2040_core1_running(chip) &&
+            (chip->core1_divider.cycles_remaining || chip->core1_divider.dirty));
+}
+
 thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
                                          uint16_t spi_input, const thumby_machine_timing *timing,
                                          size_t *completed)
@@ -340,11 +350,16 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
         const rp2040 *chip = &machine->chip;
         const rp2040_peripherals *p = &chip->peripherals;
         if (!machine->core1_pending && !rp2040_core1_running(chip) &&
-            !p->spi[0].tx_count && !p->timer_armed && !p->pwm_enabled &&
-            !p->dma_active && !p->rtc_active && !p->divider.cycles_remaining &&
-            !p->divider.dirty && !p->ssi.tx_active && !p->ssi.tx_count && !p->ssi.rx_count) {
+            !p->spi[0].tx_count && !peripherals_busy(chip)) {
             limit = THUMBY_CLOCK_BATCH_STEPS - pending_steps;
             if (limit > budget - i) limit = budget - i;
+            if (p->timer_armed && limit > 1) {
+                thumby_machine_refresh_clock_cache(machine);
+                uint64_t scale = machine->clock_cycles_per_step;
+                if (!scale) scale = 1;
+                uint64_t ticks = timing->timer_microseconds * (pending_steps + limit) * scale;
+                if (rp2040_timer_alarm_near(chip, ticks)) limit = 1;
+            }
         }
 #endif
         thumby_machine_status status = step_initialized(machine, spi_input, limit, &steps);
@@ -354,35 +369,26 @@ thumby_machine_status thumby_machine_run(thumby_machine *machine, size_t budget,
              !(machine->core0_waiting && machine->cpu_status == RP2040_WAITING_EVENT))) *completed += steps;
         if (status != THUMBY_MACHINE_OK) return status;
         {
-            rp2040_ssi_state *ssi = &machine->chip.peripherals.ssi;
-            bool timer_alarm_near = false;
-            if (machine->chip.peripherals.timer_armed != 0) {
+            /* A multi-instruction run already proved the entire interval idle. */
+            bool clock_work_active = machine->chip.peripherals.rtc_active ||
+                                     (steps == 1 && peripherals_busy(&machine->chip));
+            if (steps == 1 && machine->chip.peripherals.timer_armed != 0) {
                 thumby_machine_refresh_clock_cache(machine);
                 uint64_t timer_ticks =
                     pending_steps * timing->timer_microseconds +
                     timing->timer_microseconds * machine->clock_cycles_per_step;
-                timer_alarm_near =
-                    rp2040_timer_alarm_near(&machine->chip, timer_ticks);
+                clock_work_active |= rp2040_timer_alarm_near(&machine->chip, timer_ticks);
             }
-            bool clock_work_active =
-                ssi->tx_active || ssi->tx_count != 0 || ssi->rx_count != 0 ||
-                machine->chip.peripherals.divider.cycles_remaining != 0 ||
-                machine->chip.peripherals.divider.dirty ||
-                (machine->chip.experimental_multicore &&
-                 (machine->chip.peripherals.psm_force_off & 0x10000u) == 0 &&
-                 (machine->chip.core1_divider.cycles_remaining != 0 ||
-                  machine->chip.core1_divider.dirty)) ||
-                machine->chip.peripherals.pwm_enabled != 0 ||
-                timer_alarm_near ||
-                machine->chip.peripherals.dma_active != 0 ||
-                machine->chip.peripherals.rtc_active;
             if (clock_work_active) {
                 if (pending_steps != 0) {
                     status = advance_batch(machine, timing, pending_steps);
                     if (status != THUMBY_MACHINE_OK) return status;
                     pending_steps = 0;
                 }
-                status = thumby_machine_advance(machine, timing);
+                /* Register-only runs cannot observe the RTC between steps.
+                 * Advance its fractional clock by the full elapsed interval. */
+                status = steps == 1 ? thumby_machine_advance(machine, timing) :
+                                      advance_batch(machine, timing, steps);
                 if (status != THUMBY_MACHINE_OK) return status;
             } else {
                 pending_steps += steps;

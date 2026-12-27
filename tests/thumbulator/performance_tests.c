@@ -41,7 +41,9 @@ static int run_workload(const char *name, const uint16_t *program, size_t halfwo
     thumby_machine_status status;
     rp2040_status write_status;
     thumby_machine_timing timing = { 1, 2, 1 };
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     thumby_machine_performance performance;
+#endif
     uint64_t start, elapsed;
     size_t completed, i;
 
@@ -90,7 +92,9 @@ static int run_workload(const char *name, const uint16_t *program, size_t halfwo
             rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, UINT32_MAX) != RP2040_OK)
             return 1;
     }
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     thumby_machine_reset_performance(&machine);
+#endif
     start = monotonic_nanoseconds();
     for (i = 0; i < iterations; ++i) {
         status = thumby_machine_run(&machine, 50000, 0, &timing, &completed);
@@ -100,6 +104,7 @@ static int run_workload(const char *name, const uint16_t *program, size_t halfwo
         }
     }
     elapsed = monotonic_nanoseconds() - start;
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     performance = thumby_machine_get_performance(&machine);
     if (core1_dormant && performance.core1_steps != 0) {
         fprintf(stderr, "dormant core1 unexpectedly executed %llu steps\n",
@@ -128,6 +133,9 @@ static int run_workload(const char *name, const uint16_t *program, size_t halfwo
            (unsigned long long)performance.dma_advances,
            (unsigned long long)performance.display_polls,
            (unsigned long long)performance.display_poll_idle);
+#else
+    printf("%s iterations=%zu elapsed_ns=%llu\n", name, iterations, (unsigned long long)elapsed);
+#endif
     return 0;
 }
 
