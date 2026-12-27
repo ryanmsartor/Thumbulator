@@ -1075,3 +1075,39 @@ board. Two paired native AArch64 Release runs used opposite orders.
 Both games and the focused JIT suite passed. The experiment was slower in
 all four pairs and was removed. These runs do not isolate fetch and guard
 costs from normal timing variation.
+
+## Generated guarded word transfers
+
+An AArch64 prototype appended a guarded SRAM word transfer to register blocks
+of at least three instructions. A failed guard returned with the PC at the
+transfer and the prefix already committed. The transfer ended the batch.
+
+| Game | Control (s) | Generated transfer (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.510, 11.266 | 11.588, 11.328 |
+| Fifteen | 11.278, 11.275 | 11.440, 11.204 |
+
+Both games passed in two native AArch64 Release pairs with profiling disabled.
+The focused JIT suite and a guard-failure check passed. The results varied
+and showed no consistent gain, so the prototype was removed.
+
+## Scheduler and RTC samples
+
+A temporary `THUMBULATOR_SCHEDULER_PROFILE` build timed every 256th board
+run and timed each CPU batch within those runs. The normal batching rules
+remained enabled. Clock calls and counters add overhead, especially to the
+CPU portion. Samples include startup, gameplay and reset.
+
+| Game and backend | Sampled CPU batches | Sampled CPU time | Sampled board-run time | RTC-active batches |
+| --- | ---: | ---: | ---: | ---: |
+| 1nvader interpreter | 602,510 | 46.23 ms | 83.48 ms | Not recorded |
+| 1nvader JIT | 564,574 | 56.43 ms | 92.09 ms | 563,796 |
+| Fifteen interpreter | 602,486 | 45.77 ms | 83.66 ms | Not recorded |
+| Fifteen JIT | 561,477 | 54.91 ms | 90.62 ms | 560,722 |
+
+A second JIT run counted 4,087 busy-peripheral batches in 1nvader and 46,478
+in Fifteen. RTC activity accounted for nearly all batches requiring clock
+work. The RTC, busy-peripheral and timer counts can overlap. CPU time includes
+the clock call at each sample boundary; the remainder includes scheduling,
+clock advancement and instrumentation. These are sampled wall-clock timings,
+not production benchmarks. Temporary profiling code was removed.
