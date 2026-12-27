@@ -1227,36 +1227,44 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     return true;
 }
 
-/* Writable SRAM code goes through the normal opcode checks. */
+/* Calls and returns can continue through cached code while the board
+ * guarantees an idle interval. SRAM still needs normal opcode validation. */
 static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                            size_t limit, size_t *steps)
 {
-    size_t completed = 0;
-    uint16_t last;
+    size_t completed = block ? 0 : 1;
+    uint16_t last = chip->fault_instruction;
     for (;;) {
-        last = block->opcodes[block->count - 1];
-        ((rp2040_jit_function)block->code.address)(&chip->cpu);
-        completed += block->count;
-        if (!is_branch(last)) break;
-        finish_conditional_branch(&chip->cpu, last);
+        if (block) {
+            last = block->opcodes[block->count - 1];
+            ((rp2040_jit_function)block->code.address)(&chip->cpu);
+            completed += block->count;
+            if (!is_branch(last)) break;
+            finish_conditional_branch(&chip->cpu, last);
+        }
         if (completed == limit) break;
         uint32_t target = chip->cpu.registers[REG_PC];
         if (target >= RP2040_BOOTROM_SIZE &&
             (target - RP2040_XIP_BASE > RP2040_FLASH_SIZE - 2 || !chip->flash.xip_read_ready))
             break;
-        const rp2040_jit_block *next = lookup_block(chip->jit_cache, target);
-        if (next == NULL) {
-            if (finish_target(chip, target, &last)) ++completed;
-            break;
+        block = lookup_block(chip->jit_cache, target);
+        if (block == NULL) {
+            if (!finish_target(chip, target, &last)) break;
+            ++completed;
+            if (!rp2040_jit_control_transfer(last)) break;
+            continue;
         }
-        if (next->count > limit - completed)
-            break;
+        if (block->count > limit - completed) break;
         PROFILE(hits);
-        block = next;
     }
     chip->fault_instruction = last;
     TRANSLATED(completed);
     *steps = completed;
+}
+
+void rp2040_jit_continue_control(rp2040 *chip, size_t limit, size_t *steps)
+{
+    execute_blocks(chip, NULL, limit, steps);
 }
 
 bool rp2040_jit_try_block(rp2040 *chip, uint16_t first_opcode, size_t limit, size_t *steps)

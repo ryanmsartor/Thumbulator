@@ -850,3 +850,19 @@ cache and took 12.15 s and 12.02 s respectively. Bypassing that call
 recovered some time. The final dispatcher still costs about 3% on both
 games. The next comparison should isolate the cost of returning to the
 scheduler after calls and register-list transfers.
+
+## Continuing after BL and BX
+
+The dispatcher now follows calls and returns to cached blocks or safe
+transfers within the remaining budget. Two native AArch64 Release pairs
+with profiling disabled ran in opposite orders. All game traces passed.
+
+| Game | Previous JIT (s) | Continued dispatch (s) | CPU batches avoided |
+| --- | ---: | ---: | ---: |
+| 1nvader | 11.78, 11.79 | 11.83, 11.61 | 5,156,570 |
+| Fifteen | 11.64, 11.63 | 11.57, 11.51 | 5,038,726 |
+
+Separate profiles counted CPU batch attempts across gameplay and reset.
+Only 2,941 and 2,592 additional cache hits occurred respectively. Most
+of the reduction came from combining dispatch work around transfers.
+The timing changes are small relative to run-to-run variation.

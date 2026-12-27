@@ -44,7 +44,7 @@ void rp2040_jit_profile_transfer(void);
 
 bool rp2040_jit_fetch_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode);
 
-/* Calls and indirect returns end the batch. Leave invalid targets and
+/* Leave invalid targets and
  * exception returns to the interpreter, which owns fault handling. */
 static inline bool finish_control_transfer(rp2040 *chip, uint32_t pc, uint16_t opcode)
 {
@@ -66,6 +66,8 @@ static inline bool finish_control_transfer(rp2040 *chip, uint32_t pc, uint16_t o
     return true;
 }
 
+void rp2040_jit_continue_control(rp2040 *chip, size_t limit, size_t *steps);
+
 static inline bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t opcode, size_t limit, size_t *steps)
 {
     uint32_t pc = chip->cpu.registers[REG_PC];
@@ -73,6 +75,11 @@ static inline bool rp2040_jit_try_fetched(rp2040 *chip, uint16_t opcode, size_t 
         if (!rp2040_jit_transfer_multiple(chip, pc, opcode)) return false;
     } else if (rp2040_jit_control_transfer(opcode)) {
         if (!finish_control_transfer(chip, pc, opcode)) return false;
+        if (limit > 1 && chip->jit_cache != NULL) {
+            chip->fault_instruction = opcode;
+            rp2040_jit_continue_control(chip, limit, steps);
+            return true;
+        }
     } else {
         return rp2040_jit_try_block(chip, opcode, limit, steps);
     }

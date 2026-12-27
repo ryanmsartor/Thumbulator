@@ -182,6 +182,13 @@ int main(void)
     put16(0x332, 0xe7f5); /* B 0x320 */
     put16(0x334, 0xf3ef); /* MRS prefix with invalid second halfword */
     put16(0x336, 0xd000);
+    put16(0x340, 0xf000); /* BL 0x350 */
+    put16(0x342, 0xf806);
+    put16(0x344, 0x4770); /* BX lr */
+    put16(0x350, 0x2001); /* MOVS r0, #1 */
+    put16(0x352, 0x2102); /* MOVS r1, #2 */
+    put16(0x354, 0x2203); /* MOVS r2, #3 */
+    put16(0x356, 0x4800); /* LDR literal */
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -405,11 +412,11 @@ int main(void)
     CHECK(jit.cpu.registers[REG_PC] == 0x296 && jit.cpu.registers[0] == 0);
 
     interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x300;
-    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(compare_batch(1, 1, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x310 && jit.cpu.registers[REG_LR] == 0x305);
-    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(compare_batch(1, 1, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x304 && jit.cpu.registers[REG_LR] == 0x315);
-    CHECK(compare_batch(4, 1, true) == 0);
+    CHECK(compare_batch(1, 1, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x314);
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
     jit.cpu.registers[REG_PC] = 0x334;
@@ -424,6 +431,27 @@ int main(void)
     jit.cpu.registers[REG_PC] = 0x318;
     CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
     CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x310 && jit.cpu.registers[REG_LR] == 0x305);
+
+    jit.cpu.registers[REG_PC] = 0x300;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 3 && jit.cpu.registers[REG_PC] == 0x314 && jit.fault_instruction == 0x4770);
+
+    /* A cached destination is eligible only when the complete block fits. */
+    jit.cpu.registers[REG_PC] = 0x350;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    jit.cpu.registers[REG_PC] = 0x340;
+    jit.cpu.registers[0] = 0;
+    CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 1 && jit.cpu.registers[REG_PC] == 0x350 && jit.cpu.registers[0] == 0);
+    jit.cpu.registers[REG_PC] = 0x340;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 4 && jit.cpu.registers[REG_PC] == 0x356 && jit.cpu.registers[REG_LR] == 0x345);
+    CHECK(jit.fault_instruction == 0x2203 && jit.cpu.registers[0] == 1);
+    jit.cpu.registers[REG_PC] = 0x344;
+    jit.cpu.registers[REG_LR] = 0x351;
+    jit.cpu.registers[0] = 0;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 4 && jit.cpu.registers[REG_PC] == 0x356 && jit.cpu.registers[0] == 1);
 
     const uint32_t top = RP2040_SRAM_BASE + RP2040_SRAM_SIZE;
     jit.cpu.registers[REG_PC] = 0x320;

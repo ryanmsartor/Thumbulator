@@ -231,7 +231,9 @@ interpreter's batch boundary, and the board's normal clock advancement by
 returning the translated instruction count to the scheduler.
 
 The dispatcher handles BL, BX, PUSH, POP, LDM and STM directly at batch
-entry or at an uncached branch target. These instructions end the batch.
+entry or at an uncached branch target. BL and BX can continue through
+cached boot ROM or XIP blocks that fit the remaining instruction budget.
+Multiple-register transfers end the batch.
 Multiple-register transfers require a complete aligned SRAM range. Invalid
 targets, exception returns and accesses requiring the bus go to the interpreter
 before the dispatcher changes registers or memory.
