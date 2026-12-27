@@ -1111,3 +1111,19 @@ work. The RTC, busy-peripheral and timer counts can overlap. CPU time includes
 the clock call at each sample boundary; the remainder includes scheduling,
 clock advancement and instrumentation. These are sampled wall-clock timings,
 not production benchmarks. Temporary profiling code was removed.
+
+## RTC divider fast path
+
+The RTC now skips division when the accumulated source ticks are below the
+configured divider. Fractional source-tick accumulation still occurs for
+every advancement. Two paired native AArch64 Release JIT runs used opposite
+orders and passed both game traces.
+
+| Game | Control (s) | Fast path (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.48, 11.92 | 11.35, 11.40 |
+| Fifteen | 11.49, 11.43 | 11.25, 11.28 |
+
+One paired interpreter run took 9.44 → 9.38 s for 1nvader and 9.45 → 9.34 s
+for Fifteen. The RTC test checks that repeated fractional advances match one
+combined advance. These host measurements do not establish H700 performance.

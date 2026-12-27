@@ -1592,6 +1592,8 @@ static void rp2040_rtc_advance(rp2040 *chip, uint64_t microseconds)
     }
 
     divider = (uint64_t)chip->peripherals.rtc_clkdiv_m1 + 1u;
+    /* Most batches do not accumulate enough source ticks for a second. */
+    if (chip->peripherals.rtc_source_ticks < divider) return;
     seconds = chip->peripherals.rtc_source_ticks / divider;
     chip->peripherals.rtc_source_ticks %= divider;
     while (seconds != 0) {

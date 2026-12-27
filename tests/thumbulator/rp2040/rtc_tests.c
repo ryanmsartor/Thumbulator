@@ -36,6 +36,18 @@ int main(void)
           value == UINT32_C(0x00202401));
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x1c, &value) == RP2040_OK &&
           value == UINT32_C(0x01020304));
+    /* Fractional source ticks must accumulate identically across batching. */
+    {
+        static rp2040 batched;
+        batched = chip;
+        for (unsigned i = 0; i < 1000; ++i)
+            CHECK(rp2040_advance_time(&chip, 17) == RP2040_OK);
+        CHECK(rp2040_advance_time(&batched, 17000) == RP2040_OK);
+        CHECK(chip.peripherals.rtc_source_ticks == batched.peripherals.rtc_source_ticks);
+        CHECK(chip.peripherals.rtc_source_remainder == batched.peripherals.rtc_source_remainder);
+        CHECK(chip.peripherals.rtc_calendar[0] == batched.peripherals.rtc_calendar[0]);
+        CHECK(chip.peripherals.rtc_calendar[1] == batched.peripherals.rtc_calendar[1]);
+    }
     CHECK(rp2040_write32(&chip, RP2040_RTC_BASE + 0x0c, 0) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_RTC_BASE + 0x0c, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
