@@ -481,6 +481,32 @@ translator remains about 43–45% slower on these traces. Profile translation
 hit rate and time in translated versus fallback paths on a sustained game
 trace before deciding whether to add more operations or change dispatch.
 
+## JIT cache and fallback profile
+
+A diagnostic RG Cube XX run counted JIT activity for the LLE firmware game
+traces. MainUI was stopped. Each trace has a gameplay segment and a separate
+reset-to-title segment; the table totals both. The counters add overhead, so
+the elapsed times are not a clean performance comparison.
+
+| Game | Translated instructions | Interpreted instructions | Cache hits | Compilations | Evictions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1nvader | 9,336,074 | 249,263,926 | 2,590,926 | 241,067 | 241,035 |
+| Fifteen | 8,971,393 | 238,628,607 | 2,487,892 | 234,217 | 234,185 |
+
+Only 3.6% of instructions were translated in either trace. For 1nvader,
+54.2 million fallback calls started outside supported code sources, 93.5
+million found fewer than three translatable instructions, and 97,444 had a
+cached block longer than the current budget. Fifteen had 49.9 million,
+97.7 million, and 103,730 respectively. There were no compilation failures.
+Fallback calls count batches, not instructions. The current counters do not
+measure time in each path; they identify where to focus further profiling.
+The 16-entry replacement cache churns heavily, and its lookup and repeated
+short-block scans affect many calls that ultimately execute in the interpreter.
+
+Build the game harness with `-DTHUMBULATOR_JIT_PROFILE=1` in the C compiler
+flags to print the counters when the JIT is destroyed. The counters are
+process-wide and reset at destruction, so use one emulated instance at a time.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.

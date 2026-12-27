@@ -11,5 +11,8 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
 void rp2040_jit_cache_destroy(rp2040 *chip);
 void rp2040_jit_cache_invalidate(rp2040 *chip);
 bool rp2040_jit_host_supported(void);
+#ifdef THUMBULATOR_JIT_PROFILE
+void rp2040_jit_profile_fallback(size_t steps);
+#endif
 
 #endif

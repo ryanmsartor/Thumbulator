@@ -8,6 +8,22 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef THUMBULATOR_JIT_PROFILE
+#include <stdio.h>
+static unsigned long long profile_hits, profile_compiles, profile_evictions;
+static unsigned long long profile_translated, profile_fallbacks, profile_interpreted;
+static unsigned long long profile_guard, profile_source, profile_short, profile_budget, profile_failure;
+void rp2040_jit_profile_fallback(size_t steps)
+{
+    ++profile_fallbacks;
+    profile_interpreted += steps;
+}
+#define PROFILE(x) (++profile_##x)
+#define TRANSLATED(n) (profile_translated += (n))
+#else
+#define PROFILE(x) ((void)0)
+#define TRANSLATED(n) ((void)0)
+#endif
 
 /* A 32-op register arithmetic block needs at most 52 bytes per op on AArch64,
  * plus a 20-byte PC update/return. 2 KiB leaves room for that 1,684-byte case. */
@@ -484,6 +500,11 @@ rp2040_status rp2040_set_jit_enabled(rp2040 *chip, bool enabled)
 void rp2040_jit_destroy(rp2040 *chip)
 {
     if (chip == NULL) return;
+#ifdef THUMBULATOR_JIT_PROFILE
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile hits=%llu compiles=%llu evictions=%llu translated=%llu fallbacks=%llu interpreted=%llu guard=%llu source=%llu short=%llu budget=%llu failure=%llu\n", profile_hits, profile_compiles, profile_evictions, profile_translated, profile_fallbacks, profile_interpreted, profile_guard, profile_source, profile_short, profile_budget, profile_failure);
+    profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
+    profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
+#endif
     rp2040_jit_cache_destroy(chip);
     chip->jit_enabled = false;
 }
@@ -549,9 +570,9 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         (chip->cpu.interrupt_pending & chip->cpu.interrupt_enabled) != 0 ||
         rp2040_timer_active_irqs(chip) != 0 || chip->peripherals.gpio_irq_active[chip->active_core] ||
         rp2040_dma_active_irqs(chip, 0) != 0 || rp2040_dma_active_irqs(chip, 1) != 0 ||
-        rp2040_core1_running(chip)) return RP2040_OK;
+        rp2040_core1_running(chip)) { PROFILE(guard); return RP2040_OK; }
     pc = chip->cpu.registers[REG_PC];
-    if (!source_available(chip, pc)) return RP2040_OK;
+    if (!source_available(chip, pc)) { PROFILE(source); return RP2040_OK; }
     if (chip->jit_cache == NULL) {
         chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
         if (chip->jit_cache == NULL) return RP2040_OK;
@@ -560,6 +581,8 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     for (i = 0; i < JIT_CACHE_SIZE; ++i) {
         rp2040_jit_block *candidate = &cache->blocks[i];
         if (candidate->valid && candidate->guest_pc == pc && candidate->count <= limit) {
+            PROFILE(hits);
+            TRANSLATED(candidate->count);
             ((rp2040_jit_function)candidate->code.address)(&chip->cpu);
             chip->fault_instruction = candidate->opcodes[candidate->count - 1];
             *steps = candidate->count;
@@ -567,6 +590,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
             return RP2040_OK;
         }
         if (candidate->valid && candidate->guest_pc == pc) {
+            PROFILE(budget);
             /* Respect a shorter scheduler budget than the cached block. */
             return RP2040_OK;
         }
@@ -579,13 +603,16 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         if (!can_continue(opcode)) break;
     }
     if (count < 3 && (count == 0 || can_continue(opcodes[count - 1])))
-        return RP2040_OK;
+        { PROFILE(short); return RP2040_OK; }
     if (block == NULL) {
         block = &cache->blocks[cache->next++ % JIT_CACHE_SIZE];
+        if (block->valid) PROFILE(evictions);
         clear_block(block);
-        if (!compile_block(block, pc, opcodes, count)) return RP2040_OK;
+        if (!compile_block(block, pc, opcodes, count)) { PROFILE(failure); return RP2040_OK; }
+        PROFILE(compiles);
     }
     ((rp2040_jit_function)block->code.address)(&chip->cpu);
+    TRANSLATED(count);
     chip->fault_instruction = opcodes[count - 1];
     *steps = count;
     *handled = true;

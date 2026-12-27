@@ -850,7 +850,11 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
         status = rp2040_jit_step_batch(chip, limit, steps, &handled);
         if (status != RP2040_OK || handled) return status;
     }
-    return rp2040_step_batch_interpreter(chip, limit, steps);
+    status = rp2040_step_batch_interpreter(chip, limit, steps);
+#ifdef THUMBULATOR_JIT_PROFILE
+    if (chip->jit_enabled && status == RP2040_OK) rp2040_jit_profile_fallback(*steps);
+#endif
+    return status;
 }
 
 rp2040_status rp2040_step(rp2040 *chip)
