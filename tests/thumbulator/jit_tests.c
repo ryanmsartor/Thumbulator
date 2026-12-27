@@ -196,6 +196,10 @@ int main(void)
     put16(0x366, 0x2102); /* MOVS r1, #2 */
     put16(0x368, 0x2203); /* MOVS r2, #3 */
     put16(0x36a, 0x4800); /* LDR literal */
+    put16(0x3a0, 0x4288); /* CMP r0, r1 */
+    put16(0x3a2, 0xd100); /* BNE 0x3a6 */
+    put16(0x3a4, 0x7000); /* STRB ends the batch */
+    put16(0x3a6, 0x7000);
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -405,6 +409,18 @@ int main(void)
         CHECK(jit.cpu.registers[REG_PC] == (taken ? 0x288u : 0x28au));
     }
 #endif
+
+    /* CMP must publish all four flags before either branch outcome. */
+    const uint32_t comparisons[][2] = {
+        { 0, 0 }, { 0, 1 }, { UINT32_C(0x80000000), 1 },
+        { UINT32_C(0x7fffffff), UINT32_MAX }, { UINT32_MAX, 1 }
+    };
+    for (unsigned i = 0; i < sizeof(comparisons) / sizeof(comparisons[0]); ++i) {
+        interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3a0;
+        interpreter.cpu.registers[0] = jit.cpu.registers[0] = comparisons[i][0];
+        interpreter.cpu.registers[1] = jit.cpu.registers[1] = comparisons[i][1];
+        CHECK(compare_batch(3, 2, true) == 0);
+    }
 
     /* Two iterations fit in seven steps. The last iteration exits the loop. */
     interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x290;

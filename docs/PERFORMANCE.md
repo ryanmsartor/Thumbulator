@@ -969,3 +969,42 @@ runs, in opposite orders, produced these elapsed times in seconds.
 
 Both game traces and the focused JIT equivalence suite passed. The timing
 differences were inconsistent, so the experiment was removed.
+
+## Frequently sampled native blocks
+
+Sampling every 1,024th generated-block call during the two game traces
+found that the most frequent blocks were two instructions long. The profile
+grouped addresses by their low 17 bits, so address collisions are possible.
+The listed opcodes are the last sequence observed in each group, and counts
+should be treated as estimates rather than exact per-block totals.
+
+| Low PC bits | Last observed instructions | 1nvader samples | Fifteen samples |
+| --- | --- | ---: | ---: |
+| 0x160da | CMP r3, r2; BNE | 2,684 | 2,732 |
+| 0x16100 | ADDS r5, #1; B | 2,693 | 2,768 |
+| 0x160cc | CMP r5, r3; BNE | 2,593 | 2,716 |
+| 0x1f500 | CMP r3, #0; BNE | 1,132 | 1,080 |
+
+The profile supports investigating flag handling for compare-and-branch
+blocks. A prior experiment selected the branch target using AArch64 flags
+and did not improve the game traces. The current profile adds evidence on
+where that cost occurs, but does not isolate flag stores from branch and
+cache dispatch overhead.
+
+## AArch64 arithmetic flag materialization
+
+The AArch64 emitter now uses CSET for each guest flag after arithmetic or
+logical operations. This removes the NZCV register read and bit extraction
+from that path while preserving the guest flag bytes.
+
+Two paired native AArch64 Release runs per game used opposite orders with
+profiling disabled. All traces passed.
+
+| Game | Previous (s) | CSET flags (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.73, 11.91 | 11.44, 11.40 |
+| Fifteen | 11.84, 11.63 | 11.43, 11.26 |
+
+The focused equivalence suite includes taken and untaken compare branches,
+carry and signed overflow cases. These timings measure the complete game
+traces and do not isolate flag-store cost from other runtime variation.

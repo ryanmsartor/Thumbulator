@@ -688,18 +688,12 @@ static bool emit_aarch64(rp2040_jit_block *block)
                     return false;
             }
             if (logic && !emit_word(&block->code, UINT32_C(0x7100003f))) return false;
-            if (!emit_word(&block->code, UINT32_C(0xd53b4203))) return false;
             {
-                const uint32_t shifts[] = { 31, 30, 29, 28 };
+                const uint32_t conditions[] = { 0x1a9f57e2, 0x1a9f17e2, 0x1a9f37e2, 0x1a9f77e2 };
                 const uint32_t offsets[] = { negative_offset, zero_offset, carry_offset, overflow_offset };
-                unsigned flag;
-                for (flag = 0; flag < (logic ? 2u : 4u); ++flag) {
-                    uint32_t shift = shifts[flag];
-                    uint32_t extract = UINT32_C(0x53000002) |
-                                        (shift << 16) | (shift << 10) | (3u << 5);
-                    uint32_t store = UINT32_C(0x39000002) | (offsets[flag] << 10);
-                    if (!emit_word(&block->code, extract) || !emit_word(&block->code, store))
-                        return false;
+                for (unsigned flag = 0; flag < (logic ? 2u : 4u); ++flag) {
+                    if (!emit_word(&block->code, conditions[flag]) ||
+                        !emit_word(&block->code, UINT32_C(0x39000002) | (offsets[flag] << 10))) return false;
                 }
             }
         }
