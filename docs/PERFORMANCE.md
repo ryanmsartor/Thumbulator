@@ -1479,3 +1479,32 @@ Release pairs produced:
 
 Both games improved in both pairs, by roughly 3–5%. H700 performance remains
 unmeasured.
+
+## Coverage profile after byte-store continuation
+
+A fresh `THUMBULATOR_JIT_PROFILE` run after byte-store continuation covered
+startup, gameplay and reset-to-title for both games. Each `jit_profile` line
+is one game segment; the first is gameplay and the second is reset. Diagnostic
+counters add overhead. The translated share below is translated instructions
+divided by translated plus interpreted instructions.
+
+| Game segment | Translated | Interpreted | Translated share | Failed targets |
+| --- | ---: | ---: | ---: | ---: |
+| 1nvader gameplay | 88,493,543 | 44,756,457 | 66.4% | 4,349,790 |
+| 1nvader reset | 87,394,678 | 43,455,322 | 66.8% | 4,310,427 |
+| Fifteen gameplay | 79,202,028 | 52,547,972 | 60.1% | 4,121,711 |
+| Fifteen reset | 78,368,327 | 42,931,673 | 64.6% | 4,090,589 |
+
+Failed target handling was entirely in XIP and boot ROM. The leading opcodes
+were ALU operations rather than memory accesses: `0x0016` (LSLS), `0x197f`
+(ADDS immediate), and `0xe7e0` (unconditional branch). They occurred about
+291k, 286k and 285k times in each 1nvader segment, and 283k, 278k and 277k
+times in each Fifteen segment. `0x4660` (high-register MOV) followed at about
+275k exits. The `STRB` opcode `0x7003` no longer appears among the leading
+misses. Terminator scans still most often encountered register-offset word
+loads (`0x5800` family), SP-relative loads (`0x9800`) and immediate word loads
+(`0x6800`).
+
+These are diagnostic host traces, not production timings. The top ALU misses
+are now candidates for limited continuation after safe single instructions;
+branches already have control-flow handling and need separate care.

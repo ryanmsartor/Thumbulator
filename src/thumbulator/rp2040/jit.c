@@ -24,6 +24,8 @@ static unsigned long long profile_exit_nonbranch, profile_exit_limit, profile_ex
 static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit_budget;
 static unsigned long long profile_exit_source_sram;
 static unsigned long long profile_exit_transfer_opcodes[65536];
+static unsigned long long profile_exit_miss_opcodes[65536];
+static unsigned long long profile_exit_miss_regions[5];
 static void profile_terminator(uint16_t opcode)
 {
     unsigned key = (opcode & 0xfc00u) == 0x4000u ? (opcode & 0xffc0u) : (opcode & 0xf800u);
@@ -1082,6 +1084,8 @@ void rp2040_jit_destroy(rp2040 *chip)
             profile_exit_transfer_opcodes[best] = 0;
         }
     }
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile_miss_regions sram=%llu xip=%llu bootrom=%llu peripheral=%llu other=%llu\n", profile_exit_miss_regions[0], profile_exit_miss_regions[1], profile_exit_miss_regions[2], profile_exit_miss_regions[3], profile_exit_miss_regions[4]);
+    if (chip->jit_enabled) for (unsigned rank = 0; rank < 20; ++rank) { unsigned best = 0; for (unsigned i = 1; i < 65536; ++i) if (profile_exit_miss_opcodes[i] > profile_exit_miss_opcodes[best]) best = i; if (!profile_exit_miss_opcodes[best]) break; fprintf(stderr, "jit_profile_miss_opcode opcode=%04x count=%llu\n", best, profile_exit_miss_opcodes[best]); profile_exit_miss_opcodes[best] = 0; }
     if (chip->jit_enabled) {
         unsigned rank;
         for (rank = 0; rank < 20; ++rank) {
@@ -1097,6 +1101,8 @@ void rp2040_jit_destroy(rp2040 *chip)
     profile_exit_miss = profile_exit_transfer = profile_exit_budget = 0;
     profile_exit_source_sram = 0;
     memset(profile_exit_transfer_opcodes, 0, sizeof(profile_exit_transfer_opcodes));
+    memset(profile_exit_miss_opcodes, 0, sizeof(profile_exit_miss_opcodes));
+    memset(profile_exit_miss_regions, 0, sizeof(profile_exit_miss_regions));
     memset(profile_terminators, 0, sizeof(profile_terminators));
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
@@ -1210,6 +1216,50 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         return true;
     }
     uint32_t *regs = chip->cpu.registers;
+    if ((opcode & 0xf800u) == 0x0000u) { /* LSLS immediate */
+        unsigned shift = (opcode >> 6) & 31u;
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        uint32_t value = regs[source];
+        if (shift != 0) {
+            chip->cpu.carry = ((value >> (32u - shift)) & 1u) != 0;
+            value <<= shift;
+        }
+        regs[dest] = value;
+        chip->cpu.negative = (value >> 31) != 0;
+        chip->cpu.zero = value == 0;
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
+    if ((opcode & 0xf800u) == 0x1800u) { /* ADD/SUB register and imm3 */
+        unsigned left = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        uint32_t right = (opcode & 0x0400u) ? ((opcode >> 6) & 7u) : regs[(opcode >> 6) & 7u];
+        uint32_t value = (opcode & 0x0200u) ? regs[left] - right : regs[left] + right;
+        regs[dest] = value;
+        chip->cpu.negative = (value >> 31) != 0;
+        chip->cpu.zero = value == 0;
+        if (opcode & 0x0200u) {
+            chip->cpu.carry = regs[left] >= right;
+            chip->cpu.overflow = (((regs[left] ^ right) & (regs[left] ^ value)) >> 31) != 0;
+        } else {
+            chip->cpu.carry = (uint64_t)regs[left] + right > UINT32_MAX;
+            chip->cpu.overflow = ((~(regs[left] ^ right) & (regs[left] ^ value)) >> 31) != 0;
+        }
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
+    if ((opcode & 0xff00u) == 0x4600u) { /* high-register MOV, excluding SP/PC */
+        unsigned dest = (opcode & 7u) | ((opcode >> 4) & 8u);
+        unsigned source = (opcode >> 3) & 15u;
+        if (dest >= 13 || source >= 13) return false;
+        regs[dest] = regs[source];
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
     unsigned reg = opcode & 7u;
     uint32_t address;
     unsigned width = 4;
@@ -1236,10 +1286,20 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         address = regs[(opcode >> 3) & 7u] + regs[(opcode >> 6) & 7u];
     } else if ((opcode & 0xf200u) == 0x5000u) {
         unsigned operation = (opcode >> 9) & 7u;
-        if (operation < 3) return false;
+        if (operation < 3) {
+            if (operation != 2) return false;
+            store = true;
+            width = 1;
+        } else {
+            width = operation == 3 || operation == 6 ? 1 : 2;
+            sign_extend = operation == 3 || operation == 7;
+        }
         address = regs[(opcode >> 3) & 7u] + regs[(opcode >> 6) & 7u];
-        width = operation == 3 || operation == 6 ? 1 : 2;
-        sign_extend = operation == 3 || operation == 7;
+    } else if ((opcode & 0xf800u) == 0x7000u) {
+        address = regs[(opcode >> 3) & 7u] + ((opcode >> 6) & 31u);
+        width = 1;
+        store = true;
+        immediate = true;
     } else if ((opcode & 0xf800u) == 0x7800u) {
         address = regs[(opcode >> 3) & 7u] + ((opcode >> 6) & 31u);
         width = 1;
@@ -1329,7 +1389,19 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             }
         block = lookup_block(chip->jit_cache, target);
         if (block == NULL) {
-            if (!finish_target(chip, target, &last)) { PROFILE(exit_miss); break; }
+            if (!finish_target(chip, target, &last)) {
+                PROFILE(exit_miss);
+#ifdef THUMBULATOR_JIT_PROFILE
+                uint16_t opcode;
+                if (rp2040_jit_fetch_opcode(chip, target, &opcode)) ++profile_exit_miss_opcodes[opcode];
+                if (target >= RP2040_SRAM_BASE && target - RP2040_SRAM_BASE < RP2040_SRAM_SIZE) ++profile_exit_miss_regions[0];
+                else if (target >= RP2040_XIP_BASE && target - RP2040_XIP_BASE < RP2040_FLASH_SIZE) ++profile_exit_miss_regions[1];
+                else if (target < RP2040_BOOTROM_SIZE) ++profile_exit_miss_regions[2];
+                else if (target >= UINT32_C(0x40000000) && target < UINT32_C(0x50000000)) ++profile_exit_miss_regions[3];
+                else ++profile_exit_miss_regions[4];
+#endif
+                break;
+            }
             ++completed;
             /* Validated PUSH, POP and word loads have no peripheral effects.
              * Continue after loads and validated SRAM stores within the budget. */
@@ -1338,7 +1410,11 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                 (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&
                 !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
                 !((last & 0xf000u) == 0xc000u) && (last & 0xf200u) != 0x5000u &&
-                (last & 0xf800u) != 0x7800u && (last & 0xf800u) != 0x8800u)
+                (last & 0xf800u) != 0x7800u && (last & 0xf800u) != 0x8800u &&
+                (last & 0xf800u) != 0x7000u &&
+                !((last & 0xf200u) == 0x5000u && ((last >> 9) & 7u) == 2u) &&
+                (last & 0xf800u) != 0x0000u && (last & 0xf800u) != 0x1800u &&
+                (last & 0xff00u) != 0x4600u)
                 {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE
