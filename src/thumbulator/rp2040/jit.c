@@ -174,7 +174,13 @@ typedef enum {
     JIT_ADD_SUB_IMMEDIATE,
     JIT_ADD_SUB_THREE_OPERAND,
     JIT_ADDRESS_IMMEDIATE,
-    JIT_SP_ADJUST
+    JIT_SP_ADJUST,
+    JIT_NOP,
+    JIT_SIGN_EXTEND_BYTE,
+    JIT_SIGN_EXTEND_HALF,
+    JIT_ZERO_EXTEND_BYTE,
+    JIT_ZERO_EXTEND_HALF,
+    JIT_REVERSE_BYTES
 } rp2040_jit_operation;
 
 typedef struct {
@@ -193,6 +199,22 @@ static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruct
     unsigned high_operation, destination, source;
     if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14u) {
         instruction->operation = JIT_CONDITIONAL_BRANCH;
+        return true;
+    }
+    if (opcode == 0xbf00u) {
+        instruction->operation = JIT_NOP;
+        return true;
+    }
+    if ((opcode & 0xffc0u) == 0xb200u || (opcode & 0xffc0u) == 0xb240u ||
+        (opcode & 0xffc0u) == 0xb280u || (opcode & 0xffc0u) == 0xb2c0u ||
+        (opcode & 0xffc0u) == 0xba00u) {
+        unsigned kind = opcode & 0xffc0u;
+        instruction->operation = kind == 0xb200u ? JIT_SIGN_EXTEND_HALF :
+                                 kind == 0xb240u ? JIT_SIGN_EXTEND_BYTE :
+                                 kind == 0xb280u ? JIT_ZERO_EXTEND_HALF :
+                                 kind == 0xb2c0u ? JIT_ZERO_EXTEND_BYTE : JIT_REVERSE_BYTES;
+        instruction->destination = opcode & 7u;
+        instruction->right = (opcode >> 3) & 7u;
         return true;
     }
     if ((opcode & 0xf800u) == 0xe000u) {
@@ -422,6 +444,22 @@ static bool emit_aarch64(rp2040_jit_block *block)
                                (instruction.immediate << 10)) ||
                     !emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10))) return false;
             }
+            continue;
+        }
+        if (instruction.operation == JIT_NOP) continue;
+        if (instruction.operation == JIT_SIGN_EXTEND_BYTE || instruction.operation == JIT_SIGN_EXTEND_HALF ||
+            instruction.operation == JIT_ZERO_EXTEND_BYTE || instruction.operation == JIT_ZERO_EXTEND_HALF ||
+            instruction.operation == JIT_REVERSE_BYTES) {
+            uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            uint32_t operation = instruction.operation == JIT_SIGN_EXTEND_BYTE ? UINT32_C(0x13001c41) :
+                                 instruction.operation == JIT_SIGN_EXTEND_HALF ? UINT32_C(0x13003c41) :
+                                 instruction.operation == JIT_ZERO_EXTEND_BYTE ? UINT32_C(0x53001c41) :
+                                 instruction.operation == JIT_ZERO_EXTEND_HALF ? UINT32_C(0x53003c41) :
+                                 UINT32_C(0x5ac00841);
+            if (!emit_word(&block->code, UINT32_C(0xb9400002) | ((source_offset / 4) << 10)) ||
+                !emit_word(&block->code, operation) ||
+                !emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10))) return false;
             continue;
         }
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
@@ -722,6 +760,31 @@ static bool emit_x86_64(rp2040_jit_block *block)
                     (uint8_t)(instruction.immediate >> 16), (uint8_t)(instruction.immediate >> 24) };
                 if (!emit_bytes(&block->code, load, sizeof(load)) ||
                     !emit_bytes(&block->code, arithmetic, sizeof(arithmetic)) ||
+                    !emit_x86_store_eax(&block->code, destination_offset)) return false;
+            }
+            continue;
+        }
+        if (instruction.operation == JIT_NOP) continue;
+        if (instruction.operation == JIT_SIGN_EXTEND_BYTE || instruction.operation == JIT_SIGN_EXTEND_HALF ||
+            instruction.operation == JIT_ZERO_EXTEND_BYTE || instruction.operation == JIT_ZERO_EXTEND_HALF ||
+            instruction.operation == JIT_REVERSE_BYTES) {
+            uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
+            uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
+            if (instruction.operation == JIT_REVERSE_BYTES) {
+                uint8_t load[] = { 0x8b, 0x87, (uint8_t)source_offset, (uint8_t)(source_offset >> 8),
+                                   (uint8_t)(source_offset >> 16), (uint8_t)(source_offset >> 24) };
+                const uint8_t reverse[] = { 0x0f, 0xc8 };
+                if (!emit_bytes(&block->code, load, sizeof(load)) ||
+                    !emit_bytes(&block->code, reverse, sizeof(reverse)) ||
+                    !emit_x86_store_eax(&block->code, destination_offset)) return false;
+            } else {
+                uint8_t extend[] = { 0x0f,
+                    instruction.operation == JIT_SIGN_EXTEND_BYTE ? 0xbe :
+                    instruction.operation == JIT_SIGN_EXTEND_HALF ? 0xbf :
+                    instruction.operation == JIT_ZERO_EXTEND_BYTE ? 0xb6 : 0xb7,
+                    0x87, (uint8_t)source_offset, (uint8_t)(source_offset >> 8),
+                    (uint8_t)(source_offset >> 16), (uint8_t)(source_offset >> 24) };
+                if (!emit_bytes(&block->code, extend, sizeof(extend)) ||
                     !emit_x86_store_eax(&block->code, destination_offset)) return false;
             }
             continue;
