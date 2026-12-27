@@ -1148,3 +1148,53 @@ pairs produced the following times in seconds.
 The initial outliers make the magnitude uncertain. RTC tests cover fractional
 remainders and the one-second boundary. These are host timings, not H700
 results.
+
+An additional small-advance path replaced division with a threshold check
+for advances up to 21 microseconds. Three stable paired JIT runs were slower:
+1nvader took 11.03 → 11.12 s and Fifteen took 10.71 → 10.97 s and
+11.02 → 11.25 s. An earlier 1nvader control took 15.77 s versus 10.92 s
+for the experiment and was an outlier. Both game traces and RTC boundary
+tests passed. The small-advance path was removed.
+
+## RTC second boundaries
+
+A temporary `THUMBULATOR_RTC_PROFILE` build counted RTC advances across each
+complete game trace. The five delta columns group advances of 1, 2–21,
+22–64, 65–999,999, and at least 1,000,000 microseconds, respectively.
+
+| Game and backend | Advances | Second crossings | Delta groups |
+| --- | ---: | ---: | --- |
+| 1nvader interpreter | 153,084,928 | 263 | 114,624,368 / 38,449,120 / 11,440 / 0 / 0 |
+| 1nvader JIT | 143,375,832 | 263 | 93,929,683 / 49,433,631 / 12,518 / 0 / 0 |
+| Fifteen interpreter | 152,862,702 | 252 | 117,388,842 / 35,462,562 / 11,298 / 0 / 0 |
+| Fifteen JIT | 142,425,894 | 252 | 97,016,208 / 45,397,812 / 11,874 / 0 / 0 |
+
+Each trace included 22,854 inactive RTC calls. Calendar updates are rare,
+while one-microsecond advances account for most calls. A production AArch64
+experiment specialized that case with a threshold and subtraction. It passed
+the RTC tests and both game traces. Two paired JIT runs per game produced
+these elapsed times in seconds.
+
+| Game | Control | One-microsecond path |
+| --- | ---: | ---: |
+| 1nvader | 11.02, 11.37 | 11.45, 12.04 |
+| Fifteen | 11.71, 11.36 | 12.14, 10.81 |
+
+The results were inconsistent and both 1nvader pairs regressed. The
+specialization and temporary diagnostic counters were removed.
+
+## Timer advancement without active alarms
+
+An experiment updated the timer counter directly when no alarm was armed
+and no timer interrupt was active. The full timer path handled all other
+cases. Both game traces, the RTC test, the JIT equivalence test and the
+focused clock timing test passed.
+
+| Game | Control (s) | Timer shortcut (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.13, 11.74 | 10.80, 12.20 |
+| Fifteen | 10.99, 11.07 | 10.73, 11.08 |
+
+These paired native AArch64 Release runs used opposite orders. The results
+were mixed, so the shortcut was removed. The broad `rp2040_tests` binary
+stopped at the previously reported framebuffer assertion at line 92.
