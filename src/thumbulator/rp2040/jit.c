@@ -165,6 +165,10 @@ typedef enum {
     JIT_HIGH_COMPARE,
     JIT_ADC_REGISTER,
     JIT_SBC_REGISTER,
+    JIT_LSL_REGISTER,
+    JIT_LSR_REGISTER,
+    JIT_ASR_REGISTER,
+    JIT_ROR_REGISTER,
     JIT_BRANCH,
     JIT_CONDITIONAL_BRANCH,
     JIT_ADD_SUB_IMMEDIATE,
@@ -195,14 +199,19 @@ static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruct
     }
     if ((opcode & 0xfc00u) == 0x4000u) {
         unsigned operation = (opcode >> 6) & 15u;
-        if (operation != 0 && operation != 1 && operation != 5 && operation != 6 &&
+        if (operation != 0 && operation != 1 && operation != 2 && operation != 3 &&
+            operation != 4 && operation != 5 && operation != 6 && operation != 7 &&
             operation != 8 && operation != 9 &&
             operation != 10 && operation != 11 && operation != 12 &&
             operation != 13 && operation != 14 && operation != 15) return false;
         instruction->operation = operation == 0 ? JIT_AND_REGISTER :
                                  operation == 1 ? JIT_EOR_REGISTER :
+                                 operation == 2 ? JIT_LSL_REGISTER :
+                                 operation == 3 ? JIT_LSR_REGISTER :
+                                 operation == 4 ? JIT_ASR_REGISTER :
                                  operation == 5 ? JIT_ADC_REGISTER :
                                  operation == 6 ? JIT_SBC_REGISTER :
+                                 operation == 7 ? JIT_ROR_REGISTER :
                                  operation == 8 ? JIT_TEST_REGISTER :
                                  operation == 9 ? JIT_NEG_REGISTER :
                                  operation == 10 ? JIT_COMPARE_REGISTER :
@@ -285,6 +294,75 @@ static bool can_continue(uint16_t opcode)
            (opcode >= 0xe000 && opcode < 0xe800);
 }
 
+static void jit_apply_register_shift(rp2040_cpu *cpu, uint16_t opcode)
+{
+    unsigned operation = (opcode >> 6) & 15u;
+    unsigned destination = opcode & 7u;
+    unsigned source = (opcode >> 3) & 7u;
+    unsigned amount = cpu->registers[source] & 0xffu;
+    uint32_t value = cpu->registers[destination];
+    if (operation == 2) {
+        if (amount != 0) {
+            cpu->carry = amount <= 32 && ((value >> (32u - amount)) & 1u) != 0;
+            value = amount < 32 ? value << amount : 0;
+        }
+    } else if (operation == 3) {
+        if (amount != 0) {
+            cpu->carry = amount <= 32 && ((value >> (amount - 1u)) & 1u) != 0;
+            value = amount < 32 ? value >> amount : 0;
+        }
+    } else if (operation == 4) {
+        bool sign = (value >> 31) != 0;
+        if (amount != 0) {
+            if (amount >= 32) { cpu->carry = sign; value = sign ? UINT32_MAX : 0; }
+            else {
+                cpu->carry = ((value >> (amount - 1u)) & 1u) != 0;
+                value = (value >> amount) | (sign ? UINT32_MAX << (32u - amount) : 0);
+            }
+        }
+    } else if (operation == 7) {
+        if (amount != 0) {
+            unsigned rotation = amount & 31u;
+            if (rotation != 0) value = (value >> rotation) | (value << (32u - rotation));
+            cpu->carry = (value >> 31) != 0;
+        }
+    }
+    cpu->registers[destination] = value;
+    cpu->negative = (value >> 31) != 0;
+    cpu->zero = value == 0;
+}
+
+static bool emit_register_shift_call(rp2040_jit_block *block, uint16_t opcode)
+{
+    uintptr_t target = (uintptr_t)jit_apply_register_shift;
+#if defined(__aarch64__)
+    unsigned part;
+    const uint32_t save[] = { UINT32_C(0xa9bf7be0), UINT32_C(0x52800001) | ((uint32_t)opcode << 5) };
+    const uint32_t restore = UINT32_C(0xa8c17be0);
+    for (part = 0; part < 2; ++part) if (!rp2040_jit_code_emit(&block->code, &save[part], 4)) return false;
+    for (part = 0; part < 4; ++part) {
+        uint32_t mov = (part == 0 ? UINT32_C(0xd2800010) : UINT32_C(0xf2800010)) |
+                       (part << 21) | ((uint32_t)((target >> (part * 16)) & 0xffffu) << 5);
+        if (!rp2040_jit_code_emit(&block->code, &mov, 4)) return false;
+    }
+    {
+        const uint32_t call = UINT32_C(0xd63f0200);
+        if (!rp2040_jit_code_emit(&block->code, &call, 4) ||
+            !rp2040_jit_code_emit(&block->code, &restore, 4)) return false;
+    }
+#elif defined(__x86_64__) && !defined(_WIN32)
+    uint8_t bytes[] = { 0x57, 0xbe, (uint8_t)opcode, (uint8_t)(opcode >> 8), 0, 0,
+        0x48, 0xb8, (uint8_t)target, (uint8_t)(target >> 8), (uint8_t)(target >> 16),
+        (uint8_t)(target >> 24), (uint8_t)(target >> 32), (uint8_t)(target >> 40),
+        (uint8_t)(target >> 48), (uint8_t)(target >> 56), 0xff, 0xd0, 0x5f };
+    if (!rp2040_jit_code_emit(&block->code, bytes, sizeof(bytes))) return false;
+#else
+    (void)target; (void)opcode;
+    return false;
+#endif
+    return true;
+}
+
 #if defined(__aarch64__)
 static bool emit_word(rp2040_jit_code *code, uint32_t word)
 {
@@ -305,6 +383,11 @@ static bool emit_aarch64(rp2040_jit_block *block)
         rp2040_jit_instruction instruction;
         if (!decode_instruction(opcode, &instruction)) return false;
         if (instruction.operation == JIT_BRANCH || instruction.operation == JIT_CONDITIONAL_BRANCH) continue;
+        if (instruction.operation == JIT_LSL_REGISTER || instruction.operation == JIT_LSR_REGISTER ||
+            instruction.operation == JIT_ASR_REGISTER || instruction.operation == JIT_ROR_REGISTER) {
+            if (!emit_register_shift_call(block, opcode)) return false;
+            continue;
+        }
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
             uint32_t reg_offset = registers_offset + instruction.destination * sizeof(uint32_t);
             unsigned immediate = instruction.immediate;
@@ -571,6 +654,11 @@ static bool emit_x86_64(rp2040_jit_block *block)
         rp2040_jit_instruction instruction;
         if (!decode_instruction(opcode, &instruction)) return false;
         if (instruction.operation == JIT_BRANCH || instruction.operation == JIT_CONDITIONAL_BRANCH) continue;
+        if (instruction.operation == JIT_LSL_REGISTER || instruction.operation == JIT_LSR_REGISTER ||
+            instruction.operation == JIT_ASR_REGISTER || instruction.operation == JIT_ROR_REGISTER) {
+            if (!emit_register_shift_call(block, opcode)) return false;
+            continue;
+        }
         if (instruction.operation == JIT_MOVS_IMMEDIATE) {
             if (!emit_store_reg(&block->code,
                                 registers_offset + instruction.destination * sizeof(uint32_t),
