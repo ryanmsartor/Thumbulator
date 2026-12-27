@@ -27,7 +27,7 @@ void rp2040_jit_profile_fallback(size_t steps)
 
 /* A 32-op register arithmetic block needs at most 52 bytes per op on AArch64,
  * plus a 20-byte PC update/return. 2 KiB leaves room for that 1,684-byte case. */
-enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = 16, JIT_CODE_CAPACITY = 2048 };
+enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = 256, JIT_CODE_CAPACITY = 2048 };
 
 typedef void (*rp2040_jit_function)(rp2040_cpu *cpu);
 
@@ -40,7 +40,6 @@ typedef struct {
 } rp2040_jit_block;
 
 struct rp2040_jit_cache {
-    unsigned next;
     rp2040_jit_block blocks[JIT_CACHE_SIZE];
 };
 
@@ -520,7 +519,6 @@ void rp2040_jit_cache_invalidate(rp2040 *chip)
     unsigned i;
     if (chip == NULL || chip->jit_cache == NULL) return;
     for (i = 0; i < JIT_CACHE_SIZE; ++i) clear_block(&chip->jit_cache->blocks[i]);
-    chip->jit_cache->next = 0;
 }
 
 void rp2040_jit_cache_destroy(rp2040 *chip)
@@ -562,7 +560,8 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     rp2040_jit_block *block = NULL;
     struct rp2040_jit_cache *cache;
     uint32_t pc;
-    unsigned count = 0, i;
+    unsigned count = 0;
+    uint16_t first_opcode;
     if (chip == NULL || steps == NULL || handled == NULL) return RP2040_INVALID_ARGUMENT;
     *handled = false;
     if (!chip->jit_enabled || !rp2040_jit_host_supported() || limit == 0 ||
@@ -573,13 +572,17 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         rp2040_core1_running(chip)) { PROFILE(guard); return RP2040_OK; }
     pc = chip->cpu.registers[REG_PC];
     if (!source_available(chip, pc)) { PROFILE(source); return RP2040_OK; }
+    if (!fetch_opcode(chip, pc, &first_opcode) || !is_translatable(first_opcode)) {
+        PROFILE(short);
+        return RP2040_OK;
+    }
     if (chip->jit_cache == NULL) {
         chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
         if (chip->jit_cache == NULL) return RP2040_OK;
     }
     cache = chip->jit_cache;
-    for (i = 0; i < JIT_CACHE_SIZE; ++i) {
-        rp2040_jit_block *candidate = &cache->blocks[i];
+    {
+        rp2040_jit_block *candidate = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
         if (candidate->valid && candidate->guest_pc == pc && candidate->count <= limit) {
             PROFILE(hits);
             TRANSLATED(candidate->count);
@@ -605,7 +608,7 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     if (count < 3 && (count == 0 || can_continue(opcodes[count - 1])))
         { PROFILE(short); return RP2040_OK; }
     if (block == NULL) {
-        block = &cache->blocks[cache->next++ % JIT_CACHE_SIZE];
+        block = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
         if (block->valid) PROFILE(evictions);
         clear_block(block);
         if (!compile_block(block, pc, opcodes, count)) { PROFILE(failure); return RP2040_OK; }

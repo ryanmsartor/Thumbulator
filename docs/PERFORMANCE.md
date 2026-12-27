@@ -507,6 +507,21 @@ Build the game harness with `-DTHUMBULATOR_JIT_PROFILE=1` in the C compiler
 flags to print the counters when the JIT is destroyed. The counters are
 process-wide and reset at destruction, so use one emulated instance at a time.
 
+The cache now uses 256 directly indexed entries, and unsupported first
+instructions bypass the cache lookup. A subsequent Cube XX run with the
+same LLE game harness and MainUI stopped produced the following single
+elapsed-time samples:
+
+| Game | Interpreter | JIT, 16-entry cache | JIT, indexed cache |
+| --- | ---: | ---: | ---: |
+| 1nvader | 42.49 s | 65.53 s | 50.73 s |
+| Fifteen | 42.17 s | 65.55 s | 50.78 s |
+
+The old JIT results are from an earlier run, so differences include device
+and run-to-run variation. The new JIT samples remain about 19–20% slower
+than their paired interpreter samples. These timings do not separate the
+effects of cache size, indexing, and early rejection.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.
