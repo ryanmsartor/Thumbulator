@@ -522,6 +522,38 @@ and run-to-run variation. The new JIT samples remain about 19–20% slower
 than their paired interpreter samples. These timings do not separate the
 effects of cache size, indexing, and early rejection.
 
+To separate cache capacity and early rejection, a later Cube XX run used four
+directly indexed cache variants on the same 1nvader LLE trace. Each result is
+one elapsed-time sample, in the order shown:
+
+| Cache entries | Early rejection | Time |
+| ---: | --- | ---: |
+| 16 | Off | 60.46 s |
+| 16 | On | 61.15 s |
+| 256 | Off | 51.49 s |
+| 256 | On | 50.68 s |
+
+The larger cache helped this trace. The small and inconsistent difference
+with early rejection does not establish its effect. Run order and clock or
+thermal variation may also affect the results. These variants all use indexed
+lookup; the test does not isolate indexed versus linear lookup.
+
+With the 256-entry cache and early rejection, diagnostic runs compiled 40,528
+blocks for 1nvader and 38,319 for Fifteen, down from 241,067 and 234,217 with
+the previous 16-entry linear cache. Total measured compilation time was
+0.594 s and 0.552 s respectively. Sampling every 1,024th JIT attempt gave an
+average of about 149 ns for 1nvader and 152 ns for Fifteen; this includes all
+JIT checks, lookup, and translated execution when applicable. The corresponding
+interpreter fallback samples averaged about 231 ns and 222 ns per fallback
+batch. These timings include clock and instrumentation overhead, can suffer
+from periodic sampling bias, and do not isolate lookup or establish the
+individual contribution of each change.
+
+For these experiments, compiler definitions `THUMBULATOR_JIT_CACHE_SIZE` and
+`THUMBULATOR_JIT_EARLY_REJECT` override the defaults of 256 and 1. The timing
+diagnostics sample attempts deterministically and use process-wide counters;
+they are intended for single-instance experiments, not production telemetry.
+
 ## Benchmark reproducibility checklist
 
 - Record the exact commit, core build flags, Boot ROM and UF2 fingerprints.

@@ -6,6 +6,15 @@
 #include "jit.h"
 
 #include <string.h>
+#ifdef THUMBULATOR_JIT_PROFILE
+#include <time.h>
+static unsigned long long profile_now(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (unsigned long long)now.tv_sec * 1000000000ull + (unsigned long long)now.tv_nsec;
+}
+#endif
 
 static void set_nz(rp2040_cpu *cpu, uint32_t value)
 {
@@ -845,13 +854,28 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
 {
     bool handled = false;
     rp2040_status status;
+#ifdef THUMBULATOR_JIT_PROFILE
+    bool sampled = false;
+    unsigned long long started = 0;
+#endif
     if (chip == NULL || steps == NULL || limit == 0) return RP2040_INVALID_ARGUMENT;
     if (chip->jit_enabled) {
+#ifdef THUMBULATOR_JIT_PROFILE
+        sampled = rp2040_jit_profile_sample();
+        if (sampled) started = profile_now();
+#endif
         status = rp2040_jit_step_batch(chip, limit, steps, &handled);
+#ifdef THUMBULATOR_JIT_PROFILE
+        if (sampled) rp2040_jit_profile_time(false, profile_now() - started);
+#endif
         if (status != RP2040_OK || handled) return status;
     }
+#ifdef THUMBULATOR_JIT_PROFILE
+    if (sampled) started = profile_now();
+#endif
     status = rp2040_step_batch_interpreter(chip, limit, steps);
 #ifdef THUMBULATOR_JIT_PROFILE
+    if (sampled) rp2040_jit_profile_time(true, profile_now() - started);
     if (chip->jit_enabled && status == RP2040_OK) rp2040_jit_profile_fallback(*steps);
 #endif
     return status;

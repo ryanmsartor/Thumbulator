@@ -10,9 +10,28 @@
 #include <string.h>
 #ifdef THUMBULATOR_JIT_PROFILE
 #include <stdio.h>
+#include <time.h>
 static unsigned long long profile_hits, profile_compiles, profile_evictions;
 static unsigned long long profile_translated, profile_fallbacks, profile_interpreted;
 static unsigned long long profile_guard, profile_source, profile_short, profile_budget, profile_failure;
+static unsigned long long profile_attempts, profile_jit_ns, profile_jit_samples;
+static unsigned long long profile_fallback_ns, profile_fallback_samples;
+static unsigned long long profile_compile_ns;
+static unsigned long long jit_profile_now(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (unsigned long long)now.tv_sec * 1000000000ull + (unsigned long long)now.tv_nsec;
+}
+bool rp2040_jit_profile_sample(void)
+{
+    return (++profile_attempts & 1023u) == 0;
+}
+void rp2040_jit_profile_time(bool fallback, unsigned long long ns)
+{
+    if (fallback) { profile_fallback_ns += ns; ++profile_fallback_samples; }
+    else { profile_jit_ns += ns; ++profile_jit_samples; }
+}
 void rp2040_jit_profile_fallback(size_t steps)
 {
     ++profile_fallbacks;
@@ -27,7 +46,13 @@ void rp2040_jit_profile_fallback(size_t steps)
 
 /* A 32-op register arithmetic block needs at most 52 bytes per op on AArch64,
  * plus a 20-byte PC update/return. 2 KiB leaves room for that 1,684-byte case. */
-enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = 256, JIT_CODE_CAPACITY = 2048 };
+#ifndef THUMBULATOR_JIT_CACHE_SIZE
+#define THUMBULATOR_JIT_CACHE_SIZE 256
+#endif
+#ifndef THUMBULATOR_JIT_EARLY_REJECT
+#define THUMBULATOR_JIT_EARLY_REJECT 1
+#endif
+enum { JIT_BLOCK_MAX = 32, JIT_CACHE_SIZE = THUMBULATOR_JIT_CACHE_SIZE, JIT_CODE_CAPACITY = 2048 };
 
 typedef void (*rp2040_jit_function)(rp2040_cpu *cpu);
 
@@ -501,8 +526,11 @@ void rp2040_jit_destroy(rp2040 *chip)
     if (chip == NULL) return;
 #ifdef THUMBULATOR_JIT_PROFILE
     if (chip->jit_enabled) fprintf(stderr, "jit_profile hits=%llu compiles=%llu evictions=%llu translated=%llu fallbacks=%llu interpreted=%llu guard=%llu source=%llu short=%llu budget=%llu failure=%llu\n", profile_hits, profile_compiles, profile_evictions, profile_translated, profile_fallbacks, profile_interpreted, profile_guard, profile_source, profile_short, profile_budget, profile_failure);
+    if (chip->jit_enabled) fprintf(stderr, "jit_profile_timing attempts=%llu jit_samples=%llu jit_ns=%llu fallback_samples=%llu fallback_ns=%llu compile_ns=%llu\n", profile_attempts, profile_jit_samples, profile_jit_ns, profile_fallback_samples, profile_fallback_ns, profile_compile_ns);
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
+    profile_attempts = profile_jit_ns = profile_jit_samples = profile_fallback_ns = profile_fallback_samples = 0;
+    profile_compile_ns = 0;
 #endif
     rp2040_jit_cache_destroy(chip);
     chip->jit_enabled = false;
@@ -561,7 +589,9 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
     struct rp2040_jit_cache *cache;
     uint32_t pc;
     unsigned count = 0;
+#if THUMBULATOR_JIT_EARLY_REJECT
     uint16_t first_opcode;
+#endif
     if (chip == NULL || steps == NULL || handled == NULL) return RP2040_INVALID_ARGUMENT;
     *handled = false;
     if (!chip->jit_enabled || !rp2040_jit_host_supported() || limit == 0 ||
@@ -572,10 +602,12 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         rp2040_core1_running(chip)) { PROFILE(guard); return RP2040_OK; }
     pc = chip->cpu.registers[REG_PC];
     if (!source_available(chip, pc)) { PROFILE(source); return RP2040_OK; }
+#if THUMBULATOR_JIT_EARLY_REJECT
     if (!fetch_opcode(chip, pc, &first_opcode) || !is_translatable(first_opcode)) {
         PROFILE(short);
         return RP2040_OK;
     }
+#endif
     if (chip->jit_cache == NULL) {
         chip->jit_cache = calloc(1, sizeof(*chip->jit_cache));
         if (chip->jit_cache == NULL) return RP2040_OK;
@@ -611,7 +643,17 @@ rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
         block = &cache->blocks[(pc >> 1) % JIT_CACHE_SIZE];
         if (block->valid) PROFILE(evictions);
         clear_block(block);
-        if (!compile_block(block, pc, opcodes, count)) { PROFILE(failure); return RP2040_OK; }
+        {
+            bool compiled;
+#ifdef THUMBULATOR_JIT_PROFILE
+            unsigned long long started = jit_profile_now();
+#endif
+            compiled = compile_block(block, pc, opcodes, count);
+#ifdef THUMBULATOR_JIT_PROFILE
+            profile_compile_ns += jit_profile_now() - started;
+#endif
+            if (!compiled) { PROFILE(failure); return RP2040_OK; }
+        }
         PROFILE(compiles);
     }
     ((rp2040_jit_function)block->code.address)(&chip->cpu);
