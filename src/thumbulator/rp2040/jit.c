@@ -1198,7 +1198,16 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     uint32_t address;
     bool store = false;
     bool immediate = false;
-    if ((opcode & 0xf000u) == 0x9000u) {
+    if ((opcode & 0xf800u) == 0x4800u) {
+        address = ((target + 4) & ~UINT32_C(3)) + ((opcode & 255u) << 2);
+        reg = (opcode >> 8) & 7u;
+        if (address <= RP2040_BOOTROM_SIZE - 4) {
+            regs[reg] = rp2040_read_le32(&chip->bootrom[address]);
+            chip->cpu.registers[REG_PC] = target + 2;
+            *last = opcode;
+            return true;
+        }
+    } else if ((opcode & 0xf000u) == 0x9000u) {
         address = regs[REG_SP] + ((opcode & 255u) << 2);
         reg = (opcode >> 8) & 7u;
         store = (opcode & 0x0800u) == 0;

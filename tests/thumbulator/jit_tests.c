@@ -149,7 +149,8 @@ int main(void)
     put16(0x290, 0x3801); /* SUBS r0, #1 */
     put16(0x292, 0x2800); /* CMP r0, #0 */
     put16(0x294, 0xd1fc); /* BNE 0x290 */
-    put16(0x296, 0x4800); /* LDR literal, interpreter boundary */
+    put16(0x296, 0x4800); /* LDR r0, [PC, #0] */
+    put32(0x298, UINT32_C(0x12345678));
     put16(0x2a0, 0x2007); /* MOVS r0, #7 */
     put16(0x2a2, 0xe001); /* B 0x2a8 */
     put16(0x2b0, 0x2100); /* MOVS r1, #0 */
@@ -414,8 +415,14 @@ int main(void)
     CHECK(steps == 6 && jit.cpu.registers[REG_PC] == 0x290);
     CHECK(rp2040_step_batch(&interpreter, 6, &steps) == RP2040_OK && steps == 6);
     CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
-    CHECK(compare_batch(7, 3, true) == 0);
+    CHECK(compare_batch(3, 3, true) == 0);
     CHECK(jit.cpu.registers[REG_PC] == 0x296 && jit.cpu.registers[0] == 0);
+    jit.cpu.registers[REG_PC] = 0x290;
+    jit.cpu.registers[0] = 1;
+    CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && handled);
+    CHECK(steps == 4 && jit.cpu.registers[REG_PC] == 0x298 && jit.fault_instruction == 0x4800);
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x12345678));
+    CHECK(rp2040_step_batch(&interpreter, 1, &steps) == RP2040_OK && steps == 1);
 
     interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x300;
     CHECK(compare_batch(1, 1, true) == 0);
@@ -562,6 +569,15 @@ int main(void)
         CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
         CHECK(steps == 2 && jit.cpu.registers[1] == RP2040_XIP_BASE);
         jit.flash.xip_read_ready = true;
+        /* A literal at a halfword PC uses the aligned PC plus four. */
+        flash[0x10] = 0x00; flash[0x11] = 0x46; /* MOV r0, r0 */
+        flash[0x12] = 0x00; flash[0x13] = 0xe0; /* B +0 */
+        flash[0x16] = 0x01; flash[0x17] = 0x49; /* LDR r1, [PC, #4] */
+        rp2040_write_le32(&flash[0x1c], UINT32_C(0x87654321));
+        jit.cpu.registers[REG_PC] = RP2040_XIP_BASE + 0x10;
+        CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
+        CHECK(steps == 3 && jit.cpu.registers[1] == UINT32_C(0x87654321));
+        jit.cpu.registers[1] = RP2040_XIP_BASE;
         jit.cpu.registers[REG_PC] = 0x2c4;
         CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
         CHECK(steps == 3 && jit.cpu.registers[1] == UINT32_C(0x48002203));

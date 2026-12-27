@@ -882,3 +882,20 @@ across startup, gameplay and reset.
 
 Both native AArch64 Release pairs passed with profiling disabled and
 opposite run orders. The gains were small and varied between runs.
+
+## Literal loads after branches and stack transfers
+
+The dispatcher handles PC-relative word loads from boot ROM and ready XIP
+at uncached targets. The load ends the batch. Two paired native AArch64
+Release runs per game used opposite orders with profiling disabled.
+
+| Game | Previous JIT (s) | With literal loads (s) | CPU batches avoided |
+| --- | ---: | ---: | ---: |
+| 1nvader | 11.64, 11.54 | 11.52, 11.41 | 1,163,327 |
+| Fifteen | 11.46, 11.44 | 11.35, 11.30 | 1,111,434 |
+
+Profiles counted about 250,000 literal loads immediately after PUSH per
+game. Another 546,000 in 1nvader and 530,000 in Fifteen followed one
+register instruction after PUSH. The corresponding counts for immediate
+word loads were 592,000 and 576,000. These short sequences are candidates
+for a shared dispatch path.
