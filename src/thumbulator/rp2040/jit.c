@@ -180,7 +180,9 @@ typedef enum {
     JIT_SIGN_EXTEND_HALF,
     JIT_ZERO_EXTEND_BYTE,
     JIT_ZERO_EXTEND_HALF,
-    JIT_REVERSE_BYTES
+    JIT_REVERSE_BYTES,
+    JIT_REVERSE_HALFWORDS,
+    JIT_REVERSE_SIGNED_HALF
 } rp2040_jit_operation;
 
 typedef struct {
@@ -207,12 +209,15 @@ static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruct
     }
     if ((opcode & 0xffc0u) == 0xb200u || (opcode & 0xffc0u) == 0xb240u ||
         (opcode & 0xffc0u) == 0xb280u || (opcode & 0xffc0u) == 0xb2c0u ||
-        (opcode & 0xffc0u) == 0xba00u) {
+        (opcode & 0xffc0u) == 0xba00u || (opcode & 0xffc0u) == 0xba40u ||
+        (opcode & 0xffc0u) == 0xbac0u) {
         unsigned kind = opcode & 0xffc0u;
         instruction->operation = kind == 0xb200u ? JIT_SIGN_EXTEND_HALF :
                                  kind == 0xb240u ? JIT_SIGN_EXTEND_BYTE :
                                  kind == 0xb280u ? JIT_ZERO_EXTEND_HALF :
-                                 kind == 0xb2c0u ? JIT_ZERO_EXTEND_BYTE : JIT_REVERSE_BYTES;
+                                 kind == 0xb2c0u ? JIT_ZERO_EXTEND_BYTE :
+                                 kind == 0xba00u ? JIT_REVERSE_BYTES :
+                                 kind == 0xba40u ? JIT_REVERSE_HALFWORDS : JIT_REVERSE_SIGNED_HALF;
         instruction->destination = opcode & 7u;
         instruction->right = (opcode >> 3) & 7u;
         return true;
@@ -449,16 +454,20 @@ static bool emit_aarch64(rp2040_jit_block *block)
         if (instruction.operation == JIT_NOP) continue;
         if (instruction.operation == JIT_SIGN_EXTEND_BYTE || instruction.operation == JIT_SIGN_EXTEND_HALF ||
             instruction.operation == JIT_ZERO_EXTEND_BYTE || instruction.operation == JIT_ZERO_EXTEND_HALF ||
-            instruction.operation == JIT_REVERSE_BYTES) {
+            instruction.operation == JIT_REVERSE_BYTES || instruction.operation == JIT_REVERSE_HALFWORDS ||
+            instruction.operation == JIT_REVERSE_SIGNED_HALF) {
             uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
             uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
             uint32_t operation = instruction.operation == JIT_SIGN_EXTEND_BYTE ? UINT32_C(0x13001c41) :
                                  instruction.operation == JIT_SIGN_EXTEND_HALF ? UINT32_C(0x13003c41) :
                                  instruction.operation == JIT_ZERO_EXTEND_BYTE ? UINT32_C(0x53001c41) :
                                  instruction.operation == JIT_ZERO_EXTEND_HALF ? UINT32_C(0x53003c41) :
-                                 UINT32_C(0x5ac00841);
+                                 instruction.operation == JIT_REVERSE_BYTES ? UINT32_C(0x5ac00841) :
+                                 UINT32_C(0x5ac00441);
             if (!emit_word(&block->code, UINT32_C(0xb9400002) | ((source_offset / 4) << 10)) ||
                 !emit_word(&block->code, operation) ||
+                (instruction.operation == JIT_REVERSE_SIGNED_HALF &&
+                 !emit_word(&block->code, UINT32_C(0x13003c21))) ||
                 !emit_word(&block->code, UINT32_C(0xb9000001) | ((destination_offset / 4) << 10))) return false;
             continue;
         }
@@ -767,15 +776,26 @@ static bool emit_x86_64(rp2040_jit_block *block)
         if (instruction.operation == JIT_NOP) continue;
         if (instruction.operation == JIT_SIGN_EXTEND_BYTE || instruction.operation == JIT_SIGN_EXTEND_HALF ||
             instruction.operation == JIT_ZERO_EXTEND_BYTE || instruction.operation == JIT_ZERO_EXTEND_HALF ||
-            instruction.operation == JIT_REVERSE_BYTES) {
+            instruction.operation == JIT_REVERSE_BYTES || instruction.operation == JIT_REVERSE_HALFWORDS ||
+            instruction.operation == JIT_REVERSE_SIGNED_HALF) {
             uint32_t source_offset = registers_offset + instruction.right * sizeof(uint32_t);
             uint32_t destination_offset = registers_offset + instruction.destination * sizeof(uint32_t);
-            if (instruction.operation == JIT_REVERSE_BYTES) {
+            if (instruction.operation == JIT_REVERSE_BYTES ||
+                instruction.operation == JIT_REVERSE_HALFWORDS ||
+                instruction.operation == JIT_REVERSE_SIGNED_HALF) {
                 uint8_t load[] = { 0x8b, 0x87, (uint8_t)source_offset, (uint8_t)(source_offset >> 8),
                                    (uint8_t)(source_offset >> 16), (uint8_t)(source_offset >> 24) };
-                const uint8_t reverse[] = { 0x0f, 0xc8 };
+                const uint8_t reverse_bytes[] = { 0x0f, 0xc8 };
+                const uint8_t reverse_halfwords[] = { 0xc1, 0xc8, 0x10 };
+                const uint8_t reverse_signed_half[] = { 0x66, 0xc1, 0xc0, 0x08, 0x0f, 0xbf, 0xc0 };
                 if (!emit_bytes(&block->code, load, sizeof(load)) ||
-                    !emit_bytes(&block->code, reverse, sizeof(reverse)) ||
+                    ((instruction.operation == JIT_REVERSE_BYTES ||
+                      instruction.operation == JIT_REVERSE_HALFWORDS) &&
+                     !emit_bytes(&block->code, reverse_bytes, sizeof(reverse_bytes))) ||
+                    (instruction.operation == JIT_REVERSE_HALFWORDS &&
+                     !emit_bytes(&block->code, reverse_halfwords, sizeof(reverse_halfwords))) ||
+                    (instruction.operation == JIT_REVERSE_SIGNED_HALF &&
+                     !emit_bytes(&block->code, reverse_signed_half, sizeof(reverse_signed_half))) ||
                     !emit_x86_store_eax(&block->code, destination_offset)) return false;
             } else {
                 uint8_t extend[] = { 0x0f,
