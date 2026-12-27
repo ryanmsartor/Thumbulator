@@ -1459,3 +1459,23 @@ production native AArch64 Release pairs gave:
 Fifteen improved in both pairs; 1nvader was mixed. The samples support
 keeping this small continuation path provisionally, but do not establish a
 reliable overall gain or H700 performance.
+
+## Continue after safe byte and halfword loads
+
+A profile of the current code found failed branch-target handling dominated by
+XIP instructions. The leading exact opcodes were `0x5d5b` (register-offset
+LDRB) and `0x780b` (immediate LDRB). The dispatcher now resolves byte and
+halfword loads from SRAM and ready flash, including signed register-offset
+forms. It keeps mapped peripheral addresses on normal dispatch and preserves
+alignment rules.
+
+JIT equivalence and both game traces passed. Two alternating native AArch64
+Release pairs produced:
+
+| Game | Before (s) | Byte and halfword loads (s) |
+| --- | ---: | ---: |
+| 1nvader | 10.09, 10.22 | 9.69, 9.69 |
+| Fifteen | 9.94, 9.93 | 9.55, 9.64 |
+
+Both games improved in both pairs, by roughly 3–5%. H700 performance remains
+unmeasured.

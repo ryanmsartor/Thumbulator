@@ -1212,8 +1212,10 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     uint32_t *regs = chip->cpu.registers;
     unsigned reg = opcode & 7u;
     uint32_t address;
+    unsigned width = 4;
     bool store = false;
     bool immediate = false;
+    bool sign_extend = false;
     if ((opcode & 0xf800u) == 0x4800u) {
         address = ((target + 4) & ~UINT32_C(3)) + ((opcode & 255u) << 2);
         reg = (opcode >> 8) & 7u;
@@ -1232,20 +1234,55 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         immediate = true;
     } else if ((opcode & 0xfe00u) == 0x5800u) {
         address = regs[(opcode >> 3) & 7u] + regs[(opcode >> 6) & 7u];
+    } else if ((opcode & 0xf200u) == 0x5000u) {
+        unsigned operation = (opcode >> 9) & 7u;
+        if (operation < 3) return false;
+        address = regs[(opcode >> 3) & 7u] + regs[(opcode >> 6) & 7u];
+        width = operation == 3 || operation == 6 ? 1 : 2;
+        sign_extend = operation == 3 || operation == 7;
+    } else if ((opcode & 0xf800u) == 0x7800u) {
+        address = regs[(opcode >> 3) & 7u] + ((opcode >> 6) & 31u);
+        width = 1;
+        immediate = true;
+    } else if ((opcode & 0xf800u) == 0x8800u) {
+        address = regs[(opcode >> 3) & 7u] + (((opcode >> 6) & 31u) << 1);
+        width = 2;
+        immediate = true;
     } else {
         return false;
     }
     uint32_t offset = address - RP2040_SRAM_BASE;
-    if (offset <= RP2040_SRAM_SIZE - 4) {
-        /* Only immediate LDR permits unaligned SRAM words. */
-        if (!immediate && (offset & 3u) != 0) return false;
-        if (store) rp2040_write_le32(&chip->sram[offset], regs[reg]);
-        else regs[reg] = rp2040_read_le32(&chip->sram[offset]);
+    if (offset <= RP2040_SRAM_SIZE - width) {
+        if (!immediate && (offset & (width - 1u)) != 0) return false;
+        if (store) {
+            if (width == 4) rp2040_write_le32(&chip->sram[offset], regs[reg]);
+            else if (width == 2) {
+                chip->sram[offset] = (uint8_t)regs[reg];
+                chip->sram[offset + 1] = (uint8_t)(regs[reg] >> 8);
+            } else chip->sram[offset] = (uint8_t)regs[reg];
+        } else {
+            uint32_t value = chip->sram[offset];
+            if (width >= 2) value |= (uint32_t)chip->sram[offset + 1] << 8;
+            if (width == 4)
+                value |= ((uint32_t)chip->sram[offset + 2] << 16) |
+                         ((uint32_t)chip->sram[offset + 3] << 24);
+            if (sign_extend && width == 1 && (value & 0x80u)) value |= UINT32_C(0xffffff00);
+            if (sign_extend && width == 2 && (value & 0x8000u)) value |= UINT32_C(0xffff0000);
+            regs[reg] = value;
+        }
     } else {
         offset = address - RP2040_XIP_BASE;
-        if (store || (address & 3u) != 0 || offset > RP2040_FLASH_SIZE - 4 ||
-            !chip->flash.xip_read_ready || chip->flash.image == NULL) return false;
-        regs[reg] = rp2040_read_le32(&chip->flash.image[offset]);
+        if (store || offset > RP2040_FLASH_SIZE - width || !chip->flash.xip_read_ready ||
+            chip->flash.image == NULL || (width > 1 && (address & (width - 1u)) != 0))
+            return false;
+        uint32_t value = chip->flash.image[offset];
+        if (width >= 2) value |= (uint32_t)chip->flash.image[offset + 1] << 8;
+        if (width == 4)
+            value |= ((uint32_t)chip->flash.image[offset + 2] << 16) |
+                     ((uint32_t)chip->flash.image[offset + 3] << 24);
+        if (sign_extend && width == 1 && (value & 0x80u)) value |= UINT32_C(0xffffff00);
+        if (sign_extend && width == 2 && (value & 0x8000u)) value |= UINT32_C(0xffff0000);
+        regs[reg] = value;
     }
     chip->cpu.registers[REG_PC] = target + 2;
     *last = opcode;
@@ -1295,12 +1332,13 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             if (!finish_target(chip, target, &last)) { PROFILE(exit_miss); break; }
             ++completed;
             /* Validated PUSH, POP and word loads have no peripheral effects.
-             * Continue after loads and validated SRAM stores; recheck every cached destination. */
+             * Continue after loads and validated SRAM stores within the budget. */
             if (!rp2040_jit_control_transfer(last) && (last & 0xf600u) != 0xb400u &&
                 (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
                 (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&
                 !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
-                !((last & 0xf000u) == 0xc000u))
+                !((last & 0xf000u) == 0xc000u) && (last & 0xf200u) != 0x5000u &&
+                (last & 0xf800u) != 0x7800u && (last & 0xf800u) != 0x8800u)
                 {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE
