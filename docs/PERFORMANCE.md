@@ -1022,3 +1022,56 @@ orders. Both game traces and the focused equivalence test passed.
 | --- | ---: | ---: |
 | 1nvader | 11.85, 11.58 | 11.60, 11.46 |
 | Fifteen | 11.53, 11.86 | 11.37, 11.30 |
+
+## Reusing arithmetic results
+
+An AArch64 emitter experiment kept the previous arithmetic result in a host
+register when the next arithmetic operation read the same guest register.
+Two paired native AArch64 Release runs with profiling disabled used opposite
+orders. Times are in seconds.
+
+| Game | Control | Reuse |
+| --- | ---: | ---: |
+| 1nvader | 11.362, 11.399 | 11.351, 11.381 |
+| Fifteen | 11.271, 11.221 | 11.279, 11.230 |
+
+Both game traces and a targeted equivalence test passed. The timing changes
+were small and inconsistent across games, so the experiment was removed.
+
+## Interpreter fallback samples
+
+The current JIT was profiled on native AArch64 using the 1nvader and Fifteen
+LLE traces. Every 1,024th CPU batch was selected. The table combines samples
+from startup, gameplay and reset and counts each interpreter instruction
+executed in a selected batch. SRAM and XIP counts describe effective
+addresses, not memory timing.
+
+| Instruction group | 1nvader samples | Fifteen samples | Sampled SRAM / XIP |
+| --- | ---: | ---: | --- |
+| SP-relative word load | 17,842 | 16,688 | All SRAM |
+| Immediate word load | 13,469 | 13,337 | 12,868 / 250; 12,374 / 467 |
+| SP-relative word store | 9,953 | 9,815 | All SRAM |
+| Register-offset memory, 0x5800 group | 9,090 | 8,514 | 2,911 / 6,124; 2,507 / 6,001 |
+| Immediate word store | 3,294 | 3,210 | 3,034 / 0; 2,892 / 0 |
+
+The 0x5800 group includes several load forms. Some non-SRAM addresses in the
+immediate word groups require the mapped bus path. These are periodic samples
+of batches, so they can be biased by repeated execution patterns. They show
+frequency, not time spent in each instruction. Temporary counters were removed
+after the runs.
+
+## Word transfers after straight-line blocks
+
+An experiment attempted one guarded word transfer after a translated
+straight-line block when the instruction budget permitted. The dispatcher
+checked the next opcode, completed a supported transfer, then returned to the
+board. Two paired native AArch64 Release runs used opposite orders.
+
+| Game | Control (s) | Transfer after block (s) |
+| --- | ---: | ---: |
+| 1nvader | 11.369, 11.352 | 11.407, 11.467 |
+| Fifteen | 11.241, 11.309 | 11.424, 11.353 |
+
+Both games and the focused JIT suite passed. The experiment was slower in
+all four pairs and was removed. These runs do not isolate fetch and guard
+costs from normal timing variation.
