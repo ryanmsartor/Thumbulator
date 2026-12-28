@@ -7,6 +7,7 @@
 #include "buttons.h"
 #include "module.h"
 #include "py/mperrno.h"
+#include "extmod/vfs.h"
 
 #include <errno.h>
 #include <math.h>
@@ -270,7 +271,7 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
     int width = tetracheilostoma_int(args[1]);
     int height = tetracheilostoma_int(args[2]);
     int spacing = tetracheilostoma_int(args[3]);
-    mp_obj_t io, stream, font_bytes, bitmap, width_obj, height_obj, spacing_obj, count_obj;
+    mp_obj_t io, stream = mp_const_none, font_bytes, bitmap, width_obj, height_obj, spacing_obj, count_obj;
     (void)count;
     for (i = 0; i < active_config->font_count; ++i) {
         const tetracheilostoma_font *candidate = &active_config->fonts[i];
@@ -285,13 +286,27 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
         font = active_config->default_font;
         font_length = active_config->default_font_length;
     }
-    if (font == NULL) mp_raise_OSError(MP_ENOENT);
-    if (width <= 0 || height <= 0 || height > 8 || font_length < (size_t)width ||
-        font_length % (size_t)width != 0)
+    if (width <= 0 || height <= 0 || height > 8)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
-    io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
-    font_bytes = mp_obj_new_bytes(font, font_length);
-    stream = mp_call_function_1(mp_load_attr(io, qstr_from_str("BytesIO")), font_bytes);
+    if (font == NULL) {
+        mp_obj_t open_args[] = { args[0], mp_obj_new_str("rb", 2) };
+        mp_int_t size;
+        stream = mp_vfs_open(2, open_args, (mp_map_t *)&mp_const_empty_map);
+        mp_call_function_2(mp_load_attr(stream, qstr_from_str("seek")), MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_NEW_SMALL_INT(2));
+        size = mp_obj_get_int(mp_call_function_0(mp_load_attr(stream, qstr_from_str("tell"))));
+        if (size < 0 || (size_t)size < (size_t)width || (size_t)size % (size_t)width != 0) {
+            mp_call_function_0(mp_load_attr(stream, qstr_from_str("close")));
+            mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
+        }
+        font_length = (size_t)size;
+        mp_call_function_2(mp_load_attr(stream, qstr_from_str("seek")), MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_NEW_SMALL_INT(0));
+    } else {
+        if (font_length < (size_t)width || font_length % (size_t)width != 0)
+            mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
+        io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
+        font_bytes = mp_obj_new_bytes(font, font_length);
+        stream = mp_call_function_1(mp_load_attr(io, qstr_from_str("BytesIO")), font_bytes);
+    }
     width_obj = mp_obj_new_int(width);
     height_obj = mp_obj_new_int(height);
     spacing_obj = mp_obj_new_int(spacing);

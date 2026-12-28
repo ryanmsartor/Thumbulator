@@ -662,7 +662,8 @@ hardware model from a native-only build.
   768-byte `font8x8.bin` overrides are read from `<system directory>/thumby/`;
   the system directory itself is checked as a fallback. Invalid or unreadable
   overrides fail loading. The worker exposes all three sizes through
-  `display.setFont()` under `/lib/`.
+  `display.setFont()` under `/lib/`. Games may also load font files from
+  their staged filesystem with `display.setFont()`.
 - The startup payload, including source, filename, font and companion files, is
   limited to 1 MiB. When the content path names an existing regular file, the
   core reads supported regular sibling `.py`, `.mpy`, `.bin`, `.txt`, `.json`,
