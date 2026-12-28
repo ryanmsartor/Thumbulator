@@ -602,7 +602,11 @@ int main(int argc, char **argv)
         shutdowns = 0;
     }
     if (!game_mode) {
-        static const char failure[] = "raise RuntimeError('expected test failure')\n";
+        static const char failure[] =
+            "import thumby\n"
+            "thumby.display.setPixel(0, 0, 1)\n"
+            "thumby.display.update()\n"
+            "raise RuntimeError('expected test failure')\n";
         struct retro_game_info bad_game = { "failure.py", failure, sizeof(failure) - 1, NULL };
         unsigned previous_errors = errors;
         CHECK(retro_load_game(&bad_game));
@@ -617,7 +621,7 @@ int main(int argc, char **argv)
             variable_changed = true;
             retro_run();
             CHECK(polls == old_polls + 1 && videos == old_videos + 1 && audio_calls == old_audio + 1 &&
-                  shutdowns == 1 && first_pixel == 0x00ffffff && second_pixel == 0x00ffffff);
+                  shutdowns == 1 && first_pixel == 0x00000000 && second_pixel == 0x00ffffff);
         }
         retro_unload_game();
     }

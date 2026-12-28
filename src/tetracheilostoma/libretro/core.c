@@ -193,7 +193,7 @@ static void reap_shutdown_session(void)
         error = tetracheilostoma_process_session_close(session);
         if (error == 0) {
             session = NULL;
-            memset(&bridge, 0, sizeof(bridge));
+            bridge.session = NULL;
         }
     } else if (error != 0 && error != ECHILD && error != EINTR) {
         report(RETRO_LOG_ERROR, "could not poll native worker shutdown", error);

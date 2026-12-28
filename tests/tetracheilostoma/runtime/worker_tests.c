@@ -7,6 +7,7 @@
 #include "runtime.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <stdio.h>
 #include <string.h>
@@ -118,7 +119,9 @@ int main(int argc, char **argv)
         CHECK(transfer(child.socket_fd, header, sizeof(header), false));
         CHECK(tetracheilostoma_process_header_read(header, &type, &length) && type == TETRACHEILOSTOMA_PROCESS_TONE);
         CHECK(transfer(child.socket_fd, payload, length, false));
-        CHECK(shutdown(child.socket_fd, SHUT_RDWR) == 0);
+        CHECK(close(child.socket_fd) == 0);
+        child.socket_fd = open("/dev/null", O_RDONLY);
+        CHECK(child.socket_fd >= 0);
         done = false;
         for (i = 0; i < 3000 && !done; ++i) {
             CHECK(tetracheilostoma_process_child_poll(&child, &done) == 0);
