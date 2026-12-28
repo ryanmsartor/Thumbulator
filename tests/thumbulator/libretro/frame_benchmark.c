@@ -33,11 +33,13 @@ static unsigned long long now_ns(void)
 { struct timespec t; if (clock_gettime(CLOCK_MONOTONIC, &t)) return 0; return (unsigned long long)t.tv_sec * 1000000000ull + t.tv_nsec; }
 int main(int argc, char **argv)
 {
-    if (argc != 5 || (strcmp(argv[3], "Interpreter") && strcmp(argv[3], "JIT (experimental)"))) {
-        fprintf(stderr, "usage: %s SYSTEM_DIR GAME.py 'Interpreter|JIT (experimental)' FRAMES\n", argv[0]); return 2;
+    if (argc != 6 || (strcmp(argv[3], "Interpreter") && strcmp(argv[3], "JIT (experimental)"))) {
+        fprintf(stderr, "usage: %s SYSTEM_DIR GAME.py 'Interpreter|JIT (experimental)' WARMUP_FRAMES FRAMES\n", argv[0]); return 2;
     }
-    char *end; errno = 0; unsigned long frames = strtoul(argv[4], &end, 10);
-    if (errno || *end || argv[4][0] == '-' || frames == 0 || frames > 10000000) { fprintf(stderr, "invalid frame count\n"); return 2; }
+    char *end; errno = 0; unsigned long warmup = strtoul(argv[4], &end, 10);
+    if (errno || *end || argv[4][0] == '-' || warmup > 10000000) { fprintf(stderr, "invalid warmup frame count\n"); return 2; }
+    errno = 0; unsigned long frames = strtoul(argv[5], &end, 10);
+    if (errno || *end || argv[5][0] == '-' || frames == 0 || frames > 10000000) { fprintf(stderr, "invalid frame count\n"); return 2; }
     FILE *file = fopen(argv[2], "rb");
     if (!file || fseek(file, 0, SEEK_END)) { fprintf(stderr, "cannot open game\n"); return 1; }
     long size = ftell(file);
@@ -49,12 +51,18 @@ int main(int argc, char **argv)
     retro_set_environment(environment); retro_set_video_refresh(video); retro_set_audio_sample_batch(audio);
     retro_set_input_poll(poll_input); retro_set_input_state(input); retro_init();
     if (!retro_load_game(&game)) { fprintf(stderr, "content load failed\n"); retro_deinit(); free(source); return 1; }
+    unsigned long warmed = 0;
+    while (warmed < warmup && !shutdown_requested) { retro_run(); ++warmed; }
+    if (shutdown_requested) {
+        fprintf(stderr, "content stopped during warmup after %lu frames\n", warmed);
+        retro_unload_game(); retro_deinit(); free(source); return 1;
+    }
     unsigned long long start = now_ns();
     if (!start) { fprintf(stderr, "clock failed\n"); retro_unload_game(); retro_deinit(); free(source); return 1; }
     unsigned long done = 0;
     while (done < frames && !shutdown_requested) { retro_run(); ++done; }
     unsigned long long end_ns = now_ns();
     retro_unload_game(); retro_deinit(); free(source);
-    if (!end_ns || shutdown_requested) { fprintf(stderr, "content stopped after %lu frames\n", done); return 1; }
+    if (!end_ns || shutdown_requested || done != frames) { fprintf(stderr, "content stopped after %lu timed frames\n", done); return 1; }
     printf("%llu\n", end_ns - start); return 0;
 }

@@ -7,13 +7,14 @@ For a fixed-frame corpus comparison, configure a Release build with
 ```sh
 python3 tools/thumbulator/benchmark_corpus.py BUILD/thumbulator_frame_benchmark \
   deps/thumby-code-editor /home/ry/Github/TinyCircuits-Thumby-Games \
-  --frames 600 > corpus-results.csv
+  --warmup-frames 300 --frames 1200 > corpus-results.csv
 ```
 
 The runner chooses a Python file matching its game directory, or the only
 Python file in that directory. Ambiguous and missing entry points are reported
 in the CSV, as are failures and timeouts. Each backend gets the same number of
-`retro_run()` calls with no input; timing excludes content loading. A positive
+`retro_run()` calls with no input, then times 1,200 calls after 300 untimed
+warmup calls; timing excludes content loading and warmup. A positive
 percentage means JIT took less time. The final row is the arithmetic mean of
 per-game percentages for successful pairs. This measures startup and idle
 behavior where games require input; it does not prove gameplay equivalence.

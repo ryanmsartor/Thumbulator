@@ -10,9 +10,10 @@ import sys
 from pathlib import Path
 
 
-def run(executable, system, game, backend, frames, timeout):
+def run(executable, system, game, backend, warmup_frames, frames, timeout):
     try:
-        result = subprocess.run([str(executable), str(system), str(game), backend, str(frames)],
+        result = subprocess.run([str(executable), str(system), str(game), backend,
+                                 str(warmup_frames), str(frames)],
                                 capture_output=True, text=True, timeout=timeout)
         if result.returncode:
             return None, (result.stderr.strip() or f'exit {result.returncode}')[-300:]
@@ -29,11 +30,12 @@ def main():
     parser.add_argument('benchmark', type=Path, help='built thumbulator_frame_benchmark executable')
     parser.add_argument('system', type=Path, help='thumby-code-editor system directory')
     parser.add_argument('corpus', type=Path, help='TinyCircuits-Thumby-Games root')
-    parser.add_argument('--frames', type=int, default=600)
+    parser.add_argument('--warmup-frames', type=int, default=300)
+    parser.add_argument('--frames', type=int, default=1200)
     parser.add_argument('--timeout', type=float, default=120)
     args = parser.parse_args()
-    if args.frames <= 0 or args.timeout <= 0 or not args.corpus.is_dir():
-        parser.error('frames and timeout must be positive and corpus must be a directory')
+    if args.warmup_frames < 0 or args.frames <= 0 or args.timeout <= 0 or not args.corpus.is_dir():
+        parser.error('warmup frames must be nonnegative, frames and timeout positive, and corpus a directory')
     executable, system = args.benchmark.resolve(), args.system.resolve()
     writer = csv.writer(sys.stdout)
     writer.writerow(['game', 'interpreter_seconds', 'jit_seconds', 'jit_faster_percent', 'status'])
@@ -51,7 +53,8 @@ def main():
         order = ['Interpreter', 'JIT (experimental)']
         if index % 2: order.reverse()
         for backend in order:
-            results[backend] = run(executable, system, candidates[0].resolve(), backend, args.frames, args.timeout)
+            results[backend] = run(executable, system, candidates[0].resolve(), backend,
+                                   args.warmup_frames, args.frames, args.timeout)
         interpreter, ie = results['Interpreter']; jit, je = results['JIT (experimental)']
         if interpreter is None or jit is None:
             writer.writerow([directory.name, interpreter if interpreter is not None else '', jit if jit is not None else '', '', f'interpreter: {ie}; jit: {je}'])
