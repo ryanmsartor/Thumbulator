@@ -14,6 +14,8 @@
 #include <time.h>
 
 static const tetracheilostoma_config *active_config;
+static mp_obj_t active_display;
+static qstr text_bitmap_file, text_width, text_height, text_spacing, text_count;
 static uint64_t frame_period_ms;
 static uint64_t last_update_ms;
 static bool has_last_update;
@@ -228,14 +230,14 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
 {
     size_t length;
     const byte *text = mp_obj_str_get_data(args[0], &length);
-    mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
-    mp_obj_t stream = mp_load_attr(display, qstr_from_str("textBitmapFile"));
+    mp_obj_t display = active_display;
+    mp_obj_t stream = mp_load_attr(display, text_bitmap_file);
     const uint8_t *font = active_config->default_font;
     size_t font_length = active_config->default_font_length;
-    int width = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textWidth")));
-    int height = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textHeight")));
-    int spacing = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textSpaceWidth")));
-    int glyph_count = tetracheilostoma_int(mp_load_attr(display, qstr_from_str("textCharCount")));
+    int width = tetracheilostoma_int(mp_load_attr(display, text_width));
+    int height = tetracheilostoma_int(mp_load_attr(display, text_height));
+    int spacing = tetracheilostoma_int(mp_load_attr(display, text_spacing));
+    int glyph_count = tetracheilostoma_int(mp_load_attr(display, text_count));
     int x = tetracheilostoma_int(args[1]), y = tetracheilostoma_int(args[2]);
     mp_int_t color = mp_obj_get_int(args[3]);
     (void)count;
@@ -386,6 +388,12 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     mp_obj_t graphics = mp_obj_new_module(qstr_from_str("thumbyGraphics"));
     mp_obj_t panel = mp_obj_new_module(qstr_from_str("_thumbulator_panel"));
     active_config = config;
+    active_display = display;
+    text_bitmap_file = qstr_from_str("textBitmapFile");
+    text_width = qstr_from_str("textWidth");
+    text_height = qstr_from_str("textHeight");
+    text_spacing = qstr_from_str("textSpaceWidth");
+    text_count = qstr_from_str("textCharCount");
     frame_period_ms = 0;
     has_last_update = false;
     tetracheilostoma_add_attribute(display, "frameRate", MP_OBJ_NEW_SMALL_INT(0));
