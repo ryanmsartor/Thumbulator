@@ -1543,3 +1543,11 @@ with an equal reduction in interpreted instructions. One native AArch64 Release
 pair completed in 26.223 s on Interpreter and 25.615 s on JIT. The preceding
 two JIT samples were 25.906 and 25.885 s; a single new sample does not establish
 a repeatable speedup for this change.
+
+The next TinyBlocks profile showed 48,208 misses at `0x80e2` (immediate
+halfword store) and 33,016 at `0x509d` (indexed word store). Adding validated
+SRAM continuations for those forms raised gameplay translated instructions
+from 152,394,240 to 152,744,314, with the same reduction in interpreted
+instructions. The production JIT game trace passed in 25.812 s, compared with
+the preceding single sample of 25.615 s. This sample does not establish a
+speed gain; the added coverage needs further production measurement.

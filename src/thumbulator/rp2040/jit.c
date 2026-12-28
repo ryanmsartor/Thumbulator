@@ -1447,9 +1447,8 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     } else if ((opcode & 0xf000u) == 0x5000u) {
         unsigned operation = (opcode >> 9) & 7u;
         if (operation < 3) {
-            if (operation != 2) return false;
             store = true;
-            width = 1;
+            width = operation == 0 ? 4 : operation == 1 ? 2 : 1;
         } else {
             width = operation == 3 || operation == 6 ? 1 : 2;
             sign_extend = operation == 3 || operation == 7;
@@ -1467,7 +1466,10 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     } else if ((opcode & 0xf800u) == 0x8800u) {
         address = regs[(opcode >> 3) & 7u] + (((opcode >> 6) & 31u) << 1);
         width = 2;
-        immediate = true;
+    } else if ((opcode & 0xf800u) == 0x8000u) {
+        address = regs[(opcode >> 3) & 7u] + (((opcode >> 6) & 31u) << 1);
+        width = 2;
+        store = true;
     } else {
         return false;
     }
@@ -1573,7 +1575,7 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                 !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
                 !((last & 0xf000u) == 0xc000u) && (last & 0xf000u) != 0x5000u &&
                 (last & 0xf800u) != 0x7800u && (last & 0xf800u) != 0x8800u &&
-                (last & 0xf800u) != 0x7000u &&
+                (last & 0xf800u) != 0x7000u && (last & 0xf800u) != 0x8000u &&
                 !((last & 0xf200u) == 0x5000u && ((last >> 9) & 7u) == 2u) &&
                 (last & 0xf800u) != 0x0000u && (last & 0xf800u) != 0x1800u &&
                 (last & 0xf800u) != 0x0800u && (last & 0xf800u) != 0x1000u &&

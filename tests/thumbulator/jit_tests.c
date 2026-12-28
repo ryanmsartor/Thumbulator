@@ -791,6 +791,30 @@ int main(void)
         CHECK(memcmp(&interpreter.sram[0x204], &jit.sram[0x204], 4) == 0);
         CHECK(jit.cpu.registers[3] == UINT32_C(0x8001));
     }
+    /* STRH immediate and STR indexed continue only for aligned SRAM. */
+    interpreter.bootrom[0x404] = jit.bootrom[0x404] = 0xe2;
+    interpreter.bootrom[0x405] = jit.bootrom[0x405] = 0x80; /* STRH r2, [r4, #6] */
+    interpreter.bootrom[0x406] = jit.bootrom[0x406] = 0x9d;
+    interpreter.bootrom[0x407] = jit.bootrom[0x407] = 0x50; /* STR r5, [r3, r2] */
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x400;
+    interpreter.cpu.registers[4] = jit.cpu.registers[4] = RP2040_SRAM_BASE + 0x200;
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = RP2040_SRAM_BASE + 0x200;
+    interpreter.cpu.registers[2] = jit.cpu.registers[2] = 4;
+    interpreter.cpu.registers[5] = jit.cpu.registers[5] = UINT32_C(0x12345678);
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+        CHECK(memcmp(&interpreter.sram[0x200], &jit.sram[0x200], 12) == 0);
+        CHECK(rp2040_read_le32(&jit.sram[0x204]) == UINT32_C(0x12345678));
+        jit.cpu.registers[REG_PC] = 0x400;
+        jit.cpu.registers[4] = RP2040_SRAM_BASE + 0x201;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 2 && jit.cpu.registers[REG_PC] == 0x404);
+    }
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;
