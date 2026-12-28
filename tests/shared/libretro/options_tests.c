@@ -13,6 +13,7 @@
 } while (0)
 
 static const char *backend_option = "JIT (experimental)";
+static const char *palette_option = "Default";
 static bool saw_jit_option;
 
 static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
@@ -40,6 +41,10 @@ static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
             variable->value = backend_option;
             return true;
         }
+        if (strcmp(variable->key, "thumbulator_palette") == 0) {
+            variable->value = palette_option;
+            return true;
+        }
     }
     return false;
 }
@@ -48,10 +53,14 @@ int main(void)
 {
     unsigned intensity;
     thumbulator_execution_backend backend = THUMBULATOR_EXECUTION_INTERPRETER;
+    thumbulator_palette palette = THUMBULATOR_PALETTE_DEFAULT;
     thumbulator_libretro_options_register(option_environment);
     CHECK(saw_jit_option);
     CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_JIT);
+    palette_option = "Low Contrast";
+    CHECK(thumbulator_libretro_options_read(option_environment, &palette));
+    CHECK(palette == THUMBULATOR_PALETTE_LOW_CONTRAST);
     backend_option = "Interpreter";
     CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_INTERPRETER);
@@ -69,6 +78,8 @@ int main(void)
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_TERMINAL, 255) == 0x0000ff00);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_VIRTUAL, 255) == 0x00ff0000);
     CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_BLUE_RASPBERRY, 255) == 0x000000ff);
+    CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LOW_CONTRAST, 0) == 0x00303030);
+    CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LOW_CONTRAST, 255) == 0x00cfcfcf);
     for (intensity = 0; intensity < 256; ++intensity) {
         CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_DEFAULT, intensity) ==
               intensity * UINT32_C(0x00010101));
@@ -80,6 +91,8 @@ int main(void)
               (intensity << 16));
         CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_BLUE_RASPBERRY, intensity) ==
               intensity);
+        CHECK(thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LOW_CONTRAST, intensity) ==
+              (48u + (159u * intensity + 127u) / 255u) * UINT32_C(0x00010101));
         CHECK(thumbulator_libretro_palette_lut(THUMBULATOR_PALETTE_DEFAULT, intensity) ==
               thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_DEFAULT, intensity));
         CHECK(thumbulator_libretro_palette_lut(THUMBULATOR_PALETTE_LIGHT, intensity) ==
@@ -90,6 +103,8 @@ int main(void)
               thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_VIRTUAL, intensity));
         CHECK(thumbulator_libretro_palette_lut(THUMBULATOR_PALETTE_BLUE_RASPBERRY, intensity) ==
               thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_BLUE_RASPBERRY, intensity));
+        CHECK(thumbulator_libretro_palette_lut(THUMBULATOR_PALETTE_LOW_CONTRAST, intensity) ==
+              thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_LOW_CONTRAST, intensity));
     }
     {
         uint32_t pixels[256], output[256];
@@ -97,7 +112,7 @@ int main(void)
         unsigned brightness;
         for (intensity = 0; intensity < 256; ++intensity) pixels[intensity] = intensity;
         for (palette_value = THUMBULATOR_PALETTE_DEFAULT;
-             palette_value <= THUMBULATOR_PALETTE_BLUE_RASPBERRY; ++palette_value) {
+             palette_value <= THUMBULATOR_PALETTE_LOW_CONTRAST; ++palette_value) {
             for (brightness = 0; brightness <= 127; ++brightness) {
                 thumbulator_palette selected = (thumbulator_palette)palette_value;
                 thumbulator_libretro_palette_convert(selected, pixels, output, 256, brightness);

@@ -15,7 +15,8 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
             .desc = "Palette",
             .info = "Select the display colors.",
             .values = { { "Default", NULL }, { "Light Mode", NULL }, { "Terminal", NULL },
-                        { "Virtual", NULL }, { "Blue Raspberry", NULL }, { NULL, NULL } },
+                        { "Virtual", NULL }, { "Blue Raspberry", NULL },
+                        { "Low Contrast", NULL }, { NULL, NULL } },
             .default_value = "Default"
         },
         {
@@ -64,7 +65,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
     };
     static struct retro_core_options_v2 options = { NULL, definitions };
     static struct retro_variable legacy[] = {
-        { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry" },
+        { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry|Low Contrast" },
         { "thumbulator_audio_filter_cutoff", "Audio Low-Pass Cutoff; Off|2 kHz|4 kHz|6 kHz|8 kHz|10 kHz|12 kHz|16 kHz" },
         { "thumbulator_audio_filter_mix", "Audio Filter Mix; 25%|50%|75%|100%" },
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
@@ -94,6 +95,7 @@ bool thumbulator_libretro_options_read(retro_environment_t environment, thumbula
     else if (strcmp(variable.value, "Terminal") == 0) *palette = THUMBULATOR_PALETTE_TERMINAL;
     else if (strcmp(variable.value, "Virtual") == 0) *palette = THUMBULATOR_PALETTE_VIRTUAL;
     else if (strcmp(variable.value, "Blue Raspberry") == 0) *palette = THUMBULATOR_PALETTE_BLUE_RASPBERRY;
+    else if (strcmp(variable.value, "Low Contrast") == 0) *palette = THUMBULATOR_PALETTE_LOW_CONTRAST;
     else return false;
     return true;
 }
@@ -158,8 +160,10 @@ bool thumbulator_libretro_audio_filter_read(retro_environment_t environment,
 
 void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *background, uint32_t *foreground)
 {
-    *background = palette == THUMBULATOR_PALETTE_LIGHT ? 0x00ffffff : 0x00000000;
+    *background = palette == THUMBULATOR_PALETTE_LIGHT ? 0x00ffffff :
+                  palette == THUMBULATOR_PALETTE_LOW_CONTRAST ? 0x00303030 : 0x00000000;
     *foreground = palette == THUMBULATOR_PALETTE_LIGHT ? 0x00000000 :
+                  palette == THUMBULATOR_PALETTE_LOW_CONTRAST ? 0x00cfcfcf :
                   palette == THUMBULATOR_PALETTE_TERMINAL ? 0x0000ff00 :
                   palette == THUMBULATOR_PALETTE_VIRTUAL ? 0x00ff0000 :
                   palette == THUMBULATOR_PALETTE_BLUE_RASPBERRY ? 0x000000ff : 0x00ffffff;
@@ -180,9 +184,9 @@ uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t
 
 uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t intensity)
 {
-    static uint32_t lut[5][256];
-    static bool lut_ready[5];
-    unsigned index = palette <= THUMBULATOR_PALETTE_BLUE_RASPBERRY ?
+    static uint32_t lut[6][256];
+    static bool lut_ready[6];
+    unsigned index = palette <= THUMBULATOR_PALETTE_LOW_CONTRAST ?
                      (unsigned)palette : THUMBULATOR_PALETTE_DEFAULT;
     if (!lut_ready[index]) {
         unsigned value;
