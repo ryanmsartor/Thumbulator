@@ -37,13 +37,16 @@ semicolon separates a corpus result from prior evidence. `U` includes the
 absence of a runtime test; `No game trace` distinguishes source/API evidence
 from an exercised game path.
 
-`C` entries record the first error in the no-input CPU corpus run,
-using an AArch64 Linux Release build at `90cae02` and the game checkout above.
+`C` entries record the first error in a no-input run. The CPU corpus used
+an AArch64 Linux Release build at `90cae02` and the game checkout above.
 The completed run covered 193 directories, including four without a unique
 entry point.
 Each run allows 300 warmup and 1,200 measured frontend frames. A completed run
 does not establish that a game reached its title or that gameplay works, so
-completion alone does not raise a compatibility status.
+completion alone does not raise a compatibility status. Save API failures from
+that run have since been addressed; affected games remain unverified unless
+a newer test is noted below. The newer save API runs used 30 warmup and
+120 measured frontend frames on the host.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -56,19 +59,19 @@ completion alone does not raise a compatibility status.
 | 8bdungeon | T · FW | T · U |
 | A_Reboot | T · FW | B · C, missing crash |
 | Affirmations | L · HW, no game trace | L · Reset |
-| AlienInvasion | T · FW | B · C, saveData |
+| AlienInvasion | T · FW | L · save API, no-input run |
 | Annelid | T · FW | T · U |
 | AppleTree | T · FW | T · U |
 | asteroids | T · FW | T · U |
-| AstroJumper | T · FW | B · C, saveData |
+| AstroJumper | T · FW | T · U |
 | AstroSpace | T · FW | T · U |
 | BadApple | L · Viper, HW, no game trace | V · full A/V playback and menu resume on RG Cube XX |
 | Battery | L · HW, no game trace | L · API |
-| BatteryPet | L · HW, no game trace | B · C, saveData; API |
-| BerryCatch | T · FW | B · C, saveData |
+| BatteryPet | L · HW, no game trace | T · API |
+| BerryCatch | T · FW | T · U |
 | BlackThumb | L · HW, no game trace | L · API |
 | Bouncer | L · HW, no game trace | L · Reset |
-| Bowling Days | T · FW | B · C, thumbySaves |
+| Bowling Days | T · FW | L · save API, no-input run |
 | Brickd | T · FW | T · U |
 | Bugdivers | T · FW | B · C, bitmap size |
 | BurnsBrickBreaker | T · FW | T · U |
@@ -79,23 +82,23 @@ completion alone does not raise a compatibility status.
 | ChaosGame | T · FW | T · U |
 | chunkIntercept | T · FW | T · U |
 | CircleGame | T · FW | T · U |
-| Clucker | T · FW | B · C, saveData |
+| Clucker | T · FW | T · U |
 | Coinflip | T · FW | L · asset/sprite test |
 | CosmicSurvivor | T · FW | T · U |
 | Crawler | T · FW | T · U |
-| Dance! | T · FW | B · C, saveData |
-| DarkEscape | T · FW | B · C, saveData; Reset |
+| Dance! | T · FW | T · U |
+| DarkEscape | T · FW | T · Reset |
 | DemoRT | L · Native, HW, no game trace | L · Native, API(freq) |
 | DiceRoll | L · HW, no game trace | L · Reset |
-| DiscDungeon | T · FW | B · C, saveData |
-| DonutClicker | T · FW | B · C, saveData |
+| DiscDungeon | T · FW | T · U |
+| DonutClicker | T · FW | T · U |
 | DrCDice | L · HW, no game trace | L · Reset |
 | DVD-Corner-Remix | T · FW | B · C, bitmap size |
 | EscapeRoom | T · FW | L · Thread |
 | EscapeRoom2 | T · FW | B · C, missing thumbyHardware |
 | Fifteen | L · title/grid/audio tested; full game open | L · title/grid move tested |
 | Fireplace | L · Native, Viper, Gray, HW, no game trace | B · C, import buttonA; Viper, Thread, Native, API, Gray |
-| FishPond | T · FW | B · C, thumbySaves |
+| FishPond | T · FW | T · U |
 | Flashlight | T · FW | T · U |
 | FlightSim | T · FW | T · U |
 | Float | L · HW, no game trace | B · C, bitmap size; Reset |
@@ -104,8 +107,8 @@ completion alone does not raise a compatibility status.
 | Foxgine | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | GameOfLife | T · FW | B · C, missing framebuf |
 | GardenGnomes | T · FW | T · U |
-| GeometryDash | L · HW, no game trace | B · C, saveData; API |
-| Gravity | L · HW, no game trace | B · C, saveData; API |
+| GeometryDash | L · HW, no game trace | T · API |
+| Gravity | L · HW, no game trace | T · API |
 | Grubol1Kapor3D | T · FW | T · U |
 | Grubol4KeyboardTraveller | T · FW | T · U |
 | Grubol5LessThan3 | T · FW | T · U |
@@ -120,7 +123,7 @@ completion alone does not raise a compatibility status.
 | Keyboard | T · FW | T · U |
 | Kombine | T · FW | T · U |
 | Langton | T · FW | B · C, missing framebuf; exploratory launch |
-| LCDGallery | T · FW | B · C, saveData |
+| LCDGallery | T · FW | T · U |
 | LetterSetter | L · HW, no game trace | L · Reset |
 | LyteBykes | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | Magic8Ball | T · FW | L · runtime test |
@@ -130,12 +133,12 @@ completion alone does not raise a compatibility status.
 | MazeSpeedRun | T · FW | B · C, module hash |
 | MelodyMaker | T · FW | T · U |
 | MemoryMatch | T · FW | T · U |
-| Micro2048 | T · FW | B · C, thumbySaves |
+| Micro2048 | T · FW | B · C, game font |
 | MicroGolf | T · FW | T · U |
 | MicroGradient | T · FW | T · U |
 | MicroMeows | T · FW | T · U |
 | MicroSquareRootCalc | T · FW | T · U |
-| MicroTank | T · FW | B · C, saveData |
+| MicroTank | T · FW | T · U |
 | MidiPlayer | L · Native, HW, no game trace | L · C, early exit; Native, API(freq,Timer) |
 | MineSweep | L · Native, Viper, Gray, HW, no game trace | B · C, sequence error; Viper, Thread, Native, API, Gray |
 | MongusEggs | L · HW, no game trace | L · Reset |
@@ -148,34 +151,34 @@ completion alone does not raise a compatibility status.
 | OutThumb | T · FW | T · U |
 | PicoBomb! | T · FW | T · U |
 | PicoInvaders | L · HW, no game trace | L · API(freq) |
-| PicoPac | L · HW, no game trace | B · C, saveData; API(freq) |
-| PogoPicross | T · FW | B · C, saveData |
-| pokeclicker | T · FW | B · C, thumbySaves |
+| PicoPac | L · HW, no game trace | T · API(freq) |
+| PogoPicross | T · FW | T · U |
+| pokeclicker | T · FW | T · U |
 | PSdemo | L · Native, Viper, HW, no game trace | L · Viper, Thread, Native, API(freq,Timer) |
 | QuickQuest | L · HW, no game trace | L · API |
 | RexyRunner | T · FW | T · U |
-| RocketCup | L · Native, Viper, Gray, HW, no game trace | B · C, thumbySaves; Viper, Thread, Native, API, Gray |
+| RocketCup | L · Native, Viper, Gray, HW, no game trace | T · Viper, Thread, Native, API, Gray |
 | RockPaperScissors | T · FW | T · U |
-| SaurRun | L · HW, no game trace | B · C, saveData; API |
+| SaurRun | L · HW, no game trace | T · API |
 | Silicon8 | L · Native, Viper, HW, no game trace | B · C, missing framebuf; Viper, Native, API(Timer) |
-| Simon | T · FW | B · C, saveData |
+| Simon | T · FW | B · C, game font |
 | Simple-Cookie-Clicker | L · HW, no game trace | L · API(freq) |
-| SlapAGnome | T · FW | B · C, thumbySaves |
+| SlapAGnome | T · FW | T · U |
 | SlotMachine | T · FW | T · U |
 | Snake | T · FW | T · U |
 | SnekePal | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | SongOfMorus | L · Viper, no game trace | B · C, index error; Viper |
 | SortingAlgorithms | T · FW | T · U |
-| SpaceDebris | L · Viper, HW, no game trace | B · C, saveData; Viper, API |
+| SpaceDebris | L · Viper, HW, no game trace | T · Viper, API |
 | SpaceEvader | T · FW | T · U |
-| SpaceHunters | L · HW, no game trace | B · C, thumbySaves; Reset |
+| SpaceHunters | L · HW, no game trace | T · Reset |
 | Stacker | L · Native, HW, no game trace | L · Native, API |
 | StickmanMini | T · FW | T · U |
 | Suits | L · HW, no game trace | L · API |
 | SwordPlay | L · Native, no game trace | B · C, missing thumbyHardware; Native |
 | TarGoal | T · FW | T · U |
 | Tennis | T · FW | T · U |
-| TENNIS de DATE | T · FW | B · C, thumbySaves |
+| TENNIS de DATE | T · FW | T · U |
 | TestCupymini | T · FW | T · U |
 | th-umb | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | Thario | L · Gray, HW, no game trace | B · C, missing ssd1306; API(freq), Reset, Gray |
@@ -183,15 +186,15 @@ completion alone does not raise a compatibility status.
 | Thelda | T · FW | T · U |
 | TheTowers | T · FW | B · C, missing file |
 | Thexecutor | B · Alt, Viper, Thread, HW | B · Alt, Viper, Thread, Assets |
-| ThimZardly | T · FW | B · C, saveData |
+| ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
 | ThumbCommander | L · Native, HW, no game trace | B · C, MPY architecture; Native, API |
-| Thumbdoku | L · grayscale path tested; full game open | B · C, saveData; grayscale runtime test |
-| ThumBird | T · FW | B · C, thumbySaves |
+| Thumbdoku | L · grayscale path tested; full game open | L · grayscale test; save API, no-input run |
+| ThumBird | T · FW | T · U |
 | Thumbius | T · FW | T · U |
 | ThumbMat | T · FW | T · U |
-| Thumbs Run | T · FW | B · C, thumbySaves |
+| Thumbs Run | T · FW | T · U |
 | Thumbthello | T · FW | T · U |
 | ThumbWeb | B · Alt, Input | B · Alt, Input |
 | Thumby Surf | T · FW | T · U |
@@ -206,24 +209,24 @@ completion alone does not raise a compatibility status.
 | TinyBlocks | L · title/score/game-over/restart tested; broad game open | L · libretro frame test |
 | TinyBuzzer | T · Alt | T · Alt |
 | TinyCalc | T · FW | L · runtime test |
-| TinyCity | T · FW | B · C, saveData |
+| TinyCity | T · FW | T · U |
 | TinyEdit | T · FW | B · C, missing invert |
 | TinyFreddy | L · Native, HW, no game trace | B · C, missing rp2; Native, API(freq,Timer) |
-| TinyFrog | T · FW | B · C, saveData |
+| TinyFrog | T · FW | T · U |
 | TinyGolf | L · Native, Viper, Gray, HW, no game trace | B · C, missing thumbyHardware; Viper, Thread, Native, API, Gray |
 | TinyHeli | L · HW, no game trace | L · API |
 | tinymem | T · FW | T · U |
-| Tinymine | T · FW | B · C, saveData; Thread |
+| Tinymine | T · FW | T · Thread |
 | Tinynvaders | T · FW | T · U |
 | TinyRogue | L · HW, no game trace | L · API |
 | TinySh | L · HW, no game trace | B · C, import sub; API(unique_id) |
 | TinySkylines | L · HW, no game trace | L · API(freq) |
 | TinySort | T · FW | T · U |
-| TinyTimbers | T · FW | B · C, thumbySaves |
+| TinyTimbers | T · FW | T · U |
 | TinyTimer | T · FW | T · U |
-| TinyTraffic | T · FW | B · C, thumbySaves |
-| TinyTunes | T · FW | B · C, saveData |
-| TopThumb | T · FW | B · C, saveData |
+| TinyTraffic | T · FW | T · U |
+| TinyTunes | T · FW | T · U |
+| TopThumb | T · FW | T · U |
 | TreeTasker | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | Umby&Glow | L · Native, Viper, HW, no game trace | B · C, missing screen_breakpoint; Viper, Thread, Native, API |
 | VirtualPet | L · HW, no game trace | L · API |
@@ -232,9 +235,9 @@ completion alone does not raise a compatibility status.
 | WhackASnake | T · FW | T · U |
 | WhiteBlack | T · FW | T · U |
 | Wolfram | T · FW | B · C, missing framebuf |
-| Wordly | T · FW | B · C, saveData |
+| Wordly | T · FW | T · U |
 | WORIDII | T · FW | T · U |
 | XirbysDreamland | L · HW, no game trace | L · intro and title scroll on RG Cube XX |
 | yatzy | T · FW | T · U |
 | YurisGame | T · FW | T · U |
-| Zig | T · FW | B · C, saveData |
+| Zig | T · FW | L · save API, no-input run |

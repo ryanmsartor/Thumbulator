@@ -39,7 +39,7 @@ void *__wrap_malloc(size_t size)
 
 static char system_dir[] = "/tmp/thumbulator-core-XXXXXX";
 static bool physical_x, first, second, pixels_valid, audio_valid, game_mode, sound, controller_info_valid;
-static bool invader_mode;
+static bool invader_mode, enable_save_directory;
 static bool accept_format = true, single_positive, single_negative, single_stereo = true;
 static bool variable_changed, modern_options_valid, legacy_options_valid;
 static bool hold_audio, held_tone, audio_drained, silence_after_drain;
@@ -110,6 +110,10 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         const struct retro_fastforwarding_override *override = data;
         fastforwarding = override->fastforward;
         ++fastforward_updates;
+        return true;
+    }
+    if (command == RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY && enable_save_directory) {
+        *(const char **)data = system_dir;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY) {
@@ -667,6 +671,39 @@ int main(int argc, char **argv)
         retro_unload_game();
         CHECK(unlink(main_path) == 0 && unlink(event_path) == 0 && unlink(asset_path) == 0 &&
               rmdir(game_directory) == 0);
+    }
+    if (!game_mode) {
+        static const char source[] =
+            "import thumby, thumbySaves\n"
+            "s=thumby.saveData\n"
+            "assert s is thumbySaves.saveData\n"
+            "s.setName('frontend-test')\n"
+            "if s.hasItem('counter'): s.setItem('counter', s.getItem('counter') + 1)\n"
+            "else: s.setItem('counter', 1)\n"
+            "s.save()\n"
+            "thumby.display.setPixel(0,0,1)\n"
+            "while True: thumby.display.update()\n";
+        struct retro_game_info save_game = { "savetest.py", source, sizeof(source) - 1, NULL };
+        char save_path[512], text[128];
+        unsigned pass;
+        enable_save_directory = true;
+        for (pass = 0; pass < 3; ++pass) {
+            if (pass == 0 || pass == 2) CHECK(retro_load_game(&save_game));
+            else retro_reset();
+            first = false;
+            for (i = 0; i < 3000 && !first; ++i) { retro_run(); nanosleep(&delay, NULL); }
+            CHECK(first);
+            if (pass != 0) retro_unload_game();
+        }
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Saves/frontend-test/persistent.json", system_dir);
+        file = fopen(save_path, "r"); CHECK(file != NULL);
+        CHECK(fgets(text, sizeof(text), file) != NULL && strstr(text, "3") != NULL && fclose(file) == 0);
+        CHECK(unlink(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Saves/frontend-test", system_dir); CHECK(rmdir(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Saves", system_dir); CHECK(rmdir(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma", system_dir); CHECK(rmdir(save_path) == 0);
+        enable_save_directory = false;
+        first = false;
     }
     retro_deinit();
 #ifndef THUMBULATOR_EMBEDDED_WORKER

@@ -44,6 +44,11 @@ decorators for the host runtime; the remaining source is used as supplied.
 The source and its license notice must accompany distributions as required by
 its license.
 
+Tetracheilostoma’s original save adapter follows the API and JSON/byte encoding of
+[`thumbySaves.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbySaves.py),
+by Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits (GPL-3.0-or-later).
+It is an independent implementation; no source code was copied.
+
 ### Tetracheilostoma worker licenses
 
 On Linux, the shared core contains the complete native worker executable.

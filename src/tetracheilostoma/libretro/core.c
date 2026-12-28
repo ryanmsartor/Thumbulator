@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 enum { CORE_RATE = 48000, CORE_FPS = 60, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS, CORE_PATH_SIZE = 4096 };
 enum { WORKER_SHUTDOWN_WAIT_MS = 250 };
@@ -34,6 +35,7 @@ static tetracheilostoma_process_session *session;
 static tetracheilostoma_libretro_process_bridge bridge;
 static char *source_copy, *name_copy;
 static size_t source_length;
+static char save_root[CORE_PATH_SIZE];
 static tetracheilostoma_game_files game_files;
 static uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE];
 static uint8_t large_font[THUMBULATOR_LARGE_FONT_SIZE];
@@ -229,10 +231,10 @@ static bool start_session(void)
     if (written < 0 || (size_t)written >= sizeof(image_path))
         error = ENAMETOOLONG;
     else
-        error = tetracheilostoma_process_session_create(image_path, &start, &session);
+        error = tetracheilostoma_process_session_create_with_saves(image_path, &start, save_root[0] ? save_root : NULL, &session);
     if (close(fd) != 0) report(RETRO_LOG_WARN, "could not close embedded worker descriptor", errno);
 #else
-    error = tetracheilostoma_process_session_create(worker_path, &start, &session);
+    error = tetracheilostoma_process_session_create_with_saves(worker_path, &start, save_root[0] ? save_root : NULL, &session);
 #endif
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not start native worker", error);
@@ -295,6 +297,7 @@ RETRO_API void retro_unload_game(void)
     free(name_copy);
     source_copy = name_copy = NULL;
     source_length = 0;
+    save_root[0] = '\0';
     runtime_failed = audio_backpressure = false;
 }
 
@@ -353,8 +356,8 @@ RETRO_API void retro_set_controller_port_device(unsigned port, unsigned device)
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
-    const char *system_dir = NULL, *name;
-    char font_path[CORE_PATH_SIZE];
+    const char *system_dir = NULL, *save_dir = NULL, *name;
+    char font_path[CORE_PATH_SIZE], absolute_save_dir[CORE_PATH_SIZE];
     tetracheilostoma_process_start start;
     size_t name_length, start_size;
     int error;
@@ -367,6 +370,42 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
     if (!environment(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
         report(RETRO_LOG_ERROR, "frontend does not support XRGB8888", 0);
         return false;
+    }
+    save_root[0] = '\0';
+    if (environment(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_dir) && save_dir != NULL && save_dir[0] != '\0') {
+        struct stat status;
+        int written;
+        if (save_dir[0] != '/') {
+            char cwd[CORE_PATH_SIZE];
+            if (getcwd(cwd, sizeof(cwd)) == NULL) {
+                report(RETRO_LOG_ERROR, "could not resolve save directory", errno);
+                return false;
+            }
+            written = snprintf(absolute_save_dir, sizeof(absolute_save_dir), "%s/%s", cwd, save_dir);
+            if (written < 0 || (size_t)written >= sizeof(absolute_save_dir)) {
+                report(RETRO_LOG_ERROR, "could not resolve save directory", ENAMETOOLONG);
+                return false;
+            }
+            save_dir = absolute_save_dir;
+        }
+        written = snprintf(save_root, sizeof(save_root), "%s/tetracheilostoma", save_dir);
+        if (written < 0 || (size_t)written >= sizeof(save_root)) error = ENAMETOOLONG;
+        else if (mkdir(save_root, 0700) != 0 && errno != EEXIST) error = errno;
+        else if (stat(save_root, &status) != 0) error = errno;
+        else if (!S_ISDIR(status.st_mode)) error = ENOTDIR;
+        else {
+            written = snprintf(save_root, sizeof(save_root), "%s/tetracheilostoma/Saves", save_dir);
+            if (written < 0 || (size_t)written >= sizeof(save_root)) error = ENAMETOOLONG;
+            else if (mkdir(save_root, 0700) != 0 && errno != EEXIST) error = errno;
+            else if (stat(save_root, &status) != 0) error = errno;
+            else if (!S_ISDIR(status.st_mode)) error = ENOTDIR;
+            else error = 0;
+        }
+        if (error != 0) {
+            save_root[0] = '\0';
+            report(RETRO_LOG_ERROR, "could not prepare save directory", error);
+            return false;
+        }
     }
     has_system_dir = environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) &&
                      system_dir != NULL && system_dir[0] != '\0';

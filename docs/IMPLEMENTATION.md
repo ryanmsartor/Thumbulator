@@ -435,7 +435,7 @@ behavior for display configurations outside its reduced model.
 
 The core runs a named Python source buffer on the pinned TinyCircuits
 MicroPython fork's Unix port, not the RP2040 firmware. Its partial Thumby
-adapters implement drawing, text, sprites, buttons and tone requests. The
+adapters implement drawing, text, sprites, buttons, save data and tone requests. The
 canonical `thumbySprite` module is embedded after removing its
 `micropython.native` decorators; the rest of the canonical Thumby library is
 not loaded wholesale. The pinned `framebuf` module is disabled because it
@@ -671,9 +671,11 @@ hardware model from a native-only build.
   companion files are accepted, each no larger than 1 MiB. The worker mounts a
   private temporary copy at `/`, stores files under
   `/Games/<content-directory>`, adds that directory to Python's import path and
-  mirrors sibling files at the root for relative file reads. Writes stay in
-  that per-run copy and are discarded on reset or unload;
-  persistent game saves are not implemented. The parent removes staged files
+  mirrors sibling files at the root for relative file reads. The `thumby.saveData`
+  and `thumbySaves` APIs share persistent `/Saves` storage at
+  `<frontend save directory>/tetracheilostoma/Saves`. If the frontend does not
+  provide a save directory, saves stay in the temporary copy and are discarded
+  on reset or unload. Other staged writes are always temporary. The parent removes staged files
   after the worker is reaped; a worker that outlives final core teardown can
   leave its temporary directory behind. Games without a usable content path
   receive no companion files. This filesystem does not restrict trusted scripts

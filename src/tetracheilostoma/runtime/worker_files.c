@@ -61,13 +61,13 @@ static int write_file_at(int directory_fd, const char *path, const uint8_t *data
     return error;
 }
 
-int tetracheilostoma_worker_files_stage(const tetracheilostoma_process_start *start, char *directory, size_t capacity)
+int tetracheilostoma_worker_files_stage_with_saves(const tetracheilostoma_process_start *start, const char *save_root, char *directory, size_t capacity)
 {
     size_t i;
     int directory_fd, error = 0, written;
     unsigned attempt;
     if (start == NULL || directory == NULL || capacity == 0) return EINVAL;
-    if (start->file_count == 0) {
+    if (start->file_count == 0 && save_root == NULL) {
         directory[0] = '\0';
         return 0;
     }
@@ -114,9 +114,15 @@ int tetracheilostoma_worker_files_stage(const tetracheilostoma_process_start *st
         free(compatible_source);
         if (error != 0) break;
     }
+    if (error == 0 && save_root != NULL && symlinkat(save_root, directory_fd, "Saves") != 0) error = errno;
     if (close(directory_fd) != 0 && error == 0) error = errno;
     if (error != 0) tetracheilostoma_worker_files_remove(start, directory);
     return error;
+}
+
+int tetracheilostoma_worker_files_stage(const tetracheilostoma_process_start *start, char *directory, size_t capacity)
+{
+    return tetracheilostoma_worker_files_stage_with_saves(start, NULL, directory, capacity);
 }
 
 void tetracheilostoma_worker_files_remove(const tetracheilostoma_process_start *start, const char *directory)

@@ -24,6 +24,8 @@ typedef struct tetracheilostoma_process_session tetracheilostoma_process_session
  * setup failed; pump reports that error and the caller must stop/reap/close.
  * The worker executable and scripts must be trusted; this is not a sandbox.
  * On failure before spawning, a non-NULL out is cleared. Calls must be serialized. */
+int tetracheilostoma_process_session_create_with_saves(const char *worker, const tetracheilostoma_process_start *start,
+                                                  const char *save_root, tetracheilostoma_process_session **out);
 int tetracheilostoma_process_session_create(const char *worker, const tetracheilostoma_process_start *start,
                                        tetracheilostoma_process_session **out);
 tetracheilostoma_process_state tetracheilostoma_process_session_state(const tetracheilostoma_process_session *session);

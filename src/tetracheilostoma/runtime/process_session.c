@@ -29,8 +29,8 @@ static uint64_t monotonic_ns(void)
     return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
 }
 
-int tetracheilostoma_process_session_create(const char *worker, const tetracheilostoma_process_start *start,
-                                       tetracheilostoma_process_session **out)
+int tetracheilostoma_process_session_create_with_saves(const char *worker, const tetracheilostoma_process_start *start,
+                                                  const char *save_root, tetracheilostoma_process_session **out)
 {
     tetracheilostoma_process_session *session;
     tetracheilostoma_process_start wire_start;
@@ -44,14 +44,15 @@ int tetracheilostoma_process_session_create(const char *worker, const tetracheil
     *out = NULL;
     if (worker == NULL || worker[0] == '\0' ||
         !tetracheilostoma_process_start_size(start, &size)) return EINVAL;
-    error = tetracheilostoma_worker_files_stage(start, game_directory, sizeof(game_directory));
+    error = tetracheilostoma_worker_files_stage_with_saves(start, save_root, game_directory, sizeof(game_directory));
     if (error != 0) return error;
     wire_start = *start;
     if (game_directory[0] != '\0') {
         tetracheilostoma_process_file first_file;
         const char *file_name;
         const char *slash;
-        if (start->files != NULL) file_name = start->files[0].name;
+        if (start->file_count == 0) file_name = "";
+        else if (start->files != NULL) file_name = start->files[0].name;
         else if (tetracheilostoma_process_start_file(start, 0, &first_file)) file_name = first_file.name;
         else {
             tetracheilostoma_worker_files_remove_directory(game_directory);
@@ -125,6 +126,12 @@ int tetracheilostoma_process_session_create(const char *worker, const tetracheil
     session->state = error == 0 ? TETRACHEILOSTOMA_PROCESS_STARTING : TETRACHEILOSTOMA_PROCESS_FAILED;
     *out = session;
     return 0;
+}
+
+int tetracheilostoma_process_session_create(const char *worker, const tetracheilostoma_process_start *start,
+                                            tetracheilostoma_process_session **out)
+{
+    return tetracheilostoma_process_session_create_with_saves(worker, start, NULL, out);
 }
 
 tetracheilostoma_process_state tetracheilostoma_process_session_state(const tetracheilostoma_process_session *session)

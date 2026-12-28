@@ -29,6 +29,7 @@
 #endif
 
 void tetracheilostoma_viper_register(bool expose_emulator_module);
+void tetracheilostoma_saves_register(const char *filesystem_root, bool storage_available);
 
 static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
 
@@ -106,10 +107,10 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
                 mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
                 MP_STATE_VM(vfs_cur) = MP_STATE_VM(vfs_mount_table);
             }
-            if (config->filesystem_root != NULL) {
-                mp_obj_list_init(MP_OBJ_TO_PTR(mp_sys_path), 0);
-                mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_));
-            }
+            /* The Unix port does not reset sys.path in mp_init. Its old
+             * entries belong to the previous VM heap after a restart. */
+            mp_obj_list_init(MP_OBJ_TO_PTR(mp_sys_path), 0);
+            mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_));
             if (config->filesystem_import_path != NULL) {
                 mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
                                                                strlen(config->filesystem_import_path)));
@@ -120,6 +121,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_buttons_register(config);
             tetracheilostoma_audio_register(config);
             tetracheilostoma_sprite_register();
+            tetracheilostoma_saves_register(config->filesystem_root, config->filesystem_root != NULL || config->allow_host_filesystem);
             tetracheilostoma_grayscale_compat_register();
             qstr source_name = qstr_from_str(name);
             mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, compatible_source, length, false);
