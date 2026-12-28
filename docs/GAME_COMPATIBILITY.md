@@ -125,7 +125,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | HIT and BLOW | T · FW | T · U |
 | HollowSeeker | T · FW | L · font API, no-input run |
 | JetpackFrog | T · FW | T · U |
-| Journey3Dg | L · Native, Viper, Gray, HW, game trace open | V · 600-frame A/V run; grayscale and PWM audio |
+| Journey3Dg | L · 7,000-frame A/V run; visual review pending | V · 600-frame A/V run; grayscale and PWM audio |
 | Keyboard | T · FW | T · U |
 | Kombine | T · FW | T · U |
 | Langton | T · FW | L · framebuf, no-input run |

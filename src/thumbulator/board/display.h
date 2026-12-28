@@ -37,8 +37,7 @@ thumby_display_status thumby_display_init(thumby_display *display);
 /* Opt in to the SSD1315 IREF command; the fitted controller is unverified.
  * The analog effect on brightness is not modeled. */
 thumby_display_status thumby_display_set_experimental_ssd1315_iref(thumby_display *display, bool enabled);
-/* Allow undocumented multiplex values. Snapshot approximates offscreen
- * parked COMs as black; other short-multiplex mappings remain unsupported. */
+/* Allow undocumented multiplex values and approximate their COM mapping. */
 thumby_display_status thumby_display_set_experimental_short_multiplex(thumby_display *display, bool enabled);
 /* Opt in to the grayscale library's undocumented 0x3e padding command. */
 thumby_display_status thumby_display_set_experimental_grayscale_nop(thumby_display *display, bool enabled);

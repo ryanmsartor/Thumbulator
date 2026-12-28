@@ -456,7 +456,10 @@ if(BUILD_TESTING)
             add_test(NAME firmware_journey3dg COMMAND firmware_journey3dg_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_JOURNEY3DG_SOURCE}")
-            set_tests_properties(firmware_journey3dg PROPERTIES TIMEOUT 300)
+            add_test(NAME firmware_journey3dg_jit COMMAND firmware_journey3dg_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_JOURNEY3DG_SOURCE}" "JIT (experimental)")
+            set_tests_properties(firmware_journey3dg firmware_journey3dg_jit PROPERTIES TIMEOUT 300)
         endif()
     endif()
     if(TETRACHEILOSTOMA_BUILD_RUNTIME)

@@ -50,6 +50,14 @@ static int test_controller_exposure(void)
     CHECK(pixels[1] == UINT32_C(0x002d2d2d));
     CHECK(pixels[THUMBY_WIDTH + 1] == UINT32_C(0x000a0a0a));
     CHECK(pixels[THUMBY_WIDTH * THUMBY_HEIGHT - 1] == 0);
+    /* The grayscale driver changes multiplex before moving the parked COM. */
+    CHECK(ssd1306_write(&display.controller, false, 0xd3) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
+    CHECK(ssd1306_write(&display.controller, false, 0) == SSD1306_OK);
+    CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_OK);
+    CHECK((frame.pixels[4 * THUMBY_WIDTH + 1] & 0x80) != 0);
+    CHECK(frame.pixels[1] == 0);
     return 0;
 }
 

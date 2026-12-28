@@ -19,18 +19,18 @@ static const char *system_directory;
 static const char *audio_model = "LLE";
 static const char *execution_backend = "Interpreter";
 static unsigned video_frames, audio_frames, shutdowns, button_reads, button_pressed_reads;
+static unsigned grayscale_frames, changed_frames;
 static bool visible_pixels, audible_samples, press_a;
 static char last_error[256];
 static uint32_t last_frame[72 * 40];
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
-    (void)level;
+    if (level != RETRO_LOG_ERROR) return;
     va_list args;
     va_start(args, format);
     vsnprintf(last_error, sizeof(last_error), format, args);
     va_end(args);
-    fprintf(stderr, "Thumbulator log: %s", last_error);
 }
 
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
@@ -64,6 +64,16 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
 {
     const uint32_t *pixels = data;
     if (pixels == NULL || width != 72 || height != 40 || pitch != width * sizeof(*pixels)) return;
+    if (video_frames >= 5600) {
+        unsigned gray = 0, changed = 0;
+        for (size_t i = 0; i < width * height; ++i) {
+            unsigned value = pixels[i] & 255u;
+            gray += value != 0 && value != 255;
+            changed += pixels[i] != last_frame[i];
+        }
+        if (gray >= 50) ++grayscale_frames;
+        if (changed >= 20) ++changed_frames;
+    }
     ++video_frames;
     memcpy(last_frame, pixels, sizeof(last_frame));
     for (size_t i = 0; i < width * height; ++i)
@@ -118,28 +128,16 @@ int main(int argc, char **argv)
     retro_init();
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     CHECK(retro_load_game(&game));
-    for (unsigned i = 0; i < 5000 && shutdowns == 0; ++i) {
+    for (unsigned i = 0; i < 7000 && shutdowns == 0; ++i) {
         press_a = i >= 120 && i < 4000 && i % 120 < 60;
         retro_run();
     }
-    fprintf(stderr, "Journey3Dg Thumbulator: video=%u audio=%u visible=%d audible=%d input=%u/%u shutdown=%u %s\n",
-            video_frames, audio_frames, visible_pixels, audible_samples, button_pressed_reads,
+    fprintf(stderr, "Journey3Dg Thumbulator: video=%u audio=%u visible=%d audible=%d gray=%u changed=%u input=%u/%u shutdown=%u %s\n",
+            video_frames, audio_frames, visible_pixels, audible_samples, grayscale_frames, changed_frames, button_pressed_reads,
             button_reads, shutdowns, last_error);
-    CHECK(shutdowns == 0 && video_frames >= 5000 && visible_pixels);
-    if (audio_frames < 5000 || !audible_samples) {
-        FILE *image = fopen("/tmp/journey3dg-thumbulator-last.ppm", "wb");
-        if (image != NULL) {
-            fputs("P6\n72 40\n255\n", image);
-            for (size_t i = 0; i < 72 * 40; ++i) {
-                uint8_t rgb[3] = { (uint8_t)(last_frame[i] >> 16),
-                                   (uint8_t)(last_frame[i] >> 8),
-                                   (uint8_t)last_frame[i] };
-                fwrite(rgb, 1, sizeof(rgb), image);
-            }
-            fclose(image);
-        }
-    }
-    CHECK(audio_frames >= 5000 && audible_samples);
+    CHECK(shutdowns == 0 && video_frames >= 7000 && visible_pixels);
+    CHECK(audio_frames >= 7000 && audible_samples);
+    CHECK(grayscale_frames >= 10 && changed_frames >= 10);
     retro_unload_game();
     retro_deinit();
     free(source);
