@@ -20,6 +20,13 @@ read-only.
 
 ## Corpus benchmarks
 
+Journey3Dg grayscale exposure (host AArch64, compiler `-O2`): a single
+300,000-sample mixed-pixel microbenchmark took 1.202 s before and 0.836 s
+after iterating over lit bits. This measures the accumulator alone; it does not
+establish an end-to-end speedup. Its firmware import reached the grayscale
+driver around frontend frame 5,669, so the fixed guest-work budget remains a
+separate startup and playback limitation.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

@@ -14,16 +14,22 @@ bool thumbulator_display_exposure_add(thumbulator_display_exposure *exposure,
                                      const thumby_framebuffer *frame, uint8_t intensity,
                                      uint32_t duration)
 {
-    unsigned x, y;
+    unsigned x, page;
     uint32_t light;
     if (exposure == NULL || frame == NULL || duration == 0 ||
         exposure->duration > UINT32_MAX / UINT8_MAX ||
         duration > UINT32_MAX / UINT8_MAX - exposure->duration) return false;
     light = (uint32_t)intensity * duration;
-    for (y = 0; y < THUMBY_HEIGHT; ++y)
-        for (x = 0; x < THUMBY_WIDTH; ++x)
-            if ((frame->pixels[(y / 8) * THUMBY_WIDTH + x] & (1u << (y % 8))) != 0)
-                exposure->light[y * THUMBY_WIDTH + x] += light;
+    for (page = 0; page < THUMBY_HEIGHT / 8; ++page) {
+        for (x = 0; x < THUMBY_WIDTH; ++x) {
+            uint8_t bits = frame->pixels[page * THUMBY_WIDTH + x];
+            while (bits != 0) {
+                unsigned bit = (unsigned)__builtin_ctz((unsigned)bits);
+                exposure->light[(page * 8 + bit) * THUMBY_WIDTH + x] += light;
+                bits &= (uint8_t)(bits - 1);
+            }
+        }
+    }
     exposure->duration += duration;
     return true;
 }

@@ -261,8 +261,8 @@ is separate and runs for every ROM/firmware during machine initialization.
 Pinned compatibility supplies:
 
 - Undocumented short display multiplex values are recorded for grayscale
-  initialization. An offscreen parked display is approximated as black;
-  other short-multiplex mappings and scan timing remain unsupported. The
+  initialization. Short-multiplex COM mappings are approximated; scan timing
+  remains unsupported. The
   library's undocumented `0x3e` padding command is accepted as a no-op in
   horizontal addressing mode. After short multiplex is observed with the
   display on, the frontend samples
