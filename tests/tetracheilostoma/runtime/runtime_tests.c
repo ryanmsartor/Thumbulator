@@ -695,6 +695,12 @@ int main(void)
           "    pass\n") == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_run(&config,
           "import random\n"
+          "random.seed(123)\n"
+          "first = random.getrandbits(30)\n"
+          "random.seed(123)\n"
+          "assert random.getrandbits(30) == first\n"
+          "random.seed()\n"
+          "random.seed(None)\n"
           "assert random.choice([42]) == 42\n"
           "assert random.randint(3, 3) == 3\n"
           "try:\n"

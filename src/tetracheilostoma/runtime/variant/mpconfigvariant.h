@@ -8,3 +8,6 @@
 
 #undef MICROPY_PY_URANDOM_EXTRA_FUNCS
 #define MICROPY_PY_URANDOM_EXTRA_FUNCS (1)
+
+/* Allow random.seed() and random.seed(None) to use the Unix port's entropy. */
+#define MICROPY_PY_URANDOM_SEED_INIT_FUNC (mp_urandom_seed_init())

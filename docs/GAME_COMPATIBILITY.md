@@ -204,8 +204,8 @@ The vpoker save check also supplied input and reloaded its configuration.
 | thumby_smash | T · FW | T · U |
 | ThumbyAI | T · FW | T · U |
 | ThumbyBasic | T · FW | T · U |
-| ThumbyCommand | T · FW | B · C, RNG seed |
-| Thumgeon | L · HW, no game trace | B · C, RNG seed; API |
+| ThumbyCommand | T · FW | L · RNG seed, no-input run |
+| Thumgeon | L · HW, no game trace | L · RNG seed, no-input run; API |
 | TicTac | T · FW | T · U |
 | TimePlanner | T · FW | T · FontFallback |
 | Tiny_Monster_Trainer | L · HW, no game trace | B · C, missing classLib; Reset |
