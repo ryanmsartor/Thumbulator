@@ -50,6 +50,7 @@ a newer test is noted below. The newer save API runs used 30 warmup and
 used 180 warmup and 300 measured frontend frames. The nested-asset and
 relative-font follow-ups used 60 warmup and 120 measured frontend frames.
 The vpoker save check also supplied input and reloaded its configuration.
+The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -76,7 +77,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | Bouncer | L · HW, no game trace | L · Reset |
 | Bowling Days | T · FW | L · save API, no-input run |
 | Brickd | T · FW | T · U |
-| Bugdivers | T · FW | B · C, bitmap size |
+| Bugdivers | T · FW | L · short bitmap, no-input run |
 | BurnsBrickBreaker | T · FW | T · U |
 | BurnsCharade | T · FW | T · U |
 | ByteBlast | T · FW | T · U |
@@ -96,7 +97,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | DiscDungeon | T · FW | T · U |
 | DonutClicker | T · FW | T · U |
 | DrCDice | L · HW, no game trace | L · Reset |
-| DVD-Corner-Remix | T · FW | B · C, bitmap size |
+| DVD-Corner-Remix | T · FW | L · short bitmap, no-input run |
 | EscapeRoom | T · FW | L · Thread |
 | EscapeRoom2 | T · FW | B · C, missing thumbyHardware |
 | Fifteen | L · title/grid/audio tested; full game open | L · title/grid move tested |
@@ -104,7 +105,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | FishPond | T · FW | T · U |
 | Flashlight | T · FW | T · U |
 | FlightSim | T · FW | T · U |
-| Float | L · HW, no game trace | B · C, bitmap size; Reset |
+| Float | L · HW, no game trace | L · short bitmap, no-input run; Reset |
 | Floppy | L · HW, no game trace | L · API |
 | Flucht | L · HW, no game trace | L · API |
 | Foxgine | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |

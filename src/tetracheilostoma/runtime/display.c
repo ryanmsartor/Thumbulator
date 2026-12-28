@@ -93,6 +93,42 @@ static mp_obj_t display_rect(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_rect_obj, 5, 5, display_rect);
 
+/* Viper bitmap reads beyond the supplied object have no defined value. Match
+ * the bounded ptr8 fallback by treating those bytes as zero, without allocating
+ * a potentially huge padded bitmap. */
+static bool display_blit_short(const mp_buffer_info_t *low, const mp_buffer_info_t *high,
+                               const mp_buffer_info_t *mask, int x, int y, int width, int height,
+                               mp_int_t key, bool mirror_x, bool mirror_y)
+{
+    int64_t left = x, top = y, right = left + width, bottom = top + height;
+    if (width < 0 || height < 0) return false;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
+    if (bottom > THUMBY_HEIGHT) bottom = THUMBY_HEIGHT;
+    for (int64_t py = top; py < bottom; ++py) {
+        for (int64_t px = left; px < right; ++px) {
+            size_t sx = (size_t)(px - x), sy = (size_t)(py - y), offset = 0;
+            unsigned bit, color = 0;
+            bool addressable;
+            if (mirror_x) sx = (size_t)width - 1 - sx;
+            if (mirror_y) sy = (size_t)height - 1 - sy;
+            addressable = sy / 8 <= (SIZE_MAX - sx) / (size_t)width;
+            if (addressable) offset = (sy / 8) * (size_t)width + sx;
+            bit = (unsigned)(sy % 8);
+            if (mask != NULL && (!addressable || offset >= mask->len ||
+                ((((const uint8_t *)mask->buf)[offset] >> bit) & 1u) == 0)) continue;
+            if (addressable && offset < low->len)
+                color = (((const uint8_t *)low->buf)[offset] >> bit) & 1u;
+            if (high != NULL && addressable && offset < high->len)
+                color |= ((((const uint8_t *)high->buf)[offset] >> bit) & 1u) << 1;
+            if (mask != NULL || key == -1 || color != (unsigned)key)
+                thumby_framebuffer_set(active_config->framebuffer, (int)px, (int)py, (int)color);
+        }
+    }
+    return true;
+}
+
 static bool display_blit_2bpp(mp_obj_t bitmap, int x, int y, int width, int height,
                               int key, bool mirror_x, bool mirror_y)
 {
@@ -106,9 +142,11 @@ static bool display_blit_2bpp(mp_obj_t bitmap, int x, int y, int width, int heig
     mp_obj_get_array_fixed_n(bitmap, 2, &planes);
     mp_get_buffer_raise(planes[0], &low, MP_BUFFER_READ);
     mp_get_buffer_raise(planes[1], &high, MP_BUFFER_READ);
+    if (((size_t)height + 7u) / 8u > SIZE_MAX / (size_t)width)
+        return display_blit_short(&low, &high, NULL, x, y, width, height, key, mirror_x, mirror_y);
     required = (size_t)width * (((size_t)height + 7u) / 8u);
-    if (required / (size_t)width != ((size_t)height + 7u) / 8u ||
-        low.len < required || high.len < required) return false;
+    if (low.len < required || high.len < required)
+        return display_blit_short(&low, &high, NULL, x, y, width, height, key, mirror_x, mirror_y);
     if (left < 0) left = 0;
     if (top < 0) top = 0;
     if (right > THUMBY_WIDTH) right = THUMBY_WIDTH;
@@ -147,8 +185,10 @@ static mp_obj_t display_blit(size_t count, const mp_obj_t *args)
     mp_get_buffer_raise(args[0], &bitmap, MP_BUFFER_READ);
     if (!thumby_framebuffer_blit(active_config->framebuffer, bitmap.buf, bitmap.len,
                                  x, y, width, height, key == 0 ? 0 : key == 1 ? 1 : -1,
-                                 mirror_x, mirror_y))
-        mp_raise_ValueError(MP_ERROR_TEXT("invalid bitmap size"));
+                                 mirror_x, mirror_y) &&
+        !display_blit_short(&bitmap, NULL, NULL, x, y, width, height,
+                            key == 0 ? 0 : key == 1 ? 1 : -1, mirror_x, mirror_y))
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid bitmap dimensions"));
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_blit_obj, 8, 8, display_blit);
@@ -165,8 +205,9 @@ static mp_obj_t display_blit_mask(size_t count, const mp_obj_t *args)
     mp_get_buffer_raise(args[0], &bitmap, MP_BUFFER_READ);
     mp_get_buffer_raise(args[8], &mask, MP_BUFFER_READ);
     if (!thumby_framebuffer_blit_mask(active_config->framebuffer, bitmap.buf, bitmap.len,
-                                      mask.buf, mask.len, x, y, width, height, mirror_x, mirror_y))
-        mp_raise_ValueError(MP_ERROR_TEXT("invalid bitmap or mask size"));
+                                      mask.buf, mask.len, x, y, width, height, mirror_x, mirror_y) &&
+        !display_blit_short(&bitmap, NULL, &mask, x, y, width, height, -1, mirror_x, mirror_y))
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid bitmap dimensions"));
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_blit_mask_obj, 9, 9, display_blit_mask);

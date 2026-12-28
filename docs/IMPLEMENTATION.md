@@ -568,7 +568,9 @@ worker-owned staging directory. User-provided filesystem roots remain
 unmodified.
 
 The runtime supplies checked little-endian buffer indexing through `ptr8`,
-`ptr16` and `ptr32`. Ordinary bytecode uses Python integer semantics.
+`ptr16` and `ptr32`. For short bitmap and mask buffers, display blits treat
+missing bytes as zero, matching the bounded `ptr8` fallback; native firmware
+reads beyond the buffer do not have a defined value. Ordinary bytecode uses Python integer semantics.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.
