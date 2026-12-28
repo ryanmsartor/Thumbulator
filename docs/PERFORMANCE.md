@@ -126,3 +126,30 @@ slower mean); Thumbdoku was profiled for coverage but not included in this
 timing pass. This is no demonstrated runtime gain, so retain the change for
 coverage and confirm with repeated interleaved timings before claiming a
 performance improvement.
+
+## Experiment log
+
+- 2026-12-28 — Skipped N/Z flag stores for all but the final instruction in
+  consecutive `MOVS` runs. The JIT equivalence suites and four selected game
+  checks passed. Five interleaved JIT-only timing pairs per game (300 warmup,
+  1,200 measured frames) compared the pre-change and post-change builds.
+  Median change was +0.26% faster on average: 1nvader -0.92%, Fifteen +2.66%,
+  Thumbdoku -0.64%, TinyBlocks -0.04%. The result was within run noise; the
+  change was removed. Do not retry without a broader flag-store reduction or
+  a measurement that resolves sub-percent differences.
+- 2026-12-28 — Broadened JIT block continuation to every decoded non-branch
+  opcode. JIT equivalence failed because translated blocks crossed the
+  interpreter's scheduler batch boundary and reported extra steps. Restored
+  the previous boundary logic. Do not broaden only the JIT continuation rule.
+- 2026-12-28 — Continued chaining after safe `finish_target` operations,
+  including memory operations. Existing JIT equivalence then failed at a
+  branch-continuation case. Restored the prior transfer filter. Revisit only
+  with an explicit shared batch-boundary model and focused tests for chaining.
+- 2026-12-28 — Added a guarded NEON path for four-pixel RGB brightness
+  scaling after shared palette lookup. Exhaustive palette/intensity/brightness
+  checks passed on AArch64, and both libretro cores build there; the Thumbulator
+  core also cross-compiles for ARMv7 NEON. A focused AArch64 kernel run of
+  200,000 conversions of 2,880 pixels measured 4.07 s scalar versus 2.87 s
+  NEON with matching output checksums. This does not establish a whole-game
+  gain: default presentation often bypasses conversion, and no game-level
+  benchmark with non-default brightness has been run yet.

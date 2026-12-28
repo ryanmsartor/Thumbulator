@@ -624,8 +624,8 @@ RETRO_API void retro_run(void)
         video_refresh(session->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(session->pixels[0]));
     } else {
         static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
-        for (i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
-            colored[i] = thumbulator_libretro_palette_lut(palette, (uint8_t)session->pixels[i]);
+        thumbulator_libretro_palette_convert(palette, session->pixels, colored,
+                                             THUMBY_WIDTH * THUMBY_HEIGHT, 127);
         video_refresh(colored, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(colored[0]));
     }
     {

@@ -91,5 +91,25 @@ int main(void)
         CHECK(thumbulator_libretro_palette_lut(THUMBULATOR_PALETTE_BLUE_RASPBERRY, intensity) ==
               thumbulator_libretro_palette_shade(THUMBULATOR_PALETTE_BLUE_RASPBERRY, intensity));
     }
+    {
+        uint32_t pixels[256], output[256];
+        int palette_value;
+        unsigned brightness;
+        for (intensity = 0; intensity < 256; ++intensity) pixels[intensity] = intensity;
+        for (palette_value = THUMBULATOR_PALETTE_DEFAULT;
+             palette_value <= THUMBULATOR_PALETTE_BLUE_RASPBERRY; ++palette_value) {
+            for (brightness = 0; brightness <= 127; ++brightness) {
+                thumbulator_palette selected = (thumbulator_palette)palette_value;
+                thumbulator_libretro_palette_convert(selected, pixels, output, 256, brightness);
+                for (intensity = 0; intensity < 256; ++intensity) {
+                    uint32_t color = thumbulator_libretro_palette_lut(selected, (uint8_t)intensity);
+                    uint32_t expected = (((color >> 16) * brightness / 127u) << 16) |
+                                        ((((color >> 8) & 255u) * brightness / 127u) << 8) |
+                                        ((color & 255u) * brightness / 127u);
+                    CHECK(output[intensity] == expected);
+                }
+            }
+        }
+    }
     return 0;
 }

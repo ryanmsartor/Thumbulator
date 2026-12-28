@@ -44,5 +44,7 @@ bool thumbulator_libretro_audio_filter_read(retro_environment_t environment,
 void thumbulator_libretro_palette_colors(thumbulator_palette palette, uint32_t *background, uint32_t *foreground);
 uint32_t thumbulator_libretro_palette_shade(thumbulator_palette palette, uint8_t intensity);
 uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t intensity);
+void thumbulator_libretro_palette_convert(thumbulator_palette palette, const uint32_t *pixels,
+                                          uint32_t *output, size_t count, unsigned brightness);
 
 #endif

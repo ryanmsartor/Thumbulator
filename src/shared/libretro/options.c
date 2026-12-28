@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "options.h"
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 #include <string.h>
 
 void thumbulator_libretro_options_register(retro_environment_t environment)
@@ -188,4 +191,53 @@ uint32_t thumbulator_libretro_palette_lut(thumbulator_palette palette, uint8_t i
         lut_ready[index] = true;
     }
     return lut[index][intensity];
+}
+
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+static uint32x4_t scale_rgb_neon(uint32x4_t color, uint32_t brightness)
+{
+    uint32x4_t red = vandq_u32(vshrq_n_u32(color, 16), vdupq_n_u32(255));
+    uint32x4_t green = vandq_u32(vshrq_n_u32(color, 8), vdupq_n_u32(255));
+    uint32x4_t blue = vandq_u32(color, vdupq_n_u32(255));
+    uint64x2_t red_lo = vmull_u32(vget_low_u32(vmulq_n_u32(red, brightness)), vdup_n_u32(33027));
+    uint64x2_t red_hi = vmull_u32(vget_high_u32(vmulq_n_u32(red, brightness)), vdup_n_u32(33027));
+    uint64x2_t green_lo = vmull_u32(vget_low_u32(vmulq_n_u32(green, brightness)), vdup_n_u32(33027));
+    uint64x2_t green_hi = vmull_u32(vget_high_u32(vmulq_n_u32(green, brightness)), vdup_n_u32(33027));
+    uint64x2_t blue_lo = vmull_u32(vget_low_u32(vmulq_n_u32(blue, brightness)), vdup_n_u32(33027));
+    uint64x2_t blue_hi = vmull_u32(vget_high_u32(vmulq_n_u32(blue, brightness)), vdup_n_u32(33027));
+    red = vcombine_u32(vshrn_n_u64(red_lo, 22), vshrn_n_u64(red_hi, 22));
+    green = vcombine_u32(vshrn_n_u64(green_lo, 22), vshrn_n_u64(green_hi, 22));
+    blue = vcombine_u32(vshrn_n_u64(blue_lo, 22), vshrn_n_u64(blue_hi, 22));
+    return vorrq_u32(vorrq_u32(vshlq_n_u32(red, 16), vshlq_n_u32(green, 8)), blue);
+}
+#endif
+
+void thumbulator_libretro_palette_convert(thumbulator_palette palette, const uint32_t *pixels,
+                                          uint32_t *output, size_t count, unsigned brightness)
+{
+    size_t i = 0;
+    if (pixels == NULL || output == NULL) return;
+    if (brightness > 127) brightness = 127;
+    if (brightness == 127) {
+        for (; i < count; ++i)
+            output[i] = thumbulator_libretro_palette_lut(palette, (uint8_t)pixels[i]);
+        return;
+    }
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    if (brightness != 127) {
+        for (; i + 4 <= count; i += 4) {
+            uint32_t colors[4];
+            unsigned lane;
+            for (lane = 0; lane < 4; ++lane)
+                colors[lane] = thumbulator_libretro_palette_lut(palette, (uint8_t)pixels[i + lane]);
+            vst1q_u32(output + i, scale_rgb_neon(vld1q_u32(colors), brightness));
+        }
+    }
+#endif
+    for (; i < count; ++i) {
+        uint32_t color = thumbulator_libretro_palette_lut(palette, (uint8_t)pixels[i]);
+        output[i] = (((color >> 16) * brightness / 127u) << 16) |
+                    ((((color >> 8) & 255u) * brightness / 127u) << 8) |
+                    ((color & 255u) * brightness / 127u);
+    }
 }
