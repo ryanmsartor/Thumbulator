@@ -470,7 +470,11 @@ The runtime includes `/lib` on the guest Python import path, enables
 MicroPython regular-expression substitution, and preloads a
 `thumbyGrayscale` adapter that aliases the grayscale
 library's two-plane drawing surface to this 2bpp framebuffer. The adapter also
-supports its display context manager and `show()` interface. The original
+supports its display context manager and `show()` interface. The partial
+`ssd1306` adapter supports 72×40 SPI and I2C display objects backed by the
+same presentation path. Their buffers remain separate until `show()`, and
+contrast, inversion and power state affect presentation without accessing host
+hardware. Contrast uses Tetra's 0–127 brightness scale, clamping higher values. The original
 library uses a second core, timed SPI updates and contrast modulation to
 produce four shades. The adapter draws those shades directly.
 

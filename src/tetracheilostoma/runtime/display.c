@@ -19,7 +19,7 @@ static mp_obj_t active_display;
 static qstr text_bitmap_file, text_width, text_height, text_spacing, text_count;
 static uint64_t frame_period_ms;
 static uint64_t last_update_ms;
-static bool has_last_update, panel_inverted;
+static bool has_last_update, panel_inverted, panel_powered;
 
 static mp_obj_t display_fill(mp_obj_t color)
 {
@@ -416,7 +416,10 @@ static mp_obj_t display_show(void)
     const thumby_framebuffer *frame = active_config->framebuffer;
     if (active_config->present == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("display presentation unavailable"));
-    if (panel_inverted) {
+    if (!panel_powered) {
+        memset(&inverted, 0, sizeof(inverted));
+        frame = &inverted;
+    } else if (panel_inverted) {
         inverted = *frame;
         for (size_t i = 0; i < THUMBY_FRAMEBUFFER_SIZE; ++i) inverted.pixels[i] ^= 0xff;
         frame = &inverted;
@@ -428,6 +431,21 @@ static mp_obj_t display_show(void)
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(display_show_obj, display_show);
+
+static mp_obj_t panel_poweroff(void)
+{
+    panel_powered = false;
+    return active_config->present != NULL ? display_show() : mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(panel_poweroff_obj, panel_poweroff);
+
+static mp_obj_t panel_poweron(void)
+{
+    panel_powered = true;
+    return active_config->present != NULL ? display_show() : mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(panel_poweron_obj, panel_poweron);
+
 
 static mp_obj_t display_update(void)
 {
@@ -467,6 +485,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     frame_period_ms = 0;
     has_last_update = false;
     panel_inverted = false;
+    panel_powered = true;
     tetracheilostoma_add_attribute(display, "frameRate", MP_OBJ_NEW_SMALL_INT(0));
     tetracheilostoma_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
     tetracheilostoma_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
@@ -498,6 +517,8 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     tetracheilostoma_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     tetracheilostoma_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
     tetracheilostoma_add_attribute(panel, "invert", MP_OBJ_FROM_PTR(&panel_invert_obj));
+    tetracheilostoma_add_attribute(panel, "poweroff", MP_OBJ_FROM_PTR(&panel_poweroff_obj));
+    tetracheilostoma_add_attribute(panel, "poweron", MP_OBJ_FROM_PTR(&panel_poweron_obj));
     tetracheilostoma_add_attribute(panel, "buffer",
                                      mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
                                                                  config->framebuffer->pixels));

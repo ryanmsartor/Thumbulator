@@ -51,7 +51,7 @@ used 180 warmup and 300 measured frontend frames. The nested-asset and
 relative-font follow-ups used 60 warmup and 120 measured frontend frames.
 The vpoker save check also supplied input and reloaded its configuration.
 The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
-The hardware and MineSweep follow-ups used 60 warmup and 120 measured frames.
+The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured frames.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ The hardware and MineSweep follow-ups used 60 warmup and 120 measured frames.
 | HIT and BLOW | T · FW | T · U |
 | HollowSeeker | T · FW | L · font API, no-input run |
 | JetpackFrog | T · FW | T · U |
-| Journey3Dg | L · Native, Viper, Gray, HW, no game trace | B · C, missing ssd1306; Viper, Thread, Native, API, Gray |
+| Journey3Dg | L · Native, Viper, Gray, HW, no game trace | B · C, missing uname; Viper, Thread, Native, API, Gray |
 | Keyboard | T · FW | T · U |
 | Kombine | T · FW | T · U |
 | Langton | T · FW | L · framebuf, no-input run |
@@ -186,7 +186,7 @@ The hardware and MineSweep follow-ups used 60 warmup and 120 measured frames.
 | TENNIS de DATE | T · FW | T · U |
 | TestCupymini | T · FW | T · U |
 | th-umb | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| Thario | L · Gray, HW, no game trace | B · C, missing ssd1306; API(freq), Reset, Gray |
+| Thario | L · Gray, HW, no game trace | L · SSD1306 import, no-input run; API(freq), Reset, Gray |
 | Thasteroids | T · FW | T · U |
 | Thelda | T · FW | T · U |
 | TheTowers | T · FW | L · relative font, no-input run |

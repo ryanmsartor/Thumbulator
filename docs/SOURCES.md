@@ -49,6 +49,13 @@ Tetracheilostoma’s custom-font support follows the `setFont` behavior in
 by Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits
 (GPL-3.0-or-later). No implementation code was copied.
 
+Tetracheilostoma's original SSD1306 adapter follows the buffer, presentation
+and control interfaces in the pinned
+[`ssd1306.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/ssd1306.py)
+and the TinyCircuits MicroPython fork's
+[`drivers/display/ssd1306.py`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/drivers/display/ssd1306.py).
+No implementation code was copied.
+
 Tetracheilostoma's original hardware adapter follows the button-pin and reset
 interfaces in [`thumbyHardware.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyHardware.py),
 by Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits
@@ -110,7 +117,8 @@ Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball
 `TinyBlocks/TinyBlocks.py`, `TimePlanner/events.py`, `TinyGolf/game_state.py`,
 `Thumbdoku` and its companions, `Canvas`, `HollowSeeker`, `TheTowers`,
 `vpoker`, `Thexecutor`, `Bugdivers`, `DVD-Corner-Remix`, `Float`,
-`MineSweep`, `EscapeRoom2`, `SwordPlay`, `TinyGolf` and `TinySh`,
+`MineSweep`, `EscapeRoom2`, `SwordPlay`, `TinyGolf`, `TinySh`, `Thario` and
+`Journey3Dg`,
 [BadApple](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
 and [XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
 The BadApple buffer adapters are original code. Local tests also use the
