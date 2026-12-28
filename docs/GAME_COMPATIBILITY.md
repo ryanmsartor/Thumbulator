@@ -213,7 +213,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | TinyBuzzer | T · Alt | T · Alt |
 | TinyCalc | T · FW | L · runtime test |
 | TinyCity | T · FW | T · U |
-| TinyEdit | T · FW | B · C, missing invert |
+| TinyEdit | T · FW | L · inversion, no-input run |
 | TinyFreddy | L · Native, HW, no game trace | B · C, missing rp2; Native, API(freq,Timer) |
 | TinyFrog | T · FW | T · U |
 | TinyGolf | L · Native, Viper, Gray, HW, no game trace | B · C, missing thumbyHardware; Viper, Thread, Native, API, Gray |

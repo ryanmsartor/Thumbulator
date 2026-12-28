@@ -768,6 +768,16 @@ int main(void)
           "d.update()\n"
     ) == TETRACHEILOSTOMA_OK);
     CHECK(state.frames == 1 && state.last_pixel == 0x80);
+    CHECK(tetracheilostoma_run(&config,
+          "import thumby\n"
+          "d=thumby.display\n"
+          "d.fill(0)\n"
+          "d.display.invert(1)\n"
+          "d.update()\n"
+          "assert d.getPixel(71,39) == 0\n"
+          "d.display.invert(0)\n") == TETRACHEILOSTOMA_OK);
+    CHECK(state.last_pixel == 0xff);
+    state.frames = 1;
     CHECK(state.nested_status == TETRACHEILOSTOMA_BUSY);
     state.nested_config = NULL;
     state.buttons = THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_LEFT;

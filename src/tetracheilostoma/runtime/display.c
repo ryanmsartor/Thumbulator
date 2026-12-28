@@ -19,7 +19,7 @@ static mp_obj_t active_display;
 static qstr text_bitmap_file, text_width, text_height, text_spacing, text_count;
 static uint64_t frame_period_ms;
 static uint64_t last_update_ms;
-static bool has_last_update;
+static bool has_last_update, panel_inverted;
 
 static mp_obj_t display_fill(mp_obj_t color)
 {
@@ -362,11 +362,25 @@ static mp_obj_t display_set_fps(mp_obj_t value)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(display_set_fps_obj, display_set_fps);
 
+static mp_obj_t panel_invert(mp_obj_t value)
+{
+    panel_inverted = mp_obj_is_true(value);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(panel_invert_obj, panel_invert);
+
 static mp_obj_t display_show(void)
 {
+    thumby_framebuffer inverted;
+    const thumby_framebuffer *frame = active_config->framebuffer;
     if (active_config->present == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("display presentation unavailable"));
-    if (!active_config->present(active_config->context, active_config->framebuffer))
+    if (panel_inverted) {
+        inverted = *frame;
+        for (size_t i = 0; i < THUMBY_FRAMEBUFFER_SIZE; ++i) inverted.pixels[i] ^= 0xff;
+        frame = &inverted;
+    }
+    if (!active_config->present(active_config->context, frame))
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("display presentation failed"));
     thumbulator_vm_poll();
     mp_handle_pending(true);
@@ -411,6 +425,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     text_count = qstr_from_str("textCharCount");
     frame_period_ms = 0;
     has_last_update = false;
+    panel_inverted = false;
     tetracheilostoma_add_attribute(display, "frameRate", MP_OBJ_NEW_SMALL_INT(0));
     tetracheilostoma_add_attribute(display, "width", MP_OBJ_NEW_SMALL_INT(THUMBY_WIDTH));
     tetracheilostoma_add_attribute(display, "height", MP_OBJ_NEW_SMALL_INT(THUMBY_HEIGHT));
@@ -441,6 +456,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     tetracheilostoma_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     tetracheilostoma_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
     tetracheilostoma_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
+    tetracheilostoma_add_attribute(panel, "invert", MP_OBJ_FROM_PTR(&panel_invert_obj));
     tetracheilostoma_add_attribute(panel, "buffer",
                                      mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
                                                                  config->framebuffer->pixels));
