@@ -3,7 +3,9 @@
 This source-based inventory covers the 191 top-level game directories in the
 [TinyCircuits-Thumby-Games](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
 checkout at commit `5e1c52ff246d55da4c63d656c778447bbe7ba2f8`. A status is a
-prediction unless a tested path is named in the cell.
+prediction unless a tested path is named in the cell. `A_Reboot` is intentionally
+out of scope because it attempts to reboot the physical Thumby; corpus benchmark
+scripts skip it.
 
 ## Legend
 
@@ -62,7 +64,6 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | 3GruboliMiloMove | T · FW | T · U |
 | 4Connect | T · FW | T · U |
 | 8bdungeon | T · FW | T · U |
-| A_Reboot | T · FW | B · C, missing crash |
 | Affirmations | L · HW, no game trace | L · Reset |
 | AlienInvasion | T · FW | L · save API, no-input run |
 | Annelid | T · FW | T · U |
@@ -246,3 +247,9 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | yatzy | T · FW | T · U |
 | YurisGame | T · FW | T · U |
 | Zig | T · FW | L · save API, no-input run |
+
+## Intentionally out of scope
+
+| Game/file | Reason |
+| --- | --- |
+| A_Reboot | Attempts to forcibly reboot the physical Thumby; excluded from compatibility tracking and corpus benchmarks. |

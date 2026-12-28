@@ -10,6 +10,10 @@ import sys
 from pathlib import Path
 
 
+# A_Reboot intentionally attempts to reboot the physical Thumby.
+EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot'})
+
+
 def run(executable, system, game, backend, warmup_frames, frames, timeout):
     try:
         result = subprocess.run([str(executable), str(system), str(game), backend,
@@ -40,7 +44,9 @@ def main():
     writer = csv.writer(sys.stdout)
     writer.writerow(['game', 'interpreter_seconds', 'jit_seconds', 'jit_faster_percent', 'status'])
     percentages = []
-    directories = sorted((p for p in args.corpus.iterdir() if p.is_dir()), key=lambda p: p.name.casefold())
+    directories = sorted((p for p in args.corpus.iterdir()
+                          if p.is_dir() and p.name.casefold() not in EXCLUDED_GAME_DIRECTORIES),
+                         key=lambda p: p.name.casefold())
     for index, directory in enumerate(directories):
         python_files = [p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == '.py']
         candidates = [p for p in python_files if p.stem.casefold() == directory.name.casefold()]

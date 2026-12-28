@@ -14,6 +14,8 @@ from pathlib import Path
 
 
 BACKENDS = ('Interpreter', 'JIT (experimental)', 'Tetracheilostoma')
+# A_Reboot intentionally attempts to reboot the physical Thumby.
+EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot'})
 
 
 def run(executable, system, game, backend, warmup_frames, frames, timeout):
@@ -85,7 +87,9 @@ def main():
                      'jit_cpu_reduction_percent', 'tetra_cpu_reduction_percent', 'tetra_vs_jit_cpu_reduction_percent',
                      'interpreter_status', 'jit_status', 'tetra_status'])
     jit_reductions, tetra_reductions, tetra_jit_reductions = [], [], []
-    directories = sorted((p for p in args.corpus.iterdir() if p.is_dir()), key=lambda p: p.name.casefold())
+    directories = sorted((p for p in args.corpus.iterdir()
+                          if p.is_dir() and p.name.casefold() not in EXCLUDED_GAME_DIRECTORIES),
+                         key=lambda p: p.name.casefold())
     for index, directory in enumerate(directories):
         python_files = [p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == '.py']
         candidates = [p for p in python_files if p.stem.casefold() == directory.name.casefold()]
