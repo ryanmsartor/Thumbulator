@@ -7,7 +7,10 @@ libretro `CPU Backend` option as a reference and compatibility fallback. Its
 computed-goto dispatch is enabled by `THUMBULATOR_DIRECT_THREADED` (default
 `ON`); portable switch dispatch remains available for comparison and compiler
 compatibility. Backend changes take effect when the frontend reports an option
-update.
+update. Native emitters are available for AArch64, x86-64, and little-endian
+ARMv7-A hosts with A32 support. The ARMv7 emitter is new; its performance on
+real games has not yet been characterized. Unsupported guest instructions
+continue in the interpreter.
 
 The JIT cache is sized from the host page size and capped at 64 MiB of code
 mappings. On 16 KiB page systems this gives 4,096 slots. SRAM blocks are

@@ -78,9 +78,8 @@ void rp2040_jit_profile_fallback(size_t steps)
 #define TRANSLATED(n) ((void)0)
 #endif
 
-/* A 32-op register arithmetic block needs at most 52 bytes per op on AArch64,
- * plus a 20-byte PC update/return. 2 KiB leaves room for that 1,684-byte case. */
-enum { JIT_BLOCK_MAX = 32, JIT_CODE_CAPACITY = 2048 };
+/* A32 emits up to four condition-code stores per arithmetic instruction. */
+enum { JIT_BLOCK_MAX = 32, JIT_CODE_CAPACITY = 4096 };
 
 #ifdef THUMBULATOR_JIT_CACHE_SIZE
 _Static_assert(THUMBULATOR_JIT_CACHE_SIZE >= 2 &&
@@ -93,12 +92,13 @@ static unsigned cache_slots(void)
 #ifdef THUMBULATOR_JIT_CACHE_SIZE
     return THUMBULATOR_JIT_CACHE_SIZE;
 #else
-    /* Each block occupies one page. Keep the code mappings within 64 MiB
+    /* Keep the code mappings within 64 MiB
      * and use at most 8,192 slots on hosts with small pages. */
     size_t page = rp2040_jit_page_size();
-    if (page == 0) return 0;
+    if (page == 0 || page > SIZE_MAX - (JIT_CODE_CAPACITY - 1u)) return 0;
+    size_t mapping = ((JIT_CODE_CAPACITY + page - 1u) / page) * page;
     unsigned slots = 8192;
-    while (slots >= 2 && page > (64u * 1024u * 1024u) / slots) slots /= 2;
+    while (slots >= 2 && mapping > (64u * 1024u * 1024u) / slots) slots /= 2;
     return slots;
 #endif
 }
@@ -363,10 +363,22 @@ static bool decode_instruction(uint16_t opcode, rp2040_jit_instruction *instruct
     return false;
 }
 
+#if defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7 && defined(__ARM_ARCH_ISA_ARM) && __ARM_ARCH_ISA_ARM && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+static void jit_apply_register_shift(rp2040_cpu *cpu, uint16_t opcode);
+#include "jit_arm32.inc"
+#endif
+
 static bool is_translatable(uint16_t opcode)
 {
     rp2040_jit_instruction instruction;
-    return decode_instruction(opcode, &instruction);
+    if (!decode_instruction(opcode, &instruction)) return false;
+#if defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7 && defined(__ARM_ARCH_ISA_ARM) && __ARM_ARCH_ISA_ARM && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    return arm32_supports(instruction.operation);
+#else
+    return true;
+#endif
 }
 
 static bool is_branch(uint16_t opcode)
@@ -622,7 +634,8 @@ static bool emit_aarch64(rp2040_jit_block *block)
                 (!emit_word(&block->code, UINT32_C(0xb9400002) | ((destination_offset / 4) << 10)) ||
                  !emit_word(&block->code, UINT32_C(0x0b010042)))) return false;
             if (instruction.operation != JIT_HIGH_COMPARE && instruction.destination == REG_SP &&
-                !emit_word(&block->code, UINT32_C(0x121e7421))) return false;
+                !emit_word(&block->code, instruction.operation == JIT_HIGH_ADD_REGISTER ?
+                           UINT32_C(0x121e7442) : UINT32_C(0x121e7421))) return false;
             if (instruction.operation != JIT_HIGH_COMPARE &&
                 !emit_word(&block->code, UINT32_C(0xb9000000) |
                            (instruction.operation == JIT_HIGH_ADD_REGISTER ? 2u : 1u) |
@@ -1065,7 +1078,9 @@ static bool emit_x86_64(rp2040_jit_block *block)
 
 bool rp2040_jit_host_supported(void)
 {
-#if defined(__aarch64__) || (defined(__x86_64__) && !defined(_WIN32))
+#if defined(__aarch64__) || (defined(__x86_64__) && !defined(_WIN32)) || \
+    (defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7 && defined(__ARM_ARCH_ISA_ARM) && __ARM_ARCH_ISA_ARM && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
     return true;
 #else
     return false;
@@ -1169,6 +1184,9 @@ static bool compile_block(rp2040_jit_block *block, uint32_t pc,
     if (!emit_aarch64(block)) goto failed;
 #elif defined(__x86_64__) && !defined(_WIN32)
     if (!emit_x86_64(block)) goto failed;
+#elif defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH >= 7 && defined(__ARM_ARCH_ISA_ARM) && __ARM_ARCH_ISA_ARM && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    if (!emit_arm32(block)) goto failed;
 #else
     goto failed;
 #endif
