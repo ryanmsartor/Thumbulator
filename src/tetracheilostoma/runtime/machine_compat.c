@@ -561,6 +561,8 @@ static mp_obj_t timer_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_arg
             mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("Timer frequency is too high"));
         period_ns = UINT64_C(1000000000) / (uint64_t)values[2].u_int;
     } else {
+        if ((uint64_t)values[1].u_int > UINT64_MAX / UINT64_C(1000000))
+            mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("Timer period is too long"));
         period_ns = (uint64_t)values[1].u_int * UINT64_C(1000000);
     }
     if (period_ns == 0)
@@ -571,7 +573,10 @@ static mp_obj_t timer_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_arg
     timer->active = false;
     if (timer->callback != mp_const_none) {
         timer_register(timer);
-        timer->deadline_ns = timer_now_ns() + period_ns;
+        uint64_t now = timer_now_ns();
+        if (period_ns > UINT64_MAX - now)
+            mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("Timer period is too long"));
+        timer->deadline_ns = now + period_ns;
         timer->active = true;
     }
     return mp_const_none;

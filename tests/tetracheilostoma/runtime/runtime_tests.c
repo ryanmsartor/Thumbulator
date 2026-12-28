@@ -462,6 +462,11 @@ static int test_machine_timer(void)
           "    timer.init(period=0, callback=tick)\n"
           "    assert False\n"
           "except ValueError:\n"
+          "    pass\n"
+          "try:\n"
+          "    timer.init(period=18446744073710, callback=tick)\n"
+          "    assert False\n"
+          "except (ValueError, OverflowError):\n"
           "    pass\n") == TETRACHEILOSTOMA_OK);
     return 0;
 }
