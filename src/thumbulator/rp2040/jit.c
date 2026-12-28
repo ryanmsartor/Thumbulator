@@ -389,7 +389,11 @@ static bool is_branch(uint16_t opcode)
 
 static bool can_continue(uint16_t opcode)
 {
-    return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600;
+    /* Keep every natively emitted, non-branch operation in the same block.
+     * The narrower range used to split blocks at otherwise-safe extended
+     * arithmetic, stack adjustment, and byte-reversal instructions, even
+     * though all three emitters already generate code for them. */
+    return is_translatable(opcode) && !is_branch(opcode);
 }
 
 static void jit_apply_register_shift(rp2040_cpu *cpu, uint16_t opcode)
