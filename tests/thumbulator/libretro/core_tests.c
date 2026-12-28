@@ -104,7 +104,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[4].key, "thumbulator_audio_model") == 0 &&
             strcmp(definition[4].default_value, "LLE") == 0 &&
             strcmp(definition[5].key, "thumbulator_execution_backend") == 0 &&
-            strcmp(definition[5].default_value, "Interpreter") == 0 &&
+            strcmp(definition[5].default_value, "JIT (experimental)") == 0 &&
             definition[6].key == NULL;
         return true;
     }

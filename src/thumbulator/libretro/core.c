@@ -150,7 +150,7 @@ RETRO_API void retro_init(void)
     logger = NULL;
     palette = THUMBULATOR_PALETTE_DEFAULT;
     audio_model = THUMBULATOR_AUDIO_MODEL_LLE;
-    execution_backend = THUMBULATOR_EXECUTION_INTERPRETER;
+    execution_backend = THUMBULATOR_EXECUTION_JIT;
     thumbulator_libretro_audio_filter_init(&audio_filter, CORE_RATE);
     audio_filter_settings = (thumbulator_audio_filter_settings){ 0, 50 };
     thumbulator_libretro_audio_filter_configure(&audio_filter, audio_filter_settings);

@@ -12,7 +12,7 @@
     } \
 } while (0)
 
-static const char *backend_option = "Interpreter";
+static const char *backend_option = "JIT (experimental)";
 static bool saw_jit_option;
 
 static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
@@ -26,9 +26,10 @@ static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
             ((const struct retro_core_options_v2 *)data)->definitions;
         for (; definition != NULL && definition->key != NULL; ++definition) {
             if (strcmp(definition->key, "thumbulator_execution_backend") == 0) {
-                saw_jit_option = strcmp(definition->default_value, "Interpreter") == 0 &&
-                                 strcmp(definition->values[1].value,
-                                        "JIT (experimental)") == 0;
+                saw_jit_option = strcmp(definition->default_value, "JIT (experimental)") == 0 &&
+                                 strcmp(definition->values[0].value,
+                                        "JIT (experimental)") == 0 &&
+                                 strcmp(definition->values[1].value, "Interpreter") == 0;
             }
         }
         return true;
@@ -46,9 +47,12 @@ static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
 int main(void)
 {
     unsigned intensity;
-    thumbulator_execution_backend backend = THUMBULATOR_EXECUTION_JIT;
+    thumbulator_execution_backend backend = THUMBULATOR_EXECUTION_INTERPRETER;
     thumbulator_libretro_options_register(option_environment);
     CHECK(saw_jit_option);
+    CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
+    CHECK(backend == THUMBULATOR_EXECUTION_JIT);
+    backend_option = "Interpreter";
     CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_INTERPRETER);
     backend_option = "JIT (experimental)";

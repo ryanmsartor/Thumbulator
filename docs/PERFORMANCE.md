@@ -2,12 +2,12 @@
 
 ## Current execution backends
 
-The interpreter is the default backend. Its computed-goto dispatch is enabled by
-`THUMBULATOR_DIRECT_THREADED` (default `ON`); portable switch dispatch remains
-available for comparison and compiler compatibility. The experimental JIT can
-be selected through the libretro `CPU Backend` option. Backend changes take
-effect when the frontend reports an option update. Keep the interpreter as the
-reference for behavioral equivalence.
+The JIT is the default backend. The interpreter remains selectable through the
+libretro `CPU Backend` option as a reference and compatibility fallback. Its
+computed-goto dispatch is enabled by `THUMBULATOR_DIRECT_THREADED` (default
+`ON`); portable switch dispatch remains available for comparison and compiler
+compatibility. Backend changes take effect when the frontend reports an option
+update.
 
 The JIT cache is sized from the host page size and capped at 64 MiB of code
 mappings. On 16 KiB page systems this gives 4,096 slots. SRAM blocks are
