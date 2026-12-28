@@ -6,6 +6,7 @@
 
 #include "machine.h"
 #include "audio.h"
+#include "display_exposure.h"
 
 typedef enum {
     THUMBULATOR_FIRMWARE_OK,
@@ -31,6 +32,7 @@ typedef struct {
     char python_host_dir[4096];
     bool display_wait_reported;
     bool display_exposure_active;
+    thumbulator_exposure_history exposure_history;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;
     uint16_t audio_slices[800];

@@ -410,6 +410,7 @@ RETRO_API void retro_reset(void)
     runtime_failed = false;
     session->display_wait_reported = false;
     session->display_exposure_active = false;
+    thumbulator_exposure_history_reset(&session->exposure_history);
     session->audio_backpressure = false;
     session->audio = (thumbulator_firmware_audio){ 0 };
     memset(session->pixels, 0, sizeof(session->pixels));
@@ -614,6 +615,10 @@ RETRO_API void retro_run(void)
         fail_runtime("could not render display snapshot");
         return;
     }
+    if (display_status == THUMBY_DISPLAY_OK && exposure_started)
+        thumbulator_exposure_history_filter(&session->exposure_history, session->pixels);
+    else if (!exposure_started)
+        thumbulator_exposure_history_reset(&session->exposure_history);
     if (session->display_exposure_active && !saw_short &&
         session->machine.display.controller.display_on &&
         session->machine.display.controller.multiplex == THUMBY_HEIGHT - 1 &&
@@ -811,6 +816,7 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
     session->audio.phase = thumbulator_save_get_u32(extra + 16);
     session->display_wait_reported = extra_flags[0];
     session->display_exposure_active = extra_flags[1];
+    thumbulator_exposure_history_reset(&session->exposure_history);
     session->audio_backpressure = extra_flags[2];
     session->python_restage_pending = extra_flags[3];
     session->storage_persistent = extra_flags[4];

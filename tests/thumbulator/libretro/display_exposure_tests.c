@@ -64,8 +64,19 @@ static int test_controller_exposure(void)
 int main(void)
 {
     thumbulator_display_exposure exposure;
+    thumbulator_exposure_history history = {0};
     thumby_framebuffer frame = { 0 };
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
+    for (unsigned n = 0; n < 8; ++n) {
+        for (unsigned i = 0; i < THUMBY_WIDTH * THUMBY_HEIGHT; ++i)
+            pixels[i] = n % 2 ? UINT32_C(0xffffff) : 0;
+        thumbulator_exposure_history_filter(&history, pixels);
+        if (n >= 5) CHECK(pixels[0] == UINT32_C(0xbcbcbc));
+    }
+    thumbulator_exposure_history_reset(&history);
+    memset(pixels, 0, sizeof(pixels));
+    thumbulator_exposure_history_filter(&history, pixels);
+    CHECK(pixels[0] == 0);
     memset(pixels, 0x55, sizeof(pixels));
     thumbulator_display_exposure_reset(NULL);
     thumbulator_display_exposure_reset(&exposure);

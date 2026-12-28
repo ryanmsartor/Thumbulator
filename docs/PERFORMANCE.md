@@ -27,6 +27,14 @@ establish an end-to-end speedup. Its firmware import reached the grayscale
 driver around frontend frame 5,669, so the fixed guest-work budget remains a
 separate startup and playback limitation.
 
+An experimental four-frame grayscale presentation average reduced the sum of
+absolute pixel changes over 500 frames in a SnekePal run from 6,927,674 to
+2,051,408. This includes game animation and depends on the input sequence; it
+is not a hardware fidelity measurement. The filter can leave motion trails.
+With six frames and sRGB encoding after averaging, the same run measured
+1,607,950 pixel changes and brighter output; compare visually before treating
+the brightness curve as calibrated.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

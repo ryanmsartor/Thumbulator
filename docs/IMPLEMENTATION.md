@@ -267,7 +267,10 @@ Pinned compatibility supplies:
   horizontal addressing mode. After short multiplex is observed with the
   display on, the frontend samples
   static display states at audio-sample intervals and averages them using
-  contrast as a linear intensity. This is an experimental approximation, not
+  contrast as a linear intensity. A six-frame presentation average reduces
+  phase flicker, followed by sRGB encoding to improve perceived brightness.
+  This adds motion persistence; its history resets on reset
+  and state load. This is an experimental approximation, not
   an OLED scan, analog brightness, or flicker model; a mid-frame activation
   averages only the samples after activation.
 - SPI flash erase and page-program transactions are modeled. The pinned editor
