@@ -58,7 +58,10 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
             tetracheilostoma_worker_files_remove_directory(game_directory);
             return EPROTO;
         }
-        slash = strrchr(file_name, '/');
+        if (strncmp(file_name, "Games/", 6) == 0) {
+            const char *folder_end = strchr(file_name + 6, '/');
+            slash = folder_end;
+        } else slash = strrchr(file_name, '/');
         if (slash != NULL) {
             size_t path_length = (size_t)(slash - file_name);
             if (path_length + 2 > sizeof(import_path)) {

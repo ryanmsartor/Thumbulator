@@ -98,7 +98,8 @@ The [game inventory](GAME_COMPATIBILITY.md) and local tests use
 Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball.py`,
 `TinyCalc/TinyCalc.py`, `Fifteen/Fifteen.py`, `Langton/Langton.py`,
 `TinyBlocks/TinyBlocks.py`, `TimePlanner/events.py`, `TinyGolf/game_state.py`,
-`Thumbdoku` and its companions,
+`Thumbdoku` and its companions, `Canvas`, `HollowSeeker`, `TheTowers`,
+`vpoker` and `Thexecutor`,
 [BadApple](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
 and [XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
 The BadApple buffer adapters are original code. Local tests also use the

@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define CHECK(condition) do { \
@@ -39,13 +40,11 @@ static int write_file(const char *path, const void *data, size_t length)
 static const tetracheilostoma_process_file *find_file(const tetracheilostoma_game_files *files, const char *name)
 {
     size_t i;
-    size_t length = strlen(name);
     for (i = 0; i < files->count; ++i) {
         const char *candidate = files->items[i].name;
-        size_t candidate_length = strlen(candidate);
-        if (strcmp(candidate, name) == 0 ||
-            (candidate_length > length && candidate[candidate_length - length - 1] == '/' &&
-             strcmp(candidate + candidate_length - length, name) == 0)) return &files->items[i];
+        const char *relative = strncmp(candidate, "Games/", 6) == 0 ? strchr(candidate + 6, '/') : NULL;
+        if (strcmp(candidate, name) == 0 || (relative != NULL && strcmp(relative + 1, name) == 0))
+            return &files->items[i];
     }
     return NULL;
 }
@@ -75,11 +74,19 @@ int main(void)
     CHECK(write_file(path, asset, sizeof(asset)) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/audio.zdp", directory) < (int)sizeof(path));
     CHECK(write_file(path, asset, sizeof(asset)) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets", directory) < (int)sizeof(path));
+    CHECK(mkdir(path, 0700) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets/asset.bin", directory) < (int)sizeof(path));
+    CHECK(write_file(path, "nested", 6) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets/main.py", directory) < (int)sizeof(path));
+    CHECK(write_file(path, "nested main", 11) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets/loop", directory) < (int)sizeof(path));
+    CHECK(symlink("..", path) == 0);
     CHECK(snprintf(target, sizeof(target), "%s/linked.py", directory) < (int)sizeof(target));
     CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));
     CHECK(symlink(path, target) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
-    CHECK(tetracheilostoma_game_files_load(path, &files) == 0 && files.count == 5);
+    CHECK(tetracheilostoma_game_files_load(path, &files) == 0 && files.count == 7);
     file = find_file(&files, "events.py");
     CHECK(file != NULL && file->length == sizeof(event_source) - 1 &&
           memcmp(file->data, event_source, file->length) == 0);
@@ -90,6 +97,10 @@ int main(void)
     CHECK(file != NULL && file->length == sizeof(asset) && memcmp(file->data, asset, sizeof(asset)) == 0);
     file = find_file(&files, "empty.txt");
     CHECK(file != NULL && file->length == 0);
+    file = find_file(&files, "assets/asset.bin");
+    CHECK(file != NULL && file->length == 6 && memcmp(file->data, "nested", 6) == 0);
+    CHECK(find_file(&files, "assets/main.py") != NULL);
+    CHECK(find_file(&files, "assets/loop/events.py") == NULL);
     CHECK(find_file(&files, "video.mvf") != NULL && find_file(&files, "audio.zdp") != NULL);
     CHECK(find_file(&files, "ignored.md") == NULL && find_file(&files, "linked.py") == NULL &&
           find_file(&files, "main.py") == NULL);
@@ -118,6 +129,10 @@ int main(void)
     CHECK(unlink(path) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/audio.zdp", directory) < (int)sizeof(path));
     CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets/asset.bin", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets/main.py", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets/loop", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/assets", directory) < (int)sizeof(path)); CHECK(rmdir(path) == 0);
     CHECK(unlink(target) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/large.bin", directory) < (int)sizeof(path));
     CHECK(unlink(path) == 0 && rmdir(directory) == 0);

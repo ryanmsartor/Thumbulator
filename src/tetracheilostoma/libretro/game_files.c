@@ -88,14 +88,63 @@ void tetracheilostoma_game_files_free(tetracheilostoma_game_files *files)
     *files = (tetracheilostoma_game_files){ 0 };
 }
 
+enum { GAME_DIRECTORY_DEPTH_LIMIT = 16 };
+
+/* Traverse only real directories and regular files, without following links. */
+static int collect_directory(int directory_fd, const char *prefix, const char *main_name,
+                             unsigned depth, tetracheilostoma_game_files *files, size_t *capacity)
+{
+    DIR *stream = fdopendir(dup(directory_fd));
+    struct dirent *entry;
+    int error = 0;
+    if (stream == NULL) return errno;
+    while ((entry = readdir(stream)) != NULL) {
+        struct stat status;
+        char staged_name[1024];
+        int written;
+        if (entry->d_name[0] == '.' || (depth == 0 && strcmp(entry->d_name, main_name) == 0)) continue;
+        if (fstatat(directory_fd, entry->d_name, &status, AT_SYMLINK_NOFOLLOW) != 0) {
+            if (errno == ENOENT) continue;
+            error = errno;
+            break;
+        }
+        if (!S_ISDIR(status.st_mode) && (!S_ISREG(status.st_mode) || !supported_name(entry->d_name))) continue;
+        written = snprintf(staged_name, sizeof(staged_name), "%s/%s", prefix, entry->d_name);
+        if (written < 0 || (size_t)written >= sizeof(staged_name)) { error = ENAMETOOLONG; break; }
+        if (S_ISDIR(status.st_mode)) {
+            int child;
+            if (depth >= GAME_DIRECTORY_DEPTH_LIMIT) { error = ELOOP; break; }
+            child = openat(directory_fd, entry->d_name, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+            if (child < 0) { error = errno; break; }
+            error = collect_directory(child, staged_name, main_name, depth + 1, files, capacity);
+            if (close(child) != 0 && error == 0) error = errno;
+            if (error != 0) break;
+        } else {
+            tetracheilostoma_process_file file = { 0 };
+            tetracheilostoma_process_file *items;
+            if (files->count == GAME_FILE_LIMIT) { error = E2BIG; break; }
+            error = read_sibling(directory_fd, entry->d_name, staged_name, &file);
+            if (error != 0) break;
+            if (files->count == *capacity) {
+                size_t next = *capacity == 0 ? 8 : *capacity * 2;
+                items = realloc(files->items, next * sizeof(*items));
+                if (items == NULL) { free((void *)file.name); free((void *)file.data); error = ENOMEM; break; }
+                files->items = items;
+                *capacity = next;
+            }
+            files->items[files->count++] = file;
+        }
+    }
+    if (closedir(stream) != 0 && error == 0) error = errno;
+    return error;
+}
+
 int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_game_files *files)
 {
     char *directory = NULL, *base, *slash;
     char fallback_folder[256];
     const char *folder;
     struct stat status;
-    DIR *stream = NULL;
-    struct dirent *entry;
     size_t capacity = 0;
     int source_fd = -1, directory_fd = -1, error = 0;
     if (files == NULL) return EINVAL;
@@ -139,52 +188,13 @@ int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_gam
         error = errno;
         goto done;
     }
-    stream = fdopendir(dup(directory_fd));
-    if (stream == NULL) {
-        error = errno;
-        goto done;
-    }
-    while ((entry = readdir(stream)) != NULL) {
-        struct stat item_status;
-        tetracheilostoma_process_file file = { 0 };
-        tetracheilostoma_process_file *items;
-        char staged_name[1024];
-        int written;
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0 ||
-            strcmp(entry->d_name, base) == 0 || !supported_name(entry->d_name)) continue;
-        if (fstatat(directory_fd, entry->d_name, &item_status, AT_SYMLINK_NOFOLLOW) != 0) {
-            if (errno == ENOENT) continue;
-            error = errno;
-            break;
-        }
-        if (!S_ISREG(item_status.st_mode)) continue;
-        if (files->count == GAME_FILE_LIMIT) {
-            error = E2BIG;
-            break;
-        }
-        written = snprintf(staged_name, sizeof(staged_name), "Games/%s/%s", folder, entry->d_name);
-        if (written < 0 || (size_t)written >= sizeof(staged_name)) {
-            error = ENAMETOOLONG;
-            break;
-        }
-        error = read_sibling(directory_fd, entry->d_name, staged_name, &file);
-        if (error != 0) break;
-        if (files->count == capacity) {
-            size_t next = capacity == 0 ? 8 : capacity * 2;
-            items = realloc(files->items, next * sizeof(*items));
-            if (items == NULL) {
-                free((void *)file.name);
-                free((void *)file.data);
-                error = ENOMEM;
-                break;
-            }
-            files->items = items;
-            capacity = next;
-        }
-        files->items[files->count++] = file;
+    {
+        char prefix[1024];
+        int written = snprintf(prefix, sizeof(prefix), "Games/%s", folder);
+        if (written < 0 || (size_t)written >= sizeof(prefix)) error = ENAMETOOLONG;
+        else error = collect_directory(directory_fd, prefix, base, 0, files, &capacity);
     }
 done:
-    if (stream != NULL) closedir(stream);
     if (directory_fd >= 0) close(directory_fd);
     free(directory);
     if (error != 0) tetracheilostoma_game_files_free(files);

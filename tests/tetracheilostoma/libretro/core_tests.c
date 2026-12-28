@@ -383,8 +383,8 @@ int main(int argc, char **argv)
 #ifdef THUMBULATOR_TEST_WRAP_MALLOC
     {
         int status;
-        /* Two font name/data pairs and the game name/source precede worker staging. */
-        allocations_before_failure = 6;
+        /* Three font name/data pairs and the game name/source precede worker staging. */
+        allocations_before_failure = 8;
         CHECK(!retro_load_game(&game));
         CHECK(allocations_before_failure == -1);
         CHECK(strstr(last_message, "could not start native worker") != NULL);
@@ -636,12 +636,16 @@ int main(int argc, char **argv)
             "path.append('/Games/companion')\n"
             "import events\n"
             "with open('asset.bin', 'rb') as asset: assert asset.read() == b'\\x00\\xff'\n"
+            "with open('/Games/companion/assets/asset.bin', 'rb') as asset: assert asset.read() == b'nested'\n"
+            "with open('/Games/companion/other/asset.bin', 'rb') as asset: assert asset.read() == b'other'\n"
+            "thumby.display.setFont('lib/font5x7.bin', 5, 7, 1)\n"
             "thumby.display.setPixel(events.X, 0, 1)\n"
             "thumby.display.update()\n"
             "while True: thumby.display.update()\n";
         static const char event_source[] = "X = 0\n";
         static const uint8_t asset[] = { 0, 255 };
         char game_directory[256], main_path[256], event_path[256], asset_path[256];
+        char assets_dir[256], other_dir[256], nested_path[256], other_path[256];
         FILE *fixture;
         struct retro_game_info companion_game;
         CHECK(snprintf(game_directory, sizeof(game_directory), "%s/companion", system_dir) <
@@ -658,6 +662,13 @@ int main(int argc, char **argv)
               sizeof(event_source) - 1 && fclose(fixture) == 0);
         fixture = fopen(asset_path, "wb");
         CHECK(fixture != NULL && fwrite(asset, 1, sizeof(asset), fixture) == sizeof(asset) && fclose(fixture) == 0);
+        CHECK(snprintf(assets_dir, sizeof(assets_dir), "%s/assets", game_directory) < (int)sizeof(assets_dir));
+        CHECK(snprintf(other_dir, sizeof(other_dir), "%s/other", game_directory) < (int)sizeof(other_dir));
+        CHECK(mkdir(assets_dir, 0700) == 0 && mkdir(other_dir, 0700) == 0);
+        CHECK(snprintf(nested_path, sizeof(nested_path), "%s/asset.bin", assets_dir) < (int)sizeof(nested_path));
+        CHECK(snprintf(other_path, sizeof(other_path), "%s/asset.bin", other_dir) < (int)sizeof(other_path));
+        fixture = fopen(nested_path, "wb"); CHECK(fixture != NULL && fwrite("nested", 1, 6, fixture) == 6 && fclose(fixture) == 0);
+        fixture = fopen(other_path, "wb"); CHECK(fixture != NULL && fwrite("other", 1, 5, fixture) == 5 && fclose(fixture) == 0);
         companion_game = (struct retro_game_info){ main_path, companion_source, sizeof(companion_source) - 1, NULL };
         palette_value = "Default";
         shutdowns = 0;
@@ -669,6 +680,7 @@ int main(int argc, char **argv)
         }
         CHECK(first && shutdowns == 0);
         retro_unload_game();
+        CHECK(unlink(nested_path) == 0 && unlink(other_path) == 0 && rmdir(assets_dir) == 0 && rmdir(other_dir) == 0);
         CHECK(unlink(main_path) == 0 && unlink(event_path) == 0 && unlink(asset_path) == 0 &&
               rmdir(game_directory) == 0);
     }

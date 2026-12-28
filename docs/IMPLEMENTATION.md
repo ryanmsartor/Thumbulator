@@ -667,13 +667,14 @@ hardware model from a native-only build.
   their staged filesystem with `display.setFont()`.
 - The startup payload, including source, filename, font and companion files, is
   limited to 1 MiB. When the content path names an existing regular file, the
-  core reads supported regular sibling `.py`, `.mpy`, `.bin`, `.txt`, `.json`,
-  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas`, `.ima`, `.mvf` and `.zdp` files.
-  Hidden files, symbolic links, directories and other extensions are skipped. At most 128
+  core reads supported regular `.py`, `.mpy`, `.bin`, `.txt`, `.json`,
+  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas`, `.ima`, `.mvf` and `.zdp`
+  files from the game directory and up to 16 levels of subdirectories. Hidden
+  entries, symbolic links and other extensions are skipped. At most 128
   companion files are accepted, each no larger than 1 MiB. The worker mounts a
   private temporary copy at `/`, stores files under
   `/Games/<content-directory>`, adds that directory to Python's import path and
-  mirrors sibling files at the root for relative file reads. The `thumby.saveData`
+  mirrors direct sibling files at the root for relative file reads. The `thumby.saveData`
   and `thumbySaves` APIs share persistent `/Saves` storage at
   `<frontend save directory>/tetracheilostoma/Saves`. If the frontend does not
   provide a save directory, saves stay in the temporary copy and are discarded

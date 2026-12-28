@@ -11,7 +11,7 @@ typedef struct {
     size_t count;
 } tetracheilostoma_game_files;
 
-/* Read supported regular sibling files for an existing game path. */
+/* Read supported regular files in the game directory and its subdirectories for an existing game path. */
 int tetracheilostoma_game_files_load(const char *game_path, tetracheilostoma_game_files *files);
 void tetracheilostoma_game_files_free(tetracheilostoma_game_files *files);
 

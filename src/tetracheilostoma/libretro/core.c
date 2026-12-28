@@ -483,7 +483,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(RETRO_LOG_ERROR, "could not read game companion files", error);
         return false;
     }
-    error = stage_runtime_font("lib/font3x5.bin", small_font, sizeof(small_font));
+    error = stage_runtime_font("lib/font5x7.bin", font, sizeof(font));
+    if (error == 0) error = stage_runtime_font("lib/font3x5.bin", small_font, sizeof(small_font));
     if (error == 0) error = stage_runtime_font("lib/font8x8.bin", large_font, sizeof(large_font));
     if (error != 0) {
         report(RETRO_LOG_ERROR, "could not stage runtime fonts", error);

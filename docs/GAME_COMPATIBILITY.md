@@ -27,7 +27,7 @@ prediction unless a tested path is named in the cell.
 | Reset | `machine.reset()` restarts the source; `machine.soft_reset()` ends the current run. |
 | Alt | A `.py` entrypoint exists under another name; select that file directly. |
 | Input | The game depends on interactive stdin/serial input, which the core does not provide. |
-| Assets | Required nested game assets are not staged by Tetracheilostoma. |
+| Assets | Required assets are unavailable or exceed Tetracheilostoma staging limits. |
 | C | The no-input corpus run stopped on the named error or exit. |
 | FontFallback | Tetracheilostoma stages a built-in `/lib/font3x5.bin`; the game's use of it still needs a runtime test. |
 | No game trace | No game-level runtime path has been verified. |
@@ -47,7 +47,8 @@ completion alone does not raise a compatibility status. Save API failures from
 that run have since been addressed; affected games remain unverified unless
 a newer test is noted below. The newer save API runs used 30 warmup and
 120 measured frontend frames on the host. The Simon, MazeSpeedRun and Micro2048 follow-ups
-used 180 warmup and 300 measured frontend frames.
+used 180 warmup and 300 measured frontend frames. The nested-asset and
+relative-font follow-ups used 60 warmup and 120 measured frontend frames.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -79,7 +80,7 @@ used 180 warmup and 300 measured frontend frames.
 | BurnsCharade | T · FW | T · U |
 | ByteBlast | T · FW | T · U |
 | CalcPy | T · FW | T · U |
-| Canvas | L · Native, Viper, no game trace | B · C, missing file; Viper, Native |
+| Canvas | L · Native, Viper, no game trace | B · C, missing framebuf; Viper, Native |
 | ChaosGame | T · FW | T · U |
 | chunkIntercept | T · FW | T · U |
 | CircleGame | T · FW | T · U |
@@ -118,7 +119,7 @@ used 180 warmup and 300 measured frontend frames.
 | GuiguitteTribute | T · FW | T · U |
 | HelicopterRun | L · HW, no game trace | L · Reset |
 | HIT and BLOW | T · FW | T · U |
-| HollowSeeker | T · FW | B · C, missing file |
+| HollowSeeker | T · FW | L · font API, no-input run |
 | JetpackFrog | T · FW | T · U |
 | Journey3Dg | L · Native, Viper, Gray, HW, no game trace | B · C, missing ssd1306; Viper, Thread, Native, API, Gray |
 | Keyboard | T · FW | T · U |
@@ -185,8 +186,8 @@ used 180 warmup and 300 measured frontend frames.
 | Thario | L · Gray, HW, no game trace | B · C, missing ssd1306; API(freq), Reset, Gray |
 | Thasteroids | T · FW | T · U |
 | Thelda | T · FW | T · U |
-| TheTowers | T · FW | B · C, missing file |
-| Thexecutor | B · Alt, Viper, Thread, HW | B · Alt, Viper, Thread, Assets |
+| TheTowers | T · FW | L · relative font, no-input run |
+| Thexecutor | B · Alt, Viper, Thread, HW | L · Alt, Viper, Thread, no-input run |
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
@@ -231,7 +232,7 @@ used 180 warmup and 300 measured frontend frames.
 | TreeTasker | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | Umby&Glow | L · Native, Viper, HW, no game trace | B · C, missing screen_breakpoint; Viper, Thread, Native, API |
 | VirtualPet | L · HW, no game trace | L · API |
-| vpoker | T · FW | B · C, missing file |
+| vpoker | T · FW | L · relative font, no-input run |
 | WallRacer | T · FW | B · C, missing framebuf |
 | WhackASnake | T · FW | T · U |
 | WhiteBlack | T · FW | T · U |

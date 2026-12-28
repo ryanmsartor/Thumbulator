@@ -108,16 +108,17 @@ int main(int argc, char **argv)
 {
     static const char source[] =
         "import thumby, sys\n"
-        "sys.path.append('/Games/TimePlanner')\n"
         "import events\n"
         "thumby.audio.play(250, 4)\n"
         "with open('asset.bin', 'rb') as asset: assert asset.read() == b'\\x00\\xff'\n"
+        "with open('/Games/TimePlanner/nested/asset.bin', 'rb') as asset: assert asset.read() == b'nested'\n"
         "thumby.display.setPixel(events.X, 2, 1)\n"
         "thumby.display.update()\n"
         "assert thumby.buttonA.pressed()\n";
     static const char event_source[] = "X = 1\n";
     static const uint8_t asset_data[] = { 0, 255 };
     const tetracheilostoma_process_file files[] = {
+        { "Games/TimePlanner/nested/asset.bin", (const uint8_t *)"nested", 6 },
         { "Games/TimePlanner/events.py", (const uint8_t *)event_source, sizeof(event_source) - 1 },
         { "Games/TimePlanner/asset.bin", asset_data, sizeof(asset_data) }
     };

@@ -109,8 +109,19 @@ int tetracheilostoma_worker_files_stage_with_saves(const tetracheilostoma_proces
         }
         error = write_file_at(directory_fd, file.name, file_data, file.length);
         basename = strrchr(file.name, '/');
-        if (error == 0 && basename != NULL)
-            error = write_file_at(directory_fd, basename + 1, file_data, file.length);
+        /* Mirror direct game companions for relative opens, but retain nested
+         * paths only in their game directory to avoid basename collisions. */
+        if (error == 0 && basename != NULL) {
+            const char *relative = file.name;
+            if (strncmp(relative, "Games/", 6) == 0) {
+                relative = strchr(relative + 6, '/');
+                if (relative != NULL) ++relative;
+            } else {
+                relative = basename + 1;
+            }
+            if (relative != NULL && strchr(relative, '/') == NULL)
+                error = write_file_at(directory_fd, basename + 1, file_data, file.length);
+        }
         free(compatible_source);
         if (error != 0) break;
     }
