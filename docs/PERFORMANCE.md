@@ -1535,3 +1535,11 @@ increased from 134.15M to 149.89M, while interpreted instructions fell from
 224.10M to 208.37M. The total remained 358.25M. Cached SRAM blocks are checked
 against current opcodes on both direct entry and branch entry; a write between
 calls clears a stale block before it can run.
+
+The next TinyBlocks diagnostic trace identified immediate word stores and
+indexed halfword loads as frequent continuation misses. Supporting these forms
+raised translated instructions from 149.89M to 152.39M in the gameplay segment,
+with an equal reduction in interpreted instructions. One native AArch64 Release
+pair completed in 26.223 s on Interpreter and 25.615 s on JIT. The preceding
+two JIT samples were 25.906 and 25.885 s; a single new sample does not establish
+a repeatable speedup for this change.

@@ -766,6 +766,31 @@ int main(void)
         CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
     }
     CHECK(jit.cpu.registers[5] == 10);
+    /* Chain through an immediate word store and indexed halfword loads. */
+    interpreter.bootrom[0x400] = jit.bootrom[0x400] = 0x00; /* MOV r0, r0 */
+    interpreter.bootrom[0x401] = jit.bootrom[0x401] = 0x46;
+    interpreter.bootrom[0x402] = jit.bootrom[0x402] = 0xff; /* B 0x404 */
+    interpreter.bootrom[0x403] = jit.bootrom[0x403] = 0xe7;
+    interpreter.bootrom[0x404] = jit.bootrom[0x404] = 0x61; /* STR r1, [r4, #4] */
+    interpreter.bootrom[0x405] = jit.bootrom[0x405] = 0x60;
+    interpreter.bootrom[0x406] = jit.bootrom[0x406] = 0x9b; /* LDRH r3, [r3, r6] */
+    interpreter.bootrom[0x407] = jit.bootrom[0x407] = 0x5b;
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x400;
+    interpreter.cpu.registers[4] = jit.cpu.registers[4] = RP2040_SRAM_BASE + 0x200;
+    interpreter.cpu.registers[1] = jit.cpu.registers[1] = UINT32_C(0x12348001);
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = RP2040_SRAM_BASE + 0x200;
+    interpreter.cpu.registers[6] = jit.cpu.registers[6] = 4;
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+        CHECK(memcmp(&interpreter.sram[0x204], &jit.sram[0x204], 4) == 0);
+        CHECK(jit.cpu.registers[3] == UINT32_C(0x8001));
+    }
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;
