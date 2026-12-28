@@ -212,6 +212,8 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME corpus_matrix_driver
+             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/shared/libretro/corpus_matrix_tests.py")
     add_test(NAME thumbulator_h700_benchmark_driver
              COMMAND "${Python3_EXECUTABLE}"
                      "${PROJECT_SOURCE_DIR}/tools/benchmark-thumbulator-h700.py"
@@ -353,7 +355,7 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         if(UNIX)
-            add_executable(thumbulator_frame_benchmark tests/thumbulator/libretro/frame_benchmark.c)
+            add_executable(thumbulator_frame_benchmark tests/shared/libretro/corpus_benchmark.c)
             target_include_directories(thumbulator_frame_benchmark PRIVATE src/shared/libretro)
             target_link_libraries(thumbulator_frame_benchmark PRIVATE thumbulator_libretro)
             add_executable(firmware_companion_tests tests/thumbulator/libretro/companions_tests.c
@@ -451,6 +453,16 @@ if(BUILD_TESTING)
             set_tests_properties(checkpoint_suspension PROPERTIES TIMEOUT 10)
         endif()
         if(TETRACHEILOSTOMA_BUILD_LIBRETRO)
+            if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+                add_executable(tetracheilostoma_frame_benchmark tests/shared/libretro/corpus_benchmark.c)
+                target_include_directories(tetracheilostoma_frame_benchmark PRIVATE src/shared/libretro)
+                target_compile_definitions(tetracheilostoma_frame_benchmark PRIVATE TETRACHEILOSTOMA_CORPUS_BENCHMARK=1)
+                target_link_libraries(tetracheilostoma_frame_benchmark PRIVATE tetracheilostoma_libretro)
+                add_test(NAME tetracheilostoma_corpus_cpu
+                         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/libretro/corpus_cpu_tests.py"
+                                 $<TARGET_FILE:tetracheilostoma_frame_benchmark> "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor")
+                set_tests_properties(tetracheilostoma_corpus_cpu PROPERTIES TIMEOUT 30)
+            endif()
             add_executable(tetracheilostoma_libretro_tests tests/tetracheilostoma/libretro/core_tests.c)
             target_link_libraries(tetracheilostoma_libretro_tests PRIVATE tetracheilostoma_libretro)
             target_include_directories(tetracheilostoma_libretro_tests PRIVATE src/shared/libretro)

@@ -17,42 +17,43 @@ read-only.
 
 ## Corpus benchmark
 
-Build the Release benchmark executable with the experimental libretro core:
+Build both production cores and their Release benchmark executables on Linux:
 
 ```sh
 cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release \
-  -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON
-cmake --build build-perf --target thumbulator_frame_benchmark
+  -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
+  -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
+  -DTETRACHEILOSTOMA_STATIC_WORKER=ON
+cmake --build build-perf --target thumbulator_frame_benchmark tetracheilostoma_frame_benchmark
 python3 tools/thumbulator/benchmark_corpus.py \
   build-perf/thumbulator_frame_benchmark \
   deps/thumby-code-editor /home/ry/Github/TinyCircuits-Thumby-Games \
-  --warmup-frames 300 --frames 1200 > corpus-results.csv
+  --tetra-benchmark build-perf/tetracheilostoma_frame_benchmark \
+  --warmup-frames 300 --frames 1200 > /tmp/corpus-results.csv
 ```
 
 For each game directory, the runner selects a Python file matching the
-folder name, or the sole Python file in that folder. It runs both backends,
-alternating which runs first, and reports elapsed seconds and JIT's percentage
-change relative to the interpreter. The final percentage is the arithmetic
-mean of successful per-game percentages.
+folder name, or the sole Python file in that folder. It runs the interpreter,
+JIT, and Tetracheilostoma, rotating their order between games. It reports CPU
+seconds for each, JIT and Tetra reductions relative to the interpreter, and
+Tetra's reduction relative to JIT. The final row is the arithmetic mean for
+each independently successful pair; failed runs and directories without a
+unique entry are reported separately. A negative reduction means the candidate
+used more CPU.
 
 Each run loads content, executes 300 untimed `retro_run()` warmup frames, then
-times 1,200 frames. Input is always zero. The warmup reduces firmware startup
-and cold-cache effects; the measured workload still represents the game's
-startup or idle path when it needs input to advance. These timings do not
-represent interactive gameplay or establish behavioral equivalence.
+measures 1,200 frames with zero input. Thumbulator runs uncapped; Tetra is
+driven at 60 Hz to allow its worker to advance. Tetra CPU time includes both
+the frontend and all worker threads, measured while the worker is alive via
+Linux process CPU clocks. At the default duration, Tetra alone takes about 25
+seconds of wall time per game.
 
-Latest corpus run (AArch64 Linux Release build, 2026-12-27):
-
-- 189 successful game pairs out of 193 directories; four directories had no
-  unique Python entry point.
-- JIT was an arithmetic-mean **19.0% faster** than the interpreter.
-- No successful pair measured JIT slower.
-
-The per-game CSV from that run was written to `/tmp/thumbulator-corpus-warm-results.csv`
-and is not part of the repository. Repeat the command to regenerate results
-for a different build or host. Compare results from the same host and build
-configuration; do not use this no-input corpus result as an H700 gameplay
-claim.
+CPU time describes host CPU consumed, not elapsed time or achieved frame rate.
+Games can take different paths, run at different speeds, or remain on a title
+screen in the two cores; completing the measurement does not establish behavior
+equivalence or compatibility. Previous corpus CSVs measured wall time and are
+not comparable to this CPU-time matrix. Keep game files and generated results
+outside the repository.
 
 ## Measurement guidance
 
