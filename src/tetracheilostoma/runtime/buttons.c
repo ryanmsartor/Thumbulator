@@ -104,7 +104,29 @@ static MP_DEFINE_CONST_FUN_OBJ_0(dpad_just_pressed_obj, dpad_just_pressed);
 typedef struct {
     mp_obj_base_t base;
     uint32_t mask;
-    mp_obj_t pressed_fn, just_fn, update_fn;
+} tetracheilostoma_button_pin;
+
+static mp_obj_t button_pin_value(mp_obj_t self)
+{
+    tetracheilostoma_button_pin *pin = MP_OBJ_TO_PTR(self);
+    return MP_OBJ_NEW_SMALL_INT((read_buttons() & pin->mask) == 0 ? 1 : 0);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(button_pin_value_obj, button_pin_value);
+
+static void button_pin_attr(mp_obj_t self, qstr attr, mp_obj_t *dest)
+{
+    if (dest[0] == MP_OBJ_NULL && attr == qstr_from_str("value")) {
+        dest[0] = MP_OBJ_FROM_PTR(&button_pin_value_obj);
+        dest[1] = self;
+    }
+}
+
+static mp_obj_type_t button_pin_type = { { &mp_type_type }, .attr = button_pin_attr };
+
+typedef struct {
+    mp_obj_base_t base;
+    uint32_t mask;
+    mp_obj_t pressed_fn, just_fn, update_fn, pin;
 } tetracheilostoma_button;
 
 static mp_obj_t button_unary_op(mp_unary_op_t op, mp_obj_t self)
@@ -121,6 +143,7 @@ static void button_attr(mp_obj_t self, qstr attr, mp_obj_t *dest)
     if (attr == qstr_from_str("pressed")) dest[0] = button->pressed_fn;
     else if (attr == qstr_from_str("justPressed")) dest[0] = button->just_fn;
     else if (attr == qstr_from_str("update")) dest[0] = button->update_fn;
+    else if (attr == qstr_from_str("pin")) dest[0] = button->pin;
 }
 
 static mp_obj_type_t button_type = {
@@ -131,7 +154,10 @@ static void add_button(mp_obj_t thumby, const char *name, uint32_t mask,
                        mp_obj_t pressed_fn, mp_obj_t just_fn, mp_obj_t update_fn)
 {
     tetracheilostoma_button *button = mp_obj_malloc(tetracheilostoma_button, &button_type);
+    tetracheilostoma_button_pin *pin = mp_obj_malloc(tetracheilostoma_button_pin, &button_pin_type);
+    pin->mask = mask;
     button->mask = mask;
+    button->pin = MP_OBJ_FROM_PTR(pin);
     button->pressed_fn = pressed_fn;
     button->just_fn = just_fn;
     button->update_fn = update_fn;
@@ -151,6 +177,7 @@ void tetracheilostoma_buttons_register(const tetracheilostoma_config *config)
     mp_obj_t buttons = mp_obj_new_module(qstr_from_str("thumbyButton"));
     size_t i;
     button_type.name = qstr_from_str("ButtonClass");
+    button_pin_type.name = qstr_from_str("ButtonPin");
     active_config = config;
     previous_buttons = 0;
     latched_buttons = 0;

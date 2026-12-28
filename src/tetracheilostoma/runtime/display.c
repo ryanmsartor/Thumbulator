@@ -464,6 +464,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
                                      mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
                                                                  config->framebuffer->shading));
     tetracheilostoma_add_attribute(display, "display", panel);
+    tetracheilostoma_add_attribute(thumby, "__version__", mp_obj_new_str("2.0", 3));
     tetracheilostoma_add_attribute(thumby, "display", display);
     tetracheilostoma_add_attribute(graphics, "display", display);
 }

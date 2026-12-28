@@ -81,7 +81,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | BurnsCharade | T · FW | T · U |
 | ByteBlast | T · FW | T · U |
 | CalcPy | T · FW | T · U |
-| Canvas | L · Native, Viper, no game trace | B · C, button pin; Viper, Native |
+| Canvas | L · Native, Viper, no game trace | L · button pin, no-input run; Viper, Native |
 | ChaosGame | T · FW | T · U |
 | chunkIntercept | T · FW | T · U |
 | CircleGame | T · FW | T · U |

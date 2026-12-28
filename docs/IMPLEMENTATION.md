@@ -436,7 +436,9 @@ behavior for display configurations outside its reduced model.
 The core runs a named Python source buffer on the pinned TinyCircuits
 MicroPython fork's Unix port, not the RP2040 firmware. Its partial Thumby
 adapters implement drawing, text, sprites, buttons, save data and tone requests.
-Button instances support identity-based dictionary and set keys. The
+Button instances support identity-based dictionary and set keys and expose
+active-low `pin.value()` reads. The adapter reports the pinned Thumby API
+version `2.0`; this does not imply full API coverage. The
 canonical `thumbySprite` module is embedded after removing its
 `micropython.native` decorators; the rest of the canonical Thumby library is
 not loaded wholesale. An adapted `framebuf` module checks dimensions, backing buffer sizes, and
