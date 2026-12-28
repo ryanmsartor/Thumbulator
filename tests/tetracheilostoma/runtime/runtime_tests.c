@@ -173,6 +173,7 @@ static int test_audio(void)
           "assert a.enabled == 0\n"
           "a.play(1000, 50)\n"
           "a.playBlocking(1000, 1)\n"
+          "a.playBlocking(1000, -1)\n"
           "a.setEnabled()\n"
           "assert a.enabled == 1\n"
           "a.play(1000, 50)\n") == TETRACHEILOSTOMA_OK);

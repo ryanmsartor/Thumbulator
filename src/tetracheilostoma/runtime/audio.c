@@ -73,6 +73,7 @@ static mp_obj_t audio_play_blocking(mp_obj_t frequency, mp_obj_t duration)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("audio output unavailable"));
     if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) mp_raise_OSError(errno);
     audio_play(frequency, duration);
+    if (milliseconds < 0) return enabled ? audio_stop(0, NULL) : mp_const_none;
     do {
         thumbulator_vm_poll();
         mp_handle_pending(true);
