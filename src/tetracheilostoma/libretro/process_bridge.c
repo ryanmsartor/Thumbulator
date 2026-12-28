@@ -3,6 +3,7 @@
 
 #include "process_bridge.h"
 #include "input.h"
+#include "worker_clock.h"
 #include <errno.h>
 #include <string.h>
 
@@ -49,6 +50,7 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
     memset(bridge, 0, sizeof(*bridge));
     bridge->session = session;
     bridge->brightness = 127;
+    bridge->clock_rate = TETRACHEILOSTOMA_CLOCK_ONE;
     return thumby_tone_init(&bridge->tone, sample_rate) &&
            thumbulator_libretro_audio_init(&bridge->audio, sample_rate);
 }
@@ -64,6 +66,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
         return EINVAL;
     input_poll();
     if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
+    if (tetracheilostoma_process_session_set_rate(bridge->session, bridge->clock_rate) != 0) return EINVAL;
     if (bridge->has_pending_audio_event) {
         size_t pending_samples = bridge->pending_audio_event.length / 2;
         if (!valid_pwm_audio_event(&bridge->pending_audio_event)) return EPROTO;
@@ -118,7 +121,7 @@ present:
     video(bridge->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge->pixels[0]));
     state = tetracheilostoma_process_session_state(bridge->session);
     if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
-        return tetracheilostoma_process_session_resume(bridge->session, buttons);
+        return tetracheilostoma_process_session_resume_at_rate(bridge->session, buttons, bridge->clock_rate);
     return 0;
 }
 

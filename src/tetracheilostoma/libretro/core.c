@@ -1,12 +1,14 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
 #include "assets.h"
 #include "game_files.h"
 #include "input.h"
 #include "options.h"
 #include "audio_filter.h"
 #include "process_bridge.h"
+#include "pacing.h"
 #ifdef THUMBULATOR_EMBEDDED_WORKER
 #include "worker_image.h"
 #endif
@@ -47,6 +49,7 @@ static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static thumbulator_libretro_audio_filter audio_filter;
 static thumbulator_audio_filter_settings audio_filter_settings;
+static tetracheilostoma_pacing pacing;
 static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
@@ -246,6 +249,7 @@ static bool start_session(void)
         report(RETRO_LOG_ERROR, "could not initialize process bridge", 0);
         return false;
     }
+    pacing = (tetracheilostoma_pacing){ 0 };
     thumbulator_libretro_audio_set_filter(&bridge.audio, &audio_filter);
     runtime_failed = false;
     audio_backpressure = false;
@@ -517,6 +521,7 @@ RETRO_API void retro_run(void)
         request_shutdown("frontend callbacks unavailable", 0);
         return;
     }
+    bridge.clock_rate = tetracheilostoma_pacing_update(&pacing, environment, CORE_FPS);
     error = tetracheilostoma_libretro_process_bridge_step(&bridge, core_input_poll, core_input_state, core_video_refresh);
     if (error != 0) {
         request_shutdown("native worker communication failed", error);

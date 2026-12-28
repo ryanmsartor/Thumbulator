@@ -24,7 +24,9 @@ static bool valid_header(uint32_t type, uint32_t length)
     case TETRACHEILOSTOMA_PROCESS_START:
         return length >= TETRACHEILOSTOMA_PROCESS_START_PREFIX && length <= TETRACHEILOSTOMA_PROCESS_MAX_START;
     case TETRACHEILOSTOMA_PROCESS_RESUME:
+        return length == 4 || length == 8;
     case TETRACHEILOSTOMA_PROCESS_FINISH:
+    case TETRACHEILOSTOMA_PROCESS_RATE:
         return length == 4;
     case TETRACHEILOSTOMA_PROCESS_FRAME:
         return length == THUMBY_FRAMEBUFFER_2BPP_SIZE;

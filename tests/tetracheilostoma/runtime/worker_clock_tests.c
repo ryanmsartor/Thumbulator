@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
+#include <unistd.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -19,6 +20,24 @@
 
 static _Atomic int64_t host_ms = 990;
 static sem_t parked;
+static struct timespec last_sleep;
+static unsigned last_usleep;
+
+int __real_nanosleep(const struct timespec *requested, struct timespec *remaining)
+{
+    (void)remaining;
+    last_sleep = *requested;
+    return 0;
+}
+
+int __real_usleep(unsigned usec)
+{
+    last_usleep = usec;
+    return 0;
+}
+
+int __wrap_nanosleep(const struct timespec *requested, struct timespec *remaining);
+int __wrap_usleep(unsigned usec);
 
 int __real_clock_gettime(clockid_t clock, struct timespec *time)
 {
@@ -79,6 +98,33 @@ int main(void)
     host_ms += 33;
     tetracheilostoma_worker_clock_resume();
     CHECK(guest_ms() == 1106);
+    tetracheilostoma_worker_clock_resume_at_rate(4 * TETRACHEILOSTOMA_CLOCK_ONE);
+    const struct timespec request = { 0, 8000000 };
+    CHECK(__wrap_nanosleep(&request, NULL) == 0 && last_sleep.tv_sec == 0 && last_sleep.tv_nsec == 2000000);
+    CHECK(__wrap_usleep(500) == 0 && last_usleep == 125);
+    host_ms += 10;
+    CHECK(guest_ms() == 1146);
+    tetracheilostoma_worker_clock_wait();
+    host_ms += 100;
+    tetracheilostoma_worker_clock_resume_at_rate(TETRACHEILOSTOMA_CLOCK_ONE);
+    CHECK(guest_ms() == 1196);
+    host_ms += 10;
+    CHECK(guest_ms() == 1206);
+    tetracheilostoma_worker_clock_resume(); /* A duplicate resume cannot jump the clock. */
+    CHECK(guest_ms() == 1206);
+    tetracheilostoma_worker_clock_resume_at_rate(TETRACHEILOSTOMA_CLOCK_ONE + TETRACHEILOSTOMA_CLOCK_ONE / 2);
+    host_ms += 2;
+    CHECK(guest_ms() == 1209);
+    tetracheilostoma_worker_clock_heartbeat(4 * TETRACHEILOSTOMA_CLOCK_ONE);
+    host_ms += 13;
+    CHECK(pthread_create(&reader, NULL, read_clock, &resumed_ms) == 0);
+    CHECK(sem_wait(&parked) == 0);
+    host_ms += 1000;
+    tetracheilostoma_worker_clock_heartbeat(TETRACHEILOSTOMA_CLOCK_ONE);
+    CHECK(pthread_join(reader, NULL) == 0);
+    CHECK(resumed_ms == 1259);
+    host_ms += 10;
+    CHECK(guest_ms() == 1269);
     CHECK(sem_destroy(&parked) == 0);
     return 0;
 }

@@ -31,6 +31,9 @@ tetracheilostoma_process_state tetracheilostoma_process_session_state(const tetr
 int tetracheilostoma_process_session_pump(tetracheilostoma_process_session *session,
                                     tetracheilostoma_process_event *event, bool *available);
 int tetracheilostoma_process_session_resume(tetracheilostoma_process_session *session, uint32_t buttons);
+int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_session *session, uint32_t buttons,
+                                                    uint32_t clock_rate);
+int tetracheilostoma_process_session_set_rate(tetracheilostoma_process_session *session, uint32_t clock_rate);
 int tetracheilostoma_process_session_stop(tetracheilostoma_process_session *session);
 int tetracheilostoma_process_session_reap(tetracheilostoma_process_session *session, bool *done, int *wait_status);
 /* Blocking, potentially unbounded. Only call after stop or natural exit. */

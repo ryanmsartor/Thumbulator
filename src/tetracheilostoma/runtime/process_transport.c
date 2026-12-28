@@ -78,7 +78,8 @@ int tetracheilostoma_process_transport_queue(tetracheilostoma_process_transport 
 {
     uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE];
     if (transport == NULL || transport->fd < 0 || payload == NULL ||
-        (type != TETRACHEILOSTOMA_PROCESS_START && type != TETRACHEILOSTOMA_PROCESS_RESUME) ||
+        (type != TETRACHEILOSTOMA_PROCESS_START && type != TETRACHEILOSTOMA_PROCESS_RESUME &&
+         type != TETRACHEILOSTOMA_PROCESS_RATE) ||
         !tetracheilostoma_process_header_write(header, type, length)) return EINVAL;
     if (transport->out != NULL) return EBUSY;
     transport->out_length = sizeof(header) + (size_t)length;

@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,13 +21,49 @@
 static int protocol_fd;
 static pthread_mutex_t protocol_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t audio_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t control_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t control_ready = PTHREAD_COND_INITIALIZER;
+static bool resume_pending;
+static uint32_t resume_buttons;
 static uint8_t audio_samples[TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES * 2];
 static size_t audio_sample_count;
 
 typedef struct {
-    uint32_t buttons;
-    unsigned poll_count;
+    atomic_uint buttons;
 } worker_context;
+
+static bool read_exact(void *data, size_t length);
+
+static void *control_loop(void *unused)
+{
+    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE], payload[8];
+    tetracheilostoma_process_message type;
+    uint32_t length, rate, buttons;
+    (void)unused;
+    for (;;) {
+        if (!read_exact(header, sizeof(header)) ||
+            !tetracheilostoma_process_header_read(header, &type, &length) ||
+            (type != TETRACHEILOSTOMA_PROCESS_RATE && type != TETRACHEILOSTOMA_PROCESS_RESUME) ||
+            !read_exact(payload, length)) _exit(1);
+        rate = type == TETRACHEILOSTOMA_PROCESS_RATE ? tetracheilostoma_process_get_u32(payload) :
+               length == 8 ? tetracheilostoma_process_get_u32(payload + 4) : TETRACHEILOSTOMA_CLOCK_ONE;
+        if (rate < TETRACHEILOSTOMA_CLOCK_MIN || rate > TETRACHEILOSTOMA_CLOCK_MAX) _exit(1);
+        if (type == TETRACHEILOSTOMA_PROCESS_RATE) {
+            tetracheilostoma_worker_clock_heartbeat(rate);
+            continue;
+        }
+        buttons = tetracheilostoma_process_get_u32(payload);
+        if ((buttons & ~THUMBULATOR_BUTTON_ALL) != 0) _exit(1);
+        if (pthread_mutex_lock(&control_mutex) != 0) _exit(1);
+        if (resume_pending) _exit(1);
+        tetracheilostoma_worker_clock_resume_at_rate(rate);
+        tetracheilostoma_worker_clock_heartbeat(rate);
+        resume_buttons = buttons;
+        resume_pending = true;
+        pthread_cond_signal(&control_ready);
+        pthread_mutex_unlock(&control_mutex);
+    }
+}
 
 static bool badapple_audio_enabled(const char *name)
 {
@@ -36,11 +73,12 @@ static bool badapple_audio_enabled(const char *name)
 
 static bool parent_connected(void *context)
 {
-    worker_context *worker = context;
+    (void)context;
+    static _Thread_local unsigned poll_count;
     struct pollfd fd = { protocol_fd, 0, 0 };
     int result;
-    if (++worker->poll_count < 256) return true;
-    worker->poll_count = 0;
+    if (++poll_count < 256) return true;
+    poll_count = 0;
     result = poll(&fd, 1, 0);
     if (result < 0 && errno != EINTR) {
         perror("tetracheilostoma worker: poll protocol socket");
@@ -50,6 +88,7 @@ static bool parent_connected(void *context)
         fputs("tetracheilostoma worker: frontend disconnected\n", stderr);
         _exit(1);
     }
+    tetracheilostoma_worker_clock_checkpoint();
     return true;
 }
 
@@ -90,28 +129,41 @@ static bool send_message(tetracheilostoma_process_message type, const void *payl
     return success;
 }
 
+/* The control mutex is held until the worker has parked at a frame, so an
+ * early RESUME cannot wake the clock before the wait has been established. */
+static bool receive_resume_locked(worker_context *context)
+{
+    while (!resume_pending) {
+        if (pthread_cond_wait(&control_ready, &control_mutex) != 0) return false;
+    }
+    atomic_store_explicit(&context->buttons, resume_buttons, memory_order_relaxed);
+    resume_pending = false;
+    return true;
+}
+
 static bool receive_resume(worker_context *context)
 {
-    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE], payload[4];
-    tetracheilostoma_process_message type;
-    uint32_t length;
-    if (!read_exact(header, sizeof(header)) ||
-        !tetracheilostoma_process_header_read(header, &type, &length) ||
-        type != TETRACHEILOSTOMA_PROCESS_RESUME ||
-        !read_exact(payload, sizeof(payload))) return false;
-    context->buttons = tetracheilostoma_process_get_u32(payload);
-    return (context->buttons & ~THUMBULATOR_BUTTON_ALL) == 0;
+    bool success;
+    if (pthread_mutex_lock(&control_mutex) != 0) return false;
+    success = receive_resume_locked(context);
+    pthread_mutex_unlock(&control_mutex);
+    return success;
 }
 
 static bool present(void *context, const thumby_framebuffer *buffer)
 {
     uint8_t payload[THUMBY_FRAMEBUFFER_2BPP_SIZE];
+    bool success;
     memcpy(payload, buffer->pixels, THUMBY_FRAMEBUFFER_SIZE);
     memcpy(payload + THUMBY_FRAMEBUFFER_SIZE, buffer->shading, THUMBY_FRAMEBUFFER_SIZE);
-    if (!send_message(TETRACHEILOSTOMA_PROCESS_FRAME, payload, sizeof(payload))) return false;
-    tetracheilostoma_worker_clock_wait();
-    bool success = receive_resume(context);
-    tetracheilostoma_worker_clock_resume();
+    if (pthread_mutex_lock(&control_mutex) != 0) return false;
+    success = send_message(TETRACHEILOSTOMA_PROCESS_FRAME, payload, sizeof(payload));
+    if (success) {
+        tetracheilostoma_worker_clock_wait();
+        success = receive_resume_locked(context);
+        if (!success) tetracheilostoma_worker_clock_resume();
+    }
+    pthread_mutex_unlock(&control_mutex);
     return success;
 }
 
@@ -123,7 +175,7 @@ static bool brightness(void *context, uint8_t level)
 
 static bool buttons(void *context, uint32_t *value)
 {
-    *value = ((worker_context *)context)->buttons;
+    *value = atomic_load_explicit(&((worker_context *)context)->buttons, memory_order_relaxed);
     return true;
 }
 
@@ -223,6 +275,16 @@ int main(void)
         fputs("tetracheilostoma worker: invalid or incompatible startup payload\n", stderr);
         free(payload);
         return 1;
+    }
+    {
+        pthread_t control_thread;
+        int error = pthread_create(&control_thread, NULL, control_loop, NULL);
+        if (error != 0) {
+            fprintf(stderr, "tetracheilostoma worker: could not start control thread: %s\n", strerror(error));
+            free(payload);
+            return 1;
+        }
+        pthread_detach(control_thread);
     }
     if (!receive_resume(&context)) {
         free(payload);

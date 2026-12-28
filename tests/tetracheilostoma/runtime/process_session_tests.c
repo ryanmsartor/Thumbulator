@@ -85,6 +85,25 @@ static int forced_stop(const char *worker, const char *source)
     return 0;
 }
 
+static int wait_through_sleep(const char *worker)
+{
+    static const char source[] = "import time, thumby\ntime.sleep_ms(150)\nthumby.display.update()\n";
+    tetracheilostoma_process_start start = { "sleep.py", source, sizeof(source) - 1, NULL, 0 };
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_process_event event;
+    bool got;
+    int status;
+    CHECK(tetracheilostoma_process_session_create(worker, &start, &session) == 0);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_READY, &event, &got));
+    CHECK(tetracheilostoma_process_session_resume(session, 0) == 0);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FRAME_READY, &event, &got) && got &&
+          event.type == TETRACHEILOSTOMA_PROCESS_FRAME);
+    CHECK(tetracheilostoma_process_session_stop(session) == 0);
+    CHECK(tetracheilostoma_process_session_wait_timeout(session, 3000, &status) == 0);
+    CHECK(tetracheilostoma_process_session_close(session) == 0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const char source[] =
@@ -182,6 +201,7 @@ int main(int argc, char **argv)
     CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FINISHED, &event, &got) && got &&
           tetracheilostoma_process_get_u32(event.payload) == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_process_session_close(session) == 0);
+    CHECK(wait_through_sleep(worker) == 0);
     CHECK(forced_stop(worker,
                       "import thumby\nthumby.audio.play(440, 5)\n"
                       "while True:\n"

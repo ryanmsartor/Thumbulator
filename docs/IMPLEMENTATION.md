@@ -440,6 +440,15 @@ canonical `thumbySprite` module is embedded after removing its
 not loaded wholesale. The pinned `framebuf` module is disabled because it
 does not validate backing buffer sizes.
 
+On Linux, fast forward scales the worker's monotonic clock and waits along
+with the frontend's audio timeline. The core honors a frontend-reported
+fast-forward rate up to 4x; an unspecified or unlimited rate uses 4x. The
+worker follows sustained frontend throughput, freezes its guest clock after a
+frontend pause, and changes rate without jumping the clock. Throughput is
+measured over a 250 ms window, so abrupt load changes take time to settle.
+Games that cannot keep up with the requested rate can still produce fewer
+frames. Other platforms retain normal worker clock speed.
+
 The host build does not supply a machine-code emitter. Native execution,
 Viper pointer semantics, and inline assembly remain unsupported; games that
 depend on those semantics require the corresponding RP2040 firmware path.

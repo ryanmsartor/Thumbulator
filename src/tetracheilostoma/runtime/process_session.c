@@ -1,11 +1,14 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#define _POSIX_C_SOURCE 200809L
 #include "process_session.h"
 #include "worker_files.h"
+#include "worker_clock.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 struct tetracheilostoma_process_session {
@@ -13,8 +16,18 @@ struct tetracheilostoma_process_session {
     tetracheilostoma_process_transport transport;
     tetracheilostoma_process_state state;
     int error;
+    uint32_t clock_rate, requested_rate;
+    bool heartbeat_pending;
+    uint64_t last_heartbeat_ns;
     char *filesystem_root;
 };
+
+static uint64_t monotonic_ns(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
+}
 
 int tetracheilostoma_process_session_create(const char *worker, const tetracheilostoma_process_start *start,
                                        tetracheilostoma_process_session **out)
@@ -92,6 +105,7 @@ int tetracheilostoma_process_session_create(const char *worker, const tetracheil
         memcpy(session->filesystem_root, game_directory, root_length);
     }
     session->transport.fd = -1;
+    session->clock_rate = session->requested_rate = TETRACHEILOSTOMA_CLOCK_ONE;
     args[0] = "thumbulator-native-worker";
     args[1] = NULL;
     error = tetracheilostoma_process_child_spawn(&session->child, worker, args);
@@ -125,6 +139,35 @@ static int fail(tetracheilostoma_process_session *session, int error)
     return error;
 }
 
+static int accept_event(tetracheilostoma_process_session *session, const tetracheilostoma_process_event *event)
+{
+    if (event->type == TETRACHEILOSTOMA_PROCESS_FRAME) {
+        session->state = TETRACHEILOSTOMA_PROCESS_FRAME_READY;
+    } else if (event->type == TETRACHEILOSTOMA_PROCESS_FINISH) {
+        if (tetracheilostoma_process_get_u32(event->payload) > TETRACHEILOSTOMA_EXCEPTION)
+            return fail(session, EPROTO);
+        session->state = TETRACHEILOSTOMA_PROCESS_FINISHED;
+    } else if (event->type == TETRACHEILOSTOMA_PROCESS_TONE) {
+        uint32_t frequency = tetracheilostoma_process_get_u32(event->payload + 1);
+        uint32_t duration = tetracheilostoma_process_get_u32(event->payload + 5);
+        if (event->payload[0] > 1 || (event->payload[0] == 0 && frequency == 0) ||
+            (event->payload[0] == 1 && (frequency != 0 || duration != 0)))
+            return fail(session, EPROTO);
+    }
+    return 0;
+}
+
+/* A worker may finish between an empty receive and the next heartbeat write. */
+static int output_error(tetracheilostoma_process_session *session, int error,
+                        tetracheilostoma_process_event *event, bool *available)
+{
+    if (error == EPIPE || error == ECONNRESET) {
+        int read_error = tetracheilostoma_process_transport_receive(&session->transport, event, available);
+        if (read_error == 0 && *available) return accept_event(session, event);
+    }
+    return fail(session, error);
+}
+
 int tetracheilostoma_process_session_pump(tetracheilostoma_process_session *session,
                                     tetracheilostoma_process_event *event, bool *available)
 {
@@ -136,49 +179,75 @@ int tetracheilostoma_process_session_pump(tetracheilostoma_process_session *sess
     if (session->state != TETRACHEILOSTOMA_PROCESS_STARTING && session->state != TETRACHEILOSTOMA_PROCESS_RUNNING)
         return 0;
     error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
-    if (error != 0) return fail(session, error);
+    if (error != 0) return output_error(session, error, event, available);
     if (!complete) return 0;
     if (session->state == TETRACHEILOSTOMA_PROCESS_STARTING) {
         session->state = TETRACHEILOSTOMA_PROCESS_READY;
         return 0;
     }
+    {
+        uint64_t now = monotonic_ns();
+        uint64_t interval = UINT64_C(25000000) * TETRACHEILOSTOMA_CLOCK_ONE / session->requested_rate;
+        if (now != 0 && (session->last_heartbeat_ns == 0 || now < session->last_heartbeat_ns ||
+                         now - session->last_heartbeat_ns >= interval))
+            session->heartbeat_pending = true;
+    }
     error = tetracheilostoma_process_transport_receive(&session->transport, event, available);
     if (error != 0) return fail(session, error);
     if (*available) {
-        if (event->type == TETRACHEILOSTOMA_PROCESS_FRAME) {
-            session->state = TETRACHEILOSTOMA_PROCESS_FRAME_READY;
-        } else if (event->type == TETRACHEILOSTOMA_PROCESS_FINISH) {
-            if (tetracheilostoma_process_get_u32(event->payload) > TETRACHEILOSTOMA_EXCEPTION)
-                return fail(session, EPROTO);
-            session->state = TETRACHEILOSTOMA_PROCESS_FINISHED;
-        } else if (event->type == TETRACHEILOSTOMA_PROCESS_TONE) {
-            uint32_t frequency = tetracheilostoma_process_get_u32(event->payload + 1);
-            uint32_t duration = tetracheilostoma_process_get_u32(event->payload + 5);
-            if (event->payload[0] > 1 || (event->payload[0] == 0 && frequency == 0) ||
-                (event->payload[0] == 1 && (frequency != 0 || duration != 0)))
-                return fail(session, EPROTO);
-        }
+        return accept_event(session, event);
+    } else if (session->clock_rate != session->requested_rate || session->heartbeat_pending) {
+        uint8_t payload[4];
+        tetracheilostoma_process_put_u32(payload, session->requested_rate);
+        error = tetracheilostoma_process_transport_queue(&session->transport, TETRACHEILOSTOMA_PROCESS_RATE,
+                                                          payload, sizeof(payload));
+        if (error != 0) return fail(session, error);
+        session->clock_rate = session->requested_rate;
+        session->heartbeat_pending = false;
+        session->last_heartbeat_ns = monotonic_ns();
+        error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
+        if (error != 0) return output_error(session, error, event, available);
     }
+    return 0;
+}
+
+int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_session *session, uint32_t buttons,
+                                                    uint32_t clock_rate)
+{
+    uint8_t payload[8];
+    bool complete;
+    int error;
+    if (session == NULL || (buttons & ~THUMBULATOR_BUTTON_ALL) != 0 ||
+        clock_rate < TETRACHEILOSTOMA_CLOCK_MIN || clock_rate > TETRACHEILOSTOMA_CLOCK_MAX) return EINVAL;
+    if (session->state != TETRACHEILOSTOMA_PROCESS_READY && session->state != TETRACHEILOSTOMA_PROCESS_FRAME_READY)
+        return EBUSY;
+    tetracheilostoma_process_put_u32(payload, buttons);
+    tetracheilostoma_process_put_u32(payload + 4, clock_rate);
+    error = tetracheilostoma_process_transport_queue(&session->transport, TETRACHEILOSTOMA_PROCESS_RESUME,
+                                                payload, sizeof(payload));
+    if (error != 0) return fail(session, error);
+    session->state = TETRACHEILOSTOMA_PROCESS_RUNNING;
+    session->clock_rate = session->requested_rate = clock_rate;
+    session->heartbeat_pending = false;
+    session->last_heartbeat_ns = monotonic_ns();
+    /* Wake the worker this tick. The next pump retries any partial write. */
+    error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
+    if (error != 0) return fail(session, error);
+    return 0;
+}
+
+int tetracheilostoma_process_session_set_rate(tetracheilostoma_process_session *session, uint32_t clock_rate)
+{
+    if (session == NULL || clock_rate < TETRACHEILOSTOMA_CLOCK_MIN ||
+        clock_rate > TETRACHEILOSTOMA_CLOCK_MAX) return EINVAL;
+    session->requested_rate = clock_rate;
+    session->heartbeat_pending = true;
     return 0;
 }
 
 int tetracheilostoma_process_session_resume(tetracheilostoma_process_session *session, uint32_t buttons)
 {
-    uint8_t payload[4];
-    bool complete;
-    int error;
-    if (session == NULL || (buttons & ~THUMBULATOR_BUTTON_ALL) != 0) return EINVAL;
-    if (session->state != TETRACHEILOSTOMA_PROCESS_READY && session->state != TETRACHEILOSTOMA_PROCESS_FRAME_READY)
-        return EBUSY;
-    tetracheilostoma_process_put_u32(payload, buttons);
-    error = tetracheilostoma_process_transport_queue(&session->transport, TETRACHEILOSTOMA_PROCESS_RESUME,
-                                                payload, sizeof(payload));
-    if (error != 0) return fail(session, error);
-    session->state = TETRACHEILOSTOMA_PROCESS_RUNNING;
-    /* Wake the worker this tick. The next pump retries any partial write. */
-    error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
-    if (error != 0) return fail(session, error);
-    return 0;
+    return tetracheilostoma_process_session_resume_at_rate(session, buttons, TETRACHEILOSTOMA_CLOCK_ONE);
 }
 
 int tetracheilostoma_process_session_stop(tetracheilostoma_process_session *session)
