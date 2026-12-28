@@ -62,7 +62,7 @@ int main(int argc, char **argv)
     };
     tetracheilostoma_process_child child;
     tetracheilostoma_process_message type;
-    uint8_t header[8], payload[512], button[4];
+    uint8_t header[8], payload[THUMBY_FRAMEBUFFER_2BPP_SIZE], button[4];
     uint32_t length;
     size_t size;
     char *args[] = { NULL, NULL };
