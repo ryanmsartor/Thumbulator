@@ -124,6 +124,13 @@ static bool record_tone(void *context, uint32_t frequency, uint32_t duration)
     return true;
 }
 
+static bool record_stop(void *context)
+{
+    unsigned *calls = context;
+    *calls += 10;
+    return true;
+}
+
 static int test_audio(void)
 {
     thumby_framebuffer buffer;
@@ -153,6 +160,12 @@ static int test_audio(void)
           "except RuntimeError:\n"
           "    pass\n") == TETRACHEILOSTOMA_OK);
     CHECK(calls == 1);
+    config.stop_tone = record_stop;
+    CHECK(tetracheilostoma_run(&config,
+          "import thumby\n"
+          "thumby.audio.play(1000, 50)\n"
+          "thumby.audio.play(80000, 50)\n") == TETRACHEILOSTOMA_OK);
+    CHECK(calls == 12);
     return 0;
 }
 

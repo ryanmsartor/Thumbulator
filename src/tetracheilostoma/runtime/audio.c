@@ -19,7 +19,13 @@ static mp_obj_t audio_play(mp_obj_t frequency, mp_obj_t duration)
         (uint64_t)hz > UINT32_MAX || (uint64_t)milliseconds > UINT32_MAX)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid tone"));
     /* The board's 80 kHz carrier is ultrasonic; PWM duty carries the audio. */
-    if (hz > 20000) return mp_const_none;
+    if (hz > 20000) {
+        if (active_config->stop_tone == NULL)
+            mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("audio output unavailable"));
+        if (!active_config->stop_tone(active_config->context))
+            mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("audio output failed"));
+        return mp_const_none;
+    }
     if (active_config->play_tone == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("audio output unavailable"));
     if (!active_config->play_tone(active_config->context, (uint32_t)hz, (uint32_t)milliseconds))
