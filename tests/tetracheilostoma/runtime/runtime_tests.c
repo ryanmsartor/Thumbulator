@@ -500,6 +500,8 @@ static int test_machine_pwm(void)
           "except RuntimeError:\n"
           "    pass\n"
           "speaker.init(freq=1000, duty_u16=2)\n"
+          "other = PWM(Pin(1), freq=600, duty_u16=32768)\n"
+          "other.deinit()\n"
           "try:\n"
           "    speaker.duty_u16(65536)\n"
           "    assert False\n"

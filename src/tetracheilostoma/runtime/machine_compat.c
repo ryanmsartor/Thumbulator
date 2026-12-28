@@ -385,6 +385,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(adc_read_u16_obj, adc_read_u16);
 
 static void pwm_update_output(tetracheilostoma_pwm *pwm)
 {
+    if (pwm->pin != 28) return;
     if (pwm->pin == 28 && pwm_sample != NULL) {
         if (pwm_tone_started && pwm_stop != NULL) {
             if (!pwm_stop(pwm_context))
