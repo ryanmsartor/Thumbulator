@@ -191,7 +191,7 @@ static int test_fps(void)
     CHECK(tetracheilostoma_run(&config,
           "import thumby\n"
           "d = thumby.display\n"
-          "d.setFPS(20)\n"
+          "d.frameRate = 20\n"
           "d.update()\n"
           "d.update()\n"
           "assert thumby.buttonA.justPressed()\n"

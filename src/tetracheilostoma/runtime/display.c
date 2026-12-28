@@ -361,6 +361,8 @@ static mp_obj_t display_update(void)
 {
     uint64_t now;
     const struct timespec sleep_time = { 0, 1000000 };
+    mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
+    display_set_fps(mp_load_attr(display, qstr_from_str("frameRate")));
     display_show();
     now = monotonic_ms();
     while (has_last_update && frame_period_ms > 0 && now - last_update_ms < frame_period_ms) {
