@@ -17,14 +17,18 @@ static mp_obj_t pointer_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t value)
     if (value == MP_OBJ_NULL) return MP_OBJ_NULL;
     bool reading = value == MP_OBJ_SENTINEL;
     mp_get_buffer_raise(pointer->owner, &buffer, reading ? MP_BUFFER_READ : MP_BUFFER_WRITE);
+    size_t stride = pointer->width;
+    bool wide_long = pointer->width == 4 && sizeof(long) == 8 &&
+                     (buffer.typecode == 'l' || buffer.typecode == 'L');
+    if (wide_long) stride = sizeof(long);
     mp_int_t element = mp_obj_get_int(index);
     if (element < 0)
         mp_raise_msg(&mp_type_IndexError, MP_ERROR_TEXT("pointer index out of range"));
-    if ((size_t)element >= buffer.len / pointer->width) {
+    if ((size_t)element >= buffer.len / stride) {
         if (reading) return mp_obj_new_int_from_uint(0);
         mp_raise_msg(&mp_type_IndexError, MP_ERROR_TEXT("pointer index out of range"));
     }
-    uint8_t *bytes = (uint8_t *)buffer.buf + (size_t)element * pointer->width;
+    uint8_t *bytes = (uint8_t *)buffer.buf + (size_t)element * stride;
     if (reading) {
         uint32_t result = bytes[0];
         for (unsigned i = 1; i < pointer->width; ++i)
@@ -34,6 +38,10 @@ static mp_obj_t pointer_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t value)
     uint32_t bits = (uint32_t)mp_obj_get_int_truncated(value);
     for (unsigned i = 0; i < pointer->width; ++i)
         bytes[i] = (uint8_t)(bits >> (8 * i));
+    if (wide_long) {
+        uint8_t extension = buffer.typecode == 'l' && (bits & UINT32_C(0x80000000)) ? 0xff : 0;
+        for (size_t i = 4; i < stride; ++i) bytes[i] = extension;
+    }
     return mp_const_none;
 }
 

@@ -36,6 +36,15 @@ int main(void)
         .journey3dg_compat = true,
     };
     CHECK(tetracheilostoma_run(&config,
+        "from array import array\n"
+        "a = array('l', [11, 22, 33])\n"
+        "p = ptr32(a)\n"
+        "assert p[1] == 22 and p[2] == 33\n"
+        "p[1] = -7\n"
+        "assert a[1] == -7 and a[2] == 33\n"
+        "u = array('L', [1, 2])\n"
+        "ptr32(u)[1] = 4294967295\n"
+        "assert u[1] == 4294967295\n"
         "from ssd1306grey import SSD1306_SPI_Grey\n"
         "display = SSD1306_SPI_Grey(True)\n"
         "display.fill(0)\n"
