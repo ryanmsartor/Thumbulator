@@ -153,3 +153,10 @@ performance improvement.
   NEON with matching output checksums. This does not establish a whole-game
   gain: default presentation often bypasses conversion, and no game-level
   benchmark with non-default brightness has been run yet.
+- 2026-12-28 — Vectorized shared 2-plane framebuffer expansion in groups of
+  eight horizontal pixels. On the AArch64 host, 200,000 complete 72x40 frame
+  conversions measured 0.92 s scalar versus 0.29 s NEON with matching output
+  checksums. The framebuffer unit test now checks every output pixel and row
+  padding; it passes on AArch64, and the implementation cross-compiles for
+  ARMv7 NEON. This kernel result still needs confirmation in full core/game
+  workloads.

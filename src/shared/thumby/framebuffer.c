@@ -5,6 +5,9 @@
 
 #include <stddef.h>
 #include <string.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 
 bool thumby_framebuffer_fill(thumby_framebuffer *buffer, int color)
 {
@@ -246,6 +249,23 @@ bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *out
         pitch > (SIZE_MAX - THUMBY_WIDTH) / (THUMBY_HEIGHT - 1) ||
         capacity < pitch * (THUMBY_HEIGHT - 1) + THUMBY_WIDTH) return false;
     for (y = 0; y < THUMBY_HEIGHT; ++y) {
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+        int8x8_t shift = vdup_n_s8(-(int8_t)(y & 7u));
+        const uint8x8_t mask = vdup_n_u8(1);
+        const uint8x8_t intensity_lut = { 0, 255, 85, 170, 0, 0, 0, 0 };
+        for (x = 0; x < THUMBY_WIDTH; x += 8) {
+            size_t source = (y / 8) * THUMBY_WIDTH + x;
+            uint8x8_t pixels = vand_u8(vshl_u8(vld1_u8(buffer->pixels + source), shift), mask);
+            uint8x8_t shading = vand_u8(vshl_u8(vld1_u8(buffer->shading + source), shift), mask);
+            uint8x8_t indices = vorr_u8(pixels, vshl_n_u8(shading, 1));
+            uint8x8_t intensity = vtbl1_u8(intensity_lut, indices);
+            uint16x8_t wide16 = vmovl_u8(intensity);
+            uint32x4_t low = vmulq_n_u32(vmovl_u16(vget_low_u16(wide16)), UINT32_C(0x00010101));
+            uint32x4_t high = vmulq_n_u32(vmovl_u16(vget_high_u16(wide16)), UINT32_C(0x00010101));
+            vst1q_u32(output + y * pitch + x, low);
+            vst1q_u32(output + y * pitch + x + 4, high);
+        }
+#else
         for (x = 0; x < THUMBY_WIDTH; ++x) {
             size_t offset = (y / 8) * THUMBY_WIDTH + x;
             uint8_t mask = (uint8_t)(1u << (y % 8));
@@ -255,6 +275,7 @@ bool thumby_framebuffer_xrgb8888(const thumby_framebuffer *buffer, uint32_t *out
             uint32_t value = intensity[color];
             output[y * pitch + x] = value * UINT32_C(0x00010101);
         }
+#endif
     }
     return true;
 }

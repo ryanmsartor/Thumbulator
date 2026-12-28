@@ -25,6 +25,28 @@ int main(void)
     static const int ys[] = { INT_MIN, -41, -1, 0, 1, 7, 8, 15, 31, 39, 40, 80, INT_MAX };
     static const int dimensions[] = { -1, 0, 1, 10 };
     thumby_framebuffer actual, expected;
+    {
+        uint32_t pixels[77 * THUMBY_HEIGHT];
+        const size_t pitch = 77;
+        for (size_t i = 0; i < THUMBY_FRAMEBUFFER_SIZE; ++i) {
+            actual.pixels[i] = (uint8_t)(i * 73u);
+            actual.shading[i] = (uint8_t)(i * 29u);
+        }
+        memset(pixels, 0x5a, sizeof(pixels));
+        CHECK(thumby_framebuffer_xrgb8888(&actual, pixels, pitch, 77 * THUMBY_HEIGHT));
+        for (size_t y = 0; y < THUMBY_HEIGHT; ++y) {
+            for (size_t x = 0; x < THUMBY_WIDTH; ++x) {
+                size_t source = (y / 8) * THUMBY_WIDTH + x;
+                unsigned bit = (unsigned)(y & 7u);
+                unsigned color = ((actual.pixels[source] >> bit) & 1u) |
+                                 (((actual.shading[source] >> bit) & 1u) << 1);
+                static const uint8_t levels[4] = { 0, 255, 85, 170 };
+                CHECK(pixels[y * pitch + x] == levels[color] * UINT32_C(0x00010101));
+            }
+            for (size_t x = THUMBY_WIDTH; x < pitch; ++x)
+                CHECK(pixels[y * pitch + x] == UINT32_C(0x5a5a5a5a));
+        }
+    }
     for (int color = 0; color < 4; ++color) {
         for (size_t a = 0; a < sizeof(xs) / sizeof(xs[0]); ++a)
             for (size_t b = 0; b < sizeof(xs) / sizeof(xs[0]); ++b)
