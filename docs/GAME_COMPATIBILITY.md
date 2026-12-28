@@ -46,7 +46,7 @@ does not establish that a game reached its title or that gameplay works, so
 completion alone does not raise a compatibility status. Save API failures from
 that run have since been addressed; affected games remain unverified unless
 a newer test is noted below. The newer save API runs used 30 warmup and
-120 measured frontend frames on the host. The Simon and Micro2048 follow-up
+120 measured frontend frames on the host. The Simon, MazeSpeedRun and Micro2048 follow-ups
 used 180 warmup and 300 measured frontend frames.
 
 | Game | Thumbulator | Tetracheilostoma |
@@ -131,7 +131,7 @@ used 180 warmup and 300 measured frontend frames.
 | MagicEightBall | T · FW | T · U |
 | MaidDash2 | T · FW | T · U |
 | Mandelbrot | L · Viper, no game trace | L · Viper |
-| MazeSpeedRun | T · FW | B · C, module hash |
+| MazeSpeedRun | T · FW | L · button keys, no-input run |
 | MelodyMaker | T · FW | T · U |
 | MemoryMatch | T · FW | T · U |
 | Micro2048 | T · FW | L · font API, no-input run |
@@ -162,7 +162,7 @@ used 180 warmup and 300 measured frontend frames.
 | RockPaperScissors | T · FW | T · U |
 | SaurRun | L · HW, no game trace | T · API |
 | Silicon8 | L · Native, Viper, HW, no game trace | B · C, missing framebuf; Viper, Native, API(Timer) |
-| Simon | T · FW | B · C, module hash |
+| Simon | T · FW | L · button keys, no-input run |
 | Simple-Cookie-Clicker | L · HW, no game trace | L · API(freq) |
 | SlapAGnome | T · FW | T · U |
 | SlotMachine | T · FW | T · U |

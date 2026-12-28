@@ -101,18 +101,45 @@ static mp_obj_t dpad_just_pressed(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(dpad_just_pressed_obj, dpad_just_pressed);
 
-static void add_button(mp_obj_t thumby, const char *name, const char *module_name,
-                       mp_obj_t pressed_fn, mp_obj_t just_fn, mp_obj_t update_fn)
+typedef struct {
+    mp_obj_base_t base;
+    uint32_t mask;
+    mp_obj_t pressed_fn, just_fn, update_fn;
+} tetracheilostoma_button;
+
+static mp_obj_t button_unary_op(mp_unary_op_t op, mp_obj_t self)
 {
-    mp_obj_t button = mp_obj_new_module(qstr_from_str(module_name));
-    tetracheilostoma_add_attribute(button, "pressed", pressed_fn);
-    tetracheilostoma_add_attribute(button, "justPressed", just_fn);
-    tetracheilostoma_add_attribute(button, "update", update_fn);
-    tetracheilostoma_add_attribute(thumby, name, button);
+    tetracheilostoma_button *button = MP_OBJ_TO_PTR(self);
+    if (op == MP_UNARY_OP_HASH) return MP_OBJ_NEW_SMALL_INT(button->mask);
+    return MP_OBJ_NULL;
 }
 
-#define ADD_BUTTON(thumby, name, module, function) \
-    add_button(thumby, name, module, MP_OBJ_FROM_PTR(&function##_obj), \
+static void button_attr(mp_obj_t self, qstr attr, mp_obj_t *dest)
+{
+    tetracheilostoma_button *button = MP_OBJ_TO_PTR(self);
+    if (dest[0] != MP_OBJ_NULL) return;
+    if (attr == qstr_from_str("pressed")) dest[0] = button->pressed_fn;
+    else if (attr == qstr_from_str("justPressed")) dest[0] = button->just_fn;
+    else if (attr == qstr_from_str("update")) dest[0] = button->update_fn;
+}
+
+static mp_obj_type_t button_type = {
+    { &mp_type_type }, .unary_op = button_unary_op, .attr = button_attr
+};
+
+static void add_button(mp_obj_t thumby, const char *name, uint32_t mask,
+                       mp_obj_t pressed_fn, mp_obj_t just_fn, mp_obj_t update_fn)
+{
+    tetracheilostoma_button *button = mp_obj_malloc(tetracheilostoma_button, &button_type);
+    button->mask = mask;
+    button->pressed_fn = pressed_fn;
+    button->just_fn = just_fn;
+    button->update_fn = update_fn;
+    tetracheilostoma_add_attribute(thumby, name, MP_OBJ_FROM_PTR(button));
+}
+
+#define ADD_BUTTON(thumby, name, mask, function) \
+    add_button(thumby, name, mask, MP_OBJ_FROM_PTR(&function##_obj), \
                MP_OBJ_FROM_PTR(&function##_just_obj), MP_OBJ_FROM_PTR(&function##_update_obj))
 
 void tetracheilostoma_buttons_register(const tetracheilostoma_config *config)
@@ -123,15 +150,16 @@ void tetracheilostoma_buttons_register(const tetracheilostoma_config *config)
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t buttons = mp_obj_new_module(qstr_from_str("thumbyButton"));
     size_t i;
+    button_type.name = qstr_from_str("ButtonClass");
     active_config = config;
     previous_buttons = 0;
     latched_buttons = 0;
-    ADD_BUTTON(thumby, "buttonA", "_thumbulator_button_a", button_a);
-    ADD_BUTTON(thumby, "buttonB", "_thumbulator_button_b", button_b);
-    ADD_BUTTON(thumby, "buttonU", "_thumbulator_button_u", button_u);
-    ADD_BUTTON(thumby, "buttonD", "_thumbulator_button_d", button_d);
-    ADD_BUTTON(thumby, "buttonL", "_thumbulator_button_l", button_l);
-    ADD_BUTTON(thumby, "buttonR", "_thumbulator_button_r", button_r);
+    ADD_BUTTON(thumby, "buttonA", THUMBULATOR_BUTTON_A, button_a);
+    ADD_BUTTON(thumby, "buttonB", THUMBULATOR_BUTTON_B, button_b);
+    ADD_BUTTON(thumby, "buttonU", THUMBULATOR_BUTTON_UP, button_u);
+    ADD_BUTTON(thumby, "buttonD", THUMBULATOR_BUTTON_DOWN, button_d);
+    ADD_BUTTON(thumby, "buttonL", THUMBULATOR_BUTTON_LEFT, button_l);
+    ADD_BUTTON(thumby, "buttonR", THUMBULATOR_BUTTON_RIGHT, button_r);
     tetracheilostoma_add_attribute(thumby, "inputPressed", MP_OBJ_FROM_PTR(&input_pressed_obj));
     tetracheilostoma_add_attribute(thumby, "actionPressed", MP_OBJ_FROM_PTR(&action_pressed_obj));
     tetracheilostoma_add_attribute(thumby, "dpadPressed", MP_OBJ_FROM_PTR(&dpad_pressed_obj));
