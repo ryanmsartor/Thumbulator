@@ -1,5 +1,23 @@
 # Thumbulator performance plan
 
+For a fixed-frame corpus comparison, configure a Release build with
+`THUMBULATOR_LIBRETRO_EXPERIMENTAL=ON` and build the
+`thumbulator_frame_benchmark` target. Run:
+
+```sh
+python3 tools/thumbulator/benchmark_corpus.py BUILD/thumbulator_frame_benchmark \
+  deps/thumby-code-editor /home/ry/Github/TinyCircuits-Thumby-Games \
+  --frames 600 > corpus-results.csv
+```
+
+The runner chooses a Python file matching its game directory, or the only
+Python file in that directory. Ambiguous and missing entry points are reported
+in the CSV, as are failures and timeouts. Each backend gets the same number of
+`retro_run()` calls with no input; timing excludes content loading. A positive
+percentage means JIT took less time. The final row is the arithmetic mean of
+per-game percentages for successful pairs. This measures startup and idle
+behavior where games require input; it does not prove gameplay equivalence.
+
 The Thumbulator H700 target is below its desired frame and timing performance.
 The first priority is to remove avoidable work from the current scheduling
 path without changing firmware-visible behavior or advertising a cycle-accurate
