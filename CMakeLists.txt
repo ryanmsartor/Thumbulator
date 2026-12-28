@@ -407,6 +407,8 @@ if(BUILD_TESTING)
             "Optional local TinyBlocks source for firmware compatibility testing")
         set(THUMBULATOR_FIRMWARE_THUMBDOKU_SOURCE "" CACHE FILEPATH
             "Optional local Thumbdoku source for firmware grayscale testing")
+        set(THUMBULATOR_FIRMWARE_JOURNEY3DG_SOURCE "" CACHE FILEPATH
+            "Optional local Journey3Dg source for firmware compatibility testing")
         if(THUMBULATOR_FIRMWARE_THUMBDOKU_SOURCE)
             add_executable(firmware_grayscale_game_tests tests/thumbulator/libretro/grayscale_game_tests.c)
             target_include_directories(firmware_grayscale_game_tests PRIVATE src/shared/libretro)
@@ -446,6 +448,15 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" tinyblocks)
             set_tests_properties(firmware_tinyblocks_game PROPERTIES TIMEOUT 300)
+        endif()
+        if(THUMBULATOR_FIRMWARE_JOURNEY3DG_SOURCE)
+            add_executable(firmware_journey3dg_tests tests/thumbulator/libretro/journey3dg_tests.c)
+            target_include_directories(firmware_journey3dg_tests PRIVATE src/shared/libretro)
+            target_link_libraries(firmware_journey3dg_tests PRIVATE thumbulator_libretro)
+            add_test(NAME firmware_journey3dg COMMAND firmware_journey3dg_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_JOURNEY3DG_SOURCE}")
+            set_tests_properties(firmware_journey3dg PROPERTIES TIMEOUT 300)
         endif()
     endif()
     if(TETRACHEILOSTOMA_BUILD_RUNTIME)
