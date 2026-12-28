@@ -1657,32 +1657,17 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                 break;
             }
             ++completed;
-            /* Validated PUSH, POP and word loads have no peripheral effects.
-             * Continue after loads and validated SRAM stores within the budget. */
-            if (!is_branch(last) && !rp2040_jit_control_transfer(last) &&
-                last != 0xf3bfu && last != 0xf3efu &&
-                (last & 0xf600u) != 0xb400u &&
-                (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
-                (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&
-                (last & 0xf800u) != 0x6000u &&
-                !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
-                !((last & 0xf000u) == 0xc000u) && (last & 0xf000u) != 0x5000u &&
-                (last & 0xf800u) != 0x7800u && (last & 0xf800u) != 0x8800u &&
-                (last & 0xf800u) != 0x7000u && (last & 0xf800u) != 0x8000u &&
-                !((last & 0xf200u) == 0x5000u && ((last >> 9) & 7u) == 2u) &&
-                (last & 0xf800u) != 0x0000u && (last & 0xf800u) != 0x1800u &&
-                (last & 0xf800u) != 0x0800u && (last & 0xf800u) != 0x1000u &&
-                (last & 0xfc00u) != 0x4000u &&
-                (last & 0xff00u) != 0x4600u && (last & 0xf800u) != 0x2000u &&
-                (last & 0xf800u) != 0x2800u && (last & 0xf800u) != 0x3000u &&
-                (last & 0xf800u) != 0x3800u)
-                {
+            /* finish_target only returns true for operations whose effects it
+             * resolved safely. Keep chaining those results, including SRAM
+             * loads/stores and immutable XIP reads. MRS/MSR and WFI remain
+             * scheduler boundaries. */
+            if (last == 0xf3bfu || last == 0xf3efu) {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE
                     ++profile_exit_transfer_opcodes[last];
 #endif
                     break;
-                }
+            }
             continue;
         }
         if (block->count > limit - completed) { PROFILE(exit_budget); break; }
