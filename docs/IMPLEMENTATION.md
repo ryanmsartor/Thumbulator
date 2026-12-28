@@ -466,7 +466,9 @@ are local to each object; SPI writes have no hardware effect. `machine.mem32`
 and other direct peripheral access are not emulated. The `mem8`, `mem16` and
 `mem32` objects explicitly raise `NotImplementedError` on access instead of
 delegating RP2040 addresses to the Unix port's host-pointer implementation.
-The runtime includes `/lib` on the guest Python import path, enables
+The runtime provides `os.uname()` with the embedded MicroPython version and a
+Tetracheilostoma host identity. It includes `/lib` on the guest Python import
+path, enables
 MicroPython regular-expression substitution, and preloads a
 `thumbyGrayscale` adapter that aliases the grayscale
 library's two-plane drawing surface to this 2bpp framebuffer. The adapter also
@@ -474,7 +476,10 @@ supports its display context manager and `show()` interface. The partial
 `ssd1306` adapter supports 72×40 SPI and I2C display objects backed by the
 same presentation path. Their buffers remain separate until `show()`, and
 contrast, inversion and power state affect presentation without accessing host
-hardware. Contrast uses Tetra's 0–127 brightness scale, clamping higher values. The original
+hardware. Contrast uses Tetra's 0–127 brightness scale, clamping higher values.
+Journey3Dg’s original loader detects the emulator and displays its refusal; its
+grayscale driver also uses direct RP2040 peripheral addresses that this runtime
+does not provide. The original
 library uses a second core, timed SPI updates and contrast modulation to
 produce four shades. The adapter draws those shades directly.
 

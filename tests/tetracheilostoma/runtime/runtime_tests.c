@@ -719,6 +719,11 @@ int main(void)
           "dst.scroll(1,0); assert dst.pixel(7,7) == 1\n"
           "assert f.FrameBuffer1(bytearray(8),8,8).pixel(0,0) == 0\n") == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_run(&config,
+          "import os, sys\n"
+          "u = os.uname()\n"
+          "assert len(u) == 5 and u.sysname == sys.platform\n"
+          "assert u[2] == u.release == '.'.join(str(n) for n in sys.implementation.version)\n"
+          "assert 'Tetracheilostoma' in u.machine and 'native host' in u.machine\n"
           "import re\n"
           "assert re.sub('/[^/]+/\\.\\./', '/', '/Games/a/../b') == '/Games/b'\n"
           "assert re.sub('a', 'x', 'banana', 2) == 'bxnxna'\n"

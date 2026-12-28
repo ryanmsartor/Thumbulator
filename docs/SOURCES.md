@@ -54,7 +54,9 @@ and control interfaces in the pinned
 [`ssd1306.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/ssd1306.py)
 and the TinyCircuits MicroPython fork's
 [`drivers/display/ssd1306.py`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/drivers/display/ssd1306.py).
-No implementation code was copied.
+No implementation code was copied. `os.uname()` uses the pinned MicroPython
+fork's [`extmod/moduos.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/moduos.c)
+implementation and build version (MicroPython contributors; MIT license).
 
 Tetracheilostoma's original hardware adapter follows the button-pin and reset
 interfaces in [`thumbyHardware.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyHardware.py),

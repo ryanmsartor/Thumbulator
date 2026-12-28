@@ -644,6 +644,13 @@ if(BUILD_TESTING)
         add_executable(tetracheilostoma_1nvader_tests tests/tetracheilostoma/runtime/1nvader_tests.c)
         target_link_libraries(tetracheilostoma_1nvader_tests PRIVATE tetracheilostoma_runtime)
         set(THUMBULATOR_FONT_FILE "" CACHE FILEPATH "Optional local 5x7 font for game compatibility testing")
+        add_executable(tetracheilostoma_journey3dg_gate_tests tests/tetracheilostoma/runtime/journey3dg_gate_tests.c)
+        target_link_libraries(tetracheilostoma_journey3dg_gate_tests PRIVATE tetracheilostoma_runtime)
+        set(THUMBULATOR_JOURNEY3DG_SOURCE "" CACHE FILEPATH "Optional local Journey3Dg source for compatibility testing")
+        if(THUMBULATOR_JOURNEY3DG_SOURCE AND THUMBULATOR_FONT_FILE)
+            add_test(NAME tetracheilostoma_journey3dg_gate COMMAND tetracheilostoma_journey3dg_gate_tests
+                     "${THUMBULATOR_JOURNEY3DG_SOURCE}" "${THUMBULATOR_FONT_FILE}")
+        endif()
         if(THUMBULATOR_1NVADER_SOURCE AND THUMBULATOR_FONT_FILE)
             add_test(NAME tetracheilostoma_1nvader_game COMMAND tetracheilostoma_1nvader_tests
                      "${THUMBULATOR_1NVADER_SOURCE}" "${THUMBULATOR_FONT_FILE}")

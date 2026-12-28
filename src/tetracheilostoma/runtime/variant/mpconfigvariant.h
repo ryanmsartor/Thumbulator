@@ -15,3 +15,10 @@
 /* Match the Thumby MicroPython regex substitution API. */
 #undef MICROPY_PY_URE_SUB
 #define MICROPY_PY_URE_SUB (1)
+
+/* Provide MicroPython's uname tuple without claiming to be RP2040 hardware. */
+#define MICROPY_PY_UOS_UNAME (1)
+#define MICROPY_HW_BOARD_NAME "Tetracheilostoma"
+#define MICROPY_HW_MCU_NAME "native host"
+/* Keep sys.implementation._machine consistent with the Unix port. */
+#define MICROPY_BANNER_MACHINE MICROPY_PY_SYS_PLATFORM " [" MICROPY_PLATFORM_COMPILER "] version"
