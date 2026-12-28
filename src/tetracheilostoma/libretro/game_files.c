@@ -21,7 +21,7 @@ static bool supported_name(const char *name)
 {
     static const char *const extensions[] = {
         ".py", ".mpy", ".bin", ".txt", ".json", ".ujson", ".dat", ".ch8",
-        ".mid", ".tsh", ".bas", ".ima", ".mvf", ".zdp"
+        ".mid", ".tsh", ".bas", ".ima", ".mvf", ".zdp", ".sav", ".cfg"
     };
     const char *extension = strrchr(name, '.');
     size_t i;

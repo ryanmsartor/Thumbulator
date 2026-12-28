@@ -98,7 +98,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
         VERBATIM)
     add_library(tetracheilostoma_frontend STATIC src/tetracheilostoma/runtime/process_protocol.c src/tetracheilostoma/runtime/process_child.c
                 src/tetracheilostoma/runtime/process_transport.c src/tetracheilostoma/runtime/process_session.c src/shared/libretro/input.c
-                src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c src/tetracheilostoma/libretro/game_files.c src/tetracheilostoma/runtime/worker_files.c src/tetracheilostoma/runtime/source_compat.c)
+                src/tetracheilostoma/libretro/audio_bridge.c src/tetracheilostoma/libretro/audio_state.c src/tetracheilostoma/libretro/process_bridge.c src/tetracheilostoma/libretro/assets.c src/tetracheilostoma/libretro/game_files.c src/tetracheilostoma/runtime/worker_files.c src/tetracheilostoma/runtime/game_storage.c src/tetracheilostoma/runtime/source_compat.c)
     target_include_directories(tetracheilostoma_frontend PUBLIC src/tetracheilostoma/runtime
                                src/tetracheilostoma/libretro src/shared/libretro)
     target_compile_features(tetracheilostoma_frontend PUBLIC c_std_11)
@@ -606,6 +606,9 @@ if(BUILD_TESTING)
         add_executable(tetracheilostoma_assets_tests tests/tetracheilostoma/libretro/assets_tests.c)
         target_link_libraries(tetracheilostoma_assets_tests PRIVATE tetracheilostoma_frontend)
         add_test(NAME tetracheilostoma_assets COMMAND tetracheilostoma_assets_tests)
+        add_executable(tetracheilostoma_game_storage_tests tests/tetracheilostoma/runtime/game_storage_tests.c)
+        target_link_libraries(tetracheilostoma_game_storage_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_game_storage COMMAND tetracheilostoma_game_storage_tests)
         add_executable(tetracheilostoma_game_files_tests tests/tetracheilostoma/libretro/game_files_tests.c)
         target_link_libraries(tetracheilostoma_game_files_tests PRIVATE tetracheilostoma_frontend)
         add_test(NAME tetracheilostoma_game_files COMMAND tetracheilostoma_game_files_tests)

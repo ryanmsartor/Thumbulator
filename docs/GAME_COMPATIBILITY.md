@@ -49,6 +49,7 @@ a newer test is noted below. The newer save API runs used 30 warmup and
 120 measured frontend frames on the host. The Simon, MazeSpeedRun and Micro2048 follow-ups
 used 180 warmup and 300 measured frontend frames. The nested-asset and
 relative-font follow-ups used 60 warmup and 120 measured frontend frames.
+The vpoker save check also supplied input and reloaded its configuration.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -232,7 +233,7 @@ relative-font follow-ups used 60 warmup and 120 measured frontend frames.
 | TreeTasker | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
 | Umby&Glow | L · Native, Viper, HW, no game trace | B · C, missing screen_breakpoint; Viper, Thread, Native, API |
 | VirtualPet | L · HW, no game trace | L · API |
-| vpoker | T · FW | L · relative font, no-input run |
+| vpoker | T · FW | L · font and save reload |
 | WallRacer | T · FW | B · C, missing framebuf |
 | WhackASnake | T · FW | T · U |
 | WhiteBlack | T · FW | T · U |

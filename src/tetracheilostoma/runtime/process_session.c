@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "process_session.h"
 #include "worker_files.h"
+#include "game_storage.h"
 #include "worker_clock.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -48,31 +49,13 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
     if (error != 0) return error;
     wire_start = *start;
     if (game_directory[0] != '\0') {
-        tetracheilostoma_process_file first_file;
-        const char *file_name;
-        const char *slash;
-        if (start->file_count == 0) file_name = "";
-        else if (start->files != NULL) file_name = start->files[0].name;
-        else if (tetracheilostoma_process_start_file(start, 0, &first_file)) file_name = first_file.name;
-        else {
+        error = tetracheilostoma_game_storage_prepare(start, game_directory, save_root,
+                                                      import_path, sizeof(import_path));
+        if (error != 0) {
             tetracheilostoma_worker_files_remove_directory(game_directory);
-            return EPROTO;
+            return error;
         }
-        if (strncmp(file_name, "Games/", 6) == 0) {
-            const char *folder_end = strchr(file_name + 6, '/');
-            slash = folder_end;
-        } else slash = strrchr(file_name, '/');
-        if (slash != NULL) {
-            size_t path_length = (size_t)(slash - file_name);
-            if (path_length + 2 > sizeof(import_path)) {
-                tetracheilostoma_worker_files_remove_directory(game_directory);
-                return ENAMETOOLONG;
-            }
-            import_path[0] = '/';
-            memcpy(import_path + 1, file_name, path_length);
-            import_path[path_length + 1] = '\0';
-            wire_start.filesystem_import_path = import_path;
-        }
+        wire_start.filesystem_import_path = import_path;
         wire_start.files = NULL;
         wire_start.file_count = 0;
         wire_start.filesystem_root = game_directory;

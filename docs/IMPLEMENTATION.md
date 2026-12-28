@@ -668,7 +668,7 @@ hardware model from a native-only build.
 - The startup payload, including source, filename, font and companion files, is
   limited to 1 MiB. When the content path names an existing regular file, the
   core reads supported regular `.py`, `.mpy`, `.bin`, `.txt`, `.json`,
-  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas`, `.ima`, `.mvf` and `.zdp`
+  `.ujson`, `.dat`, `.ch8`, `.mid`, `.tsh`, `.bas`, `.ima`, `.mvf`, `.zdp`, `.sav` and `.cfg`
   files from the game directory and up to 16 levels of subdirectories. Hidden
   entries, symbolic links and other extensions are skipped. At most 128
   companion files are accepted, each no larger than 1 MiB. The worker mounts a
@@ -676,9 +676,15 @@ hardware model from a native-only build.
   `/Games/<content-directory>`, adds that directory to Python's import path and
   mirrors direct sibling files at the root for relative file reads. The `thumby.saveData`
   and `thumbySaves` APIs share persistent `/Saves` storage at
-  `<frontend save directory>/tetracheilostoma/Saves`. If the frontend does not
-  provide a save directory, saves stay in the temporary copy and are discarded
-  on reset or unload. Other staged writes are always temporary. The parent removes staged files
+  `<frontend save directory>/tetracheilostoma/Saves`. Each `/Games/<name>`
+  directory is writable and persists at
+  `<frontend save directory>/tetracheilostoma/Games/<name>/data`. The core seeds
+  companions there and updates a seed only while it still matches the previous
+  version; game-modified or deleted files are preserved. Unmodified seed copies
+  are kept in the adjacent `baseline` directory for comparison. If the frontend
+  does not provide a save directory, these writes are temporary and discarded
+  on reset or unload. Writes elsewhere in the staged filesystem, including the
+  root-level mirrors of companions, are temporary. The parent removes staged files
   after the worker is reaped; a worker that outlives final core teardown can
   leave its temporary directory behind. Games without a usable content path
   receive no companion files. This filesystem does not restrict trusted scripts

@@ -693,6 +693,12 @@ int main(int argc, char **argv)
             "if s.hasItem('counter'): s.setItem('counter', s.getItem('counter') + 1)\n"
             "else: s.setItem('counter', 1)\n"
             "s.save()\n"
+            "try:\n"
+            "    with open('/Games/savetest/score.sav', 'r') as f: n = int(f.read())\n"
+            "except OSError: n = 0\n"
+            "n += 1\n"
+            "assert n == s.getItem('counter')\n"
+            "with open('/Games/savetest/score.sav', 'w') as f: f.write(str(n))\n"
             "thumby.display.setPixel(0,0,1)\n"
             "while True: thumby.display.update()\n";
         struct retro_game_info save_game = { "savetest.py", source, sizeof(source) - 1, NULL };
@@ -713,6 +719,14 @@ int main(int argc, char **argv)
         CHECK(unlink(save_path) == 0);
         snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Saves/frontend-test", system_dir); CHECK(rmdir(save_path) == 0);
         snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Saves", system_dir); CHECK(rmdir(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Games/savetest/data/score.sav", system_dir);
+        file = fopen(save_path, "r"); CHECK(file != NULL);
+        CHECK(fgets(text, sizeof(text), file) != NULL && strcmp(text, "3") == 0 && fclose(file) == 0);
+        CHECK(unlink(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Games/savetest/data", system_dir); CHECK(rmdir(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Games/savetest/baseline", system_dir); CHECK(rmdir(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Games/savetest", system_dir); CHECK(rmdir(save_path) == 0);
+        snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma/Games", system_dir); CHECK(rmdir(save_path) == 0);
         snprintf(save_path, sizeof(save_path), "%s/tetracheilostoma", system_dir); CHECK(rmdir(save_path) == 0);
         enable_save_directory = false;
         first = false;

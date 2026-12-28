@@ -70,6 +70,10 @@ int main(void)
     CHECK(write_file(path, "ignored", 7) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/empty.txt", directory) < (int)sizeof(path));
     CHECK(write_file(path, "", 0) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/settings.cfg", directory) < (int)sizeof(path));
+    CHECK(write_file(path, "settings", 8) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/scores.sav", directory) < (int)sizeof(path));
+    CHECK(write_file(path, "scores", 6) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/video.mvf", directory) < (int)sizeof(path));
     CHECK(write_file(path, asset, sizeof(asset)) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/audio.zdp", directory) < (int)sizeof(path));
@@ -86,7 +90,7 @@ int main(void)
     CHECK(snprintf(path, sizeof(path), "%s/events.py", directory) < (int)sizeof(path));
     CHECK(symlink(path, target) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/main.py", directory) < (int)sizeof(path));
-    CHECK(tetracheilostoma_game_files_load(path, &files) == 0 && files.count == 7);
+    CHECK(tetracheilostoma_game_files_load(path, &files) == 0 && files.count == 9);
     file = find_file(&files, "events.py");
     CHECK(file != NULL && file->length == sizeof(event_source) - 1 &&
           memcmp(file->data, event_source, file->length) == 0);
@@ -100,6 +104,7 @@ int main(void)
     file = find_file(&files, "assets/asset.bin");
     CHECK(file != NULL && file->length == 6 && memcmp(file->data, "nested", 6) == 0);
     CHECK(find_file(&files, "assets/main.py") != NULL);
+    CHECK(find_file(&files, "settings.cfg") != NULL && find_file(&files, "scores.sav") != NULL);
     CHECK(find_file(&files, "assets/loop/events.py") == NULL);
     CHECK(find_file(&files, "video.mvf") != NULL && find_file(&files, "audio.zdp") != NULL);
     CHECK(find_file(&files, "ignored.md") == NULL && find_file(&files, "linked.py") == NULL &&
@@ -133,6 +138,8 @@ int main(void)
     CHECK(snprintf(path, sizeof(path), "%s/assets/main.py", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/assets/loop", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/assets", directory) < (int)sizeof(path)); CHECK(rmdir(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/settings.cfg", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
+    CHECK(snprintf(path, sizeof(path), "%s/scores.sav", directory) < (int)sizeof(path)); CHECK(unlink(path) == 0);
     CHECK(unlink(target) == 0);
     CHECK(snprintf(path, sizeof(path), "%s/large.bin", directory) < (int)sizeof(path));
     CHECK(unlink(path) == 0 && rmdir(directory) == 0);
