@@ -25,6 +25,23 @@ static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit
 static unsigned long long profile_exit_transfer_opcodes[65536];
 static unsigned long long profile_exit_miss_opcodes[65536];
 static unsigned long long profile_exit_miss_regions[5];
+static struct { uint32_t address; uint16_t opcode; unsigned long long count; }
+    profile_memory_misses[256];
+static void profile_memory_miss(uint16_t opcode, uint32_t address)
+{
+    unsigned slot = ((address >> 2) ^ opcode) & 255u;
+    for (unsigned probe = 0; probe < 256; ++probe) {
+        unsigned index = (slot + probe) & 255u;
+        if (profile_memory_misses[index].count == 0 ||
+            (profile_memory_misses[index].address == address &&
+             profile_memory_misses[index].opcode == opcode)) {
+            profile_memory_misses[index].address = address;
+            profile_memory_misses[index].opcode = opcode;
+            ++profile_memory_misses[index].count;
+            return;
+        }
+    }
+}
 static void profile_terminator(uint16_t opcode)
 {
     unsigned key = (opcode & 0xfc00u) == 0x4000u ? (opcode & 0xffc0u) : (opcode & 0xf800u);
@@ -1084,6 +1101,7 @@ void rp2040_jit_destroy(rp2040 *chip)
     }
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_miss_regions sram=%llu xip=%llu bootrom=%llu peripheral=%llu other=%llu\n", profile_exit_miss_regions[0], profile_exit_miss_regions[1], profile_exit_miss_regions[2], profile_exit_miss_regions[3], profile_exit_miss_regions[4]);
     if (chip->jit_enabled) for (unsigned rank = 0; rank < 20; ++rank) { unsigned best = 0; for (unsigned i = 1; i < 65536; ++i) if (profile_exit_miss_opcodes[i] > profile_exit_miss_opcodes[best]) best = i; if (!profile_exit_miss_opcodes[best]) break; fprintf(stderr, "jit_profile_miss_opcode opcode=%04x count=%llu\n", best, profile_exit_miss_opcodes[best]); profile_exit_miss_opcodes[best] = 0; }
+    if (chip->jit_enabled) for (unsigned rank = 0; rank < 12; ++rank) { unsigned best = 0; for (unsigned i = 1; i < 256; ++i) if (profile_memory_misses[i].count > profile_memory_misses[best].count) best = i; if (!profile_memory_misses[best].count) break; fprintf(stderr, "jit_profile_memory_miss opcode=%04x address=%08x count=%llu\n", profile_memory_misses[best].opcode, profile_memory_misses[best].address, profile_memory_misses[best].count); profile_memory_misses[best].count = 0; }
     if (chip->jit_enabled) {
         unsigned rank;
         for (rank = 0; rank < 20; ++rank) {
@@ -1100,6 +1118,7 @@ void rp2040_jit_destroy(rp2040 *chip)
     memset(profile_exit_transfer_opcodes, 0, sizeof(profile_exit_transfer_opcodes));
     memset(profile_exit_miss_opcodes, 0, sizeof(profile_exit_miss_opcodes));
     memset(profile_exit_miss_regions, 0, sizeof(profile_exit_miss_regions));
+    memset(profile_memory_misses, 0, sizeof(profile_memory_misses));
     memset(profile_terminators, 0, sizeof(profile_terminators));
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
@@ -1473,9 +1492,28 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     } else {
         return false;
     }
+    if (!store && width == 4 && address == RP2040_SIO_BASE) {
+        regs[reg] = chip->active_core;
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
+    if (!store && width == 4 && address == RP2040_SIO_BASE + 0x78) {
+        const rp2040_divider_state *divider = &chip->peripherals.divider;
+        regs[reg] = (divider->cycles_remaining == 0 ? 1u : 0u) |
+                    (divider->dirty ? 2u : 0u);
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
     uint32_t offset = address - RP2040_SRAM_BASE;
     if (offset <= RP2040_SRAM_SIZE - width) {
-        if (!immediate && (offset & (width - 1u)) != 0) return false;
+        if (!immediate && (offset & (width - 1u)) != 0) {
+#ifdef THUMBULATOR_JIT_PROFILE
+            profile_memory_miss(opcode, address);
+#endif
+            return false;
+        }
         if (store) {
             if (width == 4) rp2040_write_le32(&chip->sram[offset], regs[reg]);
             else if (width == 2) {
@@ -1495,8 +1533,12 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
     } else {
         offset = address - RP2040_XIP_BASE;
         if (store || offset > RP2040_FLASH_SIZE - width || !chip->flash.xip_read_ready ||
-            chip->flash.image == NULL || (width > 1 && (address & (width - 1u)) != 0))
+            chip->flash.image == NULL || (width > 1 && (address & (width - 1u)) != 0)) {
+#ifdef THUMBULATOR_JIT_PROFILE
+            profile_memory_miss(opcode, address);
+#endif
             return false;
+        }
         uint32_t value = chip->flash.image[offset];
         if (width >= 2) value |= (uint32_t)chip->flash.image[offset + 1] << 8;
         if (width == 4)

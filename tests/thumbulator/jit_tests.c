@@ -815,6 +815,30 @@ int main(void)
         CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
         CHECK(jit_steps == 2 && jit.cpu.registers[REG_PC] == 0x404);
     }
+    interpreter.bootrom[0x40a] = jit.bootrom[0x40a] = 0x01;
+    interpreter.bootrom[0x40b] = jit.bootrom[0x40b] = 0x20; /* MOVS r0, #1 */
+    interpreter.bootrom[0x40c] = jit.bootrom[0x40c] = 0x00;
+    interpreter.bootrom[0x40d] = jit.bootrom[0x40d] = 0xe0; /* B 0x410 */
+    interpreter.bootrom[0x410] = jit.bootrom[0x410] = 0x93;
+    interpreter.bootrom[0x411] = jit.bootrom[0x411] = 0x6f; /* LDR r3, [r2, #120] */
+    interpreter.bootrom[0x412] = jit.bootrom[0x412] = 0x12;
+    interpreter.bootrom[0x413] = jit.bootrom[0x413] = 0x68; /* LDR r2, [r2, #0] */
+    interpreter.peripherals.divider.cycles_remaining = 0;
+    interpreter.peripherals.divider.dirty = true;
+    jit.peripherals.divider.cycles_remaining = 0;
+    jit.peripherals.divider.dirty = true;
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x40a;
+    interpreter.cpu.registers[2] = jit.cpu.registers[2] = RP2040_SIO_BASE;
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    }
+    CHECK(jit.cpu.registers[3] == 3 && jit.cpu.registers[2] == 0);
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;

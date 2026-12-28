@@ -1551,3 +1551,10 @@ from 152,394,240 to 152,744,314, with the same reduction in interpreted
 instructions. The production JIT game trace passed in 25.812 s, compared with
 the preceding single sample of 25.615 s. This sample does not establish a
 speed gain; the added coverage needs further production measurement.
+
+The following TinyBlocks profile identified SIO reads at `0xd0000078` and
+`0xd0000000` as frequent word-load misses. Direct JIT reads now return divider
+status and active-core ID, values that remain stable during a CPU batch. The
+focused branch-chain equivalence test and production TinyBlocks trace passed.
+One native AArch64 Release pair measured 25.698 s on JIT and 26.192 s on
+Interpreter; this single pair is not enough to establish a repeatable gain.
