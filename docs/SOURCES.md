@@ -58,6 +58,13 @@ No implementation code was copied. `os.uname()` uses the pinned MicroPython
 fork's [`extmod/moduos.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/moduos.c)
 implementation and build version (MicroPython contributors; MIT license).
 
+The Journey3Dg compatibility adapter is original code. Its grayscale plane
+mapping follows the game's public buffer layout, and its PWM register handling
+uses the RP2 PWM frequency formula in the pinned MicroPython fork's
+[`machine_pwm.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/ports/rp2/machine_pwm.c).
+No game implementation code was copied or translated. Journey3Dg's source and
+the test inputs remain in the external local game checkout.
+
 Tetracheilostoma's original hardware adapter follows the button-pin and reset
 interfaces in [`thumbyHardware.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Code-Editor/blob/5b3710cc100a5e9aefeb627bb5b4e166abebc879/CoreThumbyFiles/lib/thumbyHardware.py),
 by Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits

@@ -48,6 +48,8 @@ typedef struct {
     tetracheilostoma_pwm_sample_fn pwm_sample;
     /* Hide the emulator marker from games that mute themselves when detected. */
     bool hide_emulator_module;
+    /* Replace Journey3Dg's RP2040-only grayscale display driver with the host display. */
+    bool journey3dg_compat;
     /* Optional display contrast callback, from 0 to 127. */
     bool (*brightness)(void *context, uint8_t level);
 } tetracheilostoma_config;

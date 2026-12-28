@@ -65,10 +65,11 @@ static void *control_loop(void *unused)
     }
 }
 
-static bool badapple_audio_enabled(const char *name)
+static bool game_hides_emulator_marker(const char *name)
 {
     const char *base = strrchr(name, '/');
-    return strcmp(base == NULL ? name : base + 1, "BadApple.py") == 0;
+    base = base == NULL ? name : base + 1;
+    return strcmp(base, "BadApple.py") == 0 || strcmp(base, "Journey3Dg.py") == 0;
 }
 
 static bool parent_connected(void *context)
@@ -354,7 +355,10 @@ int main(void)
                                          .play_tone = play_tone,
                                          .stop_tone = stop_tone,
                                          .pwm_sample = queue_pwm_sample,
-                                         .hide_emulator_module = badapple_audio_enabled(start.name),
+                                         .hide_emulator_module = game_hides_emulator_marker(start.name),
+                                         .journey3dg_compat = strcmp(strrchr(start.name, '/') == NULL ? start.name :
+                                                                     strrchr(start.name, '/') + 1,
+                                                                     "Journey3Dg.py") == 0,
                                          .filesystem_root = start.filesystem_root != NULL ? start.filesystem_root :
                                                             game_directory[0] == '\0' ? NULL : game_directory,
                                          .filesystem_import_path = start.filesystem_import_path != NULL ?

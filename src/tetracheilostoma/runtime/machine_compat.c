@@ -40,6 +40,7 @@ typedef struct {
     uint32_t frequency;
     uint16_t duty;
     bool active;
+    bool raw_pwm_registers;
 } tetracheilostoma_pwm;
 
 typedef struct {
@@ -77,6 +78,9 @@ static tetracheilostoma_machine_pwm_sample_fn pwm_sample;
 static void *pwm_context;
 static bool pwm_tone_started;
 static uint32_t pwm_tone_frequency;
+static tetracheilostoma_pwm *pwm_pin28;
+static uint32_t pwm_slice6_divider;
+static uint32_t pwm_slice6_top;
 static uint32_t sio_gpio_out;
 
 static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
@@ -90,10 +94,17 @@ static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_
     mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
     mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, values);
     tetracheilostoma_pin *pin = mp_obj_malloc(tetracheilostoma_pin, type);
+    bool value = false;
+    if (values[3].u_obj != mp_const_none) {
+        value = mp_obj_is_true(values[3].u_obj);
+    } else if (values[2].u_obj != mp_const_none && mp_obj_get_int(values[2].u_obj) == 1) {
+        /* RP2 Pin.PULL_UP reads high until a host button drives it low. */
+        value = true;
+    }
     pin->id = values[0].u_obj;
     pin->mode = values[1].u_obj;
     pin->pull = values[2].u_obj;
-    pin->value = values[3].u_obj != mp_const_none && mp_obj_is_true(values[3].u_obj);
+    pin->value = value;
     return MP_OBJ_FROM_PTR(pin);
 }
 
@@ -386,6 +397,25 @@ static MP_DEFINE_CONST_FUN_OBJ_1(adc_read_u16_obj, adc_read_u16);
 static void pwm_update_output(tetracheilostoma_pwm *pwm)
 {
     if (pwm->pin != 28) return;
+    if (pwm->raw_pwm_registers) {
+        bool should_play = pwm->active && pwm->frequency != 0 &&
+                           pwm->frequency <= 20000 && pwm->duty != 0;
+        if (!should_play) {
+            if (pwm_tone_started && pwm_stop != NULL) {
+                if (!pwm_stop(pwm_context))
+                    mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM audio stop failed"));
+                pwm_tone_started = false;
+            }
+            return;
+        }
+        if (pwm_play != NULL && (!pwm_tone_started || pwm_tone_frequency != pwm->frequency)) {
+            if (!pwm_play(pwm_context, pwm->frequency, UINT32_MAX))
+                mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("PWM audio start failed"));
+            pwm_tone_started = true;
+            pwm_tone_frequency = pwm->frequency;
+        }
+        return;
+    }
     if (pwm->pin == 28 && pwm_sample != NULL) {
         if (pwm_tone_started && pwm_stop != NULL) {
             if (!pwm_stop(pwm_context))
@@ -435,6 +465,7 @@ static mp_obj_t pwm_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_
     *pwm = (tetracheilostoma_pwm){ .base = { type }, .pin = pin,
                                     .frequency = (uint32_t)values[1].u_int,
                                     .duty = (uint16_t)values[2].u_int, .active = true };
+    if (pin == 28) pwm_pin28 = pwm;
     pwm_update_output(pwm);
     return MP_OBJ_FROM_PTR(pwm);
 }
@@ -461,12 +492,13 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pwm_freq_obj, 1, 2, pwm_freq);
 static mp_obj_t pwm_duty_u16(size_t n_args, const mp_obj_t *args)
 {
     tetracheilostoma_pwm *pwm = MP_OBJ_TO_PTR(args[0]);
-    pwm_require_active(pwm);
     if (n_args == 1) return MP_OBJ_NEW_SMALL_INT(pwm->duty);
     mp_int_t duty = mp_obj_get_int(args[1]);
     if (duty < 0 || duty > UINT16_MAX)
         mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("PWM duty_u16 must be between 0 and 65535"));
     pwm->duty = (uint16_t)duty;
+    /* RP2 duty setters re-enable a slice after PWM.deinit(). */
+    pwm->active = true;
     pwm_update_output(pwm);
     return mp_const_none;
 }
@@ -700,6 +732,10 @@ static mp_obj_t unsupported_mem_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t v
     if (value == MP_OBJ_SENTINEL) {
         if ((uint32_t)address == UINT32_C(0xd0000010))
             return mp_obj_new_int_from_uint(sio_gpio_out);
+        if ((uint32_t)address == UINT32_C(0x4005007c))
+            return mp_obj_new_int_from_uint(pwm_slice6_divider);
+        if ((uint32_t)address == UINT32_C(0x40050088))
+            return mp_obj_new_int_from_uint(pwm_slice6_top);
     } else if (value != MP_OBJ_NULL) {
         uint32_t written = (uint32_t)mp_obj_get_int_truncated(value);
         switch ((uint32_t)address) {
@@ -707,6 +743,32 @@ static mp_obj_t unsupported_mem_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t v
             case UINT32_C(0xd0000014): sio_gpio_out |= written; return mp_const_none;
             case UINT32_C(0xd0000018): sio_gpio_out &= ~written; return mp_const_none;
             case UINT32_C(0xd000001c): sio_gpio_out ^= written; return mp_const_none;
+            case UINT32_C(0x4005007c):
+                pwm_slice6_divider = written & UINT32_C(0x0fff);
+                if (pwm_pin28 != NULL) {
+                    pwm_pin28->raw_pwm_registers = true;
+                    if (pwm_slice6_divider >= 16 && pwm_slice6_top <= UINT16_MAX) {
+                        uint64_t frequency = (uint64_t)machine_frequency_hz * 16 /
+                                             ((uint64_t)pwm_slice6_divider * (pwm_slice6_top + 1));
+                        if (frequency != 0 && frequency <= UINT32_MAX)
+                            pwm_pin28->frequency = (uint32_t)frequency;
+                    }
+                    pwm_update_output(pwm_pin28);
+                }
+                return mp_const_none;
+            case UINT32_C(0x40050088):
+                pwm_slice6_top = written & UINT32_C(0xffff);
+                if (pwm_pin28 != NULL) {
+                    pwm_pin28->raw_pwm_registers = true;
+                    if (pwm_slice6_divider >= 16) {
+                        uint64_t frequency = (uint64_t)machine_frequency_hz * 16 /
+                                             ((uint64_t)pwm_slice6_divider * (pwm_slice6_top + 1));
+                        if (frequency != 0 && frequency <= UINT32_MAX)
+                            pwm_pin28->frequency = (uint32_t)frequency;
+                    }
+                    pwm_update_output(pwm_pin28);
+                }
+                return mp_const_none;
             default: break;
         }
     }
@@ -719,6 +781,9 @@ void tetracheilostoma_machine_compat_register(void)
     machine_reset_requested = false;
     machine_soft_reset_requested = false;
     machine_frequency_hz = 125000000;
+    pwm_pin28 = NULL;
+    pwm_slice6_divider = 0;
+    pwm_slice6_top = 0;
     timer_count = 0;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
                                        MP_OBJ_NEW_SMALL_INT(0));

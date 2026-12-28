@@ -477,11 +477,12 @@ supports its display context manager and `show()` interface. The partial
 same presentation path. Their buffers remain separate until `show()`, and
 contrast, inversion and power state affect presentation without accessing host
 hardware. Contrast uses Tetra's 0–127 brightness scale, clamping higher values.
-Journey3Dg’s original loader detects the emulator and displays its refusal; its
-grayscale driver also uses direct RP2040 peripheral addresses that this runtime
-does not provide. The original
-library uses a second core, timed SPI updates and contrast modulation to
-produce four shades. The adapter draws those shades directly.
+Journey3Dg’s original loader detects an `emulator` marker and displays its
+refusal. Tetracheilostoma hides that marker for this entrypoint and replaces the
+game's RP2040-only grayscale display thread with an adapter that maps its two
+shade planes to the host framebuffer. Its PWM register writes are translated to
+the host tone output. A 600-frame production-core run verifies moving video and
+audible music; interactive controls remain to be exercised.
 
 ### Local game compatibility inventory
 

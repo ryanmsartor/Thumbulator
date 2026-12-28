@@ -32,6 +32,7 @@
 void tetracheilostoma_viper_register(bool expose_emulator_module);
 void tetracheilostoma_saves_register(const char *filesystem_root, bool storage_available);
 void tetracheilostoma_ssd1306_compat_register(void);
+void tetracheilostoma_journey3dg_compat_register(void);
 
 static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
 
@@ -128,6 +129,8 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_saves_register(config->filesystem_root, config->filesystem_root != NULL || config->allow_host_filesystem);
             tetracheilostoma_grayscale_compat_register();
             tetracheilostoma_ssd1306_compat_register();
+            if (config->journey3dg_compat)
+                tetracheilostoma_journey3dg_compat_register();
             qstr source_name = qstr_from_str(name);
             mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, compatible_source, length, false);
             mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
