@@ -624,7 +624,10 @@ The process-backed core sends frames, button levels and tone events between
 the frontend and a worker. The worker is separate so the frontend can
 terminate a non-cooperative game; MicroPython is not embedded in the
 frontend-side core. A separate experimental thread-backed session and bridge
-remain development interfaces and are not safe for frontend shutdown.
+remain development interfaces and are not safe for frontend shutdown. The
+[in-process execution investigation](IN_PROCESS_SANDBOX.md) records the current
+stop probes, thread-lifecycle constraints and a candidate path to a controlled
+in-process runtime.
 The worker's standard input reads EOF; interactive console input is
 unsupported.
 

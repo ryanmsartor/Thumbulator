@@ -9,6 +9,10 @@
 #include "py/runtime.h"
 #include "py/stackctrl.h"
 
+#if MICROPY_PY_THREAD
+#error "checkpoint suspension probe requires its single-threaded variant"
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

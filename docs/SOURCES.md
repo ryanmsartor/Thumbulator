@@ -73,6 +73,17 @@ Tetracheilostoma includes an adapted copy of the pinned TinyCircuits fork's
 Copyright Damien P. George (MIT). The copy retains its license notice and adds
 buffer, dimension and argument checks; its buffer protocol is disabled.
 
+The in-process execution investigation references the pinned MicroPython fork's
+[`py/vm.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/vm.c)
+(Damien P. George and Paul Sokolovsky),
+[`ports/unix/mpthreadport.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/ports/unix/mpthreadport.c)
+(Damien P. George for Pycom),
+[`ports/unix/modtime.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/ports/unix/modtime.c)
+(Paul Sokolovsky and Damien P. George), and
+[`py/modbuiltins.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/modbuiltins.c)
+(Damien P. George), all MIT-licensed. The existing checkpoint probe adapts a
+VM suspension sequence as credited in its source; the stop probe is original.
+
 ### Tetracheilostoma worker licenses
 
 On Linux, the shared core contains the complete native worker executable.

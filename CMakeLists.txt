@@ -127,6 +127,11 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     target_compile_definitions(tetracheilostoma_runtime PRIVATE UNIX MICROPY_NLR_SETJMP=1)
     target_compile_features(tetracheilostoma_runtime PUBLIC c_std_11)
     target_link_libraries(tetracheilostoma_runtime PUBLIC tetracheilostoma_frontend "${TETRACHEILOSTOMA_MP_LIB}" Threads::Threads m)
+    option(TETRACHEILOSTOMA_SANDBOX_PROBE "Build the isolated in-process stop investigation" OFF)
+    if(TETRACHEILOSTOMA_SANDBOX_PROBE)
+        add_executable(tetracheilostoma_stop_probe tests/tetracheilostoma/sandbox_probe/stop_probe.c)
+        target_link_libraries(tetracheilostoma_stop_probe PRIVATE tetracheilostoma_runtime)
+    endif()
     add_executable(tetracheilostoma_worker src/tetracheilostoma/runtime/worker_main.c)
     target_link_libraries(tetracheilostoma_worker PRIVATE tetracheilostoma_runtime)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -448,7 +453,7 @@ if(BUILD_TESTING)
             set(TETRACHEILOSTOMA_PROBE_HOOK "${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/checkpoint_vm/usermods/probe/probe.h")
             add_custom_target(micropython_checkpoint_probe
                 COMMAND "${THUMBULATOR_MAKE}" -C "${PROJECT_SOURCE_DIR}/deps/micropython/ports/unix"
-                        VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/variant"
+                        VARIANT=standard "VARIANT_DIR=${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/checkpoint_vm/variant"
                         "BUILD=${TETRACHEILOSTOMA_PROBE_BUILD}" "PROG=${TETRACHEILOSTOMA_PROBE_BUILD}/micropython"
                         "CC=${CMAKE_C_COMPILER}" "AR=${CMAKE_AR}" FROZEN_MANIFEST=
                         MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
@@ -465,7 +470,7 @@ if(BUILD_TESTING)
             target_include_directories(checkpoint_suspension_tests PRIVATE
                 tests/tetracheilostoma/checkpoint_vm/usermods/probe src/tetracheilostoma/runtime
                 deps/micropython deps/micropython/ports/unix
-                src/tetracheilostoma/runtime/variant "${TETRACHEILOSTOMA_PROBE_BUILD}")
+                tests/tetracheilostoma/checkpoint_vm/variant "${TETRACHEILOSTOMA_PROBE_BUILD}")
             target_compile_definitions(checkpoint_suspension_tests PRIVATE UNIX MICROPY_NLR_SETJMP=1
                                        MICROPY_STACKLESS=1 MICROPY_STACKLESS_STRICT=1)
             target_compile_features(checkpoint_suspension_tests PRIVATE c_std_11)
