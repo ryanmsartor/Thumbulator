@@ -51,6 +51,7 @@ used 180 warmup and 300 measured frontend frames. The nested-asset and
 relative-font follow-ups used 60 warmup and 120 measured frontend frames.
 The vpoker save check also supplied input and reloaded its configuration.
 The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
+The hardware and MineSweep follow-ups used 60 warmup and 120 measured frames.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -99,7 +100,7 @@ The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
 | DrCDice | L · HW, no game trace | L · Reset |
 | DVD-Corner-Remix | T · FW | L · short bitmap, no-input run |
 | EscapeRoom | T · FW | L · Thread |
-| EscapeRoom2 | T · FW | B · C, missing thumbyHardware |
+| EscapeRoom2 | T · FW | L · hardware reset, no-input run |
 | Fifteen | L · title/grid/audio tested; full game open | L · title/grid move tested |
 | Fireplace | L · Native, Viper, Gray, HW, no game trace | L · grayscale input, no-input run; Viper, Thread, Native |
 | FishPond | T · FW | T · U |
@@ -144,7 +145,7 @@ The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
 | MicroSquareRootCalc | T · FW | T · U |
 | MicroTank | T · FW | T · U |
 | MidiPlayer | L · Native, HW, no game trace | L · C, early exit; Native, API(freq,Timer) |
-| MineSweep | L · Native, Viper, Gray, HW, no game trace | B · C, sequence error; Viper, Thread, Native, API, Gray |
+| MineSweep | L · Native, Viper, Gray, HW, no game trace | L · grayscale startup, no-input run; Viper, Thread, Native, Gray |
 | MongusEggs | L · HW, no game trace | L · Reset |
 | MULE | T · FW | T · U |
 | Neko | T · FW | T · U |
@@ -179,7 +180,7 @@ The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
 | Stacker | L · Native, HW, no game trace | L · Native, API |
 | StickmanMini | T · FW | T · U |
 | Suits | L · HW, no game trace | L · API |
-| SwordPlay | L · Native, no game trace | B · C, missing thumbyHardware; Native |
+| SwordPlay | L · Native, no game trace | L · hardware pins, no-input run; Native |
 | TarGoal | T · FW | T · U |
 | Tennis | T · FW | T · U |
 | TENNIS de DATE | T · FW | T · U |
@@ -217,13 +218,13 @@ The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
 | TinyEdit | T · FW | L · inversion, no-input run |
 | TinyFreddy | L · Native, HW, no game trace | B · C, missing rp2; Native, API(freq,Timer) |
 | TinyFrog | T · FW | T · U |
-| TinyGolf | L · Native, Viper, Gray, HW, no game trace | B · C, missing thumbyHardware; Viper, Thread, Native, API, Gray |
+| TinyGolf | L · Native, Viper, Gray, HW, no game trace | B · C, Viper ptr; Viper, Thread, Native, API, Gray |
 | TinyHeli | L · HW, no game trace | L · API |
 | tinymem | T · FW | T · U |
 | Tinymine | T · FW | T · Thread |
 | Tinynvaders | T · FW | T · U |
 | TinyRogue | L · HW, no game trace | L · API |
-| TinySh | L · HW, no game trace | B · C, import sub; API(unique_id) |
+| TinySh | L · HW, no game trace | B · C, unique_id; API(unique_id) |
 | TinySkylines | L · HW, no game trace | L · API(freq) |
 | TinySort | T · FW | T · U |
 | TinyTimbers | T · FW | T · U |

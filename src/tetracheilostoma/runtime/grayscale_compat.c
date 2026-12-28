@@ -36,6 +36,19 @@ static mp_obj_t grayscale_mode_noop(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(grayscale_mode_noop_obj, grayscale_mode_noop);
 
+static mp_obj_t grayscale_enter(void)
+{
+    return mp_load_attr(mp_obj_new_module(qstr_from_str("thumbyGrayscale")), qstr_from_str("display"));
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(grayscale_enter_obj, grayscale_enter);
+
+static mp_obj_t grayscale_exit(mp_obj_t type, mp_obj_t value, mp_obj_t traceback)
+{
+    (void)type; (void)value; (void)traceback;
+    return mp_const_false;
+}
+static MP_DEFINE_CONST_FUN_OBJ_3(grayscale_exit_obj, grayscale_exit);
+
 void tetracheilostoma_grayscale_compat_register(void)
 {
     mp_obj_t thumby = mp_import_name(qstr_from_str("thumby"), mp_const_none,
@@ -58,6 +71,9 @@ void tetracheilostoma_grayscale_compat_register(void)
     tetracheilostoma_add_attribute(module, "DARKGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_DARKGRAY));
     tetracheilostoma_add_attribute(module, "LIGHTGRAY", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_LIGHTGRAY));
 
+    tetracheilostoma_add_attribute(display, "show", mp_load_attr(panel, qstr_from_str("show")));
+    tetracheilostoma_add_attribute(display, "__enter__", MP_OBJ_FROM_PTR(&grayscale_enter_obj));
+    tetracheilostoma_add_attribute(display, "__exit__", MP_OBJ_FROM_PTR(&grayscale_exit_obj));
     tetracheilostoma_add_attribute(display, "enableGrayscale", MP_OBJ_FROM_PTR(&grayscale_mode_noop_obj));
     tetracheilostoma_add_attribute(display, "disableGrayscale", MP_OBJ_FROM_PTR(&grayscale_mode_noop_obj));
 }

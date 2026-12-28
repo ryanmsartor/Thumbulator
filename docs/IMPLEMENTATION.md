@@ -437,7 +437,8 @@ The core runs a named Python source buffer on the pinned TinyCircuits
 MicroPython fork's Unix port, not the RP2040 firmware. Its partial Thumby
 adapters implement drawing, text, sprites, buttons, save data and tone requests.
 Button instances support identity-based dictionary and set keys and expose
-active-low `pin.value()` reads. The adapter reports the pinned Thumby API
+active-low `pin.value()` reads. The partial `thumbyHardware` adapter exposes
+those pins and `reset`; board identification and other hardware are not modeled. The adapter reports the pinned Thumby API
 version `2.0`; this does not imply full API coverage. The
 canonical `thumbySprite` module is embedded after removing its
 `micropython.native` decorators; the rest of the canonical Thumby library is
@@ -465,8 +466,11 @@ are local to each object; SPI writes have no hardware effect. `machine.mem32`
 and other direct peripheral access are not emulated. The `mem8`, `mem16` and
 `mem32` objects explicitly raise `NotImplementedError` on access instead of
 delegating RP2040 addresses to the Unix port's host-pointer implementation.
-The runtime preloads a `thumbyGrayscale` adapter that aliases the grayscale
-library's two-plane drawing surface to this 2bpp framebuffer. The original
+The runtime includes `/lib` on the guest Python import path, enables
+MicroPython regular-expression substitution, and preloads a
+`thumbyGrayscale` adapter that aliases the grayscale
+library's two-plane drawing surface to this 2bpp framebuffer. The adapter also
+supports its display context manager and `show()` interface. The original
 library uses a second core, timed SPI updates and contrast modulation to
 produce four shades. The adapter draws those shades directly.
 

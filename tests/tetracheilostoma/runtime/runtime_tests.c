@@ -630,6 +630,12 @@ static int test_text(void)
     config.font_count = 1;
     CHECK(tetracheilostoma_run(&config,
           "import thumby, thumbyGrayscale, gc\n"
+          "with thumbyGrayscale.display as screen: assert screen is thumby.display\n"
+          "try:\n"
+          "    with thumbyGrayscale.display: raise ValueError('context')\n"
+          "except ValueError: pass\n"
+          "else: assert False\n"
+          "assert thumbyGrayscale.display.show is thumby.display.display.show\n"
           "assert thumbyGrayscale.buttonA is thumby.buttonA\n"
           "assert thumbyGrayscale.buttonB is thumby.buttonB\n"
           "assert thumbyGrayscale.buttonU is thumby.buttonU\n"
@@ -713,6 +719,10 @@ int main(void)
           "dst.scroll(1,0); assert dst.pixel(7,7) == 1\n"
           "assert f.FrameBuffer1(bytearray(8),8,8).pixel(0,0) == 0\n") == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_run(&config,
+          "import re\n"
+          "assert re.sub('/[^/]+/\\.\\./', '/', '/Games/a/../b') == '/Games/b'\n"
+          "assert re.sub('a', 'x', 'banana', 2) == 'bxnxna'\n"
+          "assert re.compile('(a)').sub(r'\\1!', 'cat') == 'ca!t'\n"
           "import random\n"
           "random.seed(123)\n"
           "first = random.getrandbits(30)\n"
@@ -814,7 +824,12 @@ int main(void)
     state.nested_config = NULL;
     state.buttons = THUMBULATOR_BUTTON_A | THUMBULATOR_BUTTON_LEFT;
     CHECK(tetracheilostoma_run(&config,
-          "import thumby\n"
+          "import thumby, thumbyHardware, machine, sys\n"
+          "assert sys.path.index('/lib') >= 0\n"
+          "assert thumbyHardware.reset is machine.reset and thumbyHardware.__version__ == '2.0'\n"
+          "assert thumbyHardware.swA is thumby.buttonA.pin and thumbyHardware.swB is thumby.buttonB.pin\n"
+          "assert thumbyHardware.swU is thumby.buttonU.pin and thumbyHardware.swD is thumby.buttonD.pin\n"
+          "assert thumbyHardware.swL is thumby.buttonL.pin and thumbyHardware.swR is thumby.buttonR.pin\n"
           "from thumbyGraphics import display\n"
           "import thumbyButton as buttons\n"
           "assert thumby.__version__ == '2.0'\n"

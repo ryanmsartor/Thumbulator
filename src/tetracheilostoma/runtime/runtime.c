@@ -7,6 +7,7 @@
 #include "display.h"
 #include "sprite.h"
 #include "machine_compat.h"
+#include "hardware_compat.h"
 #include "source_compat.h"
 #include "grayscale_compat.h"
 #include "font_assets.h"
@@ -111,6 +112,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
              * entries belong to the previous VM heap after a restart. */
             mp_obj_list_init(MP_OBJ_TO_PTR(mp_sys_path), 0);
             mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR_));
+            mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(qstr_from_str("/lib")));
             if (config->filesystem_import_path != NULL) {
                 mp_obj_list_append(mp_sys_path, mp_obj_new_str(config->filesystem_import_path,
                                                                strlen(config->filesystem_import_path)));
@@ -119,6 +121,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_machine_compat_register();
             tetracheilostoma_display_register(config);
             tetracheilostoma_buttons_register(config);
+            tetracheilostoma_hardware_compat_register();
             tetracheilostoma_audio_register(config);
             tetracheilostoma_sprite_register();
             tetracheilostoma_saves_register(config->filesystem_root, config->filesystem_root != NULL || config->allow_host_filesystem);
