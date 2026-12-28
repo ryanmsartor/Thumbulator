@@ -357,8 +357,9 @@ the editor hook signature and has a writable flash image.
   state does not store the model; serialized audio phase can be restored in
   either mode.
   Both libretro cores also offer a presentation-only Audio Low-Pass Cutoff
-  and Audio Filter Mix. The cutoff defaults to Off; the mix blends the
-  filtered signal with the original and does not change emulated audio state.
+  and Audio Filter Mix. The filter cascades two low-pass stages at the chosen
+  cutoff. The cutoff defaults to Off; the mix blends the filtered signal with
+  the original and does not change emulated audio state.
   Constant output levels are silent. Frontend audio backpressure can drop
   samples and is logged.
 - The display adapter models SPI transfers to an SSD1306-style controller and

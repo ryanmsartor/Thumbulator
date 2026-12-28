@@ -18,7 +18,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         {
             .key = "thumbulator_audio_filter_cutoff",
             .desc = "Audio Low-Pass Cutoff",
-            .info = "Blend in a one-pole low-pass filter at this cutoff. Off leaves audio unchanged.",
+            .info = "Blend in two low-pass stages at this per-stage cutoff. Off leaves audio unchanged.",
             .values = { { "Off", NULL }, { "2 kHz", NULL }, { "4 kHz", NULL }, { "6 kHz", NULL },
                         { "8 kHz", NULL }, { "10 kHz", NULL }, { "12 kHz", NULL },
                         { "16 kHz", NULL }, { NULL, NULL } },

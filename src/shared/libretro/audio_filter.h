@@ -15,6 +15,7 @@ typedef struct {
     unsigned mix_percent;
     int32_t state[2];
     bool state_valid;
+    int32_t second_state[2];
 } thumbulator_libretro_audio_filter;
 
 void thumbulator_libretro_audio_filter_init(thumbulator_libretro_audio_filter *filter, uint32_t sample_rate);
