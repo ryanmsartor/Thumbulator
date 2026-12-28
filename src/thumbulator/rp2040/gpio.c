@@ -4,6 +4,10 @@
 #include "rp2040_internal.h"
 
 #include <string.h>
+#ifdef THUMBULATOR_INPUT_TRACE
+#include <stdio.h>
+unsigned long long thumbulator_input_trace_frame;
+#endif
 
 void rp2040_gpio_reset(rp2040 *chip)
 {
@@ -59,6 +63,18 @@ rp2040_status rp2040_gpio_sio_read_inputs(rp2040 *chip, uint32_t *value)
         if (level) result |= 1u << pin;
     }
     *value = result;
+#ifdef THUMBULATOR_INPUT_TRACE
+    {
+        static uint32_t last = UINT32_MAX;
+        uint32_t buttons = result & ((1u << 3) | (1u << 5));
+        if (buttons != last) {
+            fprintf(stderr, "INPUT_TRACE gpio frame=%llu timer=%llu bits=%02x pc=%08x\n",
+                    thumbulator_input_trace_frame, (unsigned long long)chip->peripherals.timer_time, buttons,
+                    chip->active_core ? chip->core1.registers[15] : chip->cpu.registers[15]);
+            last = buttons;
+        }
+    }
+#endif
     return RP2040_OK;
 }
 

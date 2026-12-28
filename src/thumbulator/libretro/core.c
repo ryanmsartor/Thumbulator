@@ -34,6 +34,9 @@ static thumbulator_firmware_session *session;
 static bool runtime_failed, joypad_connected;
 static bool fastforward_warning;
 static bool soft_reset_observed;
+#ifdef THUMBULATOR_INPUT_TRACE
+extern unsigned long long thumbulator_input_trace_frame;
+#endif
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static thumbulator_audio_model audio_model;
@@ -433,6 +436,9 @@ RETRO_API void retro_run(void)
     uint64_t retro_run_started = performance_retro_run_elapsed_ns();
 #endif
     if (session == NULL || runtime_failed) return;
+#ifdef THUMBULATOR_INPUT_TRACE
+    ++thumbulator_input_trace_frame;
+#endif
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
     ++session->machine.performance.retro_run_frames;
 #endif
@@ -491,6 +497,17 @@ RETRO_API void retro_run(void)
         fail_runtime("could not update board inputs");
         return;
     }
+#ifdef THUMBULATOR_INPUT_TRACE
+    {
+        static uint32_t previous_buttons = UINT32_MAX;
+        if (buttons != previous_buttons) {
+            fprintf(stderr, "INPUT_TRACE host frame=%llu timer=%llu buttons=%02x\n",
+                    thumbulator_input_trace_frame,
+                    (unsigned long long)session->machine.chip.peripherals.timer_time, buttons);
+            previous_buttons = buttons;
+        }
+    }
+#endif
     for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
         bool waiting = false;
         size_t slice = session->audio_slices[i];

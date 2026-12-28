@@ -35,6 +35,43 @@ With six frames and sRGB encoding after averaging, the same run measured
 1,607,950 pixel changes and brighter output; compare visually before treating
 the brightness curve as calibrated.
 
+TinyBlocks on the AArch64 host, production Release JIT with LLE audio: after
+4,000 warmup frontend frames, 1,200 title frames took 2.929 s (about 410
+frontend frames/s, uncapped). A separate scripted game-over and restart trace
+took 25.66 s for 9,930 frontend frames. These runs do not measure interactive
+input latency or establish real-time emulation speed. The current scheduler
+advances one timer microsecond per step and allows up to 50,000 steps per
+60 Hz frontend frame; guest time and work therefore need separate examination
+before changing the budget to address responsiveness.
+
+TinyBlocks input trace (Release, LLE, 60 Hz frontend): a saved gameplay state
+was replayed with no input and with left or right held for 12 or 120 frames.
+The two no-input replays matched. At offsets 0, 7, 31 and 63 frontend frames,
+the first pixels differing from the no-input replay appeared after 69, 62, 38
+and 42 frames respectively for long holds, identically on interpreter and
+JIT. A 12-frame press produced no visible difference in the 180-frame window
+at offsets 0 and 7, and differences at 38 and 42 frames at offsets 31 and 63.
+Both directions matched in this trace. This measures a causal frame difference,
+not the CPU's first GPIO read, physical controller latency, or a verified
+piece movement; test results do not establish a hardware comparison.
+
+An opt-in `THUMBULATOR_INPUT_TRACE` build traced the same JIT scenarios. For
+the first two 12-frame presses, the guest never read the pressed GPIO before
+release; long presses were first read 31 and 24 frontend frames after the
+press. At the remaining offsets the read occurred in the first frame and five
+frames after the press. The corresponding first visual differences occurred
+roughly 36–38 frames after the GPIO read. In the first long-press case the
+guest timer advanced about 1.59 seconds before the read. This trace is
+instrumented and does not measure production execution speed.
+
+A temporary production JIT experiment doubled `CORE_STEPS` from 50,000 to
+100,000: the same four long-press trials differed visually after 19–32 frames,
+and three of four short-press trials differed within the observation window.
+This also doubled timer advancement per frontend frame and is not a valid
+timing fix. A 200,000-step experiment failed during boot at XIP SSI address
+`0x18000060`, demonstrating a further scheduling-granularity dependency.
+Neither experiment changed the production worktree's budget.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

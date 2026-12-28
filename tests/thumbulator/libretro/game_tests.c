@@ -29,6 +29,10 @@ static bool check_restart, fifteen, tinyblocks;
 static unsigned blank_tile, expected_tile;
 static unsigned physical_binding_a = RETRO_DEVICE_ID_JOYPAD_A;
 static char last_error[256];
+enum { LATENCY_FRAMES = 180, LATENCY_PIXELS = 72 * 40 };
+static uint32_t *latency_reference;
+static unsigned latency_frame, latency_first_difference;
+static bool latency_record, latency_compare;
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -150,6 +154,16 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
     const uint32_t *pixels = data;
     unsigned i, changed = 0, lit = 0;
     if (pixels == NULL || width != 72 || height != 40 || pitch != 72 * sizeof(*pixels)) return;
+    if (latency_record || latency_compare) {
+        if (latency_frame < LATENCY_FRAMES) {
+            uint32_t *reference = latency_reference + (size_t)latency_frame * LATENCY_PIXELS;
+            if (latency_record) memcpy(reference, pixels, LATENCY_PIXELS * sizeof(*pixels));
+            else if (latency_first_difference == 0 && memcmp(reference, pixels, LATENCY_PIXELS * sizeof(*pixels)) != 0)
+                latency_first_difference = latency_frame + 1;
+            ++latency_frame;
+        }
+        return;
+    }
     if (check_restart) {
         if (memcmp(pixels, title_pixels, 24 * 72 * sizeof(*pixels)) == 0) ++restart_frames;
         return;
@@ -234,6 +248,7 @@ int main(int argc, char **argv)
     long length;
     char *source;
     unsigned i;
+    bool measure_latency = false;
     uint64_t started, elapsed;
     CHECK(argc >= 5 && argc <= 7 &&
           (strcmp(argv[4], "1nvader") == 0 || strcmp(argv[4], "fifteen") == 0 ||
@@ -244,6 +259,8 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "Interpreter") == 0 ||
                  strcmp(argv[i], "JIT (experimental)") == 0)
             execution_backend_option = argv[i];
+        else if (strcmp(argv[i], "latency") == 0)
+            measure_latency = true;
         else
             CHECK(false);
     }
@@ -288,6 +305,64 @@ int main(int argc, char **argv)
     if (gameplay_frames < 6 || shutdowns != 0)
         fprintf(stderr, "%s start trace: frames %u, shutdowns %u, %s\n", argv[4], i, shutdowns, last_error);
     CHECK(gameplay_frames >= 6 && shutdowns == 0);
+    if (measure_latency) {
+        static const unsigned offsets[] = { 0, 7, 31, 63 };
+        size_t state_size = retro_serialize_size();
+        void *state = malloc(state_size);
+        void *base_state = malloc(state_size);
+        latency_reference = malloc((size_t)LATENCY_FRAMES * LATENCY_PIXELS * sizeof(uint32_t));
+        CHECK(tinyblocks && state_size != 0 && state != NULL && base_state != NULL && latency_reference != NULL);
+        physical_x = false;
+        check_gameplay = false;
+        CHECK(retro_serialize(base_state, state_size));
+        for (unsigned trial = 0; trial < sizeof(offsets) / sizeof(offsets[0]); ++trial) {
+            CHECK(retro_unserialize(base_state, state_size));
+            press_left = false;
+            for (i = 0; i < offsets[trial]; ++i) retro_run();
+            CHECK(retro_serialize(state, state_size));
+            latency_frame = 0;
+            latency_record = true;
+            for (i = 0; i < LATENCY_FRAMES && shutdowns == 0; ++i) retro_run();
+            latency_record = false;
+            CHECK(shutdowns == 0 && latency_frame == LATENCY_FRAMES);
+            CHECK(retro_unserialize(state, state_size));
+            latency_frame = latency_first_difference = 0;
+            latency_compare = true;
+            for (i = 0; i < LATENCY_FRAMES && shutdowns == 0; ++i) retro_run();
+            latency_compare = false;
+            CHECK(shutdowns == 0 && latency_frame == LATENCY_FRAMES && latency_first_difference == 0);
+            CHECK(retro_unserialize(state, state_size));
+            unsigned long_responses = 0;
+            for (unsigned direction = 0; direction < 2; ++direction) {
+                for (unsigned duration_index = 0; duration_index < 2; ++duration_index) {
+                    unsigned hold = duration_index == 0 ? 12 : 120;
+                    latency_frame = latency_first_difference = 0;
+                    latency_compare = true;
+                    for (i = 0; i < LATENCY_FRAMES && shutdowns == 0; ++i) {
+                        press_left = direction == 0 && i < hold;
+                        press_right = direction == 1 && i < hold;
+                        retro_run();
+                    }
+                    latency_compare = false;
+                    press_left = press_right = false;
+                    CHECK(shutdowns == 0 && latency_frame == LATENCY_FRAMES);
+                    printf("tinyblocks backend=%s offset=%u direction=%s press_frames=%u first_difference_frames=%u\n",
+                           execution_backend_option, offsets[trial], direction == 0 ? "left" : "right",
+                           hold, latency_first_difference);
+                    if (hold == 120 && latency_first_difference != 0) ++long_responses;
+                    CHECK(retro_unserialize(state, state_size));
+                }
+            }
+            CHECK(long_responses != 0);
+        }
+        retro_unload_game();
+        retro_deinit();
+        free(latency_reference);
+        free(base_state);
+        free(state);
+        free(source);
+        return 0;
+    }
     if (fifteen) {
         unsigned previous_tile = blank_tile;
         expected_tile = blank_tile % 4 == 0 ? blank_tile + 1 : blank_tile - 1;

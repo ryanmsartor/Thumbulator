@@ -448,6 +448,18 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" tinyblocks)
             set_tests_properties(firmware_tinyblocks_game PROPERTIES TIMEOUT 300)
+            add_test(NAME firmware_tinyblocks_latency_interpreter COMMAND firmware_game_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin"
+                     tinyblocks Interpreter latency)
+            add_test(NAME firmware_tinyblocks_latency_jit COMMAND firmware_game_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin"
+                     tinyblocks "JIT (experimental)" latency)
+            set_tests_properties(firmware_tinyblocks_latency_interpreter firmware_tinyblocks_latency_jit
+                                 PROPERTIES TIMEOUT 300)
         endif()
         if(THUMBULATOR_FIRMWARE_JOURNEY3DG_SOURCE)
             add_executable(firmware_journey3dg_tests tests/thumbulator/libretro/journey3dg_tests.c)
