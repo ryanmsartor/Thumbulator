@@ -28,6 +28,7 @@ int main(void)
 {
     thumby_framebuffer framebuffer = {0};
     capture result = {0};
+    uint32_t pixels[72 * 40];
     tetracheilostoma_config config = {
         .framebuffer = &framebuffer,
         .present = present,
@@ -43,8 +44,7 @@ int main(void)
         "display.pixel(2, 0, 3)\n"
         "display.show()\n") == TETRACHEILOSTOMA_OK);
     CHECK(result.frames == 1);
-    CHECK(result.frame.pixels[0] == 1 && result.frame.shading[0] == 0);
-    CHECK(result.frame.pixels[1] == 0 && result.frame.shading[1] == 1);
-    CHECK(result.frame.pixels[2] == 1 && result.frame.shading[2] == 1);
+    CHECK(thumby_framebuffer_xrgb8888(&result.frame, pixels, 72, 72 * 40));
+    CHECK(pixels[0] == 0x555555 && pixels[1] == 0xaaaaaa && pixels[2] == 0xffffff);
     return 0;
 }
