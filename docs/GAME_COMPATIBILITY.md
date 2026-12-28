@@ -81,7 +81,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | BurnsCharade | T · FW | T · U |
 | ByteBlast | T · FW | T · U |
 | CalcPy | T · FW | T · U |
-| Canvas | L · Native, Viper, no game trace | B · C, missing framebuf; Viper, Native |
+| Canvas | L · Native, Viper, no game trace | B · C, button pin; Viper, Native |
 | ChaosGame | T · FW | T · U |
 | chunkIntercept | T · FW | T · U |
 | CircleGame | T · FW | T · U |
@@ -108,7 +108,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | Floppy | L · HW, no game trace | L · API |
 | Flucht | L · HW, no game trace | L · API |
 | Foxgine | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| GameOfLife | T · FW | B · C, missing framebuf |
+| GameOfLife | T · FW | L · framebuf, no-input run |
 | GardenGnomes | T · FW | T · U |
 | GeometryDash | L · HW, no game trace | T · API |
 | Gravity | L · HW, no game trace | T · API |
@@ -125,7 +125,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | Journey3Dg | L · Native, Viper, Gray, HW, no game trace | B · C, missing ssd1306; Viper, Thread, Native, API, Gray |
 | Keyboard | T · FW | T · U |
 | Kombine | T · FW | T · U |
-| Langton | T · FW | B · C, missing framebuf; exploratory launch |
+| Langton | T · FW | L · framebuf, no-input run |
 | LCDGallery | T · FW | T · U |
 | LetterSetter | L · HW, no game trace | L · Reset |
 | LyteBykes | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
@@ -163,7 +163,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | RocketCup | L · Native, Viper, Gray, HW, no game trace | T · Viper, Thread, Native, API, Gray |
 | RockPaperScissors | T · FW | T · U |
 | SaurRun | L · HW, no game trace | T · API |
-| Silicon8 | L · Native, Viper, HW, no game trace | B · C, missing framebuf; Viper, Native, API(Timer) |
+| Silicon8 | L · Native, Viper, HW, no game trace | L · framebuf, no-input run; Viper, Native, API(Timer) |
 | Simon | T · FW | L · button keys, no-input run |
 | Simple-Cookie-Clicker | L · HW, no game trace | L · API(freq) |
 | SlapAGnome | T · FW | T · U |
@@ -234,10 +234,10 @@ The vpoker save check also supplied input and reloaded its configuration.
 | Umby&Glow | L · Native, Viper, HW, no game trace | B · C, missing screen_breakpoint; Viper, Thread, Native, API |
 | VirtualPet | L · HW, no game trace | L · API |
 | vpoker | T · FW | L · font and save reload |
-| WallRacer | T · FW | B · C, missing framebuf |
+| WallRacer | T · FW | L · framebuf, no-input run |
 | WhackASnake | T · FW | T · U |
 | WhiteBlack | T · FW | T · U |
-| Wolfram | T · FW | B · C, missing framebuf |
+| Wolfram | T · FW | L · framebuf, no-input run |
 | Wordly | T · FW | T · U |
 | WORIDII | T · FW | T · U |
 | XirbysDreamland | L · HW, no game trace | L · intro and title scroll on RG Cube XX |

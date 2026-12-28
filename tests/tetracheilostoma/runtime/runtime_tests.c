@@ -688,11 +688,30 @@ int main(void)
     CHECK(tetracheilostoma_run(&config, NULL) == TETRACHEILOSTOMA_INVALID_ARGUMENT);
     CHECK(tetracheilostoma_run(&config, "assert sum(range(10)) == 45") == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_run(&config,
-          "try:\n"
-          "    import framebuf\n"
-          "    assert False\n"
-          "except ImportError:\n"
-          "    pass\n") == TETRACHEILOSTOMA_OK);
+          "import framebuf as f, gc\n"
+          "for fmt, size in ((f.MONO_VLSB, 16), (f.MONO_HLSB, 16), (f.MONO_HMSB, 16), (f.GS2_HMSB, 32), (f.GS4_HMSB, 64), (f.GS8, 128), (f.RGB565, 256)):\n"
+          "    try: f.FrameBuffer(bytearray(size-1), 16, 8, fmt)\n"
+          "    except ValueError: pass\n"
+          "    else: assert False\n"
+          "    data=bytearray(size); fb=f.FrameBuffer(data, 16, 8, fmt)\n"
+          "    fb.fill(0); fb.pixel(1, 2, 1); assert fb.pixel(1, 2) == 1\n"
+          "    fb.scroll(100000, 0); assert fb.pixel(1, 2) == 1\n"
+          "    gc.collect(); fb.rect(0, 0, 4, 4, 1)\n"
+          "    data[:] = b''\n"
+          "    try: fb.fill(0)\n"
+          "    except ValueError: pass\n"
+          "    else: assert False\n"
+          "try: f.FrameBuffer(bytearray(4), 8, 8, f.MONO_VLSB, 7)\n"
+          "except ValueError: pass\n"
+          "else: assert False\n"
+          "try: f.FrameBuffer(memoryview(bytearray(8)),8,8,f.MONO_VLSB)\n"
+          "except TypeError: pass\n"
+          "else: assert False\n"
+          "src=f.FrameBuffer(bytearray([255]*8),8,8,f.MONO_VLSB)\n"
+          "dst=f.FrameBuffer(bytearray(8),8,8,f.MONO_VLSB)\n"
+          "dst.blit(src,0,0); assert dst.pixel(7,7) == 1\n"
+          "dst.scroll(1,0); assert dst.pixel(7,7) == 1\n"
+          "assert f.FrameBuffer1(bytearray(8),8,8).pixel(0,0) == 0\n") == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_run(&config,
           "import random\n"
           "random.seed(123)\n"

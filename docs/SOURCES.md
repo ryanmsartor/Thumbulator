@@ -54,6 +54,11 @@ Tetracheilostoma’s original save adapter follows the API and JSON/byte encodin
 by Mason Watmough, Jason Marcum, and Ben Rose for TinyCircuits (GPL-3.0-or-later).
 It is an independent implementation; no source code was copied.
 
+Tetracheilostoma includes an adapted copy of the pinned TinyCircuits fork's
+[`extmod/modframebuf.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/modframebuf.c),
+Copyright Damien P. George (MIT). The copy retains its license notice and adds
+buffer, dimension and argument checks; its buffer protocol is disabled.
+
 ### Tetracheilostoma worker licenses
 
 On Linux, the shared core contains the complete native worker executable.

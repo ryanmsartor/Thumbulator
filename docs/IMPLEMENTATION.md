@@ -439,8 +439,9 @@ adapters implement drawing, text, sprites, buttons, save data and tone requests.
 Button instances support identity-based dictionary and set keys. The
 canonical `thumbySprite` module is embedded after removing its
 `micropython.native` decorators; the rest of the canonical Thumby library is
-not loaded wholesale. The pinned `framebuf` module is disabled because it
-does not validate backing buffer sizes.
+not loaded wholesale. An adapted `framebuf` module checks dimensions, backing buffer sizes, and
+resized buffers before drawing. It accepts mutable bytearrays and arrays;
+memoryviews and the framebuffer buffer protocol are not supported.
 
 On Linux, fast forward scales the worker's monotonic clock and waits along
 with the frontend's audio timeline. The core honors a frontend-reported
