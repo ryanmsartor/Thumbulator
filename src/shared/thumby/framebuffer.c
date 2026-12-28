@@ -68,6 +68,46 @@ bool thumby_framebuffer_fill_rect(thumby_framebuffer *buffer, int x, int y, int 
 
 static void draw_line(thumby_framebuffer *buffer, int64_t x1, int64_t y1, int64_t x2, int64_t y2, int color)
 {
+    if (x1 == x2 || y1 == y2) {
+        int64_t start, end, i;
+        uint8_t pixel_bits, shade_bits;
+        if (y1 == y2) {
+            uint8_t mask;
+            size_t row;
+            if (y1 < 0 || y1 >= THUMBY_HEIGHT) return;
+            start = x1 < x2 ? x1 : x2;
+            end = x1 < x2 ? x2 : x1;
+            if (start < 0) start = 0;
+            if (end >= THUMBY_WIDTH) end = THUMBY_WIDTH - 1;
+            mask = (uint8_t)(1u << (y1 & 7));
+            pixel_bits = (color & 1) ? mask : 0;
+            shade_bits = (color & 2) ? mask : 0;
+            row = (size_t)(y1 / 8) * THUMBY_WIDTH;
+            for (i = start; i <= end; ++i) {
+                size_t offset = row + (size_t)i;
+                buffer->pixels[offset] = (buffer->pixels[offset] & (uint8_t)~mask) | pixel_bits;
+                buffer->shading[offset] = (buffer->shading[offset] & (uint8_t)~mask) | shade_bits;
+            }
+        } else {
+            if (x1 < 0 || x1 >= THUMBY_WIDTH) return;
+            start = y1 < y2 ? y1 : y2;
+            end = y1 < y2 ? y2 : y1;
+            if (start < 0) start = 0;
+            if (end >= THUMBY_HEIGHT) end = THUMBY_HEIGHT - 1;
+            if (start > end) return;
+            for (i = start / 8; i <= end / 8; ++i) {
+                unsigned first = i == start / 8 ? (unsigned)(start & 7) : 0;
+                unsigned last = i == end / 8 ? (unsigned)(end & 7) : 7;
+                uint8_t mask = (uint8_t)((0xffu << first) & (0xffu >> (7 - last)));
+                size_t offset = (size_t)i * THUMBY_WIDTH + (size_t)x1;
+                pixel_bits = (color & 1) ? mask : 0;
+                shade_bits = (color & 2) ? mask : 0;
+                buffer->pixels[offset] = (buffer->pixels[offset] & (uint8_t)~mask) | pixel_bits;
+                buffer->shading[offset] = (buffer->shading[offset] & (uint8_t)~mask) | shade_bits;
+            }
+        }
+        return;
+    }
     uint64_t dx = (uint64_t)(x1 < x2 ? x2 - x1 : x1 - x2);
     uint64_t dy = (uint64_t)(y1 < y2 ? y2 - y1 : y1 - y2);
     bool steep = dy > dx;
