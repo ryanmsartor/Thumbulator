@@ -15,27 +15,40 @@ validated against guest opcodes before execution, including chained entry, so
 self-modifying code does not depend on assumptions about games being
 read-only.
 
-## Corpus benchmark
+## Corpus benchmarks
 
-Build both production cores and their Release benchmark executables on Linux:
+For the interpreter and JIT wall-time comparison, build the Thumbulator
+benchmark and run:
+
+```sh
+cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release \
+  -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON
+cmake --build build-perf --target thumbulator_frame_benchmark
+python3 tools/thumbulator/benchmark_corpus.py build-perf/thumbulator_frame_benchmark \
+  deps/thumby-code-editor /home/ry/Github/TinyCircuits-Thumby-Games \
+  --warmup-frames 300 --frames 1200 > /tmp/corpus-wall-results.csv
+```
+
+For the three-backend CPU-time comparison, enable Tetra and build its
+benchmark alongside the Thumbulator CPU benchmark on Linux:
 
 ```sh
 cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release \
   -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
   -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
   -DTETRACHEILOSTOMA_STATIC_WORKER=ON
-cmake --build build-perf --target thumbulator_frame_benchmark tetracheilostoma_frame_benchmark
-python3 tools/thumbulator/benchmark_corpus.py \
-  build-perf/thumbulator_frame_benchmark \
+cmake --build build-perf --target thumbulator_cpu_benchmark tetracheilostoma_frame_benchmark
+python3 tools/thumbulator/benchmark_corpus_cpu.py build-perf/thumbulator_cpu_benchmark \
   deps/thumby-code-editor /home/ry/Github/TinyCircuits-Thumby-Games \
   --tetra-benchmark build-perf/tetracheilostoma_frame_benchmark \
-  --warmup-frames 300 --frames 1200 > /tmp/corpus-results.csv
+  --warmup-frames 300 --frames 1200 > /tmp/corpus-cpu-results.csv
 ```
 
-For each game directory, the runner selects a Python file matching the
-folder name, or the sole Python file in that folder. It runs the interpreter,
-JIT, and Tetracheilostoma, rotating their order between games. It reports CPU
-seconds for each, JIT and Tetra reductions relative to the interpreter, and
+Both runners select the Python file matching each game folder, or its sole
+Python file. The wall-time runner reports elapsed seconds and the JIT's
+percentage change relative to the interpreter. The CPU-time runner runs the
+interpreter, JIT, and Tetracheilostoma, rotating their order between games. It
+reports CPU seconds for each, JIT and Tetra reductions relative to the interpreter, and
 Tetra's reduction relative to JIT. The final row is the arithmetic mean for
 each independently successful pair; failed runs and directories without a
 unique entry are reported separately. A negative reduction means the candidate
@@ -51,9 +64,8 @@ seconds of wall time per game.
 CPU time describes host CPU consumed, not elapsed time or achieved frame rate.
 Games can take different paths, run at different speeds, or remain on a title
 screen in the two cores; completing the measurement does not establish behavior
-equivalence or compatibility. Previous corpus CSVs measured wall time and are
-not comparable to this CPU-time matrix. Keep game files and generated results
-outside the repository.
+equivalence or compatibility. Wall-time CSVs are not comparable to the
+CPU-time matrix. Keep game files and generated results outside the repository.
 
 ## Measurement guidance
 

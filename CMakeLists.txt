@@ -355,9 +355,12 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         if(UNIX)
-            add_executable(thumbulator_frame_benchmark tests/shared/libretro/corpus_benchmark.c)
+            add_executable(thumbulator_frame_benchmark tests/thumbulator/libretro/frame_benchmark.c)
             target_include_directories(thumbulator_frame_benchmark PRIVATE src/shared/libretro)
             target_link_libraries(thumbulator_frame_benchmark PRIVATE thumbulator_libretro)
+            add_executable(thumbulator_cpu_benchmark tests/shared/libretro/corpus_benchmark.c)
+            target_include_directories(thumbulator_cpu_benchmark PRIVATE src/shared/libretro)
+            target_link_libraries(thumbulator_cpu_benchmark PRIVATE thumbulator_libretro)
             add_executable(firmware_companion_tests tests/thumbulator/libretro/companions_tests.c
                            src/thumbulator/libretro/companions.c
                            deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)

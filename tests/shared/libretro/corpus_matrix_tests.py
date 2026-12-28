@@ -13,13 +13,37 @@ from pathlib import Path
 from unittest import mock
 
 
-SCRIPT = Path(__file__).resolve().parents[3] / 'tools/thumbulator/benchmark_corpus.py'
+SCRIPT = Path(__file__).resolve().parents[3] / 'tools/thumbulator/benchmark_corpus_cpu.py'
 spec = importlib.util.spec_from_file_location('benchmark_corpus', SCRIPT)
 corpus = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(corpus)
+wall_spec = importlib.util.spec_from_file_location('benchmark_corpus_wall', SCRIPT.with_name('benchmark_corpus.py'))
+wall_corpus = importlib.util.module_from_spec(wall_spec)
+wall_spec.loader.exec_module(wall_corpus)
 
 
 class MatrixTests(unittest.TestCase):
+    def test_wall_comparison_remains_separate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'A').mkdir()
+            (root / 'A' / 'A.py').write_text('pass\n')
+
+            def measure(executable, system, game, backend, warmup, frames, timeout):
+                return (1.0 if backend == 'Interpreter' else 0.8), ''
+
+            args = ['benchmark_corpus.py', '/tmp/thumb', '/tmp/system', str(root),
+                    '--warmup-frames', '3', '--frames', '5']
+            output = io.StringIO()
+            with mock.patch.object(sys, 'argv', args), mock.patch.object(wall_corpus, 'run', side_effect=measure):
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(wall_corpus.main(), 0)
+            rows = list(csv.DictReader(io.StringIO(output.getvalue())))
+            self.assertEqual(rows[0]['interpreter_seconds'], '1.000000')
+            self.assertEqual(rows[0]['jit_seconds'], '0.800000')
+            self.assertEqual(rows[0]['jit_faster_percent'], '20.000')
+            self.assertEqual(rows[-1]['jit_faster_percent'], '20.000')
+
     def test_independent_pairs_and_entry_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
