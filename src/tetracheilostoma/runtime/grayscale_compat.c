@@ -47,6 +47,11 @@ void tetracheilostoma_grayscale_compat_register(void)
     tetracheilostoma_add_attribute(display, "buffer", mp_load_attr(panel, qstr_from_str("buffer")));
     tetracheilostoma_add_attribute(display, "shading", mp_load_attr(panel, qstr_from_str("shading")));
     tetracheilostoma_add_attribute(module, "display", display);
+    {
+        static const char *const names[] = { "buttonA", "buttonB", "buttonU", "buttonD", "buttonL", "buttonR" };
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
+            tetracheilostoma_add_attribute(module, names[i], mp_load_attr(thumby, qstr_from_str(names[i])));
+    }
     tetracheilostoma_add_attribute(module, "Sprite", MP_OBJ_FROM_PTR(&grayscale_sprite_factory_obj));
     tetracheilostoma_add_attribute(module, "BLACK", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_BLACK));
     tetracheilostoma_add_attribute(module, "WHITE", MP_OBJ_NEW_SMALL_INT(THUMBY_COLOR_WHITE));

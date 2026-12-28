@@ -629,7 +629,13 @@ static int test_text(void)
     config.fonts = fonts;
     config.font_count = 1;
     CHECK(tetracheilostoma_run(&config,
-          "import thumby, gc\n"
+          "import thumby, thumbyGrayscale, gc\n"
+          "assert thumbyGrayscale.buttonA is thumby.buttonA\n"
+          "assert thumbyGrayscale.buttonB is thumby.buttonB\n"
+          "assert thumbyGrayscale.buttonU is thumby.buttonU\n"
+          "assert thumbyGrayscale.buttonD is thumby.buttonD\n"
+          "assert thumbyGrayscale.buttonL is thumby.buttonL\n"
+          "assert thumbyGrayscale.buttonR is thumby.buttonR\n"
           "d = thumby.display\n"
           "d.setFont('/lib/custom.bin', 2, 2, 1)\n"
           "gc.collect()\n"

@@ -100,7 +100,7 @@ The vpoker save check also supplied input and reloaded its configuration.
 | EscapeRoom | T · FW | L · Thread |
 | EscapeRoom2 | T · FW | B · C, missing thumbyHardware |
 | Fifteen | L · title/grid/audio tested; full game open | L · title/grid move tested |
-| Fireplace | L · Native, Viper, Gray, HW, no game trace | B · C, import buttonA; Viper, Thread, Native, API, Gray |
+| Fireplace | L · Native, Viper, Gray, HW, no game trace | L · grayscale input, no-input run; Viper, Thread, Native |
 | FishPond | T · FW | T · U |
 | Flashlight | T · FW | T · U |
 | FlightSim | T · FW | T · U |
