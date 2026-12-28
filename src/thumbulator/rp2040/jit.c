@@ -22,7 +22,6 @@ static unsigned long long profile_native_ns, profile_native_samples, profile_nat
 static unsigned long long profile_terminators[65536];
 static unsigned long long profile_exit_nonbranch, profile_exit_limit, profile_exit_source;
 static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit_budget;
-static unsigned long long profile_exit_source_sram;
 static unsigned long long profile_exit_transfer_opcodes[65536];
 static unsigned long long profile_exit_miss_opcodes[65536];
 static unsigned long long profile_exit_miss_regions[5];
@@ -1073,7 +1072,6 @@ void rp2040_jit_destroy(rp2040 *chip)
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_lookup samples=%llu elapsed_ns=%llu\n", profile_lookup_samples, profile_lookup_ns);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_native samples=%llu instructions=%llu elapsed_ns=%llu\n", profile_native_samples, profile_native_instructions, profile_native_ns);
     if (chip->jit_enabled) fprintf(stderr, "jit_profile_exit nonbranch=%llu limit=%llu source=%llu miss=%llu transfer=%llu budget=%llu\n", profile_exit_nonbranch, profile_exit_limit, profile_exit_source, profile_exit_miss, profile_exit_transfer, profile_exit_budget);
-    if (chip->jit_enabled) fprintf(stderr, "jit_profile_exit_source sram=%llu\n", profile_exit_source_sram);
     if (chip->jit_enabled) {
         for (unsigned rank = 0; rank < 12; ++rank) {
             unsigned best = 0;
@@ -1099,7 +1097,6 @@ void rp2040_jit_destroy(rp2040 *chip)
     }
     profile_exit_nonbranch = profile_exit_limit = profile_exit_source = 0;
     profile_exit_miss = profile_exit_transfer = profile_exit_budget = 0;
-    profile_exit_source_sram = 0;
     memset(profile_exit_transfer_opcodes, 0, sizeof(profile_exit_transfer_opcodes));
     memset(profile_exit_miss_opcodes, 0, sizeof(profile_exit_miss_opcodes));
     memset(profile_exit_miss_regions, 0, sizeof(profile_exit_miss_regions));
@@ -1197,6 +1194,25 @@ static rp2040_jit_block *lookup_block(struct rp2040_jit_cache *cache, uint32_t p
         cache->recent[set] = way;
     }
     return &ways[way];
+}
+
+/* SRAM can change through CPU stores or DMA. Validate every cached SRAM block
+ * at lookup, including blocks reached while chaining a translated branch. */
+static rp2040_jit_block *lookup_valid_block(rp2040 *chip, uint32_t pc)
+{
+    rp2040_jit_block *block = lookup_block(chip->jit_cache, pc);
+    if (block != NULL && pc >= RP2040_SRAM_BASE &&
+        pc - RP2040_SRAM_BASE < RP2040_SRAM_SIZE) {
+        for (unsigned i = 0; i < block->count; ++i) {
+            uint16_t current;
+            if (!rp2040_jit_fetch_opcode(chip, pc + i * 2u, &current) ||
+                current != block->opcodes[i]) {
+                clear_block(block);
+                return NULL;
+            }
+        }
+    }
+    return block;
 }
 
 /* Finish a transfer at the scheduler boundary only when its address
@@ -1391,11 +1407,11 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         *last = opcode;
         return true;
     }
-    if ((opcode & 0xff00u) == 0x4600u) { /* high-register MOV, excluding SP/PC */
+    if ((opcode & 0xff00u) == 0x4600u) { /* high-register MOV, excluding PC */
         unsigned dest = (opcode & 7u) | ((opcode >> 4) & 8u);
         unsigned source = (opcode >> 3) & 15u;
-        if (dest >= 13 || source >= 13) return false;
-        regs[dest] = regs[source];
+        if (dest == REG_PC || source == REG_PC) return false;
+        regs[dest] = dest == REG_SP ? regs[source] & ~UINT32_C(3) : regs[source];
         chip->cpu.registers[REG_PC] = target + 2;
         *last = opcode;
         return true;
@@ -1518,16 +1534,16 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
         }
         if (completed == limit) { PROFILE(exit_limit); break; }
         uint32_t target = chip->cpu.registers[REG_PC];
-        if (target >= RP2040_BOOTROM_SIZE &&
-            (target - RP2040_XIP_BASE > RP2040_FLASH_SIZE - 2 || !chip->flash.xip_read_ready))
-            {
-                PROFILE(exit_source);
-#ifdef THUMBULATOR_JIT_PROFILE
-                if (target - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2) PROFILE(exit_source_sram);
-#endif
-                break;
-            }
-        block = lookup_block(chip->jit_cache, target);
+        bool target_in_sram = target >= RP2040_SRAM_BASE &&
+                              target - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2;
+        bool target_in_xip = target >= RP2040_XIP_BASE &&
+                             target - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2 &&
+                             chip->flash.xip_read_ready && chip->flash.image != NULL;
+        if (target >= RP2040_BOOTROM_SIZE && !target_in_sram && !target_in_xip) {
+            PROFILE(exit_source);
+            break;
+        }
+        block = lookup_valid_block(chip, target);
         if (block == NULL) {
             if (!finish_target(chip, target, &last)) {
                 PROFILE(exit_miss);
@@ -1617,23 +1633,8 @@ bool rp2040_jit_try_block(rp2040 *chip, uint16_t first_opcode, size_t limit, siz
         bool sample_lookup = profile_attempts != 0 && (profile_attempts & 1023u) == 0;
         unsigned long long lookup_start = sample_lookup ? jit_profile_now() : 0;
 #endif
-        rp2040_jit_block *candidate = lookup_block(cache, pc);
+        rp2040_jit_block *candidate = lookup_valid_block(chip, pc);
         bool matches = candidate != NULL;
-        /* SRAM is writable by CPU and DMA; verify before using cached code.
-         * JIT eligibility excludes the concurrently running second core. */
-        if (matches && pc >= RP2040_SRAM_BASE &&
-            pc - RP2040_SRAM_BASE < RP2040_SRAM_SIZE) {
-            unsigned i;
-            for (i = 0; i < candidate->count; ++i) {
-                uint16_t current;
-                if (!rp2040_jit_fetch_opcode(chip, pc + i * 2u, &current) ||
-                    current != candidate->opcodes[i]) {
-                    clear_block(candidate);
-                    matches = false;
-                    break;
-                }
-            }
-        }
         bool fits = matches && candidate->count <= limit;
 #ifdef THUMBULATOR_JIT_PROFILE
         if (sample_lookup) {

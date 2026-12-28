@@ -219,7 +219,10 @@ int main(void)
     put16(0x3d8, 0x4798); /* BLX r3 */
     put16(0x3e0, 0x4148); /* ADCS r0, r1 */
     put16(0x3e2, 0x418a); /* SBCS r2, r1 */
-    put16(0x3e4, 0x4600); /* MOV r0, r0; preserves flags */
+    put16(0x3e4, 0x466a); /* MOV r2, SP */
+    put16(0x3e6, 0x46be); /* MOV LR, r7 */
+    put16(0x3e8, 0x46f4); /* MOV r12, LR */
+    put16(0x3ea, 0x46bd); /* MOV SP, r7; aligns SP */
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -498,20 +501,24 @@ int main(void)
     interpreter.cpu.registers[0] = jit.cpu.registers[0] = UINT32_C(0x7fffffff);
     interpreter.cpu.registers[1] = jit.cpu.registers[1] = 0;
     interpreter.cpu.registers[2] = jit.cpu.registers[2] = UINT32_C(0x80000000);
+    interpreter.cpu.registers[7] = jit.cpu.registers[7] = 0x1237;
+    interpreter.cpu.registers[REG_SP] = jit.cpu.registers[REG_SP] = UINT32_C(0x20042003);
     interpreter.cpu.carry = jit.cpu.carry = true;
     interpreter.cpu.overflow = jit.cpu.overflow = false;
     {
         size_t jit_steps = 0;
         bool handled = false;
-        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
-        CHECK(jit_steps == 4);
-        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(rp2040_jit_step_batch(&jit, 7, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 7);
+        for (unsigned i = 0; i < 7; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
         CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
     }
     CHECK(jit.cpu.registers[0] == UINT32_C(0x80000000));
-    CHECK(jit.cpu.registers[2] == UINT32_C(0x7fffffff));
     CHECK(!jit.cpu.zero && !jit.cpu.negative);
-    CHECK(jit.cpu.carry && jit.cpu.overflow && jit.cpu.registers[REG_PC] == 0x3e6);
+    CHECK(jit.cpu.carry && jit.cpu.overflow && jit.cpu.registers[REG_PC] == 0x3ec);
+    CHECK(jit.cpu.registers[2] == UINT32_C(0x20042003));
+    CHECK(jit.cpu.registers[12] == 0x1237 && jit.cpu.registers[REG_LR] == 0x1237);
+    CHECK(jit.cpu.registers[REG_SP] == 0x1234);
     jit.cpu.registers[REG_PC] = 0x314;
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
     jit.cpu.registers[REG_PC] = 0x334;
@@ -714,6 +721,51 @@ int main(void)
         CHECK(jit.cpu.registers[5] == UINT32_C(0x55556666));
         CHECK(jit.cpu.registers[6] == UINT32_C(0x77778888));
     }
+
+    /* Calls may continue into SRAM; cached code is rechecked after a write. */
+    interpreter.bootrom[0x3ec] = jit.bootrom[0x3ec] = 0x98;
+    interpreter.bootrom[0x3ed] = jit.bootrom[0x3ed] = 0x47; /* BLX r3 */
+    CHECK(rp2040_write16(&interpreter, RP2040_SRAM_BASE + 0x100, 0x2407) == RP2040_OK);
+    CHECK(rp2040_write16(&jit, RP2040_SRAM_BASE + 0x100, 0x2407) == RP2040_OK);
+    CHECK(rp2040_write16(&interpreter, RP2040_SRAM_BASE + 0x102, 0x2508) == RP2040_OK);
+    CHECK(rp2040_write16(&jit, RP2040_SRAM_BASE + 0x102, 0x2508) == RP2040_OK);
+    CHECK(rp2040_write16(&interpreter, RP2040_SRAM_BASE + 0x104, 0x2609) == RP2040_OK);
+    CHECK(rp2040_write16(&jit, RP2040_SRAM_BASE + 0x104, 0x2609) == RP2040_OK);
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3ec;
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = RP2040_SRAM_BASE + 0x101;
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    }
+    CHECK(jit.cpu.registers[4] == 7 && jit.cpu.registers[5] == 8 && jit.cpu.registers[6] == 9);
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = RP2040_SRAM_BASE + 0x100;
+    CHECK(compare_batch(3, 3, true) == 0); /* Cache the SRAM block. */
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3ec;
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    }
+    CHECK(rp2040_write16(&interpreter, RP2040_SRAM_BASE + 0x102, 0x250a) == RP2040_OK);
+    CHECK(rp2040_write16(&jit, RP2040_SRAM_BASE + 0x102, 0x250a) == RP2040_OK);
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3ec;
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    }
+    CHECK(jit.cpu.registers[5] == 10);
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;

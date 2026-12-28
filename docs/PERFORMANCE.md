@@ -1505,6 +1505,33 @@ misses. Terminator scans still most often encountered register-offset word
 loads (`0x5800` family), SP-relative loads (`0x9800`) and immediate word loads
 (`0x6800`).
 
-These are diagnostic host traces, not production timings. The top ALU misses
-are now candidates for limited continuation after safe single instructions;
-branches already have control-flow handling and need separate care.
+These are diagnostic host traces from before the later immediate-ALU, branch,
+high-register and SRAM-chaining work. The top ALU and branch misses listed
+here have since been addressed; see the current four-game comparison below.
+
+## Current four-game JIT comparison
+
+The authentic-game regimen now includes 1nvader, Fifteen, TinyBlocks and
+Thumbdoku. TinyBlocks adds drop, audio, game-over and restart coverage.
+Thumbdoku adds grayscale frame and palette-switch coverage; its grayscale test
+can select either backend. All six current CTest entries passed, including the
+JIT equivalence test and the Thumbdoku JIT trace.
+
+Two production Release pairs were run per game on native AArch64 with GCC
+14.2.0. The second pair reversed backend order. Elapsed time covers the game
+test harness from load through its gameplay/reset checks. These are host
+measurements, not H700 results.
+
+| Game | Interpreter average (s) | JIT average (s) | Difference |
+| --- | ---: | ---: | ---: |
+| 1nvader | 9.554 | 8.024 | 16.0% faster |
+| Fifteen | 9.581 | 8.219 | 14.2% faster |
+| TinyBlocks | 26.271 | 25.895 | 1.4% faster |
+| Thumbdoku | 10.229 | 8.827 | 13.7% faster |
+
+The change allowing branch chaining into SRAM accounts for the largest
+coverage gain. In the diagnostic TinyBlocks trace, translated instructions
+increased from 134.15M to 149.89M, while interpreted instructions fell from
+224.10M to 208.37M. The total remained 358.25M. Cached SRAM blocks are checked
+against current opcodes on both direct entry and branch entry; a write between
+calls clears a stale block before it can run.

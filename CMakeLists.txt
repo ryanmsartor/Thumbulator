@@ -375,7 +375,11 @@ if(BUILD_TESTING)
             add_test(NAME firmware_thumbdoku_grayscale COMMAND firmware_grayscale_game_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_THUMBDOKU_SOURCE}")
-            set_tests_properties(firmware_thumbdoku_grayscale PROPERTIES TIMEOUT 300)
+            add_test(NAME firmware_thumbdoku_grayscale_jit COMMAND firmware_grayscale_game_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
+                     "${THUMBULATOR_FIRMWARE_THUMBDOKU_SOURCE}" "JIT (experimental)")
+            set_tests_properties(firmware_thumbdoku_grayscale firmware_thumbdoku_grayscale_jit
+                                 PROPERTIES TIMEOUT 300)
         endif()
         if(THUMBULATOR_FIRMWARE_1NVADER_SOURCE OR THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE OR
            THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE)

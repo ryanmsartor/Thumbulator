@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -18,6 +19,7 @@
 static const char *system_dir;
 static unsigned frame_number, rich_frames, invalid_frames, shutdowns;
 static const char *palette_value = "Default";
+static const char *execution_backend_option = "Interpreter";
 static bool variable_changed;
 static char last_error[256];
 
@@ -45,6 +47,8 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
         struct retro_variable *variable = data;
         if (strcmp(variable->key, "thumbulator_palette") == 0) variable->value = palette_value;
+        else if (strcmp(variable->key, "thumbulator_execution_backend") == 0)
+            variable->value = execution_backend_option;
         else return false;
         return true;
     }
@@ -107,6 +111,13 @@ static size_t RETRO_CALLCONV audio(const int16_t *samples, size_t frames)
     return samples != NULL ? frames : 0;
 }
 
+static uint64_t monotonic_nanoseconds(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
+    return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
+}
+
 static void RETRO_CALLCONV poll(void) {}
 
 static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned index, unsigned id)
@@ -122,7 +133,13 @@ int main(int argc, char **argv)
     FILE *file;
     char *source;
     long length;
-    CHECK(argc == 3);
+    uint64_t started, elapsed;
+    CHECK(argc == 3 || argc == 4);
+    if (argc == 4) {
+        CHECK(strcmp(argv[3], "Interpreter") == 0 ||
+              strcmp(argv[3], "JIT (experimental)") == 0);
+        execution_backend_option = argv[3];
+    }
     system_dir = argv[1];
     file = fopen(argv[2], "rb");
     CHECK(file != NULL && fseek(file, 0, SEEK_END) == 0);
@@ -140,6 +157,7 @@ int main(int argc, char **argv)
     retro_set_input_poll(poll);
     retro_set_input_state(input);
     retro_init();
+    started = monotonic_nanoseconds();
     CHECK(retro_load_game(&game));
     for (frame_number = 0; frame_number < 5500 && rich_frames < 10 && shutdowns == 0; ++frame_number)
         retro_run();
@@ -173,6 +191,9 @@ int main(int argc, char **argv)
     CHECK(shutdowns == 0 && invalid_frames == 0);
     retro_unload_game();
     retro_deinit();
+    elapsed = monotonic_nanoseconds() - started;
+    printf("thumbdoku cpu_backend=%s elapsed_ns=%llu\n", execution_backend_option,
+           (unsigned long long)elapsed);
     free(source);
     return 0;
 }
