@@ -1240,6 +1240,30 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
 {
     uint16_t opcode;
     if (!rp2040_jit_fetch_opcode(chip, target, &opcode)) return false;
+    if (opcode == 0xf3efu) {
+        uint16_t second;
+        unsigned dest;
+        uint32_t *regs = chip->cpu.registers;
+        if (!rp2040_jit_fetch_opcode(chip, target + 2, &second)) return false;
+        dest = (second >> 8) & 15u;
+        if (((second & 0xf0ffu) != 0x8010u && (second & 0xf0ffu) != 0x8005u) ||
+            dest == REG_SP || dest == REG_PC)
+            return false;
+        regs[dest] = (second & 0xffu) == 5u ? chip->cpu.active_exception :
+                                                  (chip->cpu.primask ? 1u : 0u);
+        regs[REG_PC] = target + 4;
+        *last = opcode;
+        return true;
+    }
+    if (opcode == 0xf3bfu) {
+        uint16_t second;
+        if (!rp2040_jit_fetch_opcode(chip, target + 2, &second) ||
+            (second != 0x8f4fu && second != 0x8f5fu && second != 0x8f6fu))
+            return false;
+        chip->cpu.registers[REG_PC] = target + 4;
+        *last = opcode;
+        return true;
+    }
     if (rp2040_jit_multiple(opcode)) {
         if (!rp2040_jit_transfer_multiple(chip, target, opcode)) return false;
         *last = opcode;
@@ -1426,12 +1450,16 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         *last = opcode;
         return true;
     }
-    if ((opcode & 0xff00u) == 0x4600u) { /* high-register MOV, excluding PC */
+    if ((opcode & 0xff00u) == 0x4600u) { /* high-register MOV */
         unsigned dest = (opcode & 7u) | ((opcode >> 4) & 8u);
         unsigned source = (opcode >> 3) & 15u;
-        if (dest == REG_PC || source == REG_PC) return false;
-        regs[dest] = dest == REG_SP ? regs[source] & ~UINT32_C(3) : regs[source];
-        chip->cpu.registers[REG_PC] = target + 2;
+        uint32_t value = source == REG_PC ? target + 4 : regs[source];
+        if (dest == REG_PC) {
+            regs[REG_PC] = value & ~UINT32_C(1);
+        } else {
+            regs[dest] = dest == REG_SP ? value & ~UINT32_C(3) : value;
+            regs[REG_PC] = target + 2;
+        }
         *last = opcode;
         return true;
     }
@@ -1610,6 +1638,7 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             /* Validated PUSH, POP and word loads have no peripheral effects.
              * Continue after loads and validated SRAM stores within the budget. */
             if (!is_branch(last) && !rp2040_jit_control_transfer(last) &&
+                last != 0xf3bfu && last != 0xf3efu &&
                 (last & 0xf600u) != 0xb400u &&
                 (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
                 (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&

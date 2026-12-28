@@ -68,6 +68,19 @@ static int compare_batch(size_t limit, size_t expected_steps, bool expect_jit_tr
     return 0;
 }
 
+static int compare_jit_continuation(size_t limit, size_t expected_steps)
+{
+    size_t jit_steps = 0;
+    bool handled = false;
+    rp2040_status status = rp2040_jit_step_batch(&jit, limit, &jit_steps, &handled);
+    CHECK(status == RP2040_OK && handled && jit_steps == expected_steps);
+    for (size_t i = 0; i < jit_steps; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+    CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(interpreter.cpu)) == 0);
+    CHECK(interpreter.fault_instruction == jit.fault_instruction);
+    CHECK(interpreter.fault_address == jit.fault_address);
+    return 0;
+}
+
 int main(void)
 {
     memset(rom, 0, sizeof(rom));
@@ -839,6 +852,57 @@ int main(void)
         CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
     }
     CHECK(jit.cpu.registers[3] == 3 && jit.cpu.registers[2] == 0);
+
+    /* Continue through MRS PRIMASK and the three supported Thumb-2 barriers. */
+    put16(0x420, 0x2000); /* MOVS r0, #0 */
+    put16(0x422, 0xe000); /* B 0x426 */
+    put16(0x424, 0xbf00); /* skipped NOP */
+    put16(0x426, 0xf3ef); /* MRS r0, PRIMASK */
+    put16(0x428, 0x8010);
+    put16(0x42a, 0xf3bf); /* DMB */
+    put16(0x42c, 0x8f5f);
+    put16(0x42e, 0xf3bf); /* DSB */
+    put16(0x430, 0x8f4f);
+    put16(0x432, 0xf3bf); /* ISB */
+    put16(0x434, 0x8f6f);
+    memcpy(interpreter.bootrom + 0x420, rom + 0x420, 0x16);
+    memcpy(jit.bootrom + 0x420, rom + 0x420, 0x16);
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x420;
+    interpreter.cpu.primask = jit.cpu.primask = true;
+    CHECK(compare_jit_continuation(6, 6) == 0);
+    CHECK(jit.cpu.registers[0] == 1 && jit.cpu.registers[REG_PC] == 0x436);
+
+    /* MRS IPSR must copy the active exception value and preserve the batch. */
+    put16(0x440, 0x2000); /* MOVS r0, #0 */
+    put16(0x442, 0xe000); /* B 0x446 */
+    put16(0x444, 0xbf00); /* skipped NOP */
+    put16(0x446, 0xf3ef); /* MRS r1, IPSR */
+    put16(0x448, 0x8105);
+    memcpy(interpreter.bootrom + 0x420, rom + 0x420, 0x2a);
+    memcpy(jit.bootrom + 0x420, rom + 0x420, 0x2a);
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x440;
+    interpreter.cpu.active_exception = jit.cpu.active_exception = 11;
+    CHECK(compare_jit_continuation(3, 3) == 0);
+    CHECK(jit.cpu.registers[1] == 11 && jit.cpu.registers[REG_PC] == 0x44a);
+
+    /* MOV PC, Rm continues at the validated Thumb target. */
+    put16(0x450, 0x2000); /* MOVS r0, #0 */
+    put16(0x452, 0xe000); /* B 0x456 */
+    put16(0x454, 0xbf00); /* skipped NOP */
+    put16(0x456, 0x469f); /* MOV PC, r3 */
+    put16(0x4b0, 0x2007); /* MOVS r0, #7 */
+    memcpy(interpreter.bootrom + 0x450, rom + 0x450, 0x08);
+    memcpy(jit.bootrom + 0x450, rom + 0x450, 0x08);
+    memcpy(interpreter.bootrom + 0x4b0, rom + 0x4b0, 0x02);
+    memcpy(jit.bootrom + 0x4b0, rom + 0x4b0, 0x02);
+    interpreter.cpu = jit.cpu;
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x450;
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = 0x4b1;
+    CHECK(compare_jit_continuation(4, 4) == 0);
+    CHECK(jit.cpu.registers[0] == 7 && jit.cpu.registers[REG_PC] == 0x4b2);
+
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");
     return 0;

@@ -83,3 +83,30 @@ reported the following median milliseconds per million instructions:
 These synthetic results demonstrate the benefit of executing safe register
 runs between observable memory, exception, wait, and clock boundaries. They do
 not measure complete game frame pacing.
+
+## Recent four-game JIT profiling
+
+Diagnostic profiles of the 1nvader, Fifteen, TinyBlocks, and Thumbdoku input
+harnesses found repeated `0xf3bf` barriers and `0xf3ef` MRS instructions at
+branch targets. Adding exact continuation handlers removed those misses. Two
+interleaved production pairs per backend showed a mixed, effectively flat
+result: JIT runtime changed by an average of 0.26% faster across the four
+games. Keep this as coverage, not as a measured speedup.
+
+The next profile ranked divider operand stores (`0x6610`) and SIO spinlock
+releases (`0x6011`) first, followed by CPSID (`0xb672`). A direct SIO
+continuation experiment, with divider writes yielding to the scheduler, made
+the four-game JIT runtime 1.86% slower on average across two interleaved
+pairs. That experiment was removed. Divider writes must preserve the board's
+clock boundary; retry them only with a different batching approach and a
+repeatable production gain.
+
+The following profile showed high-register `MOV PC, Rm` (`0x469f`) ending
+52,004 candidate blocks across the four games. JIT continuation now follows
+its indirect Thumb target, and the count fell to zero. A single production
+harness timing pass against the saved pre-change build measured 1nvader at
+1.45% slower, Fifteen at 2.34% slower, and TinyBlocks at 1.14% faster (0.88%
+slower mean); Thumbdoku was profiled for coverage but not included in this
+timing pass. This is no demonstrated runtime gain, so retain the change for
+coverage and confirm with repeated interleaved timings before claiming a
+performance improvement.
