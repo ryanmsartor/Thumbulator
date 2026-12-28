@@ -389,11 +389,7 @@ static bool is_branch(uint16_t opcode)
 
 static bool can_continue(uint16_t opcode)
 {
-    /* Keep every natively emitted, non-branch operation in the same block.
-     * The narrower range used to split blocks at otherwise-safe extended
-     * arithmetic, stack adjustment, and byte-reversal instructions, even
-     * though all three emitters already generate code for them. */
-    return is_translatable(opcode) && !is_branch(opcode);
+    return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600;
 }
 
 static void jit_apply_register_shift(rp2040_cpu *cpu, uint16_t opcode)
@@ -1657,11 +1653,26 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                 break;
             }
             ++completed;
-            /* finish_target only returns true for operations whose effects it
-             * resolved safely. Keep chaining those results, including SRAM
-             * loads/stores and immutable XIP reads. MRS/MSR and WFI remain
-             * scheduler boundaries. */
-            if (last == 0xf3bfu || last == 0xf3efu) {
+            /* Validated PUSH, POP and word loads have no peripheral effects.
+             * Continue after loads and validated SRAM stores within the budget. */
+            if (!is_branch(last) && !rp2040_jit_control_transfer(last) &&
+                last != 0xf3bfu && last != 0xf3efu &&
+                (last & 0xf600u) != 0xb400u &&
+                (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
+                (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&
+                (last & 0xf800u) != 0x6000u &&
+                !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
+                !((last & 0xf000u) == 0xc000u) && (last & 0xf000u) != 0x5000u &&
+                (last & 0xf800u) != 0x7800u && (last & 0xf800u) != 0x8800u &&
+                (last & 0xf800u) != 0x7000u && (last & 0xf800u) != 0x8000u &&
+                !((last & 0xf200u) == 0x5000u && ((last >> 9) & 7u) == 2u) &&
+                (last & 0xf800u) != 0x0000u && (last & 0xf800u) != 0x1800u &&
+                (last & 0xf800u) != 0x0800u && (last & 0xf800u) != 0x1000u &&
+                (last & 0xfc00u) != 0x4000u &&
+                (last & 0xff00u) != 0x4600u && (last & 0xf800u) != 0x2000u &&
+                (last & 0xf800u) != 0x2800u && (last & 0xf800u) != 0x3000u &&
+                (last & 0xf800u) != 0x3800u)
+                {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE
                     ++profile_exit_transfer_opcodes[last];
