@@ -204,6 +204,22 @@ int main(void)
     put16(0x3b2, 0x3001); /* ADDS r0, #1 */
     put16(0x3b4, 0x30ff); /* ADDS r0, #255 */
     put16(0x3b6, 0x2101); /* MOVS r1, #1 */
+    put16(0x3b8, 0x0840); /* LSRS r0, r0, #1 */
+    put16(0x3ba, 0x1040); /* ASRS r0, r0, #1 */
+    put16(0x3bc, 0x2880); /* CMP r0, #0x80 */
+    put16(0x3be, 0x3801); /* SUBS r0, #1 */
+    put16(0x3c0, 0x0800); /* LSRS r0, r0, #0 (32) */
+    put16(0x3c2, 0x1009); /* ASRS r1, r1, #0 (32) */
+    put16(0x3c4, 0x2207); /* MOVS r2, #7 */
+    put16(0x3c6, 0xe001); /* B 0x3cc */
+    put16(0x3cc, 0xe001); /* B 0x3d2 */
+    put16(0x3d2, 0x439c); /* BICS r4, r3 */
+    put16(0x3d4, 0x4360); /* MULS r0, r4 */
+    put16(0x3d6, 0x2309); /* MOVS r3, #9 */
+    put16(0x3d8, 0x4798); /* BLX r3 */
+    put16(0x3e0, 0x4148); /* ADCS r0, r1 */
+    put16(0x3e2, 0x418a); /* SBCS r2, r1 */
+    put16(0x3e4, 0x4600); /* MOV r0, r0; preserves flags */
     put16(0x2a8, 0x9001); /* STR r0, [SP, #4] */
     put16(0x2aa, 0x9901); /* LDR r1, [SP, #4] */
 
@@ -462,6 +478,40 @@ int main(void)
     CHECK(jit.cpu.registers[0] == UINT32_C(0x100));
     CHECK(jit.cpu.registers[1] == 1);
     CHECK(!jit.cpu.carry && !jit.cpu.overflow && !jit.cpu.negative && !jit.cpu.zero);
+    CHECK(compare_batch(6, 6, true) == 0);
+    CHECK(jit.cpu.registers[0] == 0 && jit.cpu.registers[1] == 0);
+    CHECK(!jit.cpu.negative && jit.cpu.zero && !jit.cpu.carry && !jit.cpu.overflow);
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3c4;
+    interpreter.cpu.registers[0] = jit.cpu.registers[0] = 3;
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = 0x0f;
+    interpreter.cpu.registers[4] = jit.cpu.registers[4] = 0xff;
+    CHECK(compare_batch(6, 6, true) == 0);
+    CHECK(jit.cpu.registers[0] == 720 && jit.cpu.registers[2] == 7);
+    CHECK(jit.cpu.registers[3] == 9 && jit.cpu.registers[4] == 0xf0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x3d8);
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3d8;
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = 0x3e1;
+    CHECK(compare_batch(1, 1, true) == 0);
+    CHECK(jit.cpu.registers[REG_PC] == 0x3e0 && jit.cpu.registers[REG_LR] == 0x3db);
+    interpreter.cpu.registers[REG_PC] = jit.cpu.registers[REG_PC] = 0x3d8;
+    interpreter.cpu.registers[3] = jit.cpu.registers[3] = 0x3e1;
+    interpreter.cpu.registers[0] = jit.cpu.registers[0] = UINT32_C(0x7fffffff);
+    interpreter.cpu.registers[1] = jit.cpu.registers[1] = 0;
+    interpreter.cpu.registers[2] = jit.cpu.registers[2] = UINT32_C(0x80000000);
+    interpreter.cpu.carry = jit.cpu.carry = true;
+    interpreter.cpu.overflow = jit.cpu.overflow = false;
+    {
+        size_t jit_steps = 0;
+        bool handled = false;
+        CHECK(rp2040_jit_step_batch(&jit, 4, &jit_steps, &handled) == RP2040_OK && handled);
+        CHECK(jit_steps == 4);
+        for (unsigned i = 0; i < 4; ++i) CHECK(rp2040_step(&interpreter) == RP2040_OK);
+        CHECK(memcmp(&interpreter.cpu, &jit.cpu, sizeof(jit.cpu)) == 0);
+    }
+    CHECK(jit.cpu.registers[0] == UINT32_C(0x80000000));
+    CHECK(jit.cpu.registers[2] == UINT32_C(0x7fffffff));
+    CHECK(!jit.cpu.zero && !jit.cpu.negative);
+    CHECK(jit.cpu.carry && jit.cpu.overflow && jit.cpu.registers[REG_PC] == 0x3e6);
     jit.cpu.registers[REG_PC] = 0x314;
     CHECK(rp2040_jit_step_batch(&jit, 4, &steps, &handled) == RP2040_OK && !handled);
     jit.cpu.registers[REG_PC] = 0x334;
@@ -643,6 +693,26 @@ int main(void)
         rp2040_jit_cache_invalidate(&jit);
         CHECK(rp2040_jit_step_batch(&jit, 3, &steps, &handled) == RP2040_OK && handled);
         CHECK(steps == 3 && jit.cpu.registers[3] == 0);
+
+        /* Safe LDMIA reads may continue directly from ready XIP flash. */
+        flash[0x20] = 0x78; flash[0x21] = 0xc9; /* LDMIA r1!, {r3-r6} */
+        rp2040_write_le32(&flash[0x100], UINT32_C(0x11112222));
+        rp2040_write_le32(&flash[0x104], UINT32_C(0x33334444));
+        rp2040_write_le32(&flash[0x108], UINT32_C(0x55556666));
+        rp2040_write_le32(&flash[0x10c], UINT32_C(0x77778888));
+        interpreter.flash.image = flash;
+        interpreter.flash.xip_read_ready = true;
+        jit.cpu = interpreter.cpu;
+        jit.cpu.active_exception = interpreter.cpu.active_exception = 0;
+        jit.cpu.registers[REG_PC] = RP2040_XIP_BASE + 0x20;
+        jit.cpu.registers[1] = RP2040_XIP_BASE + 0x100;
+        interpreter.cpu = jit.cpu;
+        CHECK(compare_batch(1, 1, true) == 0);
+        CHECK(jit.cpu.registers[1] == RP2040_XIP_BASE + 0x110);
+        CHECK(jit.cpu.registers[3] == UINT32_C(0x11112222));
+        CHECK(jit.cpu.registers[4] == UINT32_C(0x33334444));
+        CHECK(jit.cpu.registers[5] == UINT32_C(0x55556666));
+        CHECK(jit.cpu.registers[6] == UINT32_C(0x77778888));
     }
     rp2040_jit_destroy(&jit);
     puts("JIT translated block equivalence passed");

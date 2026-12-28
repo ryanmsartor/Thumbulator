@@ -1215,7 +1215,86 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         *last = opcode;
         return true;
     }
+    if (is_branch(opcode)) {
+        chip->cpu.registers[REG_PC] = target + 2;
+        if ((opcode & 0xf800u) == 0xe000u) {
+            int32_t offset = (int32_t)((opcode & 0x3ffu) << 1) -
+                             (int32_t)((opcode & 0x400u) << 1);
+            chip->cpu.registers[REG_PC] = target + 4 + (uint32_t)offset;
+        } else {
+            finish_conditional_branch(&chip->cpu, opcode);
+        }
+        *last = opcode;
+        return true;
+    }
     uint32_t *regs = chip->cpu.registers;
+    if ((opcode & 0xfc00u) == 0x4000u) { /* Low-register data processing */
+        unsigned operation = (opcode >> 6) & 15u;
+        unsigned destination = opcode & 7u;
+        unsigned source = (opcode >> 3) & 7u;
+        uint32_t left = regs[destination];
+        uint32_t right = regs[source];
+        uint32_t value = left;
+        bool write_result = true;
+        if (operation == 2 || operation == 3 || operation == 4 || operation == 7) {
+            jit_apply_register_shift(&chip->cpu, opcode);
+            value = regs[destination];
+        } else {
+            switch (operation) {
+            case 0: value = left & right; break;
+            case 1: value = left ^ right; break;
+            case 5: {
+                uint32_t carry = chip->cpu.carry ? 1u : 0u;
+                uint64_t sum = (uint64_t)left + right + carry;
+                value = (uint32_t)sum;
+                chip->cpu.carry = (sum >> 32) != 0;
+                chip->cpu.overflow = ((~(left ^ right) & (left ^ value)) >> 31) != 0;
+                break;
+            }
+            case 6: {
+                uint32_t borrow = chip->cpu.carry ? 0u : 1u;
+                uint64_t subtrahend = (uint64_t)right + borrow;
+                value = left - right - borrow;
+                chip->cpu.carry = (uint64_t)left >= subtrahend;
+                chip->cpu.overflow = (((left ^ right) & (left ^ value)) >> 31) != 0;
+                break;
+            }
+            case 8:
+                value = left & right;
+                write_result = false;
+                break;
+            case 9:
+                value = 0u - right;
+                chip->cpu.carry = right == 0;
+                chip->cpu.overflow = right == UINT32_C(0x80000000);
+                break;
+            case 10:
+                value = left - right;
+                write_result = false;
+                chip->cpu.carry = left >= right;
+                chip->cpu.overflow = (((left ^ right) & (left ^ value)) >> 31) != 0;
+                break;
+            case 11: {
+                uint64_t sum = (uint64_t)left + right;
+                value = (uint32_t)sum;
+                write_result = false;
+                chip->cpu.carry = (sum >> 32) != 0;
+                chip->cpu.overflow = ((~(left ^ right) & (left ^ value)) >> 31) != 0;
+                break;
+            }
+            case 12: value = left | right; break;
+            case 13: value = (uint32_t)((uint64_t)left * right); break;
+            case 14: value = left & ~right; break;
+            default: value = ~right; break;
+            }
+            if (write_result) regs[destination] = value;
+            chip->cpu.negative = (value >> 31) != 0;
+            chip->cpu.zero = value == 0;
+        }
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
     if ((opcode & 0xf800u) == 0x2000u) { /* MOVS immediate */
         uint32_t value = opcode & 0xffu;
         regs[(opcode >> 8) & 7u] = value;
@@ -1251,6 +1330,44 @@ static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)
         regs[dest] = value;
         chip->cpu.negative = (value >> 31) != 0;
         chip->cpu.zero = value == 0;
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
+    if ((opcode & 0xf800u) == 0x0800u ||
+        (opcode & 0xf800u) == 0x1000u) { /* LSRS/ASRS immediate */
+        unsigned shift = (opcode >> 6) & 31u;
+        unsigned source = (opcode >> 3) & 7u;
+        unsigned dest = opcode & 7u;
+        uint32_t value = regs[source];
+        bool arithmetic = (opcode & 0xf800u) == 0x1000u;
+        if (shift == 0) shift = 32;
+        chip->cpu.carry = ((value >> (shift - 1)) & 1u) != 0;
+        if (arithmetic) {
+            uint32_t fill = (value & UINT32_C(0x80000000)) ? UINT32_MAX : 0;
+            value = shift == 32 ? fill : (value >> shift) | (fill << (32u - shift));
+        } else {
+            value = shift == 32 ? 0 : value >> shift;
+        }
+        regs[dest] = value;
+        chip->cpu.negative = (value >> 31) != 0;
+        chip->cpu.zero = value == 0;
+        chip->cpu.registers[REG_PC] = target + 2;
+        *last = opcode;
+        return true;
+    }
+    if ((opcode & 0xf800u) == 0x2800u ||
+        (opcode & 0xf800u) == 0x3800u) { /* CMP/SUBS immediate */
+        unsigned dest = (opcode >> 8) & 7u;
+        uint32_t left = regs[dest];
+        uint32_t right = opcode & 0xffu;
+        uint32_t value = left - right;
+        bool compare = (opcode & 0xf800u) == 0x2800u;
+        if (!compare) regs[dest] = value;
+        chip->cpu.negative = (value >> 31) != 0;
+        chip->cpu.zero = value == 0;
+        chip->cpu.carry = left >= right;
+        chip->cpu.overflow = (((left ^ right) & (left ^ value)) >> 31) != 0;
         chip->cpu.registers[REG_PC] = target + 2;
         *last = opcode;
         return true;
@@ -1428,7 +1545,8 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
             ++completed;
             /* Validated PUSH, POP and word loads have no peripheral effects.
              * Continue after loads and validated SRAM stores within the budget. */
-            if (!rp2040_jit_control_transfer(last) && (last & 0xf600u) != 0xb400u &&
+            if (!is_branch(last) && !rp2040_jit_control_transfer(last) &&
+                (last & 0xf600u) != 0xb400u &&
                 (last & 0xf800u) != 0x4800u && (last & 0xf800u) != 0x9800u &&
                 (last & 0xf800u) != 0x6800u && (last & 0xfe00u) != 0x5800u &&
                 !((last & 0xf800u) == 0x9000u && (last & 0x0800u) == 0) &&
@@ -1437,8 +1555,11 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
                 (last & 0xf800u) != 0x7000u &&
                 !((last & 0xf200u) == 0x5000u && ((last >> 9) & 7u) == 2u) &&
                 (last & 0xf800u) != 0x0000u && (last & 0xf800u) != 0x1800u &&
+                (last & 0xf800u) != 0x0800u && (last & 0xf800u) != 0x1000u &&
+                (last & 0xfc00u) != 0x4000u &&
                 (last & 0xff00u) != 0x4600u && (last & 0xf800u) != 0x2000u &&
-                (last & 0xf800u) != 0x3000u)
+                (last & 0xf800u) != 0x2800u && (last & 0xf800u) != 0x3000u &&
+                (last & 0xf800u) != 0x3800u)
                 {
                     PROFILE(exit_transfer);
 #ifdef THUMBULATOR_JIT_PROFILE

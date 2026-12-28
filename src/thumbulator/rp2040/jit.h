@@ -13,7 +13,7 @@
 
 static inline bool rp2040_jit_control_transfer(uint16_t opcode)
 {
-    return (opcode & 0xff87u) == 0x4700u ||
+    return (opcode & 0xff07u) == 0x4700u ||
            ((opcode & 0xf800u) == 0xf000u && opcode != 0xf3efu &&
             opcode != 0xf3bfu && (opcode & 0xfff0u) != 0xf380u);
 }
@@ -61,6 +61,7 @@ static inline bool finish_control_transfer(rp2040 *chip, uint32_t pc, uint16_t o
         if (source == REG_PC || !(target & 1u) ||
             (chip->cpu.active_exception && target >= UINT32_C(0xfffffff0)))
             return false;
+        if ((opcode & 0x80u) != 0) regs[REG_LR] = (pc + 2) | 1u;
         regs[REG_PC] = target & ~UINT32_C(1);
     }
     return true;
