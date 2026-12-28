@@ -166,6 +166,17 @@ static int test_audio(void)
           "thumby.audio.play(1000, 50)\n"
           "thumby.audio.play(80000, 50)\n") == TETRACHEILOSTOMA_OK);
     CHECK(calls == 12);
+    CHECK(tetracheilostoma_run(&config,
+          "import thumby\n"
+          "a = thumby.audio\n"
+          "a.setEnabled(0)\n"
+          "assert a.enabled == 0\n"
+          "a.play(1000, 50)\n"
+          "a.playBlocking(1000, 1)\n"
+          "a.setEnabled()\n"
+          "assert a.enabled == 1\n"
+          "a.play(1000, 50)\n") == TETRACHEILOSTOMA_OK);
+    CHECK(calls == 13);
     return 0;
 }
 

@@ -10,9 +10,19 @@
 #include <time.h>
 
 static const tetracheilostoma_config *active_config;
+static mp_obj_t audio_module;
+
+static mp_obj_t audio_set_enabled(size_t count, const mp_obj_t *args)
+{
+    mp_int_t enabled = count ? mp_obj_get_int(args[0]) : 1;
+    tetracheilostoma_add_attribute(audio_module, "enabled", MP_OBJ_NEW_SMALL_INT(enabled > 0));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(audio_set_enabled_obj, 0, 1, audio_set_enabled);
 
 static mp_obj_t audio_play(mp_obj_t frequency, mp_obj_t duration)
 {
+    if (!mp_obj_is_true(mp_load_attr(audio_module, qstr_from_str("enabled")))) return mp_const_none;
     mp_int_t hz = mp_obj_get_int(frequency);
     mp_int_t milliseconds = mp_obj_get_int(duration);
     if (hz <= 0 || milliseconds < 0 ||
@@ -58,7 +68,8 @@ static mp_obj_t audio_play_blocking(mp_obj_t frequency, mp_obj_t duration)
     const struct timespec delay = { 0, 1000000 };
     uint64_t elapsed;
     mp_int_t milliseconds = mp_obj_get_int(duration);
-    if (active_config->stop_tone == NULL)
+    bool enabled = mp_obj_is_true(mp_load_attr(audio_module, qstr_from_str("enabled")));
+    if (enabled && active_config->stop_tone == NULL)
         mp_raise_msg(&mp_type_NotImplementedError, MP_ERROR_TEXT("audio output unavailable"));
     if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) mp_raise_OSError(errno);
     audio_play(frequency, duration);
@@ -72,7 +83,7 @@ static mp_obj_t audio_play_blocking(mp_obj_t frequency, mp_obj_t duration)
         if (elapsed < (uint64_t)milliseconds &&
             nanosleep(&delay, NULL) != 0 && errno != EINTR) mp_raise_OSError(errno);
     } while (elapsed < (uint64_t)milliseconds);
-    return audio_stop(0, NULL);
+    return enabled ? audio_stop(0, NULL) : mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(audio_play_blocking_obj, audio_play_blocking);
 
@@ -82,7 +93,9 @@ void tetracheilostoma_audio_register(const tetracheilostoma_config *config)
     mp_obj_t module = mp_obj_new_module(qstr_from_str("thumbyAudio"));
     mp_obj_t audio = mp_obj_new_module(qstr_from_str("_thumbulator_audio"));
     active_config = config;
-    tetracheilostoma_add_attribute(audio, "enabled", mp_obj_new_bool(config->play_tone != NULL));
+    audio_module = audio;
+    tetracheilostoma_add_attribute(audio, "enabled", MP_OBJ_NEW_SMALL_INT(1));
+    tetracheilostoma_add_attribute(audio, "setEnabled", MP_OBJ_FROM_PTR(&audio_set_enabled_obj));
     tetracheilostoma_add_attribute(audio, "set", MP_OBJ_FROM_PTR(&audio_set_obj));
     tetracheilostoma_add_attribute(audio, "play", MP_OBJ_FROM_PTR(&audio_play_obj));
     tetracheilostoma_add_attribute(audio, "stop", MP_OBJ_FROM_PTR(&audio_stop_obj));
