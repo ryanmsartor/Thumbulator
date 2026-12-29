@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "image_files.h"
+#include "jit.h"
+#include "python_game.h"
 #include "session.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); return 1; } \
@@ -12,6 +16,19 @@
 
 static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t uf2[RP2040_FLASH_SIZE * 2];
+static uint8_t font[480];
+
+static bool text_visible(const thumby_framebuffer *frame, const char *text, unsigned left, unsigned top)
+{
+    for (unsigned c = 0; text[c] != '\0'; ++c)
+        for (unsigned x = 0; x < 5; ++x)
+            for (unsigned y = 0; y < 7; ++y)
+                if ((font[(text[c] - 32) * 5 + x] & (1u << y)) != 0 &&
+                    (frame->pixels[((top + y) / 8) * 72 + left + c * 6 + x] &
+                     (1u << ((top + y) % 8))) == 0)
+                    return false;
+    return true;
+}
 
 int main(int argc, char **argv)
 {
@@ -19,17 +36,35 @@ int main(int argc, char **argv)
     thumby_machine_time time = { 0 };
     uint64_t cycles;
     FILE *file;
-    CHECK(argc == 3 && thumbulator_read_bootrom(argv[1], rom) == 0);
+    CHECK((argc == 3 || argc == 5 || argc == 6) && thumbulator_read_bootrom(argv[1], rom) == 0);
+    if (argc == 6) {
+        CHECK(strcmp(argv[5], "JIT") == 0);
+        if (!rp2040_jit_host_supported()) return 77;
+    }
     file = fopen(argv[2], "rb");
     CHECK(file != NULL && fread(uf2, 1, sizeof(uf2), file) == sizeof(uf2));
     CHECK(fgetc(file) == EOF && !ferror(file) && fclose(file) == 0);
     CHECK(thumbulator_firmware_create(rom, sizeof(rom), uf2, sizeof(uf2), &session) == THUMBULATOR_FIRMWARE_OK);
+    if (argc == 6) CHECK(rp2040_set_jit_enabled(&session->machine.chip, true) == RP2040_OK);
     CHECK(thumby_machine_configure_pinned_editor(&session->machine) == THUMBY_MACHINE_OK);
     CHECK(thumby_machine_set_buttons(&session->machine, 0, 0) == THUMBY_MACHINE_OK);
-    /* The current one-cycle instruction approximation reaches the firmware's
-     * divider too early around 31 ms; cover the verified prefix until the
-     * reference scheduler models instruction and bus timing. */
-    for (unsigned i = 0; i < 30; ++i) {
+    if (argc >= 5) {
+        long size;
+        uint8_t *source;
+        file = fopen(argv[4], "rb");
+        CHECK(file != NULL && fread(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
+        file = fopen(argv[3], "rb");
+        CHECK(file != NULL && fseek(file, 0, SEEK_END) == 0);
+        size = ftell(file);
+        CHECK(size > 0 && size <= 1024 * 1024 && fseek(file, 0, SEEK_SET) == 0);
+        source = malloc((size_t)size);
+        CHECK(source != NULL && fread(source, 1, (size_t)size, file) == (size_t)size && fclose(file) == 0);
+        CHECK(thumbulator_firmware_set_game_path(session, argv[3], false));
+        CHECK(thumbulator_firmware_stage_game(session, source, (size_t)size) == 0);
+        free(source);
+    }
+    bool game_ready = false;
+    for (unsigned i = 0; i < (argc >= 5 ? 5000u : 1000u); ++i) {
         thumby_machine_status status = thumby_machine_run_for_us(&session->machine, &time, 1000, 0, &cycles);
         if (status != THUMBY_MACHINE_OK)
             fprintf(stderr, "timed firmware: interval=%u status=%d cpu=%d clock=%d pc=%08x address=%08x divider_left=%u divisor=%u\n",
@@ -38,6 +73,71 @@ int main(int argc, char **argv)
                     session->machine.chip.peripherals.divider.cycles_remaining,
                     session->machine.chip.peripherals.divider.divisor);
         CHECK(status == THUMBY_MACHINE_OK);
+        if (argc >= 5 && i % 20 == 19) {
+            thumby_framebuffer frame;
+            if (thumby_display_snapshot(&session->machine.display, &frame) == THUMBY_DISPLAY_OK &&
+                text_visible(&frame, "START", 22, 26)) {
+                fprintf(stderr, "timed TinyBlocks title at %u ms\n", i + 1);
+                game_ready = true;
+                break;
+            }
+        }
+    }
+    if (argc >= 5) CHECK(game_ready);
+    if (game_ready) {
+        thumby_framebuffer frame;
+        bool gameplay = false;
+        CHECK(thumby_machine_set_buttons(&session->machine, THUMBULATOR_BUTTON_A, 0) == THUMBY_MACHINE_OK);
+        for (unsigned i = 0; i < 20; ++i)
+            CHECK(thumby_machine_run_for_us(&session->machine, &time, 10000, 0, &cycles) == THUMBY_MACHINE_OK);
+        CHECK(thumby_machine_set_buttons(&session->machine, 0, 0) == THUMBY_MACHINE_OK);
+        for (unsigned i = 0; i < 300; ++i) {
+            CHECK(thumby_machine_run_for_us(&session->machine, &time, 10000, 0, &cycles) == THUMBY_MACHINE_OK);
+            if (thumby_display_snapshot(&session->machine.display, &frame) == THUMBY_DISPLAY_OK &&
+                text_visible(&frame, "00000", 38, 4)) {
+                fprintf(stderr, "timed TinyBlocks gameplay after release: %u ms\n", (i + 1) * 10);
+                gameplay = true;
+                break;
+            }
+        }
+        CHECK(gameplay);
+        enum { FRAMES = 60 };
+        thumby_framebuffer *reference = calloc(FRAMES, sizeof(*reference));
+        size_t state_size = thumby_machine_save_size(&session->machine);
+        uint8_t *state = malloc(state_size);
+        thumby_machine_time saved_time = time;
+        CHECK(reference != NULL && state != NULL && thumby_machine_save(&session->machine, state, state_size) == THUMBY_MACHINE_OK);
+        for (unsigned run = 0; run < 4; ++run) {
+            unsigned first_change = 0;
+            if (run != 0) {
+                CHECK(thumby_machine_load(&session->machine, state, state_size) == THUMBY_MACHINE_OK);
+                time = saved_time;
+            }
+            for (unsigned i = 0; i < FRAMES; ++i) {
+                unsigned hold = run == 2 ? 12 : run == 3 ? FRAMES : 0;
+                CHECK(thumby_machine_set_buttons(&session->machine,
+                      i < hold ? THUMBULATOR_BUTTON_LEFT : 0, 0) == THUMBY_MACHINE_OK);
+                CHECK(thumby_machine_run_for_us(&session->machine, &time, 16667, 0, &cycles) == THUMBY_MACHINE_OK);
+                CHECK(thumby_display_snapshot(&session->machine.display, &frame) == THUMBY_DISPLAY_OK);
+                if (run == 0) reference[i] = frame;
+                else if (first_change == 0 && memcmp(reference[i].pixels, frame.pixels, sizeof(frame.pixels)) != 0)
+                    first_change = i + 1;
+            }
+            if (run == 1) CHECK(first_change == 0);
+            if (run >= 2) fprintf(stderr, "timed TinyBlocks hold=%u first_difference=%u frames\n",
+                                  run == 2 ? 12u : (unsigned)FRAMES, first_change);
+            if (run == 3) CHECK(first_change != 0);
+        }
+        free(state);
+        free(reference);
+    }
+    {
+        thumby_framebuffer frame;
+        bool visible = false;
+        CHECK(session->machine.display.controller.display_on);
+        CHECK(thumby_display_snapshot(&session->machine.display, &frame) == THUMBY_DISPLAY_OK);
+        for (unsigned i = 0; i < THUMBY_FRAMEBUFFER_SIZE; ++i) visible |= frame.pixels[i] != 0;
+        CHECK(visible);
     }
     thumbulator_firmware_destroy(session);
     return 0;

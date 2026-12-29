@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine.h"
+#include "jit.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@ static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t flash[RP2040_FLASH_SIZE];
 static thumby_machine machine;
 
-static int run_case(bool multicore, uint64_t *cycles_out, uint32_t *increments)
+static int run_case(bool multicore, bool jit, uint64_t *cycles_out, uint32_t *increments)
 {
     thumby_machine_time time = {0};
     uint64_t cycles;
@@ -22,6 +23,7 @@ static int run_case(bool multicore, uint64_t *cycles_out, uint32_t *increments)
     rom[4] = 1;
     rom[5] = 1;
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_jit_enabled(&machine.chip, jit) == RP2040_OK);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_TIMER) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xe7fd3001)) == RP2040_OK);
@@ -49,6 +51,15 @@ static int run_case(bool multicore, uint64_t *cycles_out, uint32_t *increments)
     /* The first interval can leave up to one 6.5 MHz cycle in the fraction. */
     CHECK(cycles >= 472 && cycles <= 481);
     CHECK(machine.chip.peripherals.timer_time == 110);
+    {
+        thumby_clock_time direct = saved_time.fractional;
+        uint64_t elapsed, sum = 0;
+        for (uint64_t i = 0; i < cycles; ++i) {
+            CHECK(thumby_clock_time_advance(&direct, 1, 48000000, &elapsed));
+            sum += elapsed;
+        }
+        CHECK(sum == 10 && direct.fraction == time.fractional.fraction);
+    }
     uint64_t whole_cycles = cycles, split_cycles;
     uint32_t whole_r0 = machine.chip.cpu.registers[0];
     uint32_t whole_pc = machine.chip.cpu.registers[15];
@@ -62,13 +73,16 @@ static int run_case(bool multicore, uint64_t *cycles_out, uint32_t *increments)
     CHECK(split_cycles + cycles == whole_cycles && machine.chip.cpu.registers[0] == whole_r0 &&
           machine.chip.cpu.registers[15] == whole_pc && machine.chip.peripherals.timer_time == 110 &&
           time.fractional.fraction == whole_time.fractional.fraction &&
-          time.ahead_microseconds == whole_time.ahead_microseconds);
+          time.ahead_microseconds == whole_time.ahead_microseconds &&
+          time.core_stall[0] == whole_time.core_stall[0] &&
+          time.core_stall[1] == whole_time.core_stall[1]);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x20, UINT32_C(0xbf30bf30)) == RP2040_OK);
     machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x20;
     if (multicore) machine.chip.core1.registers[15] = RP2040_SRAM_BASE + 0x20;
     CHECK(thumby_machine_run_for_us(&machine, &time, 10, 0, &cycles) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.cpu.waiting_for_interrupt && machine.chip.peripherals.timer_time == 120);
     if (multicore) CHECK(machine.chip.core1.waiting_for_interrupt);
+    rp2040_jit_destroy(&machine.chip);
     return 0;
 }
 
@@ -100,13 +114,122 @@ static int test_guest_clock_change(void)
     return 0;
 }
 
+static int test_core_instruction_timing(void)
+{
+    thumby_machine_time time = {0};
+    uint64_t cycles;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x3000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == 1000000);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
+    /* Core 0: ADD, taken B to the next instruction, ADD. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xe7ff3001)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xe7fe3001)) == RP2040_OK);
+    /* Core 1: three consecutive ADDs followed by a self-branch. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x20, UINT32_C(0x31013101)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x24, UINT32_C(0xe7fe3101)) == RP2040_OK);
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    machine.chip.core1.registers[15] = RP2040_SRAM_BASE + 0x20;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK && cycles == 1);
+    CHECK(machine.chip.cpu.registers[0] == 1 && machine.chip.core1.registers[1] == 1);
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 1 && machine.chip.core1.registers[1] == 2);
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.cpu.registers[0] == 1 && time.core_stall[0] == 0 && machine.chip.core1.registers[1] == 3);
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.cpu.registers[0] == 2);
+    /* PUSH {r0,r1} occupies three cycles; the other core remains runnable. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x40, UINT32_C(0xbf00b403)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x60, UINT32_C(0x32013201)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x64, UINT32_C(0xbf003201)) == RP2040_OK);
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x40;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
+    machine.chip.core1.registers[15] = RP2040_SRAM_BASE + 0x60;
+    time.core_stall[0] = time.core_stall[1] = 0;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 2 && machine.chip.cpu.registers[13] == RP2040_SRAM_BASE + 0xff8);
+    size_t saved_size = thumby_machine_save_size(&machine);
+    uint8_t *saved = malloc(saved_size);
+    thumby_machine_time saved_time = time;
+    CHECK(saved != NULL && thumby_machine_save(&machine, saved, saved_size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run_for_us(&machine, &time, 2, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 0 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 0x42 &&
+          machine.chip.core1.registers[2] == 3);
+    CHECK(thumby_machine_load(&machine, saved, saved_size) == THUMBY_MACHINE_OK);
+    free(saved);
+    time = saved_time;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 2, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 0 && machine.chip.cpu.registers[13] == RP2040_SRAM_BASE + 0xff8 &&
+          machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 0x42 && machine.chip.core1.registers[2] == 3);
+    /* Single-cycle SIO and two-cycle SRAM stores have different timing. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x80, UINT32_C(0xbf006008)) == RP2040_OK);
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x80;
+    machine.chip.cpu.registers[1] = RP2040_SRAM_BASE + 0xc0;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 1);
+    time.core_stall[0] = 0;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x80;
+    machine.chip.cpu.registers[1] = RP2040_SIO_BASE + 0x10;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 0);
+    /* A taken conditional branch costs two cycles even when its target is
+     * the same address as fallthrough. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x90, UINT32_C(0xbf00d0ff)) == RP2040_OK);
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x90;
+    machine.chip.cpu.zero = true;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 1);
+    time.core_stall[0] = 0;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x90;
+    machine.chip.cpu.zero = false;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 0);
+    /* BL takes three cycles, STM with two registers takes three, and POP
+     * including PC and one general register takes five. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0xa0, UINT32_C(0xf800f000)) == RP2040_OK);
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0xa0;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 2);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0xa4, UINT32_C(0xbf00c105)) == RP2040_OK);
+    time.core_stall[0] = 0;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0xa4;
+    machine.chip.cpu.registers[1] = RP2040_SRAM_BASE + 0x100;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 2);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0xa8, UINT32_C(0xbf00bd01)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x104, RP2040_SRAM_BASE + 1) == RP2040_OK);
+    time.core_stall[0] = 0;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0xa8;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x100;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 4 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
+    return 0;
+}
+
 int main(void)
 {
     uint64_t single_cycles, dual_cycles;
     uint32_t single_increments, dual_increments;
-    CHECK(run_case(false, &single_cycles, &single_increments) == 0);
-    CHECK(run_case(true, &dual_cycles, &dual_increments) == 0);
+    CHECK(run_case(false, false, &single_cycles, &single_increments) == 0);
+    CHECK(run_case(true, false, &dual_cycles, &dual_increments) == 0);
     CHECK(single_cycles == dual_cycles && single_increments == dual_increments);
+    if (rp2040_jit_host_supported()) {
+        uint64_t jit_cycles;
+        uint32_t jit_increments;
+        CHECK(run_case(false, true, &jit_cycles, &jit_increments) == 0);
+        CHECK(jit_cycles == single_cycles && jit_increments == single_increments);
+        CHECK(run_case(true, true, &jit_cycles, &jit_increments) == 0);
+        CHECK(jit_cycles == dual_cycles && jit_increments == dual_increments);
+    }
     CHECK(test_guest_clock_change() == 0);
+    CHECK(test_core_instruction_timing() == 0);
     return 0;
 }

@@ -107,15 +107,18 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
  * This does not derive elapsed time from the system clock. */
 thumby_machine_status thumby_machine_advance_clocks(thumby_machine *machine,
                                                     const thumby_machine_timing *elapsed);
-/* Reference time scheduler state. Persist both fields with the machine state.
- * A step is approximated as one system cycle per runnable core. */
+/* Reference time scheduler state. Persist all fields with the machine state. */
 typedef struct {
     thumby_clock_time fractional;
     uint64_t ahead_microseconds;
+    uint8_t core_stall[2];
 } thumby_machine_time;
 
 /* Experimental reference scheduler, not yet used by libretro. Advance shared
  * time and peripherals once per system cycle, even when both cores wait.
+ * Common instruction base costs are approximated with independent stalls per
+ * core. Memory effects occur when an instruction issues, not on each bus
+ * transfer; contention, wait states and exception timing are not modeled.
  * One instruction may cross the deadline; ahead_microseconds carries any
  * whole-microsecond overshoot into the next call. */
 thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,

@@ -190,11 +190,12 @@ An isolated reference scheduler can instead advance both processors against
 one CLK_SYS time domain and advance peripheral cycles separately from timer
 microseconds. It carries fractional microseconds across calls and clock changes;
 its caller must persist that scheduler state alongside machine save states.
-It currently approximates each instruction as one system cycle and is not
-connected to libretro. With the pinned firmware it covers the first 30 ms; a
-later divider-result read occurs before the modeled eight-cycle divider is
-ready. Instruction and bus timing need further work before extending that
-coverage or using this scheduler for games.
+It models base cycle counts for common branch, memory and stack instructions,
+with independent per-core stalls, but applies memory effects at instruction
+issue and does not yet model bus contention, wait states or exception timing.
+It is not connected to libretro. The pinned firmware reaches a visible display
+after one second under this reference scheduler; game behavior and performance
+are not yet established.
 
 Core 1 runs automatically, including after reset. Both CPUs use shared memory, with separate CPU
 and divider state, inter-core FIFOs, SEV/WFE, event-on-pending, WFI and core-1 reset. The pinned

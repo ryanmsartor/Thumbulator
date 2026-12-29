@@ -90,11 +90,23 @@ request reached the modeled registers but not the old frequency calculation.
 A reference time scheduler now exists outside the libretro execution path.
 Its focused tests cover frequency changes during guest execution, shared
 single/dual-core elapsed time, waiting processors and caller-restored fractional
-state. It uses a one-cycle-per-instruction approximation and is deliberately
-unoptimized. With the pinned firmware, the first 30 ms run; at about 31 ms a
-divider-result read occurs with two modeled divider cycles still outstanding.
-Do not treat that firmware prefix as a successful boot or the reference path as
-an input-latency improvement.
+state. It is deliberately unoptimized. Initially, a one-cycle-per-instruction
+approximation caused a divider read to arrive too early. Modeling base costs
+for common branches, memory accesses and stack operations lets the pinned
+firmware reach a visible display after one second. Instruction side effects,
+bus contention and exception timing remain approximate. This is not yet a
+libretro implementation.
+
+On the AArch64 host, an authentic TinyBlocks trace with the reference scheduler
+reached the title after 1.28 seconds of emulated time. From one saved gameplay
+state, replayed no-input frames matched and both a 12-frame and a 60-frame left
+press first changed the image after five 16,667-microsecond intervals. Interpreter
+and JIT produced the same observations. The complete initial test took 28.19 s
+and 29.00 s of host time respectively. Caching the per-cycle time conversion
+by clock revision reduced one subsequent JIT run to 20.88 s with the same
+reported observations. These single runs include startup and several replayed
+gameplay intervals; they are not a real-time throughput benchmark. The first
+pixel difference is not a verified piece movement or a hardware comparison.
 
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
