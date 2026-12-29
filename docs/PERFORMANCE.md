@@ -87,6 +87,15 @@ In the instrumented TinyBlocks trace, the PLL registers held `refdiv=1`,
 previous clock helper reported 125 MHz. This confirmed that the game's frequency
 request reached the modeled registers but not the old frequency calculation.
 
+A reference time scheduler now exists outside the libretro execution path.
+Its focused tests cover frequency changes during guest execution, shared
+single/dual-core elapsed time, waiting processors and caller-restored fractional
+state. It uses a one-cycle-per-instruction approximation and is deliberately
+unoptimized. With the pinned firmware, the first 30 ms run; at about 31 ms a
+divider-result read occurs with two modeled divider cycles still outstanding.
+Do not treat that firmware prefix as a successful boot or the reference path as
+an input-latency improvement.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

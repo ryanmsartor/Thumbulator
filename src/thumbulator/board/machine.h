@@ -6,6 +6,7 @@
 
 #include "display.h"
 #include "buttons.h"
+#include "clock_time.h"
 
 typedef enum {
     THUMBY_MACHINE_OK,
@@ -102,6 +103,25 @@ thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *mac
  * when all CPUs wait. The caller supplies the SPI input;
  * clocks are not advanced; configured GPIO levels are reapplied. */
 thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_input);
+/* Advance the supplied actual clock cycles and elapsed timer microseconds.
+ * This does not derive elapsed time from the system clock. */
+thumby_machine_status thumby_machine_advance_clocks(thumby_machine *machine,
+                                                    const thumby_machine_timing *elapsed);
+/* Reference time scheduler state. Persist both fields with the machine state.
+ * A step is approximated as one system cycle per runnable core. */
+typedef struct {
+    thumby_clock_time fractional;
+    uint64_t ahead_microseconds;
+} thumby_machine_time;
+
+/* Experimental reference scheduler, not yet used by libretro. Advance shared
+ * time and peripherals once per system cycle, even when both cores wait.
+ * One instruction may cross the deadline; ahead_microseconds carries any
+ * whole-microsecond overshoot into the next call. */
+thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
+                                                thumby_machine_time *time,
+                                                uint64_t microseconds, uint16_t spi_input,
+                                                uint64_t *cycles);
 /* Advance SSI, divider, timer, and approximate DMA using CLK_SYS-scaled cycles.
  * On failure, earlier components may already have advanced. */
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing);

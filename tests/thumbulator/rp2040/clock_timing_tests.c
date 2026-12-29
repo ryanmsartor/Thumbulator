@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine.h"
+#include "clock_time.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -13,6 +14,54 @@
         return 1; \
     } \
 } while (0)
+
+static int test_fractional_time(void)
+{
+    thumby_clock_time time = { 0 };
+    uint64_t elapsed = 99, total = 0;
+    CHECK(!thumby_clock_time_advance(NULL, 1, 48000000, &elapsed));
+    CHECK(!thumby_clock_time_advance(&time, 1, 0, &elapsed));
+    CHECK(!thumby_clock_time_advance(&time, 1, 48000000, NULL));
+    CHECK(elapsed == 99 && time.fraction == 0);
+    CHECK(thumby_clock_time_advance(&time, 24, 48000000, &elapsed));
+    CHECK(elapsed == 0 && time.fraction == UINT32_C(0x80000000));
+    CHECK(thumby_clock_time_advance(&time, 140, 280000000, &elapsed));
+    CHECK(elapsed == 1 && time.fraction == 0);
+    for (unsigned i = 0; i < 48000; ++i) {
+        CHECK(thumby_clock_time_advance(&time, 1000, 48000000, &elapsed));
+        total += elapsed;
+    }
+    CHECK(total >= 999999 && total <= 1000000);
+    time.fraction = 123;
+    elapsed = 99;
+    CHECK(!thumby_clock_time_advance(&time, UINT64_MAX, 1, &elapsed));
+    CHECK(time.fraction == 123 && elapsed == 99);
+    return 0;
+}
+
+static int test_independent_clocks(thumby_machine *machine)
+{
+    rp2040 *chip = &machine->chip;
+    thumby_machine_timing elapsed = { 0, 10, 2 };
+    uint64_t before;
+    CHECK(thumby_machine_advance_clocks(NULL, &elapsed) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(thumby_machine_advance_clocks(machine, NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
+    CHECK(rp2040_write32(chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PWM) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_PWM_BASE + 4, 0x10) == RP2040_OK);
+    CHECK(rp2040_write32(chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+    before = chip->peripherals.timer_time;
+    CHECK(thumby_machine_advance_clocks(machine, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(chip->peripherals.timer_time == before + 2);
+    CHECK(chip->peripherals.pwm[0].counter == 10);
+    elapsed.system_cycles = 24;
+    elapsed.timer_microseconds = 0;
+    CHECK(thumby_machine_advance_clocks(machine, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(chip->peripherals.timer_time == before + 2);
+    CHECK(chip->peripherals.pwm[0].counter == 34);
+    CHECK(rp2040_write32(chip, RP2040_PWM_BASE, 0) == RP2040_OK);
+    return 0;
+}
 
 static int test_rtc_batch(thumby_machine *machine)
 {
@@ -85,6 +134,7 @@ int main(void)
     static uint8_t flash[RP2040_FLASH_SIZE] = { 0 };
     static thumby_machine machine;
     const thumby_machine_timing timing = { 1, 1, 1 };
+    CHECK(test_fractional_time() == 0);
 
     rom[0] = 0;
     rom[1] = 0;
@@ -115,6 +165,7 @@ int main(void)
     CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 125) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x62000) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
+    CHECK(test_independent_clocks(&machine) == 0);
     CHECK(test_rtc_batch(&machine) == 0);
     return test_alarm_deadline(&machine);
 }

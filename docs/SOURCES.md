@@ -226,6 +226,10 @@ the decoder is an original implementation, not copied from the reference.
 Divider behavior and latency were checked against the Pico SDK's
 [SIO register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/sio.h)
 and [divider interface](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/hardware_divider/include/hardware/divider.h).
+The [Cortex-M0+ Technical Reference Manual instruction summary](https://support.arm.com/documentation/ddi0484/c/Programmers-Model/Instruction-set-summary)
+describes instruction cycle counts and the distinction between single-cycle
+I/O and other memory accesses. It informed investigation of the reference
+scheduler; instruction timing is not implemented from it yet.
 Register definitions and reset values were checked against the
 [clock](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/clocks.h),
 [XOSC](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/xosc.h),

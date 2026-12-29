@@ -25,6 +25,7 @@ option(THUMBULATOR_BUILD_HARDWARE "Build the Thumbulator hardware-emulation mode
 option(THUMBULATOR_DIRECT_THREADED "Use direct-threaded Thumb instruction dispatch" ON)
 if(THUMBULATOR_BUILD_HARDWARE)
     add_library(thumbulator_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/jit.c src/thumbulator/rp2040/jit_memory.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/save_state.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
+    target_sources(thumbulator_core PRIVATE src/thumbulator/board/clock_time.c src/thumbulator/board/machine_time.c)
     target_include_directories(thumbulator_core PUBLIC src/thumbulator/rp2040 src/thumbulator/board src/thumbulator/devices)
     target_compile_features(thumbulator_core PUBLIC c_std_11)
     if(THUMBULATOR_DIRECT_THREADED)
@@ -197,6 +198,7 @@ if(THUMBULATOR_DIAGNOSTIC_LIBRETRO)
         message(FATAL_ERROR "The Thumbulator diagnostic core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
     add_library(thumbulator_diagnostic_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/jit.c src/thumbulator/rp2040/jit_memory.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/save_state.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
+    target_sources(thumbulator_diagnostic_core PRIVATE src/thumbulator/board/clock_time.c src/thumbulator/board/machine_time.c)
     target_include_directories(thumbulator_diagnostic_core PUBLIC src/thumbulator/rp2040 src/thumbulator/board src/thumbulator/devices)
     target_compile_features(thumbulator_diagnostic_core PUBLIC c_std_11)
     target_compile_definitions(thumbulator_diagnostic_core PRIVATE THUMBULATOR_PERFORMANCE_DIAGNOSTICS=1)
@@ -306,6 +308,9 @@ if(BUILD_TESTING)
         add_executable(rp2040_clock_timing_tests tests/thumbulator/rp2040/clock_timing_tests.c)
         target_link_libraries(rp2040_clock_timing_tests PRIVATE thumbulator_core)
         add_test(NAME rp2040_clock_timing COMMAND rp2040_clock_timing_tests)
+        add_executable(rp2040_machine_time_tests tests/thumbulator/rp2040/machine_time_tests.c)
+        target_link_libraries(rp2040_machine_time_tests PRIVATE thumbulator_core)
+        add_test(NAME rp2040_machine_time COMMAND rp2040_machine_time_tests)
         add_executable(rp2040_rtc_tests tests/thumbulator/rp2040/rtc_tests.c)
         target_link_libraries(rp2040_rtc_tests PRIVATE thumbulator_core)
         add_test(NAME rp2040_rtc COMMAND rp2040_rtc_tests)
@@ -381,6 +386,16 @@ if(BUILD_TESTING)
         add_test(NAME firmware_session COMMAND firmware_session_tests
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
+        add_executable(firmware_timed_tests tests/thumbulator/libretro/timed_firmware_tests.c
+                       src/thumbulator/libretro/image_files.c src/thumbulator/libretro/session.c
+                       src/thumbulator/libretro/python_game.c src/thumbulator/libretro/companions.c
+                       deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
+        target_include_directories(firmware_timed_tests PRIVATE src/thumbulator/libretro deps/micropython/lib/littlefs)
+        target_link_libraries(firmware_timed_tests PRIVATE thumbulator_core)
+        add_test(NAME firmware_timed COMMAND firmware_timed_tests
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
+                 "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
+        set_tests_properties(firmware_timed PROPERTIES TIMEOUT 120)
         if(UNIX)
             add_executable(thumbulator_frame_benchmark tests/thumbulator/libretro/frame_benchmark.c)
             target_include_directories(thumbulator_frame_benchmark PRIVATE src/shared/libretro)
