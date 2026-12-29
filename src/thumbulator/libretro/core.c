@@ -725,8 +725,9 @@ RETRO_API void retro_unload_game(void)
     runtime_failed = false;
 }
 enum {
-    THUMBULATOR_SAVE_EXTRA_SIZE = 64,
-    THUMBULATOR_SAVE_EXTRA_VERSION = 1
+    THUMBULATOR_SAVE_EXTRA_V1_SIZE = 64,
+    THUMBULATOR_SAVE_EXTRA_SIZE = 80,
+    THUMBULATOR_SAVE_EXTRA_VERSION = 2
 };
 
 static const uint8_t thumbulator_save_extra_magic[8] = {
@@ -756,6 +757,18 @@ static uint32_t thumbulator_save_get_u32(const uint8_t *data)
            ((uint32_t)data[1] << 8) |
            ((uint32_t)data[2] << 16) |
            ((uint32_t)data[3] << 24);
+}
+
+static void thumbulator_save_put_u64(uint8_t *data, uint64_t value)
+{
+    thumbulator_save_put_u32(data, (uint32_t)value);
+    thumbulator_save_put_u32(data + 4, (uint32_t)(value >> 32));
+}
+
+static uint64_t thumbulator_save_get_u64(const uint8_t *data)
+{
+    return (uint64_t)thumbulator_save_get_u32(data) |
+           ((uint64_t)thumbulator_save_get_u32(data + 4) << 32);
 }
 
 RETRO_API size_t retro_serialize_size(void)
@@ -789,8 +802,12 @@ RETRO_API bool retro_serialize(void *data, size_t size)
     thumbulator_save_put_u32(extra + 40, session->companion_preserved ? 1u : 0u);
     thumbulator_save_put_u32(extra + 44, session->companion_warning_reported ? 1u : 0u);
     thumbulator_save_put_u32(extra + 48, soft_reset_observed ? 1u : 0u);
-    thumbulator_save_put_u32(extra + 56,
-                             thumbulator_save_checksum(extra, 56));
+    thumbulator_save_put_u32(extra + 52, session->scheduler_time.fractional.fraction);
+    thumbulator_save_put_u64(extra + 56, session->scheduler_time.ahead_microseconds);
+    extra[64] = session->scheduler_time.core_stall[0];
+    extra[65] = session->scheduler_time.core_stall[1];
+    thumbulator_save_put_u32(extra + 68, session->scheduler_time.audio_sample_phase);
+    thumbulator_save_put_u32(extra + 72, thumbulator_save_checksum(extra, 72));
     return true;
 }
 RETRO_API bool retro_unserialize(const void *data, size_t size)
@@ -799,18 +816,29 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
     const uint8_t *extra;
     thumby_machine_status machine_status;
     bool extra_flags[9];
-    uint32_t extra_checksum;
+    uint32_t extra_version, extra_size, extra_checksum;
+    bool old_state;
     if (session == NULL || data == NULL) return false;
     machine_size = thumby_machine_save_size(&session->machine);
-    if (machine_size == 0 || size != machine_size + THUMBULATOR_SAVE_EXTRA_SIZE)
+    if (machine_size == 0 ||
+        (size != machine_size + THUMBULATOR_SAVE_EXTRA_V1_SIZE &&
+         size != machine_size + THUMBULATOR_SAVE_EXTRA_SIZE))
         return false;
     extra = (const uint8_t *)data + machine_size;
+    extra_version = thumbulator_save_get_u32(extra + 8);
+    extra_size = thumbulator_save_get_u32(extra + 12);
+    old_state = extra_version == 1 && extra_size == THUMBULATOR_SAVE_EXTRA_V1_SIZE &&
+                size == machine_size + THUMBULATOR_SAVE_EXTRA_V1_SIZE;
     if (memcmp(extra, thumbulator_save_extra_magic, sizeof(thumbulator_save_extra_magic)) != 0 ||
-        thumbulator_save_get_u32(extra + 8) != THUMBULATOR_SAVE_EXTRA_VERSION ||
-        thumbulator_save_get_u32(extra + 12) != THUMBULATOR_SAVE_EXTRA_SIZE)
+        (!old_state && (extra_version != THUMBULATOR_SAVE_EXTRA_VERSION ||
+                        extra_size != THUMBULATOR_SAVE_EXTRA_SIZE ||
+                        size != machine_size + THUMBULATOR_SAVE_EXTRA_SIZE)))
         return false;
-    extra_checksum = thumbulator_save_get_u32(extra + 56);
-    if (thumbulator_save_checksum(extra, 56) != extra_checksum)
+    extra_checksum = thumbulator_save_get_u32(extra + (old_state ? 56 : 72));
+    if (thumbulator_save_checksum(extra, old_state ? 56 : 72) != extra_checksum)
+        return false;
+    if (!old_state && (extra[66] != 0 || extra[67] != 0 ||
+                       thumbulator_save_get_u32(extra + 68) >= 48000u))
         return false;
     extra_flags[0] = thumbulator_save_get_u32(extra + 20) != 0;
     extra_flags[1] = thumbulator_save_get_u32(extra + 24) != 0;
@@ -824,6 +852,15 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
 
     machine_status = thumby_machine_load(&session->machine, data, machine_size);
     if (machine_status != THUMBY_MACHINE_OK) return false;
+    if (old_state) {
+        session->scheduler_time = (thumby_machine_time){ 0 };
+    } else {
+        session->scheduler_time.fractional.fraction = thumbulator_save_get_u32(extra + 52);
+        session->scheduler_time.ahead_microseconds = thumbulator_save_get_u64(extra + 56);
+        session->scheduler_time.core_stall[0] = extra[64];
+        session->scheduler_time.core_stall[1] = extra[65];
+        session->scheduler_time.audio_sample_phase = thumbulator_save_get_u32(extra + 68);
+    }
     session->audio.phase = thumbulator_save_get_u32(extra + 16);
     session->audio.cache_valid = false;
     session->display_wait_reported = extra_flags[0];

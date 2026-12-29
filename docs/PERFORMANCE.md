@@ -391,3 +391,7 @@ performance improvement.
   routes its sample slices through it in legacy-step mode, preserving existing
   behavior while centralizing the wait/advance loop. Build-only validation
   passed; differential execution is deferred to the next checkpoint.
+- 2026-12-29 — Extended libretro save states to version 2 and included the
+  session scheduler clock. Version 1 states remain loadable with a zeroed
+  scheduler clock. The runtime still uses legacy-step mode. Build-only
+  validation passed; save/load tests are deferred until the next checkpoint.
