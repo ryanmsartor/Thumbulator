@@ -1,6 +1,6 @@
 # Software Information
-display_name = "Thumby (Tetracheilostoma, Experimental)"
-corename = "Tetracheilostoma (Experimental)"
+display_name = "Thumby (Tetracheilostoma)"
+corename = "Tetracheilostoma"
 supported_extensions = "py"
 license = "GPLv3+"
 display_version = "@TETRACHEILOSTOMA_VERSION_FULL@"
@@ -36,4 +36,4 @@ firmware3_desc = "Tetracheilostoma worker (required on non-Linux hosts)"
 firmware3_path = "thumby/tetracheilostoma_worker"
 firmware3_opt = "true"
 
-description = "Experimental native MicroPython core for trusted Thumby Python games. Not a security sandbox."
+description = "Native MicroPython core for trusted Thumby Python games. Not a security sandbox."

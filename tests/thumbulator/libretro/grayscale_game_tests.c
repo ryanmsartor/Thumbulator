@@ -137,7 +137,7 @@ int main(int argc, char **argv)
     CHECK(argc == 3 || argc == 4);
     if (argc == 4) {
         CHECK(strcmp(argv[3], "Interpreter") == 0 ||
-              strcmp(argv[3], "JIT (experimental)") == 0);
+              strcmp(argv[3], "JIT") == 0);
         execution_backend_option = argv[3];
     }
     system_dir = argv[1];

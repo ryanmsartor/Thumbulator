@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 
-BACKENDS = ('Interpreter', 'JIT (experimental)', 'Tetracheilostoma')
+BACKENDS = ('Interpreter', 'JIT', 'Tetracheilostoma')
 # A_Reboot intentionally attempts to reboot the physical Thumby.
 EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot'})
 
@@ -107,7 +107,7 @@ def main():
                                    system, candidates[0].resolve(), backend,
                                    args.warmup_frames, args.frames, args.timeout)
         interpreter, ie = results['Interpreter']
-        jit, je = results['JIT (experimental)']
+        jit, je = results['JIT']
         native, ne = results['Tetracheilostoma']
         jit_percent, tetra_percent = reduction(interpreter, jit), reduction(interpreter, native)
         tetra_jit_percent = reduction(jit, native)

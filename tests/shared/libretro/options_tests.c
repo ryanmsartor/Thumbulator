@@ -12,7 +12,7 @@
     } \
 } while (0)
 
-static const char *backend_option = "JIT (experimental)";
+static const char *backend_option = "JIT";
 static const char *palette_option = "Default";
 static bool saw_jit_option;
 
@@ -27,9 +27,9 @@ static bool RETRO_CALLCONV option_environment(unsigned command, void *data)
             ((const struct retro_core_options_v2 *)data)->definitions;
         for (; definition != NULL && definition->key != NULL; ++definition) {
             if (strcmp(definition->key, "thumbulator_execution_backend") == 0) {
-                saw_jit_option = strcmp(definition->default_value, "JIT (experimental)") == 0 &&
+                saw_jit_option = strcmp(definition->default_value, "JIT") == 0 &&
                                  strcmp(definition->values[0].value,
-                                        "JIT (experimental)") == 0 &&
+                                        "JIT") == 0 &&
                                  strcmp(definition->values[1].value, "Interpreter") == 0;
             }
         }
@@ -64,7 +64,7 @@ int main(void)
     backend_option = "Interpreter";
     CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_INTERPRETER);
-    backend_option = "JIT (experimental)";
+    backend_option = "JIT";
     CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_JIT);
     backend_option = "unknown";

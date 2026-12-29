@@ -104,7 +104,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[4].key, "thumbulator_audio_model") == 0 &&
             strcmp(definition[4].default_value, "LLE") == 0 &&
             strcmp(definition[5].key, "thumbulator_execution_backend") == 0 &&
-            strcmp(definition[5].default_value, "JIT (experimental)") == 0 &&
+            strcmp(definition[5].default_value, "JIT") == 0 &&
             definition[6].key == NULL;
         return true;
     }
@@ -352,7 +352,7 @@ int main(int argc, char **argv)
     CHECK(descriptor_updates == 2);
     CHECK(retro_api_version() == RETRO_API_VERSION);
     retro_get_system_info(&info);
-    CHECK(strcmp(info.library_name, "Thumbulator (Experimental)") == 0);
+    CHECK(strcmp(info.library_name, "Thumbulator") == 0);
     CHECK(strcmp(info.library_version, THUMBULATOR_TEST_VERSION) == 0);
     CHECK(strcmp(info.valid_extensions, "uf2|py") == 0 && !info.need_fullpath);
     retro_get_system_av_info(&av);

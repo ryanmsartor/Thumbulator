@@ -56,12 +56,12 @@ def main():
             writer.writerow([directory.name, '', '', '', 'no unique matching entry point'])
             continue
         results = {}
-        order = ['Interpreter', 'JIT (experimental)']
+        order = ['Interpreter', 'JIT']
         if index % 2: order.reverse()
         for backend in order:
             results[backend] = run(executable, system, candidates[0].resolve(), backend,
                                    args.warmup_frames, args.frames, args.timeout)
-        interpreter, ie = results['Interpreter']; jit, je = results['JIT (experimental)']
+        interpreter, ie = results['Interpreter']; jit, je = results['JIT']
         if interpreter is None or jit is None:
             writer.writerow([directory.name, interpreter if interpreter is not None else '', jit if jit is not None else '', '', f'interpreter: {ie}; jit: {je}'])
         else:

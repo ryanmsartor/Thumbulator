@@ -1,7 +1,7 @@
 function(check_info path platform)
     file(READ "${path}" info)
     foreach(entry IN ITEMS
-            "corename = \"Tetracheilostoma (Experimental)\""
+            "corename = \"Tetracheilostoma\""
             "supported_extensions = \"py\""
             "display_version = \"${TETRACHEILOSTOMA_VERSION}\""
             "firmware0_path = \"thumby/font5x7.bin\""
@@ -32,7 +32,7 @@ endfunction()
 include("${MODULE}")
 file(READ "${FIRMWARE_INFO}" firmware_info)
 foreach(entry IN ITEMS
-        "corename = \"Thumbulator (Experimental)\""
+        "corename = \"Thumbulator\""
         "supported_extensions = \"uf2|py\""
         "firmware1_path = \"thumby/ThumbyFirmware.uf2\""
         "firmware1_opt = \"true\""

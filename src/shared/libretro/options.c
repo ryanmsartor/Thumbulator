@@ -56,8 +56,8 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
             .key = "thumbulator_execution_backend",
             .desc = "CPU Backend",
             .info = "JIT executes supported Thumb instruction blocks natively. Unsupported instructions use the interpreter.",
-            .values = { { "JIT (experimental)", NULL }, { "Interpreter", NULL }, { NULL, NULL } },
-            .default_value = "JIT (experimental)"
+            .values = { { "JIT", NULL }, { "Interpreter", NULL }, { NULL, NULL } },
+            .default_value = "JIT"
         },
 #endif
 #endif
@@ -72,7 +72,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
         { "thumbulator_audio_model", "Audio Model; LLE|HLE" },
 #ifndef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
-        { "thumbulator_execution_backend", "CPU Backend; JIT (experimental)|Interpreter" },
+        { "thumbulator_execution_backend", "CPU Backend; JIT|Interpreter" },
 #endif
 #endif
         { NULL, NULL }
@@ -122,7 +122,7 @@ bool thumbulator_libretro_execution_backend_read(retro_environment_t environment
         return true;
     if (strcmp(variable.value, "Interpreter") == 0)
         *backend = THUMBULATOR_EXECUTION_INTERPRETER;
-    else if (strcmp(variable.value, "JIT (experimental)") == 0)
+    else if (strcmp(variable.value, "JIT") == 0)
         *backend = THUMBULATOR_EXECUTION_JIT;
     else return false;
     return true;

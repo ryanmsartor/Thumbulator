@@ -1,6 +1,6 @@
 # Software Information
-display_name = "Thumby (Thumbulator, Experimental)"
-corename = "Thumbulator (Experimental)"
+display_name = "Thumby (Thumbulator)"
+corename = "Thumbulator"
 supported_extensions = "uf2|py"
 license = "GPLv3+"
 display_version = "@THUMBULATOR_VERSION_FULL@"
@@ -10,7 +10,7 @@ categories = "Emulator"
 manufacturer = "TinyCircuits"
 systemname = "Thumby"
 
-# Experimental firmware core
+# Firmware core
 supports_no_game = "false"
 savestate = "true"
 cheats = "false"
@@ -26,4 +26,4 @@ firmware1_desc = "Pinned Thumby firmware UF2 (required for Python content)"
 firmware1_path = "thumby/ThumbyFirmware.uf2"
 firmware1_opt = "true"
 
-description = "Experimental Thumby hardware core. Requires a compatible boot ROM and complete UF2 firmware; Python content uses the pinned editor firmware. Hardware emulation is incomplete."
+description = "Thumby hardware core. Requires a compatible boot ROM and complete UF2 firmware; Python content uses the pinned editor firmware. Hardware emulation is incomplete."

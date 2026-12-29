@@ -8,7 +8,7 @@ has two independently buildable, experimental libretro cores:
 | Approach | Emulate RP2040 and board hardware and execute firmware | Execute game Python on a host-built MicroPython runtime with Thumby API adapters |
 | Content | Complete `.uf2` flash image or single `.py` game, plus a boot ROM | Trusted `.py` source |
 | Runtime | Emulated CPU and peripherals in the core | MicroPython in a separate worker process |
-| Display and sound | Emulated SPI display; experimental approximate PWM audio | High-level framebuffer and approximate synthesized tones |
+| Display and sound | Emulated SPI display; approximate PWM audio | High-level framebuffer and approximate synthesized tones |
 | Current milestone | Conditional startup logo and selected Python game frames | Selected game paths run; compatibility is incomplete |
 | Save states | Versioned Thumbulator machine checkpoints | Unsupported |
 
@@ -62,7 +62,7 @@ its libretro frontend. Tests are grouped by core and interface.
 
 Initialize the pinned submodules with `git submodule update --init`. The
 default CMake build enables the hardware model and its tests; neither
-experimental libretro core is built unless explicitly enabled. Build commands
+libretro core is built unless explicitly enabled. Build commands
 for each core are in the [README](../README.md).
 
 Use synthetic tests for edge cases and, where available, locally supplied
@@ -79,7 +79,7 @@ core and libretro interface. Set `THUMBULATOR_FIRMWARE_FIFTEEN_SOURCE` to
 exercise Fifteen's title, start-button transition and a tile move through the
 same path. Both tests also reset the core and check that the title reappears.
 Set `THUMBULATOR_FIRMWARE_THUMBDOKU_SOURCE` to a local Thumbdoku Python file
-to exercise the experimental grayscale path and check for intermediate pixel
+to exercise the grayscale path and check for intermediate pixel
 intensities; this is not a hardware-accuracy test.
 
 ## Thumbulator: hardware emulation
@@ -175,7 +175,7 @@ Both cores provide the `Palette` option: Default, Light Mode, Terminal,
 Virtual, and Blue Raspberry.
 Changes apply while content is running. Thumbulator maps intermediate
 grayscale intensities between the selected background and foreground colors;
-this does not make the experimental grayscale model more accurate.
+this does not make the grayscale model more accurate.
 
 Strict behavior is the default: unavailable hardware inputs and unsupported
 operations stop execution and report an error. Frame scheduling is an
@@ -228,7 +228,7 @@ total instruction count to the board. SRAM targets return to the normal
 dispatch path for opcode validation.
 
 Backend choice is the `CPU Backend` libretro option, defaulting to
-`Interpreter`. `JIT (experimental)` is available on POSIX x86-64 and AArch64
+`Interpreter`. `JIT` is available on POSIX x86-64 and AArch64
 hosts. Its translator compiles straight runs of Thumb `MOVS Rd, #imm`,
 immediate `LSL`/`LSR`/`ASR`, immediate `CMP`/`ADDS`/`SUBS`, low-register
 three-operand `ADDS`/`SUBS`, register `CMP`/`AND`/`EOR`, and high-register

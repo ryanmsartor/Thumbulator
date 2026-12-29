@@ -33,8 +33,8 @@ static unsigned long long now_ns(void)
 { struct timespec t; if (clock_gettime(CLOCK_MONOTONIC, &t)) return 0; return (unsigned long long)t.tv_sec * 1000000000ull + t.tv_nsec; }
 int main(int argc, char **argv)
 {
-    if (argc != 6 || (strcmp(argv[3], "Interpreter") && strcmp(argv[3], "JIT (experimental)"))) {
-        fprintf(stderr, "usage: %s SYSTEM_DIR GAME.py 'Interpreter|JIT (experimental)' WARMUP_FRAMES FRAMES\n", argv[0]); return 2;
+    if (argc != 6 || (strcmp(argv[3], "Interpreter") && strcmp(argv[3], "JIT"))) {
+        fprintf(stderr, "usage: %s SYSTEM_DIR GAME.py 'Interpreter|JIT' WARMUP_FRAMES FRAMES\n", argv[0]); return 2;
     }
     char *end; errno = 0; unsigned long warmup = strtoul(argv[4], &end, 10);
     if (errno || *end || argv[4][0] == '-' || warmup > 10000000) { fprintf(stderr, "invalid warmup frame count\n"); return 2; }

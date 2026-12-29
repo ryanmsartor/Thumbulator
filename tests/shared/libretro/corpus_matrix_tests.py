@@ -60,12 +60,12 @@ class MatrixTests(unittest.TestCase):
             def measure(executable, system, game, backend, warmup, frames, timeout):
                 calls.append((game.parent.name, backend, warmup, frames))
                 name = game.parent.name
-                if name == 'B' and backend == 'JIT (experimental)':
+                if name == 'B' and backend == 'JIT':
                     return None, 'unsupported jit'
                 if name == 'C' and backend == 'Interpreter':
                     return None, 'unsupported interpreter'
                 if backend == 'Interpreter': return (1.0 if name == 'A' else 2.0), ''
-                if backend == 'JIT (experimental)': return 0.8, ''
+                if backend == 'JIT': return 0.8, ''
                 return (0.5 if name == 'A' else 1.0), ''
 
             args = ['benchmark_corpus.py', str(thumb), str(root), str(root),

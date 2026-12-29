@@ -257,7 +257,7 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "LLE") == 0 || strcmp(argv[i], "HLE") == 0)
             audio_model_option = argv[i];
         else if (strcmp(argv[i], "Interpreter") == 0 ||
-                 strcmp(argv[i], "JIT (experimental)") == 0)
+                 strcmp(argv[i], "JIT") == 0)
             execution_backend_option = argv[i];
         else if (strcmp(argv[i], "latency") == 0)
             measure_latency = true;

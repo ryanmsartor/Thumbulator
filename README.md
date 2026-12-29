@@ -1,7 +1,7 @@
 # Thumbulator and Tetracheilostoma
 
-Thumbulator is a Thumby hardware emulator. Tetracheilostoma is an experimental
-native MicroPython compatibility core.
+Thumbulator is a Thumby hardware emulator. Tetracheilostoma is a
+native MicroPython compatibility core. Both target the same set of games, but do so through different execution environments.
 
 ## Dependencies
 
@@ -50,7 +50,7 @@ cmake --build build/firmware
 ctest --test-dir build/firmware --output-on-failure
 ```
 
-The experimental core loads a complete UF2 flash image or a single `.py`
+The Thumbulator core loads a complete UF2 flash image or a single `.py`
 game and requires a 16 KiB `bootrom.bin` in `<system>/thumby/` (it checks the
 system folder itself as a fallback). For `.py` content, also place the pinned
 Code Editor's complete `ThumbyFirmware.uf2` in that directory. The core stages
@@ -68,11 +68,11 @@ The core stops on unavailable hardware inputs unless the loaded ROM and firmware
 match the pinned Code Editor images. That pinned-image profile supplies known
 compatibility assumptions automatically. A synthetic Python game renders under
 that profile; a local 1nvader test reaches its title and responds to the start
-button, and Fifteen reaches its puzzle grid and moves a tile with sound. Experimental PWM
+button, and Fifteen reaches its puzzle grid and moves a tile with sound. PWM
 audio approximates the GP28 buzzer; timing and game compatibility remain
 incomplete. The `Audio Model` option selects per-slice `LLE` sampling or a
 64-sample-cached `HLE` renderer; switching it requires content reload.
-The `CPU Backend` option defaults to `Interpreter`; `JIT (experimental)`
+The `CPU Backend` option defaults to `Interpreter`; `JIT`
 translates straight runs of immediate moves and high-register moves/adds on
 supported hosts, and falls back to the interpreter for other instructions.
 Both processors run automatically with approximate scheduling; multicore timing
@@ -132,7 +132,7 @@ fast-forward state queries. An already-active frontend fast-forward is left on.
 
 ### Tetracheilostoma
 
-Build the experimental native core on a Unix host, independently of the
+Build the Tetracheilostoma core on a Unix host, independently of the
 hardware model:
 
 ```sh

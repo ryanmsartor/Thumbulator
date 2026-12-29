@@ -69,10 +69,10 @@ def main():
                 check=True,
             )
         if args.audio_model:
-            option_file = '"/.config/retroarch/config/Thumbulator (Experimental)/Thumbulator (Experimental).opt"'
+            option_file = '"/.config/retroarch/config/Thumbulator/Thumbulator.opt"'
             adb_shell(
                 serial,
-                "mkdir -p '/.config/retroarch/config/Thumbulator (Experimental)'; "
+                "mkdir -p '/.config/retroarch/config/Thumbulator'; "
                 "printf '%s\\n' "
                 "'thumbulator_palette = \"Default\"' "
                 "'thumbulator_use_parent = \"Disabled\"' "
