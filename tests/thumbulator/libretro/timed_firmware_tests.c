@@ -115,7 +115,10 @@ int main(int argc, char **argv)
             for (unsigned sample = 0; sample < 800; ++sample) {
                 int16_t audio;
                 CHECK(thumbulator_firmware_advance_audio_sample(
-                          session, use_budget, 0, &cycles) == THUMBY_MACHINE_OK);
+                          session,
+                          use_budget ? THUMBULATOR_SCHEDULER_CYCLE_BUDGETED :
+                                       THUMBULATOR_SCHEDULER_CYCLE_REFERENCE,
+                          0, 0, &cycles) == THUMBY_MACHINE_OK);
                 audio = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
                 if (frame >= 120) {
                     uint16_t bits = (uint16_t)audio;

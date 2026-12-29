@@ -387,6 +387,7 @@ performance improvement.
   loop and its save states is the next migration step.
 - 2026-12-29 — Added a session-level audio-sample adapter that owns scheduler
   time and dispatches each sample interval to either the cycle reference or
-  budgeted scheduler. The timed comparison now uses this adapter, but libretro
-  still follows its existing fixed-step loop. Build-only validation passed;
-  differential execution is deferred to the next checkpoint.
+  budgeted scheduler. The timed comparison now uses this adapter. Libretro
+  routes its sample slices through it in legacy-step mode, preserving existing
+  behavior while centralizing the wait/advance loop. Build-only validation
+  passed; differential execution is deferred to the next checkpoint.

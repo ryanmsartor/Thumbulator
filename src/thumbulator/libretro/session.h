@@ -16,6 +16,12 @@ typedef enum {
     THUMBULATOR_FIRMWARE_OUT_OF_MEMORY
 } thumbulator_firmware_status;
 
+typedef enum {
+    THUMBULATOR_SCHEDULER_LEGACY_STEPS,
+    THUMBULATOR_SCHEDULER_CYCLE_REFERENCE,
+    THUMBULATOR_SCHEDULER_CYCLE_BUDGETED
+} thumbulator_firmware_scheduler;
+
 enum { THUMBULATOR_GAME_NAME_MAX = 100 };
 
 typedef struct {
@@ -48,7 +54,7 @@ void thumbulator_firmware_destroy(thumbulator_firmware_session *session);
 /* Advance one 48 kHz audio sample using the selected experimental time
  * scheduler. The session retains fractional sample and guest-clock time. */
 thumby_machine_status thumbulator_firmware_advance_audio_sample(
-    thumbulator_firmware_session *session, bool budgeted, uint16_t spi_input,
-    uint64_t *cycles);
+    thumbulator_firmware_session *session, thumbulator_firmware_scheduler scheduler,
+    uint16_t legacy_steps, uint16_t spi_input, uint64_t *cycles);
 
 #endif

@@ -416,19 +416,19 @@ RETRO_API void retro_reset(void)
     thumbulator_exposure_history_reset(&session->exposure_history);
     session->audio_backpressure = false;
     session->audio = (thumbulator_firmware_audio){ 0 };
+    session->scheduler_time = (thumby_machine_time){ 0 };
     memset(session->pixels, 0, sizeof(session->pixels));
 }
 
 RETRO_API void retro_run(void)
 {
-    static const thumby_machine_timing timing = { 1, 2, 1 };
     thumbulator_display_exposure exposure;
     int16_t samples[CORE_AUDIO_FRAMES * 2];
     thumby_framebuffer frame;
     thumby_display_status display_status;
     thumby_machine_status status;
     uint32_t buttons = 0;
-    size_t completed, remaining, i;
+    size_t i;
     bool exposure_started = false, exposure_unknown = false, saw_short = false;
     bool options_updated = false;
     char message[160];
@@ -515,61 +515,49 @@ RETRO_API void retro_run(void)
     }
 #endif
     for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
-        bool waiting = false;
         size_t slice = session->audio_slices[i];
-        remaining = slice;
-        do {
-            if (waiting) {
-                const thumby_machine_timing wait_timing = { remaining, remaining * 2, remaining };
-                status = thumby_machine_advance(&session->machine, &wait_timing);
-                remaining = 0;
-            } else {
-                status = thumby_machine_run(&session->machine, remaining, 0, &timing, &completed);
-                remaining -= completed;
-                if (status == THUMBY_MACHINE_WAITING) {
-                    waiting = true;
-                    continue;
-                }
-            }
-            if (status != THUMBY_MACHINE_OK) {
-                if (status == THUMBY_MACHINE_CPU_ERROR) {
-                    if (session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ||
-                        session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44) {
-                        rp2040_clock clock = session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ?
-                                             RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
-                        snprintf(message, sizeof(message),
-                                 "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x, ctrl %08x, selected %08x, configured %u)",
-                                 status, session->machine.fault_core, session->machine.cpu_status,
-                                 session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
-                                                                    session->machine.chip.core1.registers[15],
-                                 session->machine.chip.fault_address,
-                                 session->machine.chip.peripherals.clock_ctrl[clock],
-                                 session->machine.chip.peripherals.clock_selected[clock],
-                                 session->machine.chip.peripherals.clock_selected_configured[clock]);
-                    } else {
-                        snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
-                                 status, session->machine.fault_core, session->machine.cpu_status,
-                                 session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
-                                                                    session->machine.chip.core1.registers[15],
-                                 session->machine.chip.fault_address);
-                    }
-                } else if (status == THUMBY_MACHINE_DISPLAY_ERROR) {
-                    if (session->machine.display_status == THUMBY_DISPLAY_SPI_ERROR)
-                        snprintf(message, sizeof(message), "machine stopped (status %d, display %d, SPI %d)",
-                                 status, session->machine.display_status, session->machine.display.spi_status);
-                    else
-                        snprintf(message, sizeof(message), "machine stopped (status %d, display %d)",
-                                 status, session->machine.display_status);
-                } else if (status == THUMBY_MACHINE_CLOCK_ERROR) {
-                    snprintf(message, sizeof(message), "machine stopped (status %d, clock %d)",
-                             status, session->machine.clock_status);
+        uint64_t sample_cycles;
+        status = thumbulator_firmware_advance_audio_sample(
+            session, THUMBULATOR_SCHEDULER_LEGACY_STEPS, (uint16_t)slice, 0,
+            &sample_cycles);
+        if (status != THUMBY_MACHINE_OK) {
+            if (status == THUMBY_MACHINE_CPU_ERROR) {
+                if (session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ||
+                    session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x44) {
+                    rp2040_clock clock = session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ?
+                                         RP2040_CLOCK_REF : RP2040_CLOCK_SYS;
+                    snprintf(message, sizeof(message),
+                             "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x, ctrl %08x, selected %08x, configured %u)",
+                             status, session->machine.fault_core, session->machine.cpu_status,
+                             session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
+                                                                session->machine.chip.core1.registers[15],
+                             session->machine.chip.fault_address,
+                             session->machine.chip.peripherals.clock_ctrl[clock],
+                             session->machine.chip.peripherals.clock_selected[clock],
+                             session->machine.chip.peripherals.clock_selected_configured[clock]);
                 } else {
-                    snprintf(message, sizeof(message), "machine stopped (status %d)", status);
+                    snprintf(message, sizeof(message), "machine stopped (status %d, core %u, CPU %d, PC %08x, address %08x)",
+                             status, session->machine.fault_core, session->machine.cpu_status,
+                             session->machine.fault_core == 0 ? session->machine.chip.cpu.registers[15] :
+                                                                session->machine.chip.core1.registers[15],
+                             session->machine.chip.fault_address);
                 }
-                fail_runtime(message);
-                return;
+            } else if (status == THUMBY_MACHINE_DISPLAY_ERROR) {
+                if (session->machine.display_status == THUMBY_DISPLAY_SPI_ERROR)
+                    snprintf(message, sizeof(message), "machine stopped (status %d, display %d, SPI %d)",
+                             status, session->machine.display_status, session->machine.display.spi_status);
+                else
+                    snprintf(message, sizeof(message), "machine stopped (status %d, display %d)",
+                             status, session->machine.display_status);
+            } else if (status == THUMBY_MACHINE_CLOCK_ERROR) {
+                snprintf(message, sizeof(message), "machine stopped (status %d, clock %d)",
+                         status, session->machine.clock_status);
+            } else {
+                snprintf(message, sizeof(message), "machine stopped (status %d)", status);
             }
-        } while (remaining != 0);
+            fail_runtime(message);
+            return;
+        }
         if (audio_model == THUMBULATOR_AUDIO_MODEL_LLE) {
             samples[2 * i] = thumbulator_firmware_audio_sample(
                 &session->audio, &session->machine.chip);

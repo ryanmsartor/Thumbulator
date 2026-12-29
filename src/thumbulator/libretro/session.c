@@ -58,16 +58,45 @@ void thumbulator_firmware_destroy(thumbulator_firmware_session *session)
 }
 
 thumby_machine_status thumbulator_firmware_advance_audio_sample(
-    thumbulator_firmware_session *session, bool budgeted, uint16_t spi_input,
-    uint64_t *cycles)
+    thumbulator_firmware_session *session, thumbulator_firmware_scheduler scheduler,
+    uint16_t legacy_steps, uint16_t spi_input, uint64_t *cycles)
 {
     uint32_t interval;
     if (session == NULL || cycles == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
     interval = thumby_machine_next_audio_sample_us(&session->scheduler_time);
-    if (budgeted)
+    *cycles = 0;
+    if (scheduler == THUMBULATOR_SCHEDULER_LEGACY_STEPS) {
+        static const thumby_machine_timing timing = { 1, 2, 1 };
+        size_t remaining = legacy_steps;
+        bool waiting = false;
+        while (remaining != 0) {
+            if (waiting) {
+                thumby_machine_timing wait_timing = {
+                    remaining, remaining * 2u, remaining
+                };
+                thumby_machine_status status =
+                    thumby_machine_advance(&session->machine, &wait_timing);
+                if (status != THUMBY_MACHINE_OK) return status;
+                *cycles += remaining;
+                remaining = 0;
+            } else {
+                size_t completed = 0;
+                thumby_machine_status status = thumby_machine_run(
+                    &session->machine, remaining, spi_input, &timing, &completed);
+                remaining -= completed;
+                *cycles += completed;
+                if (status == THUMBY_MACHINE_WAITING) waiting = true;
+                else if (status != THUMBY_MACHINE_OK) return status;
+            }
+        }
+        return THUMBY_MACHINE_OK;
+    }
+    if (scheduler == THUMBULATOR_SCHEDULER_CYCLE_BUDGETED)
         return thumby_machine_run_for_us_budgeted(&session->machine,
                                                    &session->scheduler_time,
                                                    interval, spi_input, cycles);
-    return thumby_machine_run_for_us(&session->machine, &session->scheduler_time,
-                                     interval, spi_input, cycles);
+    if (scheduler == THUMBULATOR_SCHEDULER_CYCLE_REFERENCE)
+        return thumby_machine_run_for_us(&session->machine, &session->scheduler_time,
+                                         interval, spi_input, cycles);
+    return THUMBY_MACHINE_INVALID_ARGUMENT;
 }
