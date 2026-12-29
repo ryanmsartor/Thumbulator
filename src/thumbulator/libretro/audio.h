@@ -9,6 +9,7 @@
 typedef struct {
     uint32_t phase;
     uint64_t increment;
+    uint64_t clock_revision;
     uint32_t period;
     uint32_t compare;
     uint32_t pwm_control;
@@ -19,7 +20,7 @@ typedef struct {
     uint32_t hle_threshold;
 } thumbulator_firmware_audio;
 
-/* Approximate the GP28 piezo at the pinned firmware's nominal system clock. */
+/* Approximate the GP28 piezo using the configured system clock. */
 int16_t thumbulator_firmware_audio_sample(thumbulator_firmware_audio *audio, const rp2040 *chip);
 void thumbulator_firmware_audio_fill_hle(thumbulator_firmware_audio *audio, const rp2040 *chip,
                                          int16_t *samples, size_t frames);

@@ -501,9 +501,15 @@ RETRO_API void retro_run(void)
     {
         static uint32_t previous_buttons = UINT32_MAX;
         if (buttons != previous_buttons) {
-            fprintf(stderr, "INPUT_TRACE host frame=%llu timer=%llu buttons=%02x\n",
+            fprintf(stderr, "INPUT_TRACE host frame=%llu timer=%llu buttons=%02x sys_hz=%llu pll=%x/%x/%x ctrl=%x div=%x\n",
                     thumbulator_input_trace_frame,
-                    (unsigned long long)session->machine.chip.peripherals.timer_time, buttons);
+                    (unsigned long long)session->machine.chip.peripherals.timer_time, buttons,
+                    (unsigned long long)rp2040_clock_frequency_hz(&session->machine.chip, RP2040_CLOCK_SYS),
+                    session->machine.chip.peripherals.pll[RP2040_PLL_SYS].cs,
+                    session->machine.chip.peripherals.pll[RP2040_PLL_SYS].fbdiv,
+                    session->machine.chip.peripherals.pll[RP2040_PLL_SYS].prim,
+                    session->machine.chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS],
+                    session->machine.chip.peripherals.clock_div[RP2040_CLOCK_SYS]);
             previous_buttons = buttons;
         }
     }
@@ -831,6 +837,7 @@ RETRO_API bool retro_unserialize(const void *data, size_t size)
     machine_status = thumby_machine_load(&session->machine, data, machine_size);
     if (machine_status != THUMBY_MACHINE_OK) return false;
     session->audio.phase = thumbulator_save_get_u32(extra + 16);
+    session->audio.cache_valid = false;
     session->display_wait_reported = extra_flags[0];
     session->display_exposure_active = extra_flags[1];
     thumbulator_exposure_history_reset(&session->exposure_history);

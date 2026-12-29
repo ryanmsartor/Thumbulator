@@ -72,6 +72,21 @@ timing fix. A 200,000-step experiment failed during boot at XIP SSI address
 `0x18000060`, demonstrating a further scheduling-granularity dependency.
 Neither experiment changed the production worktree's budget.
 
+The next scheduling model needs to advance emulated time and derive runnable
+work from `clk_sys`, rather than scaling a fixed frontend work budget. The
+former frequency helper reported 125 MHz for either PLL auxiliary source
+without using the programmed PLL dividers; the helper now derives the output
+from the modeled PLL registers, and PLL changes invalidate the clock cache.
+The current `rp2040_clock_cycles_per_step` still truncates rates below 125 MHz
+to zero and must be replaced before scheduling variable-speed games. The two RP2040 cores
+share elapsed time; running both must not double peripheral time. Instruction
+costs and stalls remain approximations and need explicit accounting, as do
+fractional clock and timer ticks across frontend frames and save states.
+In the instrumented TinyBlocks trace, the PLL registers held `refdiv=1`,
+`fbdiv=120`, and post-dividers 6 and 5, yielding 48 MHz from 12 MHz, while the
+previous clock helper reported 125 MHz. This confirmed that the game's frequency
+request reached the modeled registers but not the old frequency calculation.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

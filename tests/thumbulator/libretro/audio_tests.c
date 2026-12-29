@@ -25,6 +25,9 @@ int main(void)
     chip.peripherals.clock_selected[RP2040_CLOCK_SYS] = 2;
     chip.peripherals.clock_ctrl[RP2040_CLOCK_SYS] = 0x21;
     chip.peripherals.clock_div[RP2040_CLOCK_SYS] = 0x100;
+    chip.peripherals.pll[RP2040_PLL_USB].cs = 1;
+    chip.peripherals.pll[RP2040_PLL_USB].fbdiv = 125;
+    chip.peripherals.pll[RP2040_PLL_USB].prim = 0x62000;
     chip.peripherals.gpio_ctrl[28] = 4;
     slice->control = 1;
     slice->divider = 32;
@@ -40,6 +43,17 @@ int main(void)
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == 8192);
     CHECK(audio.cache_valid && audio.increment != 0 &&
           audio.period == slice->top + 1u);
+    {
+        uint64_t previous_increment = audio.increment;
+        chip.peripherals.pll[RP2040_PLL_USB].fbdiv = 120;
+        chip.peripherals.pll[RP2040_PLL_USB].prim = 0x65000;
+        ++chip.clock_revision;
+        (void)thumbulator_firmware_audio_sample(&audio, &chip);
+        CHECK(audio.increment < previous_increment && audio.increment != 0);
+        chip.peripherals.pll[RP2040_PLL_USB].fbdiv = 125;
+        chip.peripherals.pll[RP2040_PLL_USB].prim = 0x62000;
+        ++chip.clock_revision;
+    }
     audio.phase = 0;
     slice->control |= 8;
     CHECK(thumbulator_firmware_audio_sample(&audio, &chip) == -8192);

@@ -636,6 +636,10 @@ static int test_thumby_machine(void)
           machine.clock_cache_valid &&
           machine.clock_cycles_per_step == 0);
 #endif
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 125) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x62000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
     CHECK(rp2040_set_clock_selected(&machine.chip, RP2040_CLOCK_SYS, 2) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x20) == RP2040_OK);
     CHECK(thumby_machine_advance(&machine, &stopped) == THUMBY_MACHINE_OK &&

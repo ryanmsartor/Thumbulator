@@ -33,6 +33,7 @@ static bool refresh_audio_configuration(thumbulator_firmware_audio *audio,
         return false;
     }
     if (!audio->cache_valid ||
+        audio->clock_revision != chip->clock_revision ||
         audio->period != period ||
         audio->compare != compare ||
         audio->pwm_control != slice->control ||
@@ -42,6 +43,7 @@ static bool refresh_audio_configuration(thumbulator_firmware_audio *audio,
         uint64_t numerator = system_clock_hz * UINT64_C(16) * UINT64_C(65536);
         uint64_t denominator = (uint64_t)AUDIO_RATE * slice->divider * period;
         audio->increment = denominator != 0 ? numerator / denominator : 0;
+        audio->clock_revision = chip->clock_revision;
         audio->period = period;
         audio->compare = compare;
         audio->pwm_control = slice->control;

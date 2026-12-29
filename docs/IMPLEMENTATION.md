@@ -323,10 +323,11 @@ the editor hook signature and has a writable flash image.
   instructions return errors; they are not modeled as hardware exceptions.
   RESET_DONE is derived immediately from the modeled reset-control register;
   reset timing and asynchronous reset completion are not yet modeled.
-  PLL LOCK is derived from enabled feedback-divider and power-control state;
-  startup delay and post-divider settling are not yet modeled.
+  PLL LOCK is derived from enabled feedback-divider and power-control state.
+  Configured PLL output rates use the modeled dividers and the board's 12 MHz
+  crystal; bypass, startup delay and post-divider settling are not modeled.
   NMI and fault exception behavior, full interrupt priority/control-register
-  coverage, real clock rates, PIO execution, and much of the peripheral set
+  coverage, cycle-accurate clock timing, PIO execution, and much of the peripheral set
   remain unimplemented. GPIO bank 0 models per-pin level and latched edge
   events, per-core enable/force/status registers, NVIC routing, and nested
   priority-based exception entry and return. GPIO input levels still come
@@ -337,8 +338,10 @@ the editor hook signature and has a writable flash image.
   the exact-ROM flash-copy hook and display shortcuts.
 - Timer counters, alarms and timer interrupts advance from caller-supplied
   microseconds. SSI and divider clocks are also supplied by the caller; none
-  is a cycle-accurate CPU timing model. Machine clock advances are now scaled
-  from effective CLK_SYS frequency for SSI, divider, timer, PWM and DMA.
+  is a cycle-accurate CPU timing model. Machine clock advances use a coarse
+  integer CLK_SYS multiplier for SSI, divider, timer, PWM and DMA; frequencies
+  below 125 MHz fall back to one, and timer time is not yet independent of
+  system-clock changes.
   The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
 - The PWM register model is enabled by default. The board scheduler advances counters with approximate system

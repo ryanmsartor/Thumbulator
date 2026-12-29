@@ -1182,6 +1182,8 @@ rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t val
         if ((next & RP2040_RESET_PLL_USB) != 0) {
             reset_pll(&chip->peripherals.pll[RP2040_PLL_USB]);
         }
+        if (((current ^ next) & (RP2040_RESET_PLL_SYS | RP2040_RESET_PLL_USB)) != 0)
+            ++chip->clock_revision;
         if ((next & RP2040_RESET_TIMER) != 0) {
             reset_timer(chip);
         }
@@ -1317,6 +1319,7 @@ rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t val
             rp2040_pll pll_index = (address & ~UINT32_C(0x3fff)) == RP2040_PLL_SYS_BASE ?
                                     RP2040_PLL_SYS : RP2040_PLL_USB;
             if (next != previous) {
+                ++chip->clock_revision;
                 chip->peripherals.pll[pll_index].lock_configured = false;
                 if (reg == &chip->peripherals.pll[pll_index].pwr)
                     update_pll_lock(&chip->peripherals.pll[pll_index]);
@@ -1722,6 +1725,22 @@ rp2040_status rp2040_set_clock_selected(rp2040 *chip, rp2040_clock clock, uint32
     return RP2040_OK;
 }
 
+/* The RP2040 PLL reference is the board's 12 MHz crystal. Return zero for
+ * disabled, invalid, or bypassed configurations that are not modeled. */
+static uint64_t pll_frequency_hz(const rp2040 *chip, rp2040_pll index)
+{
+    const rp2040_pll_state *pll = &chip->peripherals.pll[index];
+    uint32_t reset = index == RP2040_PLL_SYS ? RP2040_RESET_PLL_SYS : RP2040_RESET_PLL_USB;
+    uint32_t refdiv = pll->cs & 0x3fu;
+    uint32_t postdiv1 = (pll->prim >> 16) & 7u;
+    uint32_t postdiv2 = (pll->prim >> 12) & 7u;
+    if ((chip->peripherals.reset_control & reset) != 0 || (pll->pwr & 0x29u) != 0 ||
+        (pll->cs & 0x100u) != 0 || refdiv == 0 || postdiv1 == 0 || postdiv2 == 0 ||
+        pll->fbdiv < 16 || pll->fbdiv > 320)
+        return 0;
+    return UINT64_C(12000000) * pll->fbdiv / ((uint64_t)refdiv * postdiv1 * postdiv2);
+}
+
 uint64_t rp2040_clock_frequency_hz(const rp2040 *chip, rp2040_clock clock)
 {
     uint32_t div, source;
@@ -1735,7 +1754,7 @@ uint64_t rp2040_clock_frequency_hz(const rp2040 *chip, rp2040_clock clock)
     if (clock == RP2040_CLOCK_REF) {
         source = chip->peripherals.clock_selected[clock];
         if (source == 1) frequency = UINT64_C(6500000);
-        else if (source == 2) frequency = UINT64_C(48000000);
+        else if (source == 2) frequency = pll_frequency_hz(chip, RP2040_PLL_USB);
         else if (source == 4) frequency = UINT64_C(12000000);
         else return 0;
     } else {
@@ -1744,7 +1763,8 @@ uint64_t rp2040_clock_frequency_hz(const rp2040 *chip, rp2040_clock clock)
             frequency = rp2040_clock_frequency_hz(chip, RP2040_CLOCK_REF);
         } else if (source == 2) {
             uint32_t aux = (chip->peripherals.clock_ctrl[clock] >> 5) & 7u;
-            if (aux == 0 || aux == 1) frequency = UINT64_C(125000000);
+            if (aux == 0) frequency = pll_frequency_hz(chip, RP2040_PLL_SYS);
+            else if (aux == 1) frequency = pll_frequency_hz(chip, RP2040_PLL_USB);
             else if (aux == 2) frequency = UINT64_C(48000000);
             else if (aux == 3) frequency = UINT64_C(6500000);
             else if (aux == 4) frequency = UINT64_C(12000000);

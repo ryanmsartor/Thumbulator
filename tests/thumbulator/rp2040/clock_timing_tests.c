@@ -97,12 +97,24 @@ int main(void)
     CHECK(rp2040_clock_cycles_per_step(&machine.chip, RP2040_CLOCK_SYS) == 0);
     CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x30, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 125) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x62000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
     CHECK(rp2040_clock_cycles_per_step(&machine.chip, RP2040_CLOCK_SYS) == 1);
     CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
     CHECK(machine.clock_cache_valid && machine.clock_cache_revision ==
           machine.chip.clock_revision &&
           machine.clock_cycles_per_step == 1);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
+    CHECK(machine.clock_cache_revision == machine.chip.clock_revision &&
+          machine.clock_cycles_per_step == 0);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 125) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x62000) == RP2040_OK);
+    CHECK(thumby_machine_advance(&machine, &timing) == THUMBY_MACHINE_OK);
     CHECK(test_rtc_batch(&machine) == 0);
     return test_alarm_deadline(&machine);
 }
