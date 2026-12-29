@@ -174,6 +174,30 @@ and the final serialized machine and timing states matched in interpreter and
 JIT modes. The reference path remains slower than real time and still needs
 libretro integration and broader timing validation.
 
+A cycle-budget experiment batched one-cycle register instructions across whole
+microsecond boundaries when the timer, other core and peripherals could not
+observe the intervening cycles. On one Release interpreter TinyBlocks pair,
+the complete trace slowed from 16.598 s to 17.845 s. Checking eligibility only
+after seeing a register instruction still took 17.599 s versus 16.332 s, and
+including a final direct branch took 18.039 s versus 16.462 s. These prototypes
+were removed; they did not establish full state equivalence. Revisit with
+longer useful blocks and less frequent eligibility checks, not the same short
+register-only batching strategy.
+
+A diagnostic interpreter profile of the full TinyBlocks trace counted 427.6
+million system clocks: 170.5 million stalled clocks, 257.1 million issued
+instructions, and only 1,298 waiting clocks. Approximately 40.8% of issued
+instructions were low-register operations, 33.7% memory operations, and
+20.4% branches. Of the observed low-register runs, 65% contained one
+instruction and 20% contained two. The second core was inactive; cycle-driven
+peripherals were busy on about 31% of clocks. These are diagnostic counts for
+one trace, not production timings or corpus-wide estimates. A separate
+experiment coalescing instruction stalls across timer ticks when no device,
+interrupt or second core could observe the intermediate clocks slowed one
+Release JIT trace from 15.616 s to 17.052 s and was removed. A useful budgeted
+engine will need to amortize event checks across memory, branches and stalls,
+while preserving their timing and effects.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 
