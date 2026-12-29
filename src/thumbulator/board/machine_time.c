@@ -116,6 +116,20 @@ static thumby_machine_status step_clock(thumby_machine *machine,
     return THUMBY_MACHINE_OK;
 }
 
+/* With no whole microsecond elapsed, only active cycle-driven peripherals,
+ * timer IRQ repending, or deferred RTC flushing can change clock state. */
+static bool clocks_need_zero_time_advance(const rp2040 *chip)
+{
+    const rp2040_peripherals *p = &chip->peripherals;
+    return p->ssi.tx_active || p->ssi.tx_count || p->ssi.rx_count ||
+           p->divider.cycles_remaining || p->divider.dirty || p->pwm_enabled || p->dma_active ||
+           (rp2040_core1_running(chip) &&
+            (chip->core1_divider.cycles_remaining || chip->core1_divider.dirty)) ||
+           rp2040_timer_active_irqs(chip) != 0 ||
+           (!chip->rtc_defer && chip->rtc_deferred_microseconds != 0) ||
+           (chip->rtc_defer && chip->rtc_deferred_microseconds >= UINT64_C(1000000));
+}
+
 thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
                                                 thumby_machine_time *time,
                                                 uint64_t microseconds, uint16_t spi_input,
@@ -152,8 +166,12 @@ thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
         elapsed = (microseconds_per_cycle >> 32) + (fraction >> 32);
         time->fractional.fraction = (uint32_t)fraction;
         clocks.timer_microseconds = elapsed;
-        status = thumby_machine_advance_clocks(machine, &clocks);
-        if (status != THUMBY_MACHINE_OK) return status;
+        if (elapsed != 0 || clocks_need_zero_time_advance(&machine->chip)) {
+            status = thumby_machine_advance_clocks(machine, &clocks);
+            if (status != THUMBY_MACHINE_OK) return status;
+        } else {
+            machine->clock_status = RP2040_OK;
+        }
         ++*cycles;
         if (elapsed >= remaining) {
             time->ahead_microseconds = elapsed - remaining;

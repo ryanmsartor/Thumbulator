@@ -211,6 +211,14 @@ static int test_core_instruction_timing(void)
     machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x100;
     CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
     CHECK(time.core_stall[0] == 4 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
+    /* Sub-microsecond cycles must still advance active PWM. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x100) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PWM) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PWM_BASE + 4, 0x10) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PWM_BASE, 1) == RP2040_OK);
+    time = (thumby_machine_time){0};
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(cycles >= 48 && cycles <= 49 && machine.chip.peripherals.pwm[0].counter == cycles);
     return 0;
 }
 

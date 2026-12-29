@@ -48,6 +48,21 @@ static int test_independent_clocks(thumby_machine *machine)
     CHECK(thumby_machine_advance_clocks(machine, NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(rp2040_write32(chip, RP2040_RESETS_BASE + 0x3000,
                          RP2040_RESET_TIMER | RP2040_RESET_PWM) == RP2040_OK);
+    {
+        const thumby_machine_timing zero = { 0, 0, 0 };
+        chip->peripherals.timer_interrupt_raw = 1;
+        chip->peripherals.timer_interrupt_enable = 1;
+        chip->cpu.interrupt_pending &= ~1u;
+        CHECK(thumby_machine_advance_clocks(machine, &zero) == THUMBY_MACHINE_OK);
+        CHECK((chip->cpu.interrupt_pending & 1u) != 0);
+        chip->peripherals.timer_interrupt_raw = 0;
+        chip->peripherals.timer_interrupt_enable = 0;
+        chip->cpu.interrupt_pending &= ~1u;
+        chip->rtc_defer = false;
+        chip->rtc_deferred_microseconds = 1;
+        CHECK(thumby_machine_advance_clocks(machine, &zero) == THUMBY_MACHINE_OK);
+        CHECK(chip->rtc_deferred_microseconds == 0);
+    }
     CHECK(rp2040_write32(chip, RP2040_PWM_BASE + 4, 0x10) == RP2040_OK);
     CHECK(rp2040_write32(chip, RP2040_PWM_BASE, 1) == RP2040_OK);
     before = chip->peripherals.timer_time;

@@ -108,6 +108,25 @@ reported observations. These single runs include startup and several replayed
 gameplay intervals; they are not a real-time throughput benchmark. The first
 pixel difference is not a verified piece movement or a hardware comparison.
 
+An instrumented one-second firmware profile showed time advancement on every
+system cycle, including cycles with no elapsed whole microsecond. In two
+interleaved Release JIT TinyBlocks pairs, skipping the no-op timer work reduced
+the complete trace from 20.892/20.852 s to 18.556/18.587 s. Skipping the
+otherwise empty clock call reduced a further pair from 18.574/18.543 s to
+17.324/17.330 s. The same title and input observations matched in each run;
+saved machine and reference scheduler states also matched byte-for-byte at the
+end of the trace before and after both optimizations in interpreter and JIT
+modes. These measurements include startup and replay and cover one game; they
+do not establish real-time performance or general equivalence.
+In a repeat of the instrumented one-second firmware profile, timer-advance
+calls fell from about 167.6 million to 1.0 million. Most remaining sampled
+time was in the per-cycle scheduler and CPU step path; instrumentation adds
+overhead, so those shares guide investigation rather than production timing.
+An additional experiment scanned and batched consecutive one-cycle register
+instructions before each timer boundary. A Release JIT TinyBlocks run slowed
+from 17.324 s to 19.768 s, so the experiment was removed. The scan and
+per-cycle eligibility checks need a different design before revisiting it.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

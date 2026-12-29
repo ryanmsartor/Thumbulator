@@ -280,11 +280,17 @@ thumby_machine_status thumby_machine_advance_clocks(thumby_machine *machine,
         machine->clock_status = rp2040_advance_pwm(&machine->chip, timing->system_cycles);
         if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
     }
+    if (timing->timer_microseconds != 0 || rp2040_timer_active_irqs(&machine->chip) != 0 ||
+        (!machine->chip.rtc_defer && machine->chip.rtc_deferred_microseconds != 0) ||
+        (machine->chip.rtc_defer && machine->chip.rtc_deferred_microseconds >= UINT64_C(1000000))) {
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
-    ++machine->performance.timer_advances;
+        ++machine->performance.timer_advances;
 #endif
-    machine->clock_status = rp2040_advance_time(&machine->chip, timing->timer_microseconds);
-    if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+        machine->clock_status = rp2040_advance_time(&machine->chip, timing->timer_microseconds);
+        if (machine->clock_status != RP2040_OK) return THUMBY_MACHINE_CLOCK_ERROR;
+    } else {
+        machine->clock_status = RP2040_OK;
+    }
     if (machine->chip.peripherals.dma_active != 0) {
 #ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
         ++machine->performance.dma_advances;
