@@ -162,6 +162,18 @@ time). This interval includes per-frame input and display snapshots but not libr
 is not an end-to-end frame rate. Short and long input holds both first changed
 pixels after five frames. The time scheduler is still not used by libretro.
 
+The reference core-0 step now calculates its instruction cost from the opcode
+already fetched for execution, rather than fetching it separately. The timed
+and ordinary CPU variants share the same decoder; the ordinary production
+libretro library was byte-for-byte identical to a build from the current
+pre-change CPU source. In two interleaved Release JIT TinyBlocks runs, the
+complete trace fell from 17.387/17.375 s to 15.641/15.743 s (about 9.7%).
+The gameplay-only interval took 2.280/2.296 s after the change; the two
+before measurements were 2.404/2.825 s, the latter an outlier. Input responses
+and the final serialized machine and timing states matched in interpreter and
+JIT modes. The reference path remains slower than real time and still needs
+libretro integration and broader timing validation.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

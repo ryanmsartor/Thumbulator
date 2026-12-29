@@ -87,6 +87,8 @@ static inline uint32_t rp2040_bl_target(uint32_t pc, uint16_t first, uint16_t se
 
 /* Caller guarantees no intervening peripheral work within the budget. */
 rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps);
+/* Single core-0 step with the reference timing model; no guest state is added. */
+rp2040_status rp2040_step_timed(rp2040 *chip, unsigned *cycles);
 rp2040_status rp2040_service_interrupt(rp2040 *chip, bool *taken);
 rp2040_status rp2040_enter_exception(rp2040 *chip, unsigned exception, uint32_t return_pc);
 void rp2040_timer_refresh_deadline(rp2040 *chip);
