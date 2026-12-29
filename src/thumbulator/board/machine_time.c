@@ -1,7 +1,7 @@
 // Copyright (c) Ry
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "machine.h"
+#include "machine_time_internal.h"
 #include "rp2040_internal.h"
 #include "cpu_timing.h"
 
@@ -22,7 +22,11 @@ static bool read_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
     return true;
 }
 
-static thumby_machine_status step_clock(thumby_machine *machine,
+/* Inlining keeps the reference loop fast when the one-clock fallback also uses it. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline thumby_machine_status step_clock(thumby_machine *machine,
                                          thumby_machine_time *time, uint16_t spi_input)
 {
     rp2040 *chip = &machine->chip;
@@ -84,6 +88,27 @@ static bool clocks_need_zero_time_advance(const rp2040 *chip)
            (chip->rtc_defer && chip->rtc_deferred_microseconds >= UINT64_C(1000000));
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline thumby_machine_status advance_one_clock(thumby_machine *machine, thumby_machine_time *time,
+                                                       uint16_t spi_input, uint64_t quantum, uint64_t *elapsed)
+{
+    uint64_t fraction;
+    thumby_machine_timing clocks = { 1, 1, 0 };
+    thumby_machine_status status = step_clock(machine, time, spi_input);
+    if (status != THUMBY_MACHINE_OK) return status;
+    fraction = (uint64_t)time->fractional.fraction + (uint32_t)quantum;
+    clocks.timer_microseconds = (quantum >> 32) + (fraction >> 32);
+    time->fractional.fraction = (uint32_t)fraction;
+    if (clocks.timer_microseconds || clocks_need_zero_time_advance(&machine->chip)) {
+        status = thumby_machine_advance_clocks(machine, &clocks);
+        if (status != THUMBY_MACHINE_OK) return status;
+    } else machine->clock_status = RP2040_OK;
+    *elapsed = clocks.timer_microseconds;
+    return THUMBY_MACHINE_OK;
+}
+
 thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
                                                 thumby_machine_time *time,
                                                 uint64_t microseconds, uint16_t spi_input,
@@ -101,9 +126,8 @@ thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
     remaining = microseconds - time->ahead_microseconds;
     time->ahead_microseconds = 0;
     while (remaining != 0) {
-        uint64_t elapsed, fraction;
+        uint64_t elapsed;
         thumby_machine_status status;
-        thumby_machine_timing clocks = { 1, 1, 0 };
         if (!clock_cached || cached_revision != machine->chip.clock_revision) {
             uint64_t hz = rp2040_clock_frequency_hz(&machine->chip, RP2040_CLOCK_SYS);
             if (hz == 0 || hz > UINT32_MAX) {
@@ -114,18 +138,8 @@ thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
             cached_revision = machine->chip.clock_revision;
             clock_cached = true;
         }
-        status = step_clock(machine, time, spi_input);
+        status = advance_one_clock(machine, time, spi_input, microseconds_per_cycle, &elapsed);
         if (status != THUMBY_MACHINE_OK) return status;
-        fraction = (uint64_t)time->fractional.fraction + (uint32_t)microseconds_per_cycle;
-        elapsed = (microseconds_per_cycle >> 32) + (fraction >> 32);
-        time->fractional.fraction = (uint32_t)fraction;
-        clocks.timer_microseconds = elapsed;
-        if (elapsed != 0 || clocks_need_zero_time_advance(&machine->chip)) {
-            status = thumby_machine_advance_clocks(machine, &clocks);
-            if (status != THUMBY_MACHINE_OK) return status;
-        } else {
-            machine->clock_status = RP2040_OK;
-        }
         ++*cycles;
         if (elapsed >= remaining) {
             time->ahead_microseconds = elapsed - remaining;
@@ -135,4 +149,17 @@ thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
         }
     }
     return THUMBY_MACHINE_OK;
+}
+
+thumby_machine_status thumby_machine_step_time(thumby_machine *machine, thumby_machine_time *time,
+                                               uint16_t spi_input, uint64_t *elapsed)
+{
+    uint64_t hz;
+    if (!machine || !machine->initialized || !time || !elapsed) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    hz = rp2040_clock_frequency_hz(&machine->chip, RP2040_CLOCK_SYS);
+    if (!hz || hz > UINT32_MAX) {
+        machine->clock_status = RP2040_INPUT_UNAVAILABLE;
+        return THUMBY_MACHINE_CLOCK_ERROR;
+    }
+    return advance_one_clock(machine, time, spi_input, (UINT64_C(1000000) << 32) / hz, elapsed);
 }

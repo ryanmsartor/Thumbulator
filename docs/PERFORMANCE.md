@@ -198,6 +198,47 @@ Release JIT trace from 15.616 s to 17.052 s and was removed. A useful budgeted
 engine will need to amortize event checks across memory, branches and stalls,
 while preserving their timing and effects.
 
+A separate experimental cycle-budgeted scheduler now batches safe CPU work
+across register operations, direct branches, calls, and validated memory and
+stack transfers. It advances the RTC and eligible free-running PWM in bulk,
+and falls back to the reference for other peripheral, interrupt, and multicore
+conditions. Its frequency conversion is cached until the guest changes the
+clock. The budgeted CPU currently interprets its safe batches even when the
+JIT backend is selected; the JIT is used by the reference fallback. This path
+is not wired into libretro.
+
+On the AArch64 host, a Release build ran each local game for a two-second
+scripted warmup, then measured one emulated second with 48 kHz LLE audio
+sampling and scripted button inputs. These single paired runs include four
+checkpoint writes; they omit libretro presentation and frontend overhead.
+
+| Game | Clock | Reference | Budgeted |
+| --- | ---: | ---: | ---: |
+| TinyBlocks | 48 MHz | 2.504 s | 0.990 s |
+| 1nvader | 133 MHz | 3.045 s | 2.676 s |
+| Fifteen | 133 MHz | 7.543 s | 2.795 s |
+| Thumbdoku | 133 MHz | 3.434 s | 2.241 s |
+
+All four machine/timing checkpoint sequences and audio hashes matched between
+the two paths; TinyBlocks and Fifteen produced nonzero audio in the measured
+interval. Separate JIT-enabled TinyBlocks and Fifteen traces also matched
+in an earlier build. These results show promise, not hardware timing equivalence or an end-to-end
+frame rate. The original TinyBlocks gameplay replay still first changed pixels
+five frames after either a 12-frame or a 60-frame press.
+
+To repeat the audio-sliced differential comparison for local games:
+
+```sh
+python3 tools/thumbulator/compare_timed_schedulers.py \
+  build/firmware-release/firmware_timed_tests \
+  deps/thumby-code-editor/bootrom.bin deps/thumby-code-editor/ThumbyFirmware.uf2 \
+  deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin \
+  /home/ry/Github/TinyCircuits-Thumby-Games/TinyBlocks/TinyBlocks.py
+```
+
+Pass `--jit` to enable JIT on both traces. The tests use local game files and
+store comparison checkpoints only in a temporary directory.
+
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:
 

@@ -125,6 +125,12 @@ thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
                                                 thumby_machine_time *time,
                                                 uint64_t microseconds, uint16_t spi_input,
                                                 uint64_t *cycles);
+/* Experimental cycle-budgeted path; not yet used by libretro. It shares the
+ * reference scheduler's state and falls back when a batch is not safe. */
+thumby_machine_status thumby_machine_run_for_us_budgeted(thumby_machine *machine,
+                                                         thumby_machine_time *time,
+                                                         uint64_t microseconds, uint16_t spi_input,
+                                                         uint64_t *cycles);
 /* Advance SSI, divider, timer, and approximate DMA using CLK_SYS-scaled cycles.
  * On failure, earlier components may already have advanced. */
 thumby_machine_status thumby_machine_advance(thumby_machine *machine, const thumby_machine_timing *timing);

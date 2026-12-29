@@ -6,6 +6,9 @@
 #ifdef THUMBULATOR_TIMED_CPU
 #include "cpu_timing.h"
 #endif
+#ifdef THUMBULATOR_BUDGET_CPU
+#include "cpu_budget.h"
+#endif
 #include "jit.h"
 
 #include <string.h>
@@ -108,6 +111,9 @@ typedef struct {
 #ifdef THUMBULATOR_TIMED_CPU
 static rp2040_status execute_batch(rp2040 *chip, size_t limit, size_t *steps,
                                     unsigned *timed_cycles
+#ifdef THUMBULATOR_BUDGET_CPU
+                                    , uint64_t *budget_cycles, unsigned *budget_stall
+#endif
 #ifdef THUMBULATOR_JIT_PROFILE
                                     , batch_profile *profile
 #endif
@@ -136,6 +142,10 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
     cpu = &chip->cpu;
     pc = cpu->registers[REG_PC];
     try_jit = chip->jit_enabled && !cpu->waiting_for_event && !cpu->waiting_for_interrupt;
+#ifdef THUMBULATOR_BUDGET_CPU
+    /* Existing JIT blocks do not yet report their cycle costs. */
+    try_jit = false;
+#endif
     if (rp2040_timer_active_irqs(chip) != 0) {
         rp2040_timer_update_irq(chip);
         try_jit = false;
@@ -205,6 +215,19 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
     }
 #ifdef THUMBULATOR_TIMED_CPU
     if (direct_fetch) *timed_cycles = rp2040_instruction_cycles(opcode, cpu);
+#ifdef THUMBULATOR_BUDGET_CPU
+    {
+        unsigned cost;
+        if (!direct_fetch || !rp2040_budget_opcode(chip, opcode)) return RP2040_OK;
+        cost = *timed_cycles;
+        if (cost > limit - *budget_cycles) {
+            *budget_stall = cost - (unsigned)(limit - *budget_cycles);
+            *budget_cycles = limit;
+        } else {
+            *budget_cycles += cost;
+        }
+    }
+#endif
 #endif
     if (try_jit && rp2040_jit_candidate(opcode, limit)) {
         bool handled = rp2040_jit_try_fetched(chip, opcode, limit, steps);
@@ -883,6 +906,29 @@ opcode_unsupported:
 
 advance:
     cpu->registers[REG_PC] = next_pc;
+#ifdef THUMBULATOR_BUDGET_CPU
+    {
+        const uint8_t *bytes;
+        if (*budget_cycles >= limit || (next_pc & 1u)) return RP2040_OK;
+        pc = next_pc;
+        if (pc < RP2040_BOOTROM_SIZE - 1) bytes = &chip->bootrom[pc];
+        else if (pc >= RP2040_SRAM_BASE && pc - RP2040_SRAM_BASE <= RP2040_SRAM_SIZE - 2)
+            bytes = &chip->sram[pc - RP2040_SRAM_BASE];
+        else if (pc >= RP2040_XIP_BASE && pc - RP2040_XIP_BASE <= RP2040_FLASH_SIZE - 2 &&
+                 chip->flash.xip_read_ready && chip->flash.image != NULL)
+            bytes = &chip->flash.image[pc - RP2040_XIP_BASE];
+        else return RP2040_OK;
+        opcode = (uint16_t)(bytes[0] | (uint16_t)bytes[1] << 8);
+        if (!rp2040_budget_opcode(chip, opcode)) return RP2040_OK;
+        *timed_cycles = rp2040_instruction_cycles(opcode, cpu);
+        if (*timed_cycles > limit - *budget_cycles) {
+            *budget_stall = *timed_cycles - (unsigned)(limit - *budget_cycles);
+            *budget_cycles = limit;
+        } else *budget_cycles += *timed_cycles;
+        ++*steps;
+        goto dispatch_opcode;
+    }
+#endif
     if (*steps < limit && can_continue(opcode)) {
         const uint8_t *bytes;
         pc = next_pc;
@@ -904,6 +950,7 @@ advance:
 }
 
 #ifdef THUMBULATOR_TIMED_CPU
+#ifndef THUMBULATOR_BUDGET_CPU
 rp2040_status rp2040_step_timed(rp2040 *chip, unsigned *cycles)
 {
     size_t steps;
@@ -923,6 +970,22 @@ rp2040_status rp2040_step_timed(rp2040 *chip, unsigned *cycles)
     return execute_batch(chip, 1, &steps, cycles);
 #endif
 }
+#else
+rp2040_status rp2040_step_budgeted(rp2040 *chip, size_t limit, uint64_t *cycles, unsigned *stall)
+{
+    size_t steps;
+    unsigned cost;
+    if (!cycles || !stall || !limit) return RP2040_INVALID_ARGUMENT;
+    *cycles = 0;
+    *stall = 0;
+#ifdef THUMBULATOR_JIT_PROFILE
+    batch_profile profile = { 0 };
+    return execute_batch(chip, limit, &steps, &cost, cycles, stall, &profile);
+#else
+    return execute_batch(chip, limit, &steps, &cost, cycles, stall);
+#endif
+}
+#endif
 #else
 #ifdef THUMBULATOR_JIT_PROFILE
 rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)

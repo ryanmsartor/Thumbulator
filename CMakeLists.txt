@@ -25,7 +25,10 @@ option(THUMBULATOR_BUILD_HARDWARE "Build the Thumbulator hardware-emulation mode
 option(THUMBULATOR_DIRECT_THREADED "Use direct-threaded Thumb instruction dispatch" ON)
 if(THUMBULATOR_BUILD_HARDWARE)
     add_library(thumbulator_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/jit.c src/thumbulator/rp2040/jit_memory.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/save_state.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
-    target_sources(thumbulator_core PRIVATE src/thumbulator/board/clock_time.c src/thumbulator/board/machine_time.c src/thumbulator/rp2040/cpu_timed.c)
+    target_sources(thumbulator_core PRIVATE
+                   src/thumbulator/board/clock_time.c src/thumbulator/board/machine_time.c
+                   src/thumbulator/board/machine_budget.c src/thumbulator/rp2040/cpu_timed.c
+                   src/thumbulator/rp2040/cpu_budgeted.c)
     target_include_directories(thumbulator_core PUBLIC src/thumbulator/rp2040 src/thumbulator/board src/thumbulator/devices)
     target_compile_features(thumbulator_core PUBLIC c_std_11)
     if(THUMBULATOR_DIRECT_THREADED)
@@ -198,7 +201,10 @@ if(THUMBULATOR_DIAGNOSTIC_LIBRETRO)
         message(FATAL_ERROR "The Thumbulator diagnostic core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
     add_library(thumbulator_diagnostic_core STATIC src/thumbulator/rp2040/rp2040.c src/thumbulator/rp2040/cpu.c src/thumbulator/rp2040/jit.c src/thumbulator/rp2040/jit_memory.c src/thumbulator/rp2040/exception.c src/thumbulator/rp2040/ssi.c src/thumbulator/rp2040/flash.c src/thumbulator/rp2040/divider.c src/thumbulator/rp2040/pio.c src/thumbulator/rp2040/gpio.c src/thumbulator/rp2040/spi.c src/thumbulator/rp2040/timer.c src/thumbulator/rp2040/dma.c src/thumbulator/rp2040/pwm.c src/thumbulator/board/firmware.c src/thumbulator/board/display.c src/thumbulator/board/machine.c src/thumbulator/board/save_state.c src/thumbulator/board/buttons.c src/thumbulator/devices/ssd1306.c)
-    target_sources(thumbulator_diagnostic_core PRIVATE src/thumbulator/board/clock_time.c src/thumbulator/board/machine_time.c src/thumbulator/rp2040/cpu_timed.c)
+    target_sources(thumbulator_diagnostic_core PRIVATE
+                   src/thumbulator/board/clock_time.c src/thumbulator/board/machine_time.c
+                   src/thumbulator/board/machine_budget.c src/thumbulator/rp2040/cpu_timed.c
+                   src/thumbulator/rp2040/cpu_budgeted.c)
     target_include_directories(thumbulator_diagnostic_core PUBLIC src/thumbulator/rp2040 src/thumbulator/board src/thumbulator/devices)
     target_compile_features(thumbulator_diagnostic_core PUBLIC c_std_11)
     target_compile_definitions(thumbulator_diagnostic_core PRIVATE THUMBULATOR_PERFORMANCE_DIAGNOSTICS=1)
@@ -387,7 +393,7 @@ if(BUILD_TESTING)
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                  "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2")
         add_executable(firmware_timed_tests tests/thumbulator/libretro/timed_firmware_tests.c
-                       src/thumbulator/libretro/image_files.c src/thumbulator/libretro/session.c
+                       src/thumbulator/libretro/audio.c src/thumbulator/libretro/image_files.c src/thumbulator/libretro/session.c
                        src/thumbulator/libretro/python_game.c src/thumbulator/libretro/companions.c
                        deps/micropython/lib/littlefs/lfs2.c deps/micropython/lib/littlefs/lfs2_util.c)
         target_include_directories(firmware_timed_tests PRIVATE src/thumbulator/libretro deps/micropython/lib/littlefs)
@@ -464,6 +470,29 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
             set_tests_properties(firmware_timed_tinyblocks PROPERTIES TIMEOUT 180)
+            add_test(NAME firmware_timed_tinyblocks_budgeted COMMAND firmware_timed_tests
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
+                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" BUDGET)
+            set_tests_properties(firmware_timed_tinyblocks_budgeted PROPERTIES TIMEOUT 180)
+            add_test(NAME firmware_timed_tinyblocks_differential COMMAND "${Python3_EXECUTABLE}"
+                     "${PROJECT_SOURCE_DIR}/tools/thumbulator/compare_timed_schedulers.py"
+                     "$<TARGET_FILE:firmware_timed_tests>"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin"
+                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}")
+            set_tests_properties(firmware_timed_tinyblocks_differential PROPERTIES TIMEOUT 300 LABELS "timed;integration")
+            add_test(NAME firmware_timed_tinyblocks_differential_jit COMMAND "${Python3_EXECUTABLE}"
+                     "${PROJECT_SOURCE_DIR}/tools/thumbulator/compare_timed_schedulers.py"
+                     "$<TARGET_FILE:firmware_timed_tests>"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin"
+                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}" --jit)
+            set_tests_properties(firmware_timed_tinyblocks_differential_jit
+                                 PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77 LABELS "timed;integration")
             add_test(NAME firmware_timed_tinyblocks_jit COMMAND firmware_timed_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
