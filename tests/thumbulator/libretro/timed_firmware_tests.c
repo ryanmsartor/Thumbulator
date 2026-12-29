@@ -41,7 +41,8 @@ static bool dump_checkpoint(FILE *file, thumbulator_firmware_session *session, c
          fwrite(state, 1, size, file) == size &&
          fwrite(&time->fractional.fraction, sizeof(time->fractional.fraction), 1, file) == 1 &&
          fwrite(&time->ahead_microseconds, sizeof(time->ahead_microseconds), 1, file) == 1 &&
-         fwrite(time->core_stall, sizeof(time->core_stall), 1, file) == 1;
+         fwrite(time->core_stall, sizeof(time->core_stall), 1, file) == 1 &&
+         fwrite(&time->audio_sample_phase, sizeof(time->audio_sample_phase), 1, file) == 1;
     free(state);
     return ok;
 }
@@ -112,12 +113,9 @@ int main(int argc, char **argv)
             CHECK(thumby_machine_set_buttons(&session->machine, buttons, 0) == THUMBY_MACHINE_OK);
             if (frame == 120) CHECK(timespec_get(&started, TIME_UTC) == TIME_UTC);
             for (unsigned sample = 0; sample < 800; ++sample) {
-                uint32_t sample_index = frame * 800u + sample;
                 int16_t audio;
-                /* 1 MHz / 48 kHz: one 20-us and five 21-us slices per six samples. */
-                CHECK(run_for_us(&session->machine, &time,
-                                 thumby_machine_next_audio_sample_us(&time), 0,
-                                 &cycles) == THUMBY_MACHINE_OK);
+                CHECK(thumbulator_firmware_advance_audio_sample(
+                          session, use_budget, 0, &cycles) == THUMBY_MACHINE_OK);
                 audio = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
                 if (frame >= 120) {
                     uint16_t bits = (uint16_t)audio;
@@ -128,7 +126,7 @@ int main(int argc, char **argv)
                 }
             }
             if (frame >= 120 && (frame - 120) % 15 == 14) {
-                CHECK(dump_checkpoint(checkpoints, session, &time));
+                CHECK(dump_checkpoint(checkpoints, session, &session->scheduler_time));
                 if (checkpoints) CHECK(fwrite(&audio_hash, sizeof(audio_hash), 1, checkpoints) == 1);
             }
         }

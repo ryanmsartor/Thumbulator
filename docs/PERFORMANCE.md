@@ -385,3 +385,8 @@ performance improvement.
   and a full 48,000-sample check sums to exactly one second. The production
   libretro loop still uses fixed CPU-step slices; wiring this clock into that
   loop and its save states is the next migration step.
+- 2026-12-29 — Added a session-level audio-sample adapter that owns scheduler
+  time and dispatches each sample interval to either the cycle reference or
+  budgeted scheduler. The timed comparison now uses this adapter, but libretro
+  still follows its existing fixed-step loop. Build-only validation passed;
+  differential execution is deferred to the next checkpoint.

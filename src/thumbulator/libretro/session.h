@@ -35,6 +35,7 @@ typedef struct {
     thumbulator_exposure_history exposure_history;
     bool audio_backpressure;
     thumbulator_firmware_audio audio;
+    thumby_machine_time scheduler_time;
     uint16_t audio_slices[800];
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
 } thumbulator_firmware_session;
@@ -44,5 +45,10 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
                                                        const uint8_t *uf2, size_t uf2_size,
                                                        thumbulator_firmware_session **result);
 void thumbulator_firmware_destroy(thumbulator_firmware_session *session);
+/* Advance one 48 kHz audio sample using the selected experimental time
+ * scheduler. The session retains fractional sample and guest-clock time. */
+thumby_machine_status thumbulator_firmware_advance_audio_sample(
+    thumbulator_firmware_session *session, bool budgeted, uint16_t spi_input,
+    uint64_t *cycles);
 
 #endif

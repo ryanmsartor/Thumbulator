@@ -29,6 +29,7 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
     session->display_wait_reported = false;
     session->audio_backpressure = false;
     session->audio = (thumbulator_firmware_audio){ 0 };
+    session->scheduler_time = (thumby_machine_time){ 0 };
     memset(session->pixels, 0, sizeof(session->pixels));
     status = thumby_firmware_decode_uf2(uf2, uf2_size, session->flash, sizeof(session->flash));
     if (status != THUMBY_FIRMWARE_OK) {
@@ -54,4 +55,19 @@ void thumbulator_firmware_destroy(thumbulator_firmware_session *session)
         free(session->python_source);
     }
     free(session);
+}
+
+thumby_machine_status thumbulator_firmware_advance_audio_sample(
+    thumbulator_firmware_session *session, bool budgeted, uint16_t spi_input,
+    uint64_t *cycles)
+{
+    uint32_t interval;
+    if (session == NULL || cycles == NULL) return THUMBY_MACHINE_INVALID_ARGUMENT;
+    interval = thumby_machine_next_audio_sample_us(&session->scheduler_time);
+    if (budgeted)
+        return thumby_machine_run_for_us_budgeted(&session->machine,
+                                                   &session->scheduler_time,
+                                                   interval, spi_input, cycles);
+    return thumby_machine_run_for_us(&session->machine, &session->scheduler_time,
+                                     interval, spi_input, cycles);
 }
