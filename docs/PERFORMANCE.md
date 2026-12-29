@@ -379,3 +379,9 @@ performance improvement.
   padding; it passes on AArch64, and the implementation cross-compiles for
   ARMv7 NEON. This kernel result still needs confirmation in full core/game
   workloads.
+- 2026-12-29 — Added an exact integer-microsecond cadence helper for 48 kHz
+  audio samples and used it in the timed firmware scheduler comparison. It
+  distributes samples as 20/21 us intervals, carries phase in scheduler state,
+  and a full 48,000-sample check sums to exactly one second. The production
+  libretro loop still uses fixed CPU-step slices; wiring this clock into that
+  loop and its save states is the next migration step.

@@ -115,7 +115,9 @@ int main(int argc, char **argv)
                 uint32_t sample_index = frame * 800u + sample;
                 int16_t audio;
                 /* 1 MHz / 48 kHz: one 20-us and five 21-us slices per six samples. */
-                CHECK(run_for_us(&session->machine, &time, sample_index % 6u == 0 ? 20 : 21, 0, &cycles) == THUMBY_MACHINE_OK);
+                CHECK(run_for_us(&session->machine, &time,
+                                 thumby_machine_next_audio_sample_us(&time), 0,
+                                 &cycles) == THUMBY_MACHINE_OK);
                 audio = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
                 if (frame >= 120) {
                     uint16_t bits = (uint16_t)audio;

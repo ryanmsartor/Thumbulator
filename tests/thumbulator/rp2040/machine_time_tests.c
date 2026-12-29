@@ -375,7 +375,8 @@ static int test_budgeted_equivalence(bool jit)
         CHECK(time.fractional.fraction == expected_time.fractional.fraction &&
               time.ahead_microseconds == expected_time.ahead_microseconds &&
               time.core_stall[0] == expected_time.core_stall[0] &&
-              time.core_stall[1] == expected_time.core_stall[1]);
+              time.core_stall[1] == expected_time.core_stall[1] &&
+              time.audio_sample_phase == expected_time.audio_sample_phase);
     }
     free(initial); free(reference); free(actual);
     rp2040_jit_destroy(&machine.chip);
@@ -386,6 +387,20 @@ int main(void)
 {
     uint64_t single_cycles, dual_cycles;
     uint32_t single_increments, dual_increments;
+    {
+        thumby_machine_time sample_time = { 0 };
+        uint64_t elapsed = 0;
+        unsigned twenty_us = 0, twenty_one_us = 0;
+        for (unsigned i = 0; i < 48000; ++i) {
+            uint32_t interval = thumby_machine_next_audio_sample_us(&sample_time);
+            CHECK(interval == 20 || interval == 21);
+            elapsed += interval;
+            twenty_us += interval == 20;
+            twenty_one_us += interval == 21;
+        }
+        CHECK(elapsed == 1000000 && twenty_us == 8000 && twenty_one_us == 40000);
+        CHECK(sample_time.audio_sample_phase == 0);
+    }
     CHECK(run_case(false, false, &single_cycles, &single_increments) == 0);
     CHECK(run_case(true, false, &dual_cycles, &dual_increments) == 0);
     CHECK(single_cycles == dual_cycles && single_increments == dual_increments);

@@ -112,7 +112,13 @@ typedef struct {
     thumby_clock_time fractional;
     uint64_t ahead_microseconds;
     uint8_t core_stall[2];
+    /* Remainder for distributing 48 kHz samples over integer microseconds. */
+    uint32_t audio_sample_phase;
 } thumby_machine_time;
+
+/* Return the next integer-microsecond interval for a 48 kHz sample while
+ * preserving the exact long-term sample rate (a repeating 20/21 us pattern). */
+uint32_t thumby_machine_next_audio_sample_us(thumby_machine_time *time);
 
 /* Experimental reference scheduler, not yet used by libretro. Advance shared
  * time and peripherals once per system cycle, even when both cores wait.

@@ -7,6 +7,16 @@
 
 #include <stddef.h>
 
+uint32_t thumby_machine_next_audio_sample_us(thumby_machine_time *time)
+{
+    uint32_t interval;
+    if (time == NULL) return 0;
+    time->audio_sample_phase += 1000000u;
+    interval = time->audio_sample_phase / 48000u;
+    time->audio_sample_phase %= 48000u;
+    return interval;
+}
+
 /* A missing direct instruction view falls back to the one-cycle model. */
 static bool read_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
 {
