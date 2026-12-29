@@ -95,8 +95,5 @@ thumby_machine_status thumbulator_firmware_advance_audio_sample(
         return thumby_machine_run_for_us_budgeted(&session->machine,
                                                    &session->scheduler_time,
                                                    interval, spi_input, cycles);
-    if (scheduler == THUMBULATOR_SCHEDULER_CYCLE_REFERENCE)
-        return thumby_machine_run_for_us(&session->machine, &session->scheduler_time,
-                                         interval, spi_input, cycles);
     return THUMBY_MACHINE_INVALID_ARGUMENT;
 }

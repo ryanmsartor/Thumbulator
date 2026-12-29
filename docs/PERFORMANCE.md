@@ -87,132 +87,28 @@ In the instrumented TinyBlocks trace, the PLL registers held `refdiv=1`,
 previous clock helper reported 125 MHz. This confirmed that the game's frequency
 request reached the modeled registers but not the old frequency calculation.
 
-A reference time scheduler now exists outside the libretro execution path.
-Its focused tests cover frequency changes during guest execution, shared
-single/dual-core elapsed time, waiting processors and caller-restored fractional
-state. It prioritizes timing correctness while avoiding some idle clock work.
-Initially, a one-cycle-per-instruction
-approximation caused a divider read to arrive too early. Modeling base costs
-for common branches, memory accesses and stack operations lets the pinned
-firmware reach a visible display after one second. Instruction side effects,
-bus contention and exception timing remain approximate. This is not yet a
-libretro implementation.
-
-On the AArch64 host, an authentic TinyBlocks trace with the reference scheduler
-reached the title after 1.28 seconds of emulated time. From one saved gameplay
-state, replayed no-input frames matched and both a 12-frame and a 60-frame left
-press first changed the image after five 60 Hz frontend intervals. Interpreter
-and JIT produced the same observations. The complete initial test took 28.19 s
-and 29.00 s of host time respectively. Caching the per-cycle time conversion
-by clock revision reduced one subsequent JIT run to 20.88 s with the same
-reported observations. These single runs include startup and several replayed
-gameplay intervals; they are not a real-time throughput benchmark. The first
-pixel difference is not a verified piece movement or a hardware comparison.
-
-An instrumented one-second firmware profile showed time advancement on every
-system cycle, including cycles with no elapsed whole microsecond. In two
-interleaved Release JIT TinyBlocks pairs, skipping the no-op timer work reduced
-the complete trace from 20.892/20.852 s to 18.556/18.587 s. Skipping the
-otherwise empty clock call reduced a further pair from 18.574/18.543 s to
-17.324/17.330 s. The same title and input observations matched in each run;
-saved machine and reference scheduler states also matched byte-for-byte at the
-end of the trace before and after both optimizations in interpreter and JIT
-modes. These measurements include startup and replay and cover one game; they
-do not establish real-time performance or general equivalence.
-In a repeat of the instrumented one-second firmware profile, timer-advance
-calls fell from about 167.6 million to 1.0 million. Most remaining sampled
-time was in the per-cycle scheduler and CPU step path; instrumentation adds
-overhead, so those shares guide investigation rather than production timing.
-An additional experiment scanned and batched consecutive one-cycle register
-instructions before each timer boundary. A Release JIT TinyBlocks run slowed
-from 17.324 s to 19.768 s, so the experiment was removed. The scan and
-per-cycle eligibility checks need a different design before revisiting it.
-
-A subsequent experiment compiled and cached only straight-line register blocks,
-executing them before the next whole-microsecond boundary when the other core,
-cycle-driven peripherals and interrupts were inactive. Two interleaved Release
-JIT TinyBlocks pairs took 17.328/17.324 s before and 23.617/23.667 s after.
-Trying at most once per microsecond reduced the experimental time to 18.942 s
-versus 17.347 s before (one pair). The focused timing test passed, but the
-change was removed because it slowed this workload; complete state equivalence
-was not established. Revisit cycle-aware JIT execution with a design that
-amortizes eligibility and cache lookup across a longer interval, accounts for
-peripheral and interrupt deadlines, and supports memory and branches safely.
-
-Batching consecutive stalled cycles before the next timer tick was also
-removed: one Release JIT TinyBlocks pair took 17.350 s before and 17.640 s
-after. Separately, checking the one-cycle low-register instruction range first
-in the timing decoder reduced two interleaved JIT trace runs from
-17.337/17.314 s to 17.041/17.058 s (about 1.6% faster). One interpreter
-pair improved from 16.527 s to 16.110 s (about 2.5%); more pairs would be
-needed to establish the interpreter result. These are a single host and game
-trace, not general throughput results. The final serialized machine and timing
-states matched the prior scheduler in both modes.
-
-A follow-up split the per-clock core dispatch while retaining the core 1
-running check after core 0 executes, so a core 0 power-state write takes effect
-on that clock. Two interleaved Release JIT trace pairs took 17.226/17.380 s
-before and 16.874/16.961 s after (about 2.2% faster). A focused test covers
-core 1 starting and stopping during the clock, and final TinyBlocks machine
-and timing states matched the prior scheduler in interpreter and JIT modes.
-The trace now uses 60 intervals totaling exactly one emulated second; in the
-two post-change JIT runs, the no-input gameplay interval took 2.408/2.422 s
-wall time (about 41% real time); one interpreter run took 2.328 s (43% real
-time). This interval includes per-frame input and display snapshots but not libretro audio generation or frontend overhead; it
-is not an end-to-end frame rate. Short and long input holds both first changed
-pixels after five frames. The time scheduler is still not used by libretro.
-
-The reference core-0 step now calculates its instruction cost from the opcode
-already fetched for execution, rather than fetching it separately. The timed
-and ordinary CPU variants share the same decoder; the ordinary production
-libretro library was byte-for-byte identical to a build from the current
-pre-change CPU source. In two interleaved Release JIT TinyBlocks runs, the
-complete trace fell from 17.387/17.375 s to 15.641/15.743 s (about 9.7%).
-The gameplay-only interval took 2.280/2.296 s after the change; the two
-before measurements were 2.404/2.825 s, the latter an outlier. Input responses
-and the final serialized machine and timing states matched in interpreter and
-JIT modes. The reference path remains slower than real time and still needs
-libretro integration and broader timing validation.
-
-A cycle-budget experiment batched one-cycle register instructions across whole
-microsecond boundaries when the timer, other core and peripherals could not
-observe the intervening cycles. On one Release interpreter TinyBlocks pair,
-the complete trace slowed from 16.598 s to 17.845 s. Checking eligibility only
-after seeing a register instruction still took 17.599 s versus 16.332 s, and
-including a final direct branch took 18.039 s versus 16.462 s. These prototypes
-were removed; they did not establish full state equivalence. Revisit with
-longer useful blocks and less frequent eligibility checks, not the same short
-register-only batching strategy.
-
-A diagnostic interpreter profile of the full TinyBlocks trace counted 427.6
-million system clocks: 170.5 million stalled clocks, 257.1 million issued
-instructions, and only 1,298 waiting clocks. Approximately 40.8% of issued
-instructions were low-register operations, 33.7% memory operations, and
-20.4% branches. Of the observed low-register runs, 65% contained one
-instruction and 20% contained two. The second core was inactive; cycle-driven
-peripherals were busy on about 31% of clocks. These are diagnostic counts for
-one trace, not production timings or corpus-wide estimates. A separate
-experiment coalescing instruction stalls across timer ticks when no device,
-interrupt or second core could observe the intermediate clocks slowed one
-Release JIT trace from 15.616 s to 17.052 s and was removed. A useful budgeted
-engine will need to amortize event checks across memory, branches and stalls,
-while preserving their timing and effects.
+The early unbatched cycle-by-cycle scheduler was a useful comparison model,
+but it was too slow to keep as a second scheduler. Its public run-for-time
+entry point and differential harness have been removed. The low-level
+single-cycle timing primitive remains private to the budgeted scheduler for
+cases where batching is unsafe. Earlier measurements below that compare these
+models are historical and are not current equivalence tests.
 
 A separate experimental cycle-budgeted scheduler now batches safe CPU work
 across register operations, direct branches, calls, and validated memory and
 stack transfers. It advances the RTC and eligible free-running PWM in bulk,
-and falls back to the reference for other peripheral, interrupt, and multicore
-conditions. Its frequency conversion is cached until the guest changes the
-clock. The budgeted CPU currently interprets its safe batches even when the
-JIT backend is selected; the JIT is used by the reference fallback. This path
-is not wired into libretro.
+and falls back to single-cycle timing for other peripheral, interrupt, and
+multicore conditions. Its frequency conversion is cached until the guest
+changes the clock. Safe batches and fallback both use the timing interpreter;
+the native JIT does not run in this scheduler. Libretro still selects the
+legacy-step mode.
 
 On the AArch64 host, a Release build ran each local game for a two-second
 scripted warmup, then measured one emulated second with 48 kHz LLE audio
 sampling and scripted button inputs. These single paired runs include four
 checkpoint writes; they omit libretro presentation and frontend overhead.
 
-| Game | Clock | Reference | Budgeted |
+| Game | Clock | Unbatched (retired) | Budgeted |
 | --- | ---: | ---: | ---: |
 | TinyBlocks | 48 MHz | 2.504 s | 0.990 s |
 | 1nvader | 133 MHz | 3.045 s | 2.676 s |
@@ -220,24 +116,12 @@ checkpoint writes; they omit libretro presentation and frontend overhead.
 | Thumbdoku | 133 MHz | 3.434 s | 2.241 s |
 
 All four machine/timing checkpoint sequences and audio hashes matched between
-the two paths; TinyBlocks and Fifteen produced nonzero audio in the measured
-interval. Separate JIT-enabled TinyBlocks and Fifteen traces also matched
-in an earlier build. These results show promise, not hardware timing equivalence or an end-to-end
-frame rate. The original TinyBlocks gameplay replay still first changed pixels
-five frames after either a 12-frame or a 60-frame press.
-
-To repeat the audio-sliced differential comparison for local games:
-
-```sh
-python3 tools/thumbulator/compare_timed_schedulers.py \
-  build/firmware-release/firmware_timed_tests \
-  deps/thumby-code-editor/bootrom.bin deps/thumby-code-editor/ThumbyFirmware.uf2 \
-  deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin \
-  /home/ry/Github/TinyCircuits-Thumby-Games/TinyBlocks/TinyBlocks.py
-```
-
-Pass `--jit` to enable JIT on both traces. The tests use local game files and
-store comparison checkpoints only in a temporary directory.
+the two paths at the time. These are archived results from the retired
+unbatched implementation, not current equivalence coverage or hardware timing
+proof. TinyBlocks and Fifteen produced nonzero audio in the measured interval.
+The local TinyBlocks timed test now exercises the budgeted scheduler directly.
+Broader migration validation needs independent frame, audio, input, and
+save-state expectations.
 
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:

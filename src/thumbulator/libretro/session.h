@@ -18,7 +18,6 @@ typedef enum {
 
 typedef enum {
     THUMBULATOR_SCHEDULER_LEGACY_STEPS,
-    THUMBULATOR_SCHEDULER_CYCLE_REFERENCE,
     THUMBULATOR_SCHEDULER_CYCLE_BUDGETED
 } thumbulator_firmware_scheduler;
 

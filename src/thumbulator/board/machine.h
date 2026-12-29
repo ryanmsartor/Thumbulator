@@ -120,19 +120,8 @@ typedef struct {
  * preserving the exact long-term sample rate (a repeating 20/21 us pattern). */
 uint32_t thumby_machine_next_audio_sample_us(thumby_machine_time *time);
 
-/* Experimental reference scheduler, not yet used by libretro. Advance shared
- * time and peripherals once per system cycle, even when both cores wait.
- * Common instruction base costs are approximated with independent stalls per
- * core. Memory effects occur when an instruction issues, not on each bus
- * transfer; contention, wait states and exception timing are not modeled.
- * One instruction may cross the deadline; ahead_microseconds carries any
- * whole-microsecond overshoot into the next call. */
-thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
-                                                thumby_machine_time *time,
-                                                uint64_t microseconds, uint16_t spi_input,
-                                                uint64_t *cycles);
-/* Experimental cycle-budgeted path; not yet used by libretro. It shares the
- * reference scheduler's state and falls back when a batch is not safe. */
+/* Advance emulated time from CLK_SYS, batching safe instruction runs and
+ * using per-cycle stepping when device timing or CPU state requires it. */
 thumby_machine_status thumby_machine_run_for_us_budgeted(thumby_machine *machine,
                                                          thumby_machine_time *time,
                                                          uint64_t microseconds, uint16_t spi_input,

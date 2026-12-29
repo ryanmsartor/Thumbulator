@@ -19,13 +19,10 @@ static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t uf2[RP2040_FLASH_SIZE * 2];
 static uint8_t font[480];
 
-static bool use_budget;
-
 static thumby_machine_status run_for_us(thumby_machine *machine, thumby_machine_time *time,
                                          uint64_t microseconds, uint16_t spi_input, uint64_t *cycles)
 {
-    return use_budget ? thumby_machine_run_for_us_budgeted(machine, time, microseconds, spi_input, cycles) :
-                        thumby_machine_run_for_us(machine, time, microseconds, spi_input, cycles);
+    return thumby_machine_run_for_us_budgeted(machine, time, microseconds, spi_input, cycles);
 }
 
 static bool dump_checkpoint(FILE *file, thumbulator_firmware_session *session, const thumby_machine_time *time)
@@ -71,12 +68,10 @@ int main(int argc, char **argv)
     CHECK((argc == 3 || argc == 5 || argc == 6) && thumbulator_read_bootrom(argv[1], rom) == 0);
     if (argc == 6) {
         CHECK(strcmp(argv[5], "JIT") == 0 || strcmp(argv[5], "BUDGET") == 0 ||
-              strcmp(argv[5], "GENERIC_REF") == 0 || strcmp(argv[5], "GENERIC_BUDGET") == 0 ||
-              strcmp(argv[5], "GENERIC_JIT") == 0 || strcmp(argv[5], "GENERIC_BUDGET_JIT") == 0);
+              strcmp(argv[5], "GENERIC_BUDGET") == 0 ||
+              strcmp(argv[5], "GENERIC_BUDGET_JIT") == 0);
         generic = strncmp(argv[5], "GENERIC_", 8) == 0;
-        use_budget = strcmp(argv[5], "BUDGET") == 0 || strcmp(argv[5], "GENERIC_BUDGET") == 0 ||
-                     strcmp(argv[5], "GENERIC_BUDGET_JIT") == 0;
-        use_jit = strcmp(argv[5], "JIT") == 0 || strcmp(argv[5], "GENERIC_JIT") == 0 ||
+        use_jit = strcmp(argv[5], "JIT") == 0 ||
                   strcmp(argv[5], "GENERIC_BUDGET_JIT") == 0;
         if (use_jit && !rp2040_jit_host_supported()) return 77;
     }
@@ -115,9 +110,7 @@ int main(int argc, char **argv)
             for (unsigned sample = 0; sample < 800; ++sample) {
                 int16_t audio;
                 CHECK(thumbulator_firmware_advance_audio_sample(
-                          session,
-                          use_budget ? THUMBULATOR_SCHEDULER_CYCLE_BUDGETED :
-                                       THUMBULATOR_SCHEDULER_CYCLE_REFERENCE,
+                          session, THUMBULATOR_SCHEDULER_CYCLE_BUDGETED,
                           0, 0, &cycles) == THUMBY_MACHINE_OK);
                 audio = thumbulator_firmware_audio_sample(&session->audio, &session->machine.chip);
                 if (frame >= 120) {

@@ -32,7 +32,7 @@ static bool read_opcode(const rp2040 *chip, uint32_t pc, uint16_t *opcode)
     return true;
 }
 
-/* Inlining keeps the reference loop fast when the one-clock fallback also uses it. */
+/* Inlining keeps the budget scheduler's one-clock fallback compact. */
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
 #endif
@@ -116,48 +116,6 @@ static inline thumby_machine_status advance_one_clock(thumby_machine *machine, t
         if (status != THUMBY_MACHINE_OK) return status;
     } else machine->clock_status = RP2040_OK;
     *elapsed = clocks.timer_microseconds;
-    return THUMBY_MACHINE_OK;
-}
-
-thumby_machine_status thumby_machine_run_for_us(thumby_machine *machine,
-                                                thumby_machine_time *time,
-                                                uint64_t microseconds, uint16_t spi_input,
-                                                uint64_t *cycles)
-{
-    uint64_t remaining, cached_revision = 0, microseconds_per_cycle = 0;
-    bool clock_cached = false;
-    if (machine == NULL || !machine->initialized || time == NULL || cycles == NULL)
-        return THUMBY_MACHINE_INVALID_ARGUMENT;
-    *cycles = 0;
-    if (time->ahead_microseconds >= microseconds) {
-        time->ahead_microseconds -= microseconds;
-        return THUMBY_MACHINE_OK;
-    }
-    remaining = microseconds - time->ahead_microseconds;
-    time->ahead_microseconds = 0;
-    while (remaining != 0) {
-        uint64_t elapsed;
-        thumby_machine_status status;
-        if (!clock_cached || cached_revision != machine->chip.clock_revision) {
-            uint64_t hz = rp2040_clock_frequency_hz(&machine->chip, RP2040_CLOCK_SYS);
-            if (hz == 0 || hz > UINT32_MAX) {
-                machine->clock_status = RP2040_INPUT_UNAVAILABLE;
-                return THUMBY_MACHINE_CLOCK_ERROR;
-            }
-            microseconds_per_cycle = (UINT64_C(1000000) << 32) / hz;
-            cached_revision = machine->chip.clock_revision;
-            clock_cached = true;
-        }
-        status = advance_one_clock(machine, time, spi_input, microseconds_per_cycle, &elapsed);
-        if (status != THUMBY_MACHINE_OK) return status;
-        ++*cycles;
-        if (elapsed >= remaining) {
-            time->ahead_microseconds = elapsed - remaining;
-            remaining = 0;
-        } else {
-            remaining -= elapsed;
-        }
-    }
     return THUMBY_MACHINE_OK;
 }
 

@@ -45,6 +45,28 @@ static bool budget_idle(const thumby_machine *machine)
             (p->gpio_inputs_configured && p->gpio_input_levels == machine->gpio_levels));
 }
 
+static thumby_machine_status budget_fallback_one_microsecond(
+    thumby_machine *machine, thumby_machine_time *time, uint16_t spi_input,
+    uint64_t *cycles)
+{
+    uint64_t remaining = 1;
+    *cycles = 0;
+    while (remaining) {
+        uint64_t elapsed;
+        thumby_machine_status status = thumby_machine_step_time(
+            machine, time, spi_input, &elapsed);
+        if (status != THUMBY_MACHINE_OK) return status;
+        ++*cycles;
+        if (elapsed >= remaining) {
+            time->ahead_microseconds = elapsed - remaining;
+            remaining = 0;
+        } else {
+            remaining -= elapsed;
+        }
+    }
+    return THUMBY_MACHINE_OK;
+}
+
 thumby_machine_status thumby_machine_run_for_us_budgeted(thumby_machine *machine,
                                                          thumby_machine_time *time,
                                                          uint64_t microseconds, uint16_t spi_input,
@@ -140,7 +162,8 @@ thumby_machine_status thumby_machine_run_for_us_budgeted(thumby_machine *machine
     fallback:
         {
             uint64_t used;
-            thumby_machine_status status = thumby_machine_run_for_us(machine, time, 1, spi_input, &used);
+            thumby_machine_status status = budget_fallback_one_microsecond(
+                machine, time, spi_input, &used);
             *cycles += used;
             if (status != THUMBY_MACHINE_OK) return status;
             --remaining;

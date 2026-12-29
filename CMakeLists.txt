@@ -464,41 +464,18 @@ if(BUILD_TESTING)
             set_tests_properties(firmware_fifteen_game PROPERTIES TIMEOUT 120)
         endif()
         if(THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE)
-            add_test(NAME firmware_timed_tinyblocks COMMAND firmware_timed_tests
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
-                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
-            set_tests_properties(firmware_timed_tinyblocks PROPERTIES TIMEOUT 180)
             add_test(NAME firmware_timed_tinyblocks_budgeted COMMAND firmware_timed_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" BUDGET)
+                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
             set_tests_properties(firmware_timed_tinyblocks_budgeted PROPERTIES TIMEOUT 180)
-            add_test(NAME firmware_timed_tinyblocks_differential COMMAND "${Python3_EXECUTABLE}"
-                     "${PROJECT_SOURCE_DIR}/tools/thumbulator/compare_timed_schedulers.py"
-                     "$<TARGET_FILE:firmware_timed_tests>"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin"
-                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}")
-            set_tests_properties(firmware_timed_tinyblocks_differential PROPERTIES TIMEOUT 300 LABELS "timed;integration")
-            add_test(NAME firmware_timed_tinyblocks_differential_jit COMMAND "${Python3_EXECUTABLE}"
-                     "${PROJECT_SOURCE_DIR}/tools/thumbulator/compare_timed_schedulers.py"
-                     "$<TARGET_FILE:firmware_timed_tests>"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
-                     "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin"
-                     "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}" --jit)
-            set_tests_properties(firmware_timed_tinyblocks_differential_jit
-                                 PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77 LABELS "timed;integration")
-            add_test(NAME firmware_timed_tinyblocks_jit COMMAND firmware_timed_tests
+            add_test(NAME firmware_timed_tinyblocks_budgeted_jit COMMAND firmware_timed_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" JIT)
-            set_tests_properties(firmware_timed_tinyblocks_jit PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
+            set_tests_properties(firmware_timed_tinyblocks_budgeted_jit PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
             add_test(NAME firmware_tinyblocks_game COMMAND firmware_game_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
