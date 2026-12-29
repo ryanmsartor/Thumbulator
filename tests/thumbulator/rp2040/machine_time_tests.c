@@ -222,6 +222,41 @@ static int test_core_instruction_timing(void)
     return 0;
 }
 
+static int test_core1_transition(void)
+{
+    thumby_machine_time time = {0};
+    uint64_t cycles;
+    rom[4] = 1;
+    rom[5] = 1;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x3000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == 1000000);
+    /* STR r0,[r1] starts core 1, whose first ADD runs on that clock. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xbf006008)) == RP2040_OK);
+    /* Releasing core 1 resets it to the boot ROM reset vector. */
+    machine.chip.bootrom[0x100] = 0x01;
+    machine.chip.bootrom[0x101] = 0x32;
+    machine.chip.bootrom[0x102] = 0x01;
+    machine.chip.bootrom[0x103] = 0x32;
+    machine.chip.cpu.registers[0] = 0x10000;
+    machine.chip.cpu.registers[1] = RP2040_PSM_BASE + 0x3004;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK && cycles == 1);
+    CHECK(machine.chip.core1.registers[2] == 1 && machine.chip.core1.registers[15] == 0x102);
+    /* Stop core 1 on the next clock; it must not execute its second ADD. */
+    time.core_stall[0] = 0;
+    machine.chip.cpu.registers[1] = RP2040_PSM_BASE + 0x2004;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    CHECK(thumby_machine_run_for_us(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK && cycles == 1);
+    CHECK(machine.chip.core1.registers[15] == 0x100 && machine.fault_core == 0 && time.core_stall[1] == 0);
+    return 0;
+}
+
 int main(void)
 {
     uint64_t single_cycles, dual_cycles;
@@ -239,5 +274,6 @@ int main(void)
     }
     CHECK(test_guest_clock_change() == 0);
     CHECK(test_core_instruction_timing() == 0);
+    CHECK(test_core1_transition() == 0);
     return 0;
 }

@@ -90,7 +90,8 @@ request reached the modeled registers but not the old frequency calculation.
 A reference time scheduler now exists outside the libretro execution path.
 Its focused tests cover frequency changes during guest execution, shared
 single/dual-core elapsed time, waiting processors and caller-restored fractional
-state. It is deliberately unoptimized. Initially, a one-cycle-per-instruction
+state. It prioritizes timing correctness while avoiding some idle clock work.
+Initially, a one-cycle-per-instruction
 approximation caused a divider read to arrive too early. Modeling base costs
 for common branches, memory accesses and stack operations lets the pinned
 firmware reach a visible display after one second. Instruction side effects,
@@ -100,7 +101,7 @@ libretro implementation.
 On the AArch64 host, an authentic TinyBlocks trace with the reference scheduler
 reached the title after 1.28 seconds of emulated time. From one saved gameplay
 state, replayed no-input frames matched and both a 12-frame and a 60-frame left
-press first changed the image after five 16,667-microsecond intervals. Interpreter
+press first changed the image after five 60 Hz frontend intervals. Interpreter
 and JIT produced the same observations. The complete initial test took 28.19 s
 and 29.00 s of host time respectively. Caching the per-cycle time conversion
 by clock revision reduced one subsequent JIT run to 20.88 s with the same
@@ -126,6 +127,40 @@ An additional experiment scanned and batched consecutive one-cycle register
 instructions before each timer boundary. A Release JIT TinyBlocks run slowed
 from 17.324 s to 19.768 s, so the experiment was removed. The scan and
 per-cycle eligibility checks need a different design before revisiting it.
+
+A subsequent experiment compiled and cached only straight-line register blocks,
+executing them before the next whole-microsecond boundary when the other core,
+cycle-driven peripherals and interrupts were inactive. Two interleaved Release
+JIT TinyBlocks pairs took 17.328/17.324 s before and 23.617/23.667 s after.
+Trying at most once per microsecond reduced the experimental time to 18.942 s
+versus 17.347 s before (one pair). The focused timing test passed, but the
+change was removed because it slowed this workload; complete state equivalence
+was not established. Revisit cycle-aware JIT execution with a design that
+amortizes eligibility and cache lookup across a longer interval, accounts for
+peripheral and interrupt deadlines, and supports memory and branches safely.
+
+Batching consecutive stalled cycles before the next timer tick was also
+removed: one Release JIT TinyBlocks pair took 17.350 s before and 17.640 s
+after. Separately, checking the one-cycle low-register instruction range first
+in the timing decoder reduced two interleaved JIT trace runs from
+17.337/17.314 s to 17.041/17.058 s (about 1.6% faster). One interpreter
+pair improved from 16.527 s to 16.110 s (about 2.5%); more pairs would be
+needed to establish the interpreter result. These are a single host and game
+trace, not general throughput results. The final serialized machine and timing
+states matched the prior scheduler in both modes.
+
+A follow-up split the per-clock core dispatch while retaining the core 1
+running check after core 0 executes, so a core 0 power-state write takes effect
+on that clock. Two interleaved Release JIT trace pairs took 17.226/17.380 s
+before and 16.874/16.961 s after (about 2.2% faster). A focused test covers
+core 1 starting and stopping during the clock, and final TinyBlocks machine
+and timing states matched the prior scheduler in interpreter and JIT modes.
+The trace now uses 60 intervals totaling exactly one emulated second; in the
+two post-change JIT runs, the no-input gameplay interval took 2.408/2.422 s
+wall time (about 41% real time); one interpreter run took 2.328 s (43% real
+time). This interval includes per-frame input and display snapshots but not libretro audio generation or frontend overhead; it
+is not an end-to-end frame rate. Short and long input holds both first changed
+pixels after five frames. The time scheduler is still not used by libretro.
 
 For the interpreter and JIT wall-time comparison, build the Thumbulator
 benchmark and run:

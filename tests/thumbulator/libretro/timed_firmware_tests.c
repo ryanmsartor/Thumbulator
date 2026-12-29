@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define CHECK(condition) do { \
     if (!(condition)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); return 1; } \
@@ -109,24 +110,39 @@ int main(int argc, char **argv)
         CHECK(reference != NULL && state != NULL && thumby_machine_save(&session->machine, state, state_size) == THUMBY_MACHINE_OK);
         for (unsigned run = 0; run < 4; ++run) {
             unsigned first_change = 0;
+            uint64_t run_cycles = 0;
+            struct timespec started, finished;
             if (run != 0) {
                 CHECK(thumby_machine_load(&session->machine, state, state_size) == THUMBY_MACHINE_OK);
                 time = saved_time;
             }
+            CHECK(timespec_get(&started, TIME_UTC) == TIME_UTC);
             for (unsigned i = 0; i < FRAMES; ++i) {
+                /* At 60 Hz the first frame is 16,666 us and the next two
+                 * are 16,667 us: sixty frames total exactly one second. */
+                uint64_t frame_us = i % 3 == 0 ? 16666 : 16667;
                 unsigned hold = run == 2 ? 12 : run == 3 ? FRAMES : 0;
                 CHECK(thumby_machine_set_buttons(&session->machine,
                       i < hold ? THUMBULATOR_BUTTON_LEFT : 0, 0) == THUMBY_MACHINE_OK);
-                CHECK(thumby_machine_run_for_us(&session->machine, &time, 16667, 0, &cycles) == THUMBY_MACHINE_OK);
+                CHECK(thumby_machine_run_for_us(&session->machine, &time, frame_us, 0, &cycles) == THUMBY_MACHINE_OK);
+                run_cycles += cycles;
                 CHECK(thumby_display_snapshot(&session->machine.display, &frame) == THUMBY_DISPLAY_OK);
                 if (run == 0) reference[i] = frame;
                 else if (first_change == 0 && memcmp(reference[i].pixels, frame.pixels, sizeof(frame.pixels)) != 0)
                     first_change = i + 1;
             }
+            CHECK(timespec_get(&finished, TIME_UTC) == TIME_UTC);
+            if (run == 0) {
+                double wall = (double)(finished.tv_sec - started.tv_sec) +
+                              (double)(finished.tv_nsec - started.tv_nsec) / 1000000000.0;
+                CHECK(wall > 0.0);
+                fprintf(stderr, "timed TinyBlocks gameplay: 1.000 s emulated, %.3f s wall, %.1f%% real time, %llu cycles\n",
+                        wall, 100.0 / wall, (unsigned long long)run_cycles);
+            }
             if (run == 1) CHECK(first_change == 0);
             if (run >= 2) fprintf(stderr, "timed TinyBlocks hold=%u first_difference=%u frames\n",
                                   run == 2 ? 12u : (unsigned)FRAMES, first_change);
-            if (run == 3) CHECK(first_change != 0);
+            if (run >= 2) CHECK(first_change != 0);
         }
         free(state);
         free(reference);

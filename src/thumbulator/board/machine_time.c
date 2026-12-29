@@ -41,6 +41,8 @@ static unsigned instruction_cycles(uint16_t opcode, const rp2040_cpu *cpu)
 {
     unsigned count = 0;
     uint32_t address;
+    /* Low-register arithmetic, shifts and moves all take one cycle. */
+    if (opcode < 0x4400u) return 1;
     if ((opcode & 0xf800u) == 0xe000u) return 2;
     if ((opcode & 0xf000u) == 0xd000u && ((opcode >> 8) & 15u) < 14u)
         return branch_condition(cpu, (opcode >> 8) & 15u) ? 2 : 1;
@@ -83,29 +85,37 @@ static thumby_machine_status step_clock(thumby_machine *machine,
         machine->cpu_status = rp2040_set_gpio_inputs(chip, machine->gpio_levels);
         if (machine->cpu_status != RP2040_OK) return THUMBY_MACHINE_CPU_ERROR;
     }
-    for (unsigned core = 0; core < 2; ++core) {
-        rp2040_cpu *cpu = core == 0 ? &chip->cpu : &chip->core1;
+    if (time->core_stall[0] != 0) {
+        --time->core_stall[0];
+    } else {
         uint16_t opcode;
-        unsigned cost = 1, active_exception;
-        bool known;
-        if (core == 1 && !rp2040_core1_running(chip)) {
-            time->core_stall[1] = 0;
-            continue;
-        }
-        if (time->core_stall[core] != 0) {
-            --time->core_stall[core];
-            continue;
-        }
-        known = read_opcode(chip, cpu->registers[15], &opcode);
-        if (known) cost = instruction_cycles(opcode, cpu);
-        active_exception = cpu->active_exception;
-        machine->fault_core = core;
-        machine->cpu_status = core == 0 ? rp2040_step(chip) : rp2040_step_core1(chip);
+        unsigned cost = read_opcode(chip, chip->cpu.registers[15], &opcode) ?
+                        instruction_cycles(opcode, &chip->cpu) : 1;
+        unsigned active_exception = chip->cpu.active_exception;
+        machine->fault_core = 0;
+        machine->cpu_status = rp2040_step(chip);
         if (machine->cpu_status != RP2040_OK && machine->cpu_status != RP2040_WAITING_EVENT)
             return THUMBY_MACHINE_CPU_ERROR;
-        if (core == 0) machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
-        if (machine->cpu_status == RP2040_OK && cpu->active_exception == active_exception)
-            time->core_stall[core] = (uint8_t)(cost - 1);
+        machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
+        if (machine->cpu_status == RP2040_OK && chip->cpu.active_exception == active_exception)
+            time->core_stall[0] = (uint8_t)(cost - 1);
+    }
+    /* Core 0 can start or stop core 1 on this very clock. */
+    if (!rp2040_core1_running(chip)) {
+        time->core_stall[1] = 0;
+    } else if (time->core_stall[1] != 0) {
+        --time->core_stall[1];
+    } else {
+        uint16_t opcode;
+        unsigned cost = read_opcode(chip, chip->core1.registers[15], &opcode) ?
+                        instruction_cycles(opcode, &chip->core1) : 1;
+        unsigned active_exception = chip->core1.active_exception;
+        machine->fault_core = 1;
+        machine->cpu_status = rp2040_step_core1(chip);
+        if (machine->cpu_status != RP2040_OK && machine->cpu_status != RP2040_WAITING_EVENT)
+            return THUMBY_MACHINE_CPU_ERROR;
+        if (machine->cpu_status == RP2040_OK && chip->core1.active_exception == active_exception)
+            time->core_stall[1] = (uint8_t)(cost - 1);
     }
     if (chip->peripherals.spi[0].tx_count != 0) {
         machine->display_status = thumby_display_poll(&machine->display, chip, spi_input);
