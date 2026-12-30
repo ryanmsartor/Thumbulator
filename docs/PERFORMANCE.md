@@ -250,6 +250,17 @@ machine checkpoints and cumulative audio hashes matched before and after for
 the four scripted timed-firmware traces. These short timings are host-specific;
 the optimization applies to both interpreter and JIT scheduling.
 
+On 2026-12-30, production CPU profiles showed the budgeted interpreter's
+out-of-line opcode eligibility check at approximately 15–27% of samples
+across the four games. Forcing this existing check to inline reduced CPU time
+in two interleaved production JIT pairs (30 warmup, 120 measured frames):
+1nvader 6.105 to 5.551 s (9.07%), Fifteen 6.472 to 5.844 s (9.70%),
+TinyBlocks 3.216 to 2.740 s (14.79%), and Thumbdoku 4.434 to 3.717 s
+(16.17%). The mean reduction was 12.43%. Scripted timed-firmware machine
+checkpoints and cumulative audio hashes matched the earlier baseline for all
+four games. Results are host-specific; the compiler directive is supported by
+GCC and Clang and affects the budgeted interpreter used by both backends.
+
 Diagnostic profiles of the 1nvader, Fifteen, TinyBlocks, and Thumbdoku input
 harnesses found repeated `0xf3bf` barriers and `0xf3ef` MRS instructions at
 branch targets. Adding exact continuation handlers removed those misses. Two

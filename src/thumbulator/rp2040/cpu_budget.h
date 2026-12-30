@@ -8,6 +8,9 @@
 
 /* These instructions have no externally visible effects other than CPU and
  * SRAM state. Anything else returns to the cycle-by-cycle scheduler. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
 static inline bool rp2040_budget_opcode(const rp2040 *chip, uint16_t opcode)
 {
     const rp2040_cpu *cpu = &chip->cpu;
