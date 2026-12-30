@@ -593,7 +593,7 @@ that target-width comparison is still needed before treating this candidate
 as proven.
 
 The source normalizer removes standalone `@micropython.native` and
-`@micropython.viper` decorator lines and preserves line lengths; decorator-like
+`@micropython.viper` decorator lines and preserves line numbers; decorator-like
 text in triple-quoted strings stays untouched. Step 1 applies to directly
 supplied game source, and step 2 applies to `.py` modules copied into the
 worker-owned staging directory. User-provided filesystem roots remain
@@ -603,15 +603,17 @@ The runtime supplies checked little-endian buffer indexing through `ptr8`,
 `ptr16` and `ptr32`. For short bitmap and mask buffers, display blits treat
 missing bytes as zero, matching the bounded `ptr8` fallback; native firmware
 reads beyond the buffer do not have a defined value. Ordinary bytecode uses Python integer semantics.
-SongOfMorus's Viper `ptr8` parameters remain ordinary bytearrays after decorator
-removal. Its title animation reads one byte past a cover bitmap and stops with
-an `IndexError` in a no-input Tetracheilostoma run. A temporary local source
-probe wrapping those parameters in `ptr8` passed that failure but later stopped
-on a negative pointer index; conversion alone is therefore insufficient. A
-general fix needs bounded semantics for negative reads as well as parameter
-conversion, with tests for imports and decorated function signatures. Returning
-zero for out-of-bounds reads would be a safe fallback, not a claim about the
-value read on hardware. The probe did not test gameplay.
+The normalizer wraps pointer-annotated parameters for Viper functions with
+simple single-line signatures and a simple first statement. Other signatures,
+docstring-first functions and compound first statements retain the ordinary
+bytecode fallback. Pointer reads outside either end of the supplied buffer
+return zero; writes outside it raise `IndexError`. These bounds are a safe
+fallback, not a claim about values read on hardware. SongOfMorus's title
+animation uses pointer-annotated bitmap arguments and reads outside its bitmap.
+A temporary local probe wrapping those arguments passed the original failure
+but failed on a negative pointer read, so conversion alone was insufficient.
+With bounded negative reads and parameter wrapping, an authentic 1,500-frame
+no-input run completed; gameplay and visual accuracy remain unverified.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.

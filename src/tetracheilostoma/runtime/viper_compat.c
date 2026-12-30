@@ -22,6 +22,7 @@ static mp_obj_t pointer_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t value)
                      (buffer.typecode == 'l' || buffer.typecode == 'L');
     if (wide_long) stride = sizeof(long);
     mp_int_t element = mp_obj_get_int(index);
+    if (element < 0 && reading) return mp_obj_new_int_from_uint(0);
     if (element < 0)
         mp_raise_msg(&mp_type_IndexError, MP_ERROR_TEXT("pointer index out of range"));
     if ((size_t)element >= buffer.len / stride) {

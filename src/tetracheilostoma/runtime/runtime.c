@@ -59,7 +59,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
     tetracheilostoma_status status = TETRACHEILOSTOMA_OK;
     void *heap;
     char *compatible_source;
-    size_t fonts_size;
+    size_t fonts_size, compatible_length;
     nlr_buf_t nlr;
     if (config == NULL || config->framebuffer == NULL || name == NULL || name[0] == '\0' ||
         source == NULL || memchr(source, '\0', length) != NULL ||
@@ -69,7 +69,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         return TETRACHEILOSTOMA_INVALID_ARGUMENT;
     if (atomic_flag_test_and_set_explicit(&runtime_busy, memory_order_acquire))
         return TETRACHEILOSTOMA_BUSY;
-    compatible_source = tetracheilostoma_source_strip_emit_decorators(source, length);
+    compatible_source = tetracheilostoma_source_strip_emit_decorators(source, length, &compatible_length);
     if (compatible_source == NULL) {
         atomic_flag_clear_explicit(&runtime_busy, memory_order_release);
         return TETRACHEILOSTOMA_OUT_OF_MEMORY;
@@ -132,7 +132,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             if (config->journey3dg_compat)
                 tetracheilostoma_journey3dg_compat_register();
             qstr source_name = qstr_from_str(name);
-            mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, compatible_source, length, false);
+            mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, compatible_source, compatible_length, false);
             mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
             mp_obj_t code = mp_compile(&tree, source_name, false);
             mp_call_function_0(code);

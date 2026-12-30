@@ -89,17 +89,19 @@ int tetracheilostoma_worker_files_stage_with_saves(const tetracheilostoma_proces
         const char *basename;
         char *compatible_source = NULL;
         const uint8_t *file_data;
+        size_t file_length;
         if (start->files != NULL) file = start->files[i];
         else if (!tetracheilostoma_process_start_file(start, i, &file)) {
             error = EPROTO;
             break;
         }
         file_data = file.data;
+        file_length = file.length;
         {
             size_t name_length = strlen(file.name);
             if (name_length >= 3 && strcmp(file.name + name_length - 3, ".py") == 0) {
                 compatible_source = tetracheilostoma_source_strip_emit_decorators(
-                    (const char *)file.data, file.length);
+                    (const char *)file.data, file.length, &file_length);
                 if (compatible_source == NULL) {
                     error = ENOMEM;
                     break;
@@ -107,7 +109,7 @@ int tetracheilostoma_worker_files_stage_with_saves(const tetracheilostoma_proces
                 file_data = (const uint8_t *)compatible_source;
             }
         }
-        error = write_file_at(directory_fd, file.name, file_data, file.length);
+        error = write_file_at(directory_fd, file.name, file_data, file_length);
         basename = strrchr(file.name, '/');
         /* Mirror direct game companions for relative opens, but retain nested
          * paths only in their game directory to avoid basename collisions. */
@@ -120,7 +122,7 @@ int tetracheilostoma_worker_files_stage_with_saves(const tetracheilostoma_proces
                 relative = basename + 1;
             }
             if (relative != NULL && strchr(relative, '/') == NULL)
-                error = write_file_at(directory_fd, basename + 1, file_data, file.length);
+                error = write_file_at(directory_fd, basename + 1, file_data, file_length);
         }
         free(compatible_source);
         if (error != 0) break;

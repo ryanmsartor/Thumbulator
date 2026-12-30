@@ -171,7 +171,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | SlotMachine | T · FW | T · U |
 | Snake | T · FW | T · U |
 | SnekePal | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| SongOfMorus | L · Viper, no game trace | B · title animation, Viper pointer indexing |
+| SongOfMorus | L · Viper, no game trace | L · title animation, 1,500-frame no-input run; Viper |
 | SortingAlgorithms | T · FW | T · U |
 | SpaceDebris | L · Viper, HW, no game trace | T · Viper, API |
 | SpaceEvader | T · FW | T · U |
