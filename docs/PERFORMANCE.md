@@ -221,6 +221,35 @@ The arithmetic mean was 3.83% more CPU time for JIT. This short run establishes
 neither input behavior nor game-state equivalence and predates the call/return
 change; compare production builds again after validating that change.
 
+On 2026-12-30, after call/return continuation, the timed firmware harness
+ran the same four games in interpreter and JIT modes with scripted input.
+All four machine-state checkpoint files matched byte for byte, including four
+checkpoints during the final emulated second and cumulative audio hashes.
+This checks the exercised traces, not every game state. The diagnostic JIT
+profile counted `BX LR` (`4770`) 21,605–35,104 times per game and register
+offset loads (`591b`) 14,396–22,156 times per game across the complete
+three-second run; calls, stores and stack returns were also exercised. The
+diagnostic counters include warmup and alter runtime, so their timings are not
+production performance measurements.
+
+On 2026-12-30, avoiding a second opcode fetch in the cycle-budget transfer
+handler was tested with two interleaved production JIT pairs per game (30
+warmup, 120 measured frames). CPU time changed by +0.01% for 1nvader, +0.09%
+for Fifteen, +0.60% for TinyBlocks, and +0.32% for Thumbdoku; the mean was
++0.26%. The experiment was removed because this short comparison showed no
+gain.
+
+On 2026-12-30, a production `perf` sample of 1nvader showed substantial time
+in single-clock scheduling and clock-frequency calculation. Reusing the
+frequency cache in that fallback, while checking clock revision before each
+guest clock, reduced JIT CPU time in two interleaved production pairs (30
+warmup, 120 measured frames): 1nvader 6.714 to 6.056 s (9.81%), Fifteen
+6.652 to 6.514 s (2.07%), TinyBlocks 3.251 to 3.206 s (1.38%), and Thumbdoku
+4.454 to 4.439 s (0.35%). The arithmetic mean reduction was 3.40%. Full
+machine checkpoints and cumulative audio hashes matched before and after for
+the four scripted timed-firmware traces. These short timings are host-specific;
+the optimization applies to both interpreter and JIT scheduling.
+
 Diagnostic profiles of the 1nvader, Fifteen, TinyBlocks, and Thumbdoku input
 harnesses found repeated `0xf3bf` barriers and `0xf3ef` MRS instructions at
 branch targets. Adding exact continuation handlers removed those misses. Two

@@ -131,3 +131,25 @@ thumby_machine_status thumby_machine_step_time(thumby_machine *machine, thumby_m
     }
     return advance_one_clock(machine, time, spi_input, (UINT64_C(1000000) << 32) / hz, elapsed);
 }
+
+thumby_machine_status thumby_machine_step_time_cached(thumby_machine *machine, thumby_machine_time *time,
+                                                      uint16_t spi_input, uint64_t *elapsed,
+                                                      uint64_t *revision, uint64_t *quantum, bool *valid)
+{
+    if (!machine || !machine->initialized || !time || !elapsed || !revision || !quantum || !valid)
+        return THUMBY_MACHINE_INVALID_ARGUMENT;
+    /* The current clock uses the pre-instruction frequency. A guest write
+     * changes the revision during that clock and is observed on the next. */
+    if (!*valid || *revision != machine->chip.clock_revision) {
+        uint64_t hz = rp2040_clock_frequency_hz(&machine->chip, RP2040_CLOCK_SYS);
+        if (!hz || hz > UINT32_MAX) {
+            *valid = false;
+            machine->clock_status = RP2040_INPUT_UNAVAILABLE;
+            return THUMBY_MACHINE_CLOCK_ERROR;
+        }
+        *quantum = (UINT64_C(1000000) << 32) / hz;
+        *revision = machine->chip.clock_revision;
+        *valid = true;
+    }
+    return advance_one_clock(machine, time, spi_input, *quantum, elapsed);
+}

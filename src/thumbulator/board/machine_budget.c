@@ -48,14 +48,14 @@ static bool budget_idle(const thumby_machine *machine)
 
 static thumby_machine_status budget_fallback_one_microsecond(
     thumby_machine *machine, thumby_machine_time *time, uint16_t spi_input,
-    uint64_t *cycles)
+    uint64_t *cycles, uint64_t *revision, uint64_t *quantum, bool *clock_cached)
 {
     uint64_t remaining = 1;
     *cycles = 0;
     while (remaining) {
         uint64_t elapsed;
-        thumby_machine_status status = thumby_machine_step_time(
-            machine, time, spi_input, &elapsed);
+        thumby_machine_status status = thumby_machine_step_time_cached(
+            machine, time, spi_input, &elapsed, revision, quantum, clock_cached);
         if (status != THUMBY_MACHINE_OK) return status;
         ++*cycles;
         if (elapsed >= remaining) {
@@ -169,7 +169,7 @@ thumby_machine_status thumby_machine_run_for_us_budgeted(thumby_machine *machine
         {
             uint64_t used;
             thumby_machine_status status = budget_fallback_one_microsecond(
-                machine, time, spi_input, &used);
+                machine, time, spi_input, &used, &cached_revision, &quantum, &clock_cached);
             *cycles += used;
             if (status != THUMBY_MACHINE_OK) return status;
             --remaining;

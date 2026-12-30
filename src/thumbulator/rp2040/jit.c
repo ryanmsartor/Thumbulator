@@ -26,6 +26,7 @@ static unsigned long long profile_lookup_ns, profile_lookup_samples;
 static unsigned long long profile_native_ns, profile_native_samples, profile_native_instructions;
 static unsigned long long profile_terminators[65536];
 static unsigned long long profile_cycle_exits[65536], profile_cycle_exit_unfetchable;
+static unsigned long long profile_cycle_transfers[65536];
 static unsigned long long profile_exit_nonbranch, profile_exit_limit, profile_exit_source;
 static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit_budget;
 static unsigned long long profile_exit_transfer_opcodes[65536];
@@ -1177,6 +1178,16 @@ void rp2040_jit_destroy(rp2040 *chip)
         for (unsigned rank = 0; rank < 20; ++rank) {
             unsigned best = 0;
             for (unsigned i = 1; i < 65536; ++i)
+                if (profile_cycle_transfers[i] > profile_cycle_transfers[best]) best = i;
+            if (!profile_cycle_transfers[best]) break;
+            fprintf(stderr, "jit_profile_cycle_transfer opcode=%04x count=%llu\n", best, profile_cycle_transfers[best]);
+            profile_cycle_transfers[best] = 0;
+        }
+    }
+    if (chip->jit_enabled) {
+        for (unsigned rank = 0; rank < 20; ++rank) {
+            unsigned best = 0;
+            for (unsigned i = 1; i < 65536; ++i)
                 if (profile_interpreted_opcodes[i] > profile_interpreted_opcodes[best]) best = i;
             if (!profile_interpreted_opcodes[best]) break;
             fprintf(stderr, "jit_profile_interpreted_opcode opcode=%04x count=%llu\n",
@@ -1221,6 +1232,7 @@ void rp2040_jit_destroy(rp2040 *chip)
     memset(profile_memory_misses, 0, sizeof(profile_memory_misses));
     memset(profile_terminators, 0, sizeof(profile_terminators));
     memset(profile_cycle_exits, 0, sizeof(profile_cycle_exits));
+    memset(profile_cycle_transfers, 0, sizeof(profile_cycle_transfers));
     profile_cycle_exit_unfetchable = 0;
     profile_hits = profile_compiles = profile_evictions = profile_translated = profile_fallbacks = profile_interpreted = 0;
     profile_guard = profile_source = profile_short = profile_budget = profile_failure = 0;
@@ -1448,6 +1460,9 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
             if (cost > limit - consumed || !finish_target(chip, target, &last)) break;
             consumed += cost;
             TRANSLATED(1);
+#ifdef THUMBULATOR_JIT_PROFILE
+            ++profile_cycle_transfers[opcode];
+#endif
         } else break;
         if (consumed == limit) break;
         block = lookup_valid_block(chip, chip->cpu.registers[REG_PC]);
