@@ -1,7 +1,8 @@
 # Thumbulator and Tetracheilostoma
 
 Thumbulator is a Thumby hardware emulator. Tetracheilostoma is a
-native MicroPython compatibility core. Both target the same set of games, but do so through different execution environments.
+native MicroPython compatibility core. Both target the same set of games,
+through different execution environments.
 
 ## Dependencies
 
@@ -13,12 +14,12 @@ git submodule update --init
 
 These are the TinyCircuits MicroPython fork and the Thumby Code Editor,
 which provides firmware, API references and test assets. See
-[docs/SOURCES.md](docs/SOURCES.md) for versions and licensing details and
-[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and limitations
-and [docs/GAME_COMPATIBILITY.md](docs/GAME_COMPATIBILITY.md) for theoretical
+[docs/SOURCES.md](docs/SOURCES.md) for versions and licensing details,
+[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) for architecture and
+limitations, and [docs/GAME_COMPATIBILITY.md](docs/GAME_COMPATIBILITY.md) for
 game compatibility across both cores. See
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the Thumbulator H700
-performance plan and staged optimization commits.
+performance results and optimization log.
 
 Core versions come from `thumbulator_version.txt` and
 `tetracheilostoma_version.txt`. CMake uses these values for project/libretro
@@ -45,7 +46,7 @@ score HUD; this does not demonstrate full gameplay or broad compatibility.
 ### Thumbulator
 
 ```sh
-cmake -S . -B build/firmware -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON
+cmake -S . -B build/firmware -DTHUMBULATOR_BUILD_LIBRETRO=ON
 cmake --build build/firmware
 ctest --test-dir build/firmware --output-on-failure
 ```
@@ -151,8 +152,8 @@ cmake --build build/native
 ctest --test-dir build/native --output-on-failure
 ```
 
-This builds the pinned MicroPython fork's Unix port and an experimental core
-and worker. Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
+This builds the pinned MicroPython fork's Unix port and its core and worker.
+Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
 the system folder itself is checked as a fallback. Non-Linux builds also need
 the worker executable in `<system>/thumby/`, with the system folder checked
 as a fallback. Set `TETRACHEILOSTOMA_BUILD_LIBRETRO=OFF` to build only

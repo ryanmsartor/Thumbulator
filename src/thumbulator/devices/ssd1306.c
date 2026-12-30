@@ -73,7 +73,7 @@ static ssd1306_status argument(ssd1306 *display, uint8_t value)
         display->charge_pump = value;
         break;
     case 0xa8:
-        if (value > 63 || (value < 15 && !display->experimental_short_multiplex))
+        if (value > 63 || (value < 15 && !display->short_multiplex_enabled))
             return SSD1306_UNSUPPORTED;
         display->multiplex = value;
         break;
@@ -146,7 +146,7 @@ ssd1306_status ssd1306_write(ssd1306 *display, bool data, uint8_t value)
         case 0xae: case 0xaf: display->display_on = (value & 1u) != 0; break;
         case 0xc0: case 0xc8: display->com_remap = (value & 8u) != 0; break;
         case 0x3e:
-            if (!display->experimental_grayscale_nop || display->addressing_mode != 0)
+            if (!display->grayscale_nop_enabled || display->addressing_mode != 0)
                 return SSD1306_UNSUPPORTED;
             break;
         case 0xe3: break;

@@ -114,7 +114,9 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
         for (; variable != NULL && variable->key != NULL; ++variable) {
             if (strcmp(variable->key, "thumbulator_use_parent") == 0) parent = true;
             if (strcmp(variable->key, "thumbulator_palette") == 0 &&
-                strcmp(variable->value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0) palette = true;
+                strcmp(variable->value,
+                       "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry|Low Contrast") == 0)
+                palette = true;
             if (strcmp(variable->key, "thumbulator_audio_model") == 0 &&
                 strcmp(variable->value, "Audio Model; LLE|HLE") == 0) audio_model = true;
             if (strcmp(variable->key, "thumbulator_multicore") == 0) multicore = true;

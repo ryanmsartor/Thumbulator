@@ -121,7 +121,8 @@ int main(int argc, char **argv)
     const char *required_backend = NULL;
 #endif
     if (argc != 6 || (required_backend != NULL ? strcmp(argv[3], required_backend) != 0 :
-                      strcmp(argv[3], "Interpreter") != 0 && strcmp(argv[3], "JIT (experimental)") != 0)) {
+                      strcmp(argv[3], "Interpreter") != 0 && strcmp(argv[3], "JIT") != 0 &&
+                      strcmp(argv[3], "JIT (experimental)") != 0)) {
         fprintf(stderr, "usage: %s SYSTEM_DIR GAME.py BACKEND WARMUP_FRAMES FRAMES\n", argv[0]); return 2;
     }
     action.sa_handler = request_stop;

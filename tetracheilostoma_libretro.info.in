@@ -19,7 +19,6 @@ libretro_saves = "false"
 core_options = "true"
 core_options_version = "2.0"
 needs_fullpath = "false"
-is_experimental = "true"
 
 # Runtime files, relative to the frontend system directory
 firmware_count = 4

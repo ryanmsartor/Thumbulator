@@ -150,7 +150,7 @@ static int test_ssd1306_addressing(void)
     CHECK(ssd1306_write(&display, true, 0) == SSD1306_UNSUPPORTED);
     CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 0x3e) == SSD1306_UNSUPPORTED);
-    display.experimental_grayscale_nop = true;
+    display.grayscale_nop_enabled = true;
     CHECK(ssd1306_write(&display, false, 0x3e) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 0x81) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 0x3e) == SSD1306_OK && display.contrast == 0x3e);
@@ -203,12 +203,12 @@ static int test_ssd1306_addressing(void)
     CHECK(ssd1306_write(&display, false, 0xa8) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 14) == SSD1306_UNSUPPORTED);
     CHECK(display.arguments_remaining == 1 && display.multiplex == 63);
-    display.experimental_short_multiplex = true;
+    display.short_multiplex_enabled = true;
     CHECK(ssd1306_write(&display, false, 64) == SSD1306_UNSUPPORTED);
     CHECK(ssd1306_write(&display, false, 1) == SSD1306_OK && display.multiplex == 1);
     CHECK(ssd1306_write(&display, false, 0xa8) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 0) == SSD1306_OK && display.multiplex == 0);
-    display.experimental_short_multiplex = false;
+    display.short_multiplex_enabled = false;
     CHECK(ssd1306_write(&display, false, 0xa8) == SSD1306_OK);
     CHECK(ssd1306_write(&display, false, 15) == SSD1306_OK && display.multiplex == 15);
     CHECK(ssd1306_write(&display, false, 0xaf) == SSD1306_OK && display.display_on);
@@ -222,22 +222,22 @@ static int test_thumby_display_snapshot(void)
     thumby_framebuffer frame;
     unsigned page, column;
     CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
-    CHECK(thumby_display_set_experimental_ssd1315_iref(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
-    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_ssd1315_iref(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_set_ssd1315_iref(&display, true) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xad) == SSD1306_OK);
-    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(thumby_display_set_ssd1315_iref(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
     CHECK(ssd1306_write(&display.controller, false, 0x10) == SSD1306_OK);
-    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, false) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_ssd1315_iref(&display, false) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xad) == SSD1306_UNSUPPORTED);
-    CHECK(thumby_display_set_experimental_short_multiplex(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
-    CHECK(thumby_display_set_experimental_grayscale_nop(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
-    CHECK(thumby_display_set_experimental_grayscale_nop(&display, true) == THUMBY_DISPLAY_OK);
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_short_multiplex(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_set_grayscale_nop(NULL, true) == THUMBY_DISPLAY_INVALID_ARGUMENT);
+    CHECK(thumby_display_set_grayscale_nop(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
-    CHECK(thumby_display_set_experimental_grayscale_nop(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(thumby_display_set_grayscale_nop(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(thumby_display_set_short_multiplex(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
     CHECK(ssd1306_write(&display.controller, false, 1) == SSD1306_OK);
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
+    CHECK(thumby_display_set_short_multiplex(&display, false) == THUMBY_DISPLAY_UNSUPPORTED);
     CHECK(ssd1306_write(&display.controller, false, 0xaf) == SSD1306_OK);
     memset(&frame, 0xaa, sizeof(frame));
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_UNSUPPORTED);
@@ -255,7 +255,7 @@ static int test_thumby_display_snapshot(void)
     CHECK(ssd1306_write(&display.controller, false, 0xc8) == SSD1306_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xa8) == SSD1306_OK);
     CHECK(ssd1306_write(&display.controller, false, 39) == SSD1306_OK);
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, false) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_short_multiplex(&display, false) == THUMBY_DISPLAY_OK);
     CHECK(ssd1306_write(&display.controller, false, 0xaf) == SSD1306_OK);
     memset(&frame, 0xaa, sizeof(frame));
     CHECK(thumby_display_snapshot(&display, &frame) == THUMBY_DISPLAY_INPUT_UNAVAILABLE);
@@ -333,7 +333,7 @@ static int test_thumby_display_mapping(void)
     CHECK(frame.pixels[3 * THUMBY_WIDTH + THUMBY_WIDTH - 2] == 0x80 &&
           frame.pixels[3 * THUMBY_WIDTH + 1] == 0);
     display.controller.segment_remap = true;
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
     display.controller.com_remap = true;
     display.controller.multiplex = 1;
     display.controller.display_offset = 47;
@@ -454,7 +454,7 @@ static int test_gpio_irq_events(void)
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x100, &value) == RP2040_OK && value == 0);
     CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x2100, 8) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_IO_BANK0_BASE + 0x100, &value) == RP2040_OK && value == 8);
-    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_IO_BANK0_BASE + 0x14c, 1) == RP2040_OK);
     chip.cpu.interrupt_pending = 0;
     chip.core1.interrupt_pending = 0;
@@ -474,9 +474,9 @@ static int test_core1_dormant_reset(void)
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
     put32(4, 0x101);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_core1_dormant(NULL, true) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_core1_dormant(NULL, true) == RP2040_INVALID_ARGUMENT);
     CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_UNMAPPED_WRITE);
-    CHECK(rp2040_set_experimental_core1_dormant(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_core1_dormant(&chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0x10000);
     CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 4, 0x8000) == RP2040_UNSUPPORTED_PERIPHERAL);
@@ -486,7 +486,7 @@ static int test_core1_dormant_reset(void)
     CHECK(rp2040_write32(&chip, RP2040_PSM_BASE + 0x1004, 0x10000) == RP2040_OK);
     CHECK(rp2040_reset(&chip) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_OK && value == 0);
-    CHECK(rp2040_set_experimental_core1_dormant(&chip, false) == RP2040_OK);
+    CHECK(rp2040_set_core1_dormant(&chip, false) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_PSM_BASE + 4, &value) == RP2040_UNMAPPED_READ);
     return 0;
 }
@@ -507,20 +507,20 @@ static int test_editor_flash_program(void)
     CHECK(chip.flash.writable_image == flash_image);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
     CHECK(chip.flash.writable_image == NULL);
-    CHECK(rp2040_set_experimental_editor_flash_program(NULL, flash_image, sizeof(flash_image)) ==
+    CHECK(rp2040_set_editor_flash_program(NULL, flash_image, sizeof(flash_image)) ==
           RP2040_INVALID_ARGUMENT);
-    CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image)) ==
+    CHECK(rp2040_set_editor_flash_program(&chip, flash_image, sizeof(flash_image)) ==
           RP2040_UNSUPPORTED_PERIPHERAL);
     chip.bootrom[0xb6] = 'R';
     chip.bootrom[0xb7] = 'P';
     chip.bootrom[0xb8] = 0xad;
     chip.bootrom[0xb9] = 0x23;
-    CHECK(rp2040_set_experimental_editor_flash_program(&chip, NULL, 1) == RP2040_INVALID_ARGUMENT);
-    CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image) - 1) ==
+    CHECK(rp2040_set_editor_flash_program(&chip, NULL, 1) == RP2040_INVALID_ARGUMENT);
+    CHECK(rp2040_set_editor_flash_program(&chip, flash_image, sizeof(flash_image) - 1) ==
           RP2040_INVALID_ARGUMENT);
     chip.cpu.registers[15] = 0x23ac;
     CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
-    CHECK(rp2040_set_experimental_editor_flash_program(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
+    CHECK(rp2040_set_editor_flash_program(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
     chip.sram[0] = 0x12;
     chip.sram[1] = 0x34;
     flash_image[0x100] = 0;
@@ -542,7 +542,7 @@ static int test_editor_flash_program(void)
     CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_PERIPHERAL && flash_image[0x100] == 0x12);
     CHECK(rp2040_attach_flash(&chip, flash_image, sizeof(flash_image)) == RP2040_OK);
     CHECK(rp2040_step(&chip) == RP2040_UNSUPPORTED_INSTRUCTION);
-    CHECK(rp2040_set_experimental_editor_flash_program(&chip, NULL, 0) == RP2040_OK);
+    CHECK(rp2040_set_editor_flash_program(&chip, NULL, 0) == RP2040_OK);
     return 0;
 }
 
@@ -564,36 +564,36 @@ static int test_machine_profile(void)
     put16(0x100, 0xe7fe);
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom),
                               flash_image, sizeof(flash_image)) == THUMBY_MACHINE_OK);
-    CHECK(machine.chip.experimental_multicore &&
+    CHECK(machine.chip.multicore_enabled &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
           machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e);
     CHECK(thumby_machine_configure_board(NULL) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_configure_board(&machine) == THUMBY_MACHINE_OK);
-    CHECK(machine.chip.experimental_multicore &&
+    CHECK(machine.chip.multicore_enabled &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
           machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
-          !machine.display.experimental_ssd1315_iref &&
-          !machine.display.experimental_short_multiplex &&
-          !machine.display.experimental_grayscale_nop);
+          !machine.display.ssd1315_iref_enabled &&
+          !machine.display.short_multiplex_enabled &&
+          !machine.display.grayscale_nop_enabled);
     CHECK(thumby_machine_configure_pinned_editor(NULL) ==
           THUMBY_MACHINE_INVALID_ARGUMENT);
-    CHECK(!machine.display.experimental_ssd1315_iref &&
-          !machine.display.experimental_short_multiplex &&
-          !machine.display.experimental_grayscale_nop);
+    CHECK(!machine.display.ssd1315_iref_enabled &&
+          !machine.display.short_multiplex_enabled &&
+          !machine.display.grayscale_nop_enabled);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) ==
           RP2040_OK);
     CHECK(thumby_machine_configure_pinned_editor(&machine) ==
           THUMBY_MACHINE_OK);
-    CHECK(machine.chip.experimental_multicore &&
+    CHECK(machine.chip.multicore_enabled &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
           machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
           machine.chip.flash.editor_program_image == flash_image &&
-          machine.display.experimental_ssd1315_iref &&
-          machine.display.experimental_short_multiplex &&
-          machine.display.experimental_grayscale_nop);
+          machine.display.ssd1315_iref_enabled &&
+          machine.display.short_multiplex_enabled &&
+          machine.display.grayscale_nop_enabled);
     return 0;
 }
 
@@ -659,16 +659,16 @@ static int test_thumby_machine(void)
     CHECK(machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
-          machine.chip.experimental_multicore);
+          machine.chip.multicore_enabled);
     CHECK(thumby_machine_configure_pinned_editor(NULL) ==
           THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
-          machine.chip.experimental_multicore &&
-          !machine.display.experimental_ssd1315_iref &&
-          !machine.display.experimental_short_multiplex &&
-          !machine.display.experimental_grayscale_nop);
+          machine.chip.multicore_enabled &&
+          !machine.display.ssd1315_iref_enabled &&
+          !machine.display.short_multiplex_enabled &&
+          !machine.display.grayscale_nop_enabled);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash_image, sizeof(flash_image)) ==
           RP2040_OK);
     CHECK(thumby_machine_configure_pinned_editor(&machine) ==
@@ -676,11 +676,11 @@ static int test_thumby_machine(void)
     CHECK(machine.chip.qspi_inputs_configured &&
           machine.chip.qspi_input_levels == 0x3e &&
           machine.chip.flash.editor_program_image == flash_image &&
-          machine.chip.experimental_multicore &&
+          machine.chip.multicore_enabled &&
           (machine.chip.peripherals.psm_force_off & 0x10000u) == 0x10000u &&
-          machine.display.experimental_ssd1315_iref &&
-          machine.display.experimental_short_multiplex &&
-          machine.display.experimental_grayscale_nop);
+          machine.display.ssd1315_iref_enabled &&
+          machine.display.short_multiplex_enabled &&
+          machine.display.grayscale_nop_enabled);
     CHECK(thumby_machine_step(NULL, 0) == THUMBY_MACHINE_INVALID_ARGUMENT);
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 1);
     CHECK(thumby_machine_step(&machine, 0) == THUMBY_MACHINE_OK && machine.chip.cpu.registers[0] == 2);
@@ -864,7 +864,7 @@ static int test_machine_display_path(void)
     CHECK(completed == 0 && machine.display.rejected_frame == 0x3e &&
           machine.chip.peripherals.spi[0].tx_count == 1);
     CHECK(rp2040_spi_exchange(&machine.chip, 0, 0) == RP2040_OK);
-    CHECK(rp2040_set_experimental_multicore(&machine.chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&machine.chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x2004, 0x10000) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SPI0_BASE + 8, 0xa4) == RP2040_OK);
     CHECK(thumby_machine_run(&machine, 1, 0, &stopped, &completed) == THUMBY_MACHINE_WAITING);
@@ -3422,17 +3422,17 @@ static int test_thumby_display(void)
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0xad) == RP2040_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_UNSUPPORTED);
     CHECK(display.rejected_frame == 0xad && chip.peripherals.spi[0].tx_count == 1);
-    CHECK(thumby_display_set_experimental_ssd1315_iref(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_ssd1315_iref(&display, true) == THUMBY_DISPLAY_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
     CHECK(rp2040_write32(&chip, RP2040_SPI0_BASE + 8, 0x30) == RP2040_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
     CHECK(display.controller.ssd1315_iref == 0x30);
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
-    CHECK(thumby_display_set_experimental_grayscale_nop(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_grayscale_nop(&display, true) == THUMBY_DISPLAY_OK);
     CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x18, 1u << 20) == RP2040_OK);
     CHECK(thumby_display_poll(&display, &chip, 0) == THUMBY_DISPLAY_OK);
     CHECK(display.controller.ssd1315_iref_enabled && display.controller.ssd1315_iref == 0);
-    CHECK(display.controller.experimental_short_multiplex && display.controller.experimental_grayscale_nop &&
+    CHECK(display.controller.short_multiplex_enabled && display.controller.grayscale_nop_enabled &&
           display.controller.multiplex == 63);
     CHECK(!display.short_multiplex_seen);
     CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x14, 1u << 20) == RP2040_OK);
@@ -4396,7 +4396,7 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
               machine.display.rejected_frame == 0xad);
         CHECK(machine.display.controller.multiplex == 39 && machine.display.controller.segment_remap &&
               machine.display.controller.com_remap && machine.display.controller.charge_pump == 0x14);
-        CHECK(thumby_display_set_experimental_ssd1315_iref(&machine.display, true) == THUMBY_DISPLAY_OK);
+        CHECK(thumby_display_set_ssd1315_iref(&machine.display, true) == THUMBY_DISPLAY_OK);
         CHECK(thumby_display_poll(&machine.display, &machine.chip, 0) == THUMBY_DISPLAY_OK);
         CHECK(thumby_machine_advance(&machine, &tick) == THUMBY_MACHINE_OK);
         for (completed = 0; completed < 60000; ++completed) {
@@ -4541,7 +4541,7 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                   machine.chip.fault_address == RP2040_PSM_BASE + 0x2004 &&
                   machine.chip.cpu.registers[3] == UINT32_C(0x10000) &&
                   machine.chip.peripherals.watchdog_scratch[0] == 1);
-            CHECK(rp2040_set_experimental_core1_dormant(&machine.chip, true) == RP2040_OK);
+            CHECK(rp2040_set_core1_dormant(&machine.chip, true) == RP2040_OK);
             status = thumby_machine_run(&machine, 1000000, 0, &tick, &completed);
             CHECK(status == THUMBY_MACHINE_CPU_ERROR && machine.cpu_status == RP2040_UNSUPPORTED_INSTRUCTION &&
                   machine.chip.cpu.registers[15] == UINT32_C(0x23ac) &&
@@ -4558,7 +4558,7 @@ static int test_machine_bootrom(const char *logo_path, const char *thumby_logo_p
                 CHECK(source >= RP2040_SRAM_BASE && source - RP2040_SRAM_BASE <=
                       RP2040_SRAM_SIZE - sizeof(expected_write));
                 memcpy(expected_write, machine.chip.sram + source - RP2040_SRAM_BASE, sizeof(expected_write));
-                CHECK(rp2040_set_experimental_editor_flash_program(&machine.chip, flash_image,
+                CHECK(rp2040_set_editor_flash_program(&machine.chip, flash_image,
                                                                    sizeof(flash_image)) == RP2040_OK);
                 status = thumby_machine_run(&machine, 1, 0, &tick, &completed);
                 if (status != THUMBY_MACHINE_OK || completed != 1)

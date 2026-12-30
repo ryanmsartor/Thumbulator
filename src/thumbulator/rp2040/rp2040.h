@@ -326,7 +326,7 @@ typedef struct {
     rp2040_intercore_fifo intercore_fifo[2];
     uint32_t intercore_errors[2];
     unsigned active_core;
-    bool experimental_multicore;
+    bool multicore_enabled;
     uint64_t clock_revision;
     /* Transient board-run batching state, never part of a save state. */
     uint64_t rtc_deferred_microseconds;
@@ -337,7 +337,7 @@ typedef struct {
     uint32_t qspi_input_levels;
     bool qspi_inputs_configured;
     bool usb_disconnected;
-    bool experimental_core1_dormant;
+    bool core1_dormant_enabled;
     bool jit_enabled;
     struct rp2040_jit_cache *jit_cache;
     rp2040_reserved_read_fn reserved_read;
@@ -352,12 +352,12 @@ typedef struct {
  * A failed step leaves PC at the instruction that could not execute. */
 /* Before reinitializing a chip that used JIT, call rp2040_jit_destroy first. */
 rp2040_status rp2040_init(rp2040 *chip, const uint8_t *bootrom, size_t size);
-/* Select the experimental native backend. Unsupported instructions continue
+/* Select the native backend. Unsupported instructions continue
  * through the interpreter; the option is off by default. */
 rp2040_status rp2040_set_jit_enabled(rp2040 *chip, bool enabled);
 /* Release native translation mappings before discarding or reinitializing a chip. */
 void rp2040_jit_destroy(rp2040 *chip);
-/* Optional experimental handlers for the undocumented clock +0x4c and USB
+/* Optional handlers for the undocumented clock +0x4c and USB
  * +0x88 slots only. NULL handlers leave accesses unmapped. Context must remain
  * valid until handlers are replaced or the chip is reinitialized. */
 rp2040_status rp2040_set_reserved_handlers(rp2040 *chip, rp2040_reserved_read_fn read_handler,
@@ -374,7 +374,7 @@ rp2040_status rp2040_set_flash_status2(rp2040 *chip, uint8_t value);
 rp2040_status rp2040_set_flash_unique_id(rp2040 *chip, const uint8_t id[8]);
 /* Enable the pinned Code Editor ROM's BKPT 27 flash-copy hook on the attached
  * writable image; pass NULL and size zero to disable. Not hardware emulation. */
-rp2040_status rp2040_set_experimental_editor_flash_program(rp2040 *chip, uint8_t *image, size_t size);
+rp2040_status rp2040_set_editor_flash_program(rp2040 *chip, uint8_t *image, size_t size);
 /* Supply USB SIE status; USB reset invalidates it. */
 rp2040_status rp2040_set_usb_sie_status(rp2040 *chip, uint32_t status);
 /* Supply USB endpoint abort-completion bits; reset or abort changes invalidate them. */
@@ -388,8 +388,8 @@ rp2040_status rp2040_set_usb_disconnected(rp2040 *chip, bool disconnected);
  * Reset during an active quad transfer is unsupported. */
 rp2040_status rp2040_reset(rp2040 *chip);
 rp2040_status rp2040_step(rp2040 *chip);
-/* Enable the experimental second processor before executing either core. */
-rp2040_status rp2040_set_experimental_multicore(rp2040 *chip, bool enabled);
+/* Enable the second processor before executing either core. */
+rp2040_status rp2040_set_multicore_enabled(rp2040 *chip, bool enabled);
 /* Execute one core-1 instruction, or report WAITING_EVENT while held in reset. */
 rp2040_status rp2040_step_core1(rp2040 *chip);
 /* Advance the timer by externally supplied microsecond ticks. */
@@ -419,7 +419,7 @@ rp2040_status rp2040_set_gpio_inputs(rp2040 *chip, uint32_t levels);
  * keep PROC0 GPIO interrupts disabled are accepted. */
 /* Assume core 1 is dormant; expose only its PSM force-off control.
  * Core-1 execution, boot handshake, and mailbox behavior are not modeled. */
-rp2040_status rp2040_set_experimental_core1_dormant(rp2040 *chip, bool enabled);
+rp2040_status rp2040_set_core1_dormant(rp2040 *chip, bool enabled);
 /* Inspect and complete queued master SPI frames. The caller supplies the input
  * and determines transfer completion; the SPI timing is not modeled. */
 rp2040_status rp2040_spi_peek(rp2040 *chip, unsigned spi, uint16_t *output);

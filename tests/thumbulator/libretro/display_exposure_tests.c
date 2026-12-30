@@ -25,7 +25,7 @@ static int test_controller_exposure(void)
     uint32_t pixels[THUMBY_WIDTH * THUMBY_HEIGHT];
     unsigned i;
     CHECK(thumby_display_init(&display) == THUMBY_DISPLAY_OK);
-    CHECK(thumby_display_set_experimental_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
+    CHECK(thumby_display_set_short_multiplex(&display, true) == THUMBY_DISPLAY_OK);
     for (i = 0; i < sizeof(setup); ++i)
         CHECK(ssd1306_write(&display.controller, false, setup[i]) == SSD1306_OK);
     for (i = 0; i < THUMBY_FRAMEBUFFER_SIZE; ++i)

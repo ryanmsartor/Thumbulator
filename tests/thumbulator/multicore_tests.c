@@ -49,7 +49,7 @@ static int test_gpio_irq_on_core1_release(void)
 static int test_scheduler(void)
 {
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
-    CHECK(rp2040_set_experimental_multicore(&machine.chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&machine.chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x20, UINT32_C(0xe7fd3001)) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xbf302101)) == RP2040_OK);
@@ -81,7 +81,7 @@ static int test_scheduler(void)
 static int test_masked_interrupt_wakes_core1(void)
 {
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0x2107bf20)) == RP2040_OK);
     chip.core1.registers[15] = RP2040_SRAM_BASE;
     chip.core1.primask = true;
@@ -100,7 +100,7 @@ static int test_event_on_pending(void)
 {
     uint32_t value;
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0xbf20bf20)) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE + 4, UINT32_C(0xbf002107)) == RP2040_OK);
     chip.cpu.registers[15] = RP2040_SRAM_BASE;
@@ -133,7 +133,7 @@ static int test_event_on_pending(void)
 static int test_shared_irq_latching(void)
 {
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&chip, true) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_TIMER) == RP2040_OK);
     chip.core1.system_control = 0x10;
     CHECK(rp2040_write32(&chip, RP2040_TIMER_BASE + 0x3c, 1) == RP2040_OK);
@@ -165,7 +165,7 @@ static int test_core1_self_reset(void)
 {
     uint32_t value, reset_pc;
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&chip, true) == RP2040_OK);
     reset_pc = chip.core1.registers[15];
     CHECK(rp2040_write32(&chip, RP2040_SRAM_BASE, UINT32_C(0xbf006008)) == RP2040_OK);
     chip.cpu.registers[4] = 123;
@@ -196,7 +196,7 @@ int main(int argc, char **argv)
     CHECK(fread(rom, 1, sizeof(rom), file) == sizeof(rom));
     CHECK(fclose(file) == 0);
     CHECK(rp2040_init(&chip, rom, sizeof(rom)) == RP2040_OK);
-    CHECK(rp2040_set_experimental_multicore(&chip, true) == RP2040_OK);
+    CHECK(rp2040_set_multicore_enabled(&chip, true) == RP2040_OK);
     CHECK(rp2040_read32(&chip, RP2040_SIO_BASE + 0x50, &value) == RP2040_OK && value == 2);
     for (i = 0; i < 8; ++i) CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x54, i) == RP2040_OK);
     CHECK(rp2040_write32(&chip, RP2040_SIO_BASE + 0x54, 99) == RP2040_OK);

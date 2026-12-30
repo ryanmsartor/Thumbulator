@@ -315,7 +315,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   Solomon Systech Limited; no redistribution license was identified.
 - [SSD1315 datasheet](https://github.com/janhavelka/SSD1315/blob/a3c32c2afab163018847fbd9cdd2f2d8248a9796/docs/SSD1315_datasheet.pdf),
   Appendix IV, documents the IREF selection command used in the optional
-  experimental extension; no implementation was copied. **License:** Solomon
+  undocumented extension; no implementation was copied. **License:** Solomon
   Systech documentation; no redistribution license was identified. The fitted
   Thumby display controller has not been verified to be an SSD1315.
 - [Thumby hardware design](https://github.com/TinyCircuits/ASM4008-TinyCircuits-Thumby)
@@ -354,7 +354,7 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   [PSM register definitions](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2040/hardware_regs/include/hardware/regs/psm.h)
   and [core-1 reset sequence](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/pico_multicore/multicore.c)
   inform the original core-1 reset model. The SIO definitions and boot ROM
-  source also inform the experimental mailbox and core-1 launch model; the
+  source also informs the mailbox and core-1 launch model; the
   SDK's [multicore API](https://github.com/raspberrypi/pico-sdk/blob/2062372d203b372849d573f252cf7c6dc2800c0a/src/rp2_common/pico_multicore/include/pico/multicore.h)
   documents clearing FIFO errors. No
   implementation was copied. **License:** BSD-3-Clause.

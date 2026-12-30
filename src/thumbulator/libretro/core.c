@@ -181,10 +181,15 @@ RETRO_API unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 
 RETRO_API void retro_get_system_info(struct retro_system_info *info)
 {
-    if (info != NULL)
-        *info = (struct retro_system_info){ "Thumbulator (Experimental)",
+    if (info != NULL) {
+#ifdef THUMBULATOR_PERFORMANCE_DIAGNOSTICS
+        *info = (struct retro_system_info){ "Thumbulator (Diagnostic)",
+#else
+        *info = (struct retro_system_info){ "Thumbulator",
+#endif
                                             THUMBULATOR_VERSION,
                                             "uf2|py", false, true };
+    }
 }
 
 RETRO_API void retro_get_system_av_info(struct retro_system_av_info *info)

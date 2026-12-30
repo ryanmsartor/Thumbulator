@@ -130,8 +130,8 @@ static void write_ssd1306(thumby_save_writer *writer, const ssd1306 *display)
     write_u32(writer, display->charge_pump);
     write_u32(writer, display->ssd1315_iref);
     write_u32(writer, display->ssd1315_iref_enabled ? 1u : 0u);
-    write_u32(writer, display->experimental_short_multiplex ? 1u : 0u);
-    write_u32(writer, display->experimental_grayscale_nop ? 1u : 0u);
+    write_u32(writer, display->short_multiplex_enabled ? 1u : 0u);
+    write_u32(writer, display->grayscale_nop_enabled ? 1u : 0u);
     write_u32(writer, display->segment_remap ? 1u : 0u);
     write_u32(writer, display->com_remap ? 1u : 0u);
     write_u32(writer, display->entire_display_on ? 1u : 0u);
@@ -343,8 +343,8 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
     write_bytes(&writer, &machine->chip.intercore_fifo, sizeof(rp2040_intercore_fifo) * 2);
     write_bytes(&writer, &machine->chip.intercore_errors, sizeof(uint32_t) * 2);
     write_u32(&writer, machine->chip.active_core);
-    write_u32(&writer, machine->chip.experimental_multicore ? 1u : 0u);
-    write_u32(&writer, machine->chip.experimental_core1_dormant ? 1u : 0u);
+    write_u32(&writer, machine->chip.multicore_enabled ? 1u : 0u);
+    write_u32(&writer, machine->chip.core1_dormant_enabled ? 1u : 0u);
     write_u32(&writer, machine->chip.qspi_input_levels);
     write_u32(&writer, machine->chip.qspi_inputs_configured ? 1u : 0u);
     write_u32(&writer, machine->chip.usb_disconnected ? 1u : 0u);
@@ -371,9 +371,9 @@ thumby_machine_status thumby_machine_save(const thumby_machine *machine,
 
     write_ssd1306(&writer, &machine->display.controller);
     write_u32(&writer, machine->display.reset_asserted ? 1u : 0u);
-    write_u32(&writer, machine->display.experimental_ssd1315_iref ? 1u : 0u);
-    write_u32(&writer, machine->display.experimental_short_multiplex ? 1u : 0u);
-    write_u32(&writer, machine->display.experimental_grayscale_nop ? 1u : 0u);
+    write_u32(&writer, machine->display.ssd1315_iref_enabled ? 1u : 0u);
+    write_u32(&writer, machine->display.short_multiplex_enabled ? 1u : 0u);
+    write_u32(&writer, machine->display.grayscale_nop_enabled ? 1u : 0u);
     write_u32(&writer, machine->display.short_multiplex_seen ? 1u : 0u);
     write_u32(&writer, (uint32_t)machine->display.spi_status);
     write_u32(&writer, machine->display.rejected_frame);
@@ -478,8 +478,8 @@ static thumby_save_reader *read_ssd1306(thumby_save_reader *reader, ssd1306 *dis
     display->charge_pump = (uint8_t)read_u32(reader);
     display->ssd1315_iref = (uint8_t)read_u32(reader);
     display->ssd1315_iref_enabled = read_u32(reader) != 0;
-    display->experimental_short_multiplex = read_u32(reader) != 0;
-    display->experimental_grayscale_nop = read_u32(reader) != 0;
+    display->short_multiplex_enabled = read_u32(reader) != 0;
+    display->grayscale_nop_enabled = read_u32(reader) != 0;
     display->segment_remap = read_u32(reader) != 0;
     display->com_remap = read_u32(reader) != 0;
     display->entire_display_on = read_u32(reader) != 0;
@@ -975,8 +975,8 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
     memcpy(temp.chip.intercore_errors, section, sizeof(uint32_t) * 2);
 
     temp.chip.active_core = read_u32(&reader);
-    temp.chip.experimental_multicore = read_u32(&reader) != 0;
-    temp.chip.experimental_core1_dormant = read_u32(&reader) != 0;
+    temp.chip.multicore_enabled = read_u32(&reader) != 0;
+    temp.chip.core1_dormant_enabled = read_u32(&reader) != 0;
     temp.chip.qspi_input_levels = read_u32(&reader);
     temp.chip.qspi_inputs_configured = read_u32(&reader) != 0;
     temp.chip.usb_disconnected = read_u32(&reader) != 0;
@@ -1009,9 +1009,9 @@ thumby_machine_status thumby_machine_load(thumby_machine *machine,
 
     if (read_ssd1306(&reader, &temp.display.controller) == NULL) goto invalid;
     temp.display.reset_asserted = read_u32(&reader) != 0;
-    temp.display.experimental_ssd1315_iref = read_u32(&reader) != 0;
-    temp.display.experimental_short_multiplex = read_u32(&reader) != 0;
-    temp.display.experimental_grayscale_nop = read_u32(&reader) != 0;
+    temp.display.ssd1315_iref_enabled = read_u32(&reader) != 0;
+    temp.display.short_multiplex_enabled = read_u32(&reader) != 0;
+    temp.display.grayscale_nop_enabled = read_u32(&reader) != 0;
     temp.display.short_multiplex_seen = read_u32(&reader) != 0;
     temp.display.spi_status = (rp2040_status)read_u32(&reader);
     temp.display.rejected_frame = (uint16_t)read_u32(&reader);

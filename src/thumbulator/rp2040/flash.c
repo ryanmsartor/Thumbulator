@@ -64,7 +64,7 @@ rp2040_status rp2040_set_flash_writable(rp2040 *chip, uint8_t *image, size_t siz
     return RP2040_OK;
 }
 
-rp2040_status rp2040_set_experimental_editor_flash_program(rp2040 *chip, uint8_t *image, size_t size)
+rp2040_status rp2040_set_editor_flash_program(rp2040 *chip, uint8_t *image, size_t size)
 {
     static const uint8_t table_entry[] = { 'R', 'P', 0xad, 0x23 };
     static const uint8_t hook[] = { 0x1b, 0xbe, 0x70, 0x47 };

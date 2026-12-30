@@ -29,9 +29,9 @@ thumby_display_status thumby_display_init(thumby_display *display)
 {
     if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
     display->reset_asserted = false;
-    display->experimental_ssd1315_iref = false;
-    display->experimental_short_multiplex = false;
-    display->experimental_grayscale_nop = false;
+    display->ssd1315_iref_enabled = false;
+    display->short_multiplex_enabled = false;
+    display->grayscale_nop_enabled = false;
     display->short_multiplex_seen = false;
     display->spi_status = RP2040_OK;
     display->rejected_frame = 0;
@@ -44,31 +44,31 @@ thumby_display_status thumby_display_init(thumby_display *display)
            THUMBY_DISPLAY_OK : THUMBY_DISPLAY_INVALID_ARGUMENT;
 }
 
-thumby_display_status thumby_display_set_experimental_ssd1315_iref(thumby_display *display, bool enabled)
+thumby_display_status thumby_display_set_ssd1315_iref(thumby_display *display, bool enabled)
 {
     if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
     if (display->controller.arguments_remaining != 0) return THUMBY_DISPLAY_UNSUPPORTED;
-    display->experimental_ssd1315_iref = enabled;
+    display->ssd1315_iref_enabled = enabled;
     display->controller.ssd1315_iref_enabled = enabled;
     return THUMBY_DISPLAY_OK;
 }
 
-thumby_display_status thumby_display_set_experimental_short_multiplex(thumby_display *display, bool enabled)
+thumby_display_status thumby_display_set_short_multiplex(thumby_display *display, bool enabled)
 {
     if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
     if (display->controller.arguments_remaining != 0 ||
         (!enabled && display->controller.multiplex < 15)) return THUMBY_DISPLAY_UNSUPPORTED;
-    display->experimental_short_multiplex = enabled;
-    display->controller.experimental_short_multiplex = enabled;
+    display->short_multiplex_enabled = enabled;
+    display->controller.short_multiplex_enabled = enabled;
     return THUMBY_DISPLAY_OK;
 }
 
-thumby_display_status thumby_display_set_experimental_grayscale_nop(thumby_display *display, bool enabled)
+thumby_display_status thumby_display_set_grayscale_nop(thumby_display *display, bool enabled)
 {
     if (display == NULL) return THUMBY_DISPLAY_INVALID_ARGUMENT;
     if (display->controller.arguments_remaining != 0) return THUMBY_DISPLAY_UNSUPPORTED;
-    display->experimental_grayscale_nop = enabled;
-    display->controller.experimental_grayscale_nop = enabled;
+    display->grayscale_nop_enabled = enabled;
+    display->controller.grayscale_nop_enabled = enabled;
     return THUMBY_DISPLAY_OK;
 }
 
@@ -84,9 +84,9 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
     if (reset_known && !reset) {
         if (!display->reset_asserted) {
             if (ssd1306_reset(&display->controller) != SSD1306_OK) return THUMBY_DISPLAY_INVALID_ARGUMENT;
-            display->controller.ssd1315_iref_enabled = display->experimental_ssd1315_iref;
-            display->controller.experimental_short_multiplex = display->experimental_short_multiplex;
-            display->controller.experimental_grayscale_nop = display->experimental_grayscale_nop;
+            display->controller.ssd1315_iref_enabled = display->ssd1315_iref_enabled;
+            display->controller.short_multiplex_enabled = display->short_multiplex_enabled;
+            display->controller.grayscale_nop_enabled = display->grayscale_nop_enabled;
             ++display->snapshot_revision;
             display->snapshot_valid = false;
         }
@@ -110,7 +110,7 @@ thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,
         }
         ++display->snapshot_revision;
         display->snapshot_valid = false;
-        if (display->controller.experimental_short_multiplex &&
+        if (display->controller.short_multiplex_enabled &&
             display->controller.multiplex < 15 && display->controller.display_on)
             display->short_multiplex_seen = true;
     }
@@ -138,7 +138,7 @@ thumby_display_status thumby_display_snapshot(thumby_display *display, thumby_fr
         if (controller->com_pins != 0x12)
             return THUMBY_DISPLAY_UNSUPPORTED;
         if (controller->multiplex < 15) {
-            if (!controller->experimental_short_multiplex || !controller->com_remap)
+            if (!controller->short_multiplex_enabled || !controller->com_remap)
                 return THUMBY_DISPLAY_UNSUPPORTED;
         }
         if (controller->multiplex != THUMBY_HEIGHT - 1 || controller->start_line != 0 ||

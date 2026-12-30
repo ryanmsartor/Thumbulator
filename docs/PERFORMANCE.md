@@ -27,7 +27,7 @@ establish an end-to-end speedup. Its firmware import reached the grayscale
 driver around frontend frame 5,669, so the fixed guest-work budget remains a
 separate startup and playback limitation.
 
-An experimental four-frame grayscale presentation average reduced the sum of
+A four-frame grayscale presentation average reduced the sum of
 absolute pixel changes over 500 frames in a SnekePal run from 6,927,674 to
 2,051,408. This includes game animation and depends on the input sequence; it
 is not a hardware fidelity measurement. The filter can leave motion trails.
@@ -94,7 +94,7 @@ single-cycle timing primitive remains private to the budgeted scheduler for
 cases where batching is unsafe. Earlier measurements below that compare these
 models are historical and are not current equivalence tests.
 
-A separate experimental cycle-budgeted scheduler now batches safe CPU work
+A separate cycle-budgeted scheduler now batches safe CPU work
 across register operations, direct branches, calls, and validated memory and
 stack transfers. It advances the RTC and eligible free-running PWM in bulk,
 and falls back to single-cycle timing for other peripheral, interrupt, and
@@ -128,7 +128,7 @@ benchmark and run:
 
 ```sh
 cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release \
-  -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON
+  -DTHUMBULATOR_BUILD_LIBRETRO=ON
 cmake --build build-perf --target thumbulator_frame_benchmark
 python3 tools/thumbulator/benchmark_corpus.py build-perf/thumbulator_frame_benchmark \
   deps/thumby-code-editor /home/ry/Github/TinyCircuits-Thumby-Games \
@@ -140,7 +140,7 @@ benchmark alongside the Thumbulator CPU benchmark on Linux:
 
 ```sh
 cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release \
-  -DTHUMBULATOR_LIBRETRO_EXPERIMENTAL=ON \
+  -DTHUMBULATOR_BUILD_LIBRETRO=ON \
   -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
   -DTETRACHEILOSTOMA_STATIC_WORKER=ON
 cmake --build build-perf --target thumbulator_cpu_benchmark tetracheilostoma_frame_benchmark

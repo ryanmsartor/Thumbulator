@@ -19,9 +19,9 @@ typedef enum {
 typedef struct {
     ssd1306 controller;
     bool reset_asserted;
-    bool experimental_ssd1315_iref;
-    bool experimental_short_multiplex;
-    bool experimental_grayscale_nop;
+    bool ssd1315_iref_enabled;
+    bool short_multiplex_enabled;
+    bool grayscale_nop_enabled;
     bool short_multiplex_seen;
     rp2040_status spi_status;
     uint16_t rejected_frame;
@@ -36,11 +36,11 @@ typedef struct {
 thumby_display_status thumby_display_init(thumby_display *display);
 /* Opt in to the SSD1315 IREF command; the fitted controller is unverified.
  * The analog effect on brightness is not modeled. */
-thumby_display_status thumby_display_set_experimental_ssd1315_iref(thumby_display *display, bool enabled);
+thumby_display_status thumby_display_set_ssd1315_iref(thumby_display *display, bool enabled);
 /* Allow undocumented multiplex values and approximate their COM mapping. */
-thumby_display_status thumby_display_set_experimental_short_multiplex(thumby_display *display, bool enabled);
+thumby_display_status thumby_display_set_short_multiplex(thumby_display *display, bool enabled);
 /* Opt in to the grayscale library's undocumented 0x3e padding command. */
-thumby_display_status thumby_display_set_experimental_grayscale_nop(thumby_display *display, bool enabled);
+thumby_display_status thumby_display_set_grayscale_nop(thumby_display *display, bool enabled);
 /* Call after every CPU step, including while reset changes; complete at most
  * one queued SPI0 frame with caller-supplied, externally determined input. */
 thumby_display_status thumby_display_poll(thumby_display *display, rp2040 *chip,

@@ -67,6 +67,9 @@ int main(void)
     backend_option = "JIT";
     CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_JIT);
+    backend_option = "JIT (experimental)";
+    CHECK(thumbulator_libretro_execution_backend_read(option_environment, &backend));
+    CHECK(backend == THUMBULATOR_EXECUTION_JIT);
     backend_option = "unknown";
     CHECK(!thumbulator_libretro_execution_backend_read(option_environment, &backend));
     CHECK(backend == THUMBULATOR_EXECUTION_JIT);

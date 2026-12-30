@@ -174,8 +174,12 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     endif()
 endif()
 
-option(THUMBULATOR_LIBRETRO_EXPERIMENTAL "Build the Thumbulator libretro core" OFF)
+option(THUMBULATOR_BUILD_LIBRETRO "Build the Thumbulator libretro core" OFF)
+option(THUMBULATOR_LIBRETRO_EXPERIMENTAL "Compatibility alias for THUMBULATOR_BUILD_LIBRETRO" OFF)
 if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+    set(THUMBULATOR_BUILD_LIBRETRO ON)
+endif()
+if(THUMBULATOR_BUILD_LIBRETRO)
     if(NOT THUMBULATOR_BUILD_HARDWARE)
         message(FATAL_ERROR "The Thumbulator libretro core requires THUMBULATOR_BUILD_HARDWARE")
     endif()
@@ -232,8 +236,12 @@ if(THUMBULATOR_DIAGNOSTIC_LIBRETRO)
     configure_file("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info.in"
                    "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_diagnostic_libretro.info" @ONLY)
     file(READ "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_diagnostic_libretro.info" THUMBULATOR_DIAGNOSTIC_INFO)
-    string(REPLACE "Thumby (Thumbulator)" "Thumby (Thumbulator, Diagnostic)" THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
-    string(REPLACE "Thumbulator)" "Thumbulator (Diagnostic)" THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
+    string(REPLACE "display_name = \"Thumby (Thumbulator)\""
+                   "display_name = \"Thumby (Thumbulator, Diagnostic)\""
+                   THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
+    string(REPLACE "corename = \"Thumbulator\""
+                   "corename = \"Thumbulator (Diagnostic)\""
+                   THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
     string(REPLACE "Thumby hardware core." "Diagnostic Thumbulator hardware core." THUMBULATOR_DIAGNOSTIC_INFO "${THUMBULATOR_DIAGNOSTIC_INFO}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/thumbulator_diagnostic_libretro.info" "${THUMBULATOR_DIAGNOSTIC_INFO}")
 endif()
@@ -250,7 +258,7 @@ if(BUILD_TESTING)
     add_test(NAME thumbulator_release_package
              COMMAND "${Python3_EXECUTABLE}"
                      "${PROJECT_SOURCE_DIR}/tests/thumbulator/package_release_tests.py")
-    if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+    if(THUMBULATOR_BUILD_LIBRETRO)
         add_test(NAME thumbulator_release_metadata
              COMMAND "${Python3_EXECUTABLE}"
                      "${PROJECT_SOURCE_DIR}/tests/thumbulator/release_metadata_tests.py"
@@ -274,7 +282,7 @@ if(BUILD_TESTING)
     target_compile_definitions(libretro_options_tests PRIVATE THUMBULATOR_LIBRETRO_HARDWARE=1)
     add_test(NAME libretro_options COMMAND libretro_options_tests)
     if(THUMBULATOR_BUILD_HARDWARE)
-        if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+        if(THUMBULATOR_BUILD_LIBRETRO)
             add_executable(display_exposure_tests tests/thumbulator/libretro/display_exposure_tests.c
                            src/thumbulator/libretro/display_exposure.c)
             target_include_directories(display_exposure_tests PRIVATE src/thumbulator/libretro)
@@ -361,7 +369,7 @@ if(BUILD_TESTING)
                          "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/thumbyLogo.bin"
                          "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
     endif()
-    if(THUMBULATOR_LIBRETRO_EXPERIMENTAL)
+    if(THUMBULATOR_BUILD_LIBRETRO)
         add_executable(firmware_audio_tests tests/thumbulator/libretro/audio_tests.c src/thumbulator/libretro/audio.c)
         target_include_directories(firmware_audio_tests PRIVATE src/thumbulator/libretro)
         target_link_libraries(firmware_audio_tests PRIVATE thumbulator_core)

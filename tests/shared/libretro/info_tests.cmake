@@ -1,5 +1,8 @@
 function(check_info path platform)
     file(READ "${path}" info)
+    if(info MATCHES "is_experimental")
+        message(FATAL_ERROR "Core metadata must not label the core experimental")
+    endif()
     foreach(entry IN ITEMS
             "corename = \"Tetracheilostoma\""
             "supported_extensions = \"py\""
@@ -36,13 +39,15 @@ foreach(entry IN ITEMS
         "supported_extensions = \"uf2|py\""
         "firmware1_path = \"thumby/ThumbyFirmware.uf2\""
         "firmware1_opt = \"true\""
-        "savestate = \"true\""
-        "is_experimental = \"true\"")
+        "savestate = \"true\"")
     string(FIND "${firmware_info}" "${entry}" found)
     if(found EQUAL -1)
         message(FATAL_ERROR "Missing firmware core metadata entry: ${entry}")
     endif()
 endforeach()
+if(firmware_info MATCHES "is_experimental")
+    message(FATAL_ERROR "Firmware core metadata must not label the core experimental")
+endif()
 if(firmware_info MATCHES "tetracheilostoma_worker|font5x7\\.bin|supported_extensions = \"py\"")
     message(FATAL_ERROR "Firmware core metadata must not contain native core requirements")
 endif()

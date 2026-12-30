@@ -50,7 +50,7 @@ thumbulator_firmware_status thumbulator_firmware_create(const uint8_t *bootrom, 
                                                        const uint8_t *uf2, size_t uf2_size,
                                                        thumbulator_firmware_session **result);
 void thumbulator_firmware_destroy(thumbulator_firmware_session *session);
-/* Advance one 48 kHz audio sample using the selected experimental time
+/* Advance one 48 kHz audio sample using the selected time
  * scheduler. The session retains fractional sample and guest-clock time. */
 thumby_machine_status thumbulator_firmware_advance_audio_sample(
     thumbulator_firmware_session *session, thumbulator_firmware_scheduler scheduler,

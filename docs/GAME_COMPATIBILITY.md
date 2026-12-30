@@ -24,7 +24,7 @@ scripts skip it.
 | API / API(x) | Tetracheilostoma machine APIs are incomplete; `x` names the specific limited API(s). |
 | Native | The game uses `micropython.native`; Thumbulator runs firmware code, while Tetracheilostoma strips the decorator and uses bytecode without native speed or semantics. |
 | Viper | Tetracheilostoma supports bytecode fallback with bounded buffer indexing for some Viper functions. Native Viper and inline assembly remain unsupported. Thumbulator coverage depends on the firmware and modeled hardware path. |
-| Thread | `_thread` needs Tetracheilostoma's experimental thread path or Thumbulator's experimental core 1; lifecycle/coverage is incomplete. |
+| Thread | `_thread` needs Tetracheilostoma's thread path or Thumbulator core 1; lifecycle and coverage are incomplete. |
 | Gray | Grayscale implementation or helper compatibility needs validation. |
 | Reset | `machine.reset()` restarts the source; `machine.soft_reset()` ends the current run. |
 | Alt | A `.py` entrypoint exists under another name; select that file directly. |

@@ -104,12 +104,12 @@ static inline bool rp2040_timer_alarm_near(const rp2040 *chip, uint64_t ticks)
 void rp2040_pend_interrupts(rp2040_cpu *cpu, uint32_t interrupts);
 static inline bool rp2040_other_core_running(const rp2040 *chip)
 {
-    return chip->experimental_multicore &&
+    return chip->multicore_enabled &&
            (chip->active_core == 1 || (chip->peripherals.psm_force_off & 0x10000u) == 0);
 }
 static inline bool rp2040_core1_running(const rp2040 *chip)
 {
-    return chip->experimental_multicore &&
+    return chip->multicore_enabled &&
            (chip->peripherals.psm_force_off & 0x10000u) == 0;
 }
 rp2040_status rp2040_exception_return(rp2040 *chip, uint32_t sp);

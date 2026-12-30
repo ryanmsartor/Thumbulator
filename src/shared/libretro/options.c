@@ -122,7 +122,8 @@ bool thumbulator_libretro_execution_backend_read(retro_environment_t environment
         return true;
     if (strcmp(variable.value, "Interpreter") == 0)
         *backend = THUMBULATOR_EXECUTION_INTERPRETER;
-    else if (strcmp(variable.value, "JIT") == 0)
+    else if (strcmp(variable.value, "JIT") == 0 ||
+             strcmp(variable.value, "JIT (experimental)") == 0)
         *backend = THUMBULATOR_EXECUTION_JIT;
     else return false;
     return true;

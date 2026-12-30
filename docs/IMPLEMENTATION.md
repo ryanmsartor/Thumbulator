@@ -1,7 +1,7 @@
 # Architecture and implementation
 
 The target is the original monochrome Thumby, not Thumby Color. This project
-has two independently buildable, experimental libretro cores:
+has two independently buildable libretro cores:
 
 | | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ buffers, frontend palette, or backend-specific session resources. The first
 format has no migration layer and is not a cross-architecture or
 cross-implementation compatibility guarantee.
 
-The opt-in `THUMBULATOR_LIBRETRO_EXPERIMENTAL` build produces
+Set `THUMBULATOR_BUILD_LIBRETRO=ON` to build
 `thumbulator_libretro`. It requires `bootrom.bin` of exactly 16 KiB in
 `<system directory>/thumby/` (with the system directory itself as fallback)
 and a complete `.uf2` as content. A single `.py` game can instead be selected
@@ -211,7 +211,7 @@ The instruction model treats DMB, DSB and ISB as ordering barriers without
 additional delays because explicit memory accesses are synchronous and
 instructions are fetched on each step.
 
-### Experimental JIT direction
+### JIT execution
 
 The interpreter remains the default execution backend. The JIT is opt-in
 through a libretro option, with unsupported host architectures or instruction
@@ -281,7 +281,7 @@ Pinned compatibility supplies:
   contrast as a linear intensity. A six-frame presentation average reduces
   phase flicker, followed by sRGB encoding to improve perceived brightness.
   This adds motion persistence; its history resets on reset
-  and state load. This is an experimental approximation, not
+  and state load. This is an approximation, not
   an OLED scan, analog brightness, or flicker model; a mid-frame activation
   averages only the samples after activation.
 - SPI flash erase and page-program transactions are modeled. The pinned editor
@@ -327,7 +327,7 @@ the editor hook signature and has a writable flash image.
 
 ### Model boundaries
 
-- The RP2040 model covers two processors when experimental core 1 is enabled,
+- The RP2040 model covers two processors when core 1 is enabled,
   boot ROM, SRAM, partial XIP/SSI flash,
   a subset of Thumb instructions and portions of GPIO, reset, clocks, SPI,
   DMA, timer, USB, RTC and other peripherals. Unsupported accesses and
@@ -402,7 +402,7 @@ tests in [`src/thumbulator/rp2040`](../src/thumbulator/rp2040),
 [`src/thumbulator/board`](../src/thumbulator/board),
 [`src/thumbulator/devices`](../src/thumbulator/devices) and
 [`rp2040_tests.c`](../tests/thumbulator/rp2040_tests.c). The test-only boot trace and
-experimental profile must not be presented as verified physical behavior.
+profile must not be presented as verified physical behavior.
 
 ### Next milestones
 
@@ -440,7 +440,7 @@ operations. Eventually investigate grayscale support, which needs multicore
 and display timing beyond the current model.
 
 Deferred display optimization: benchmark an opt-in HLE display mode that
-replaces the experimental grayscale exposure sampler with a 2-bit/4-shade
+replaces the grayscale exposure sampler with a 2-bit/4-shade
 framebuffer and frame-at-a-time snapshots. The accurate SSD1306/SPI model
 should remain the default; the HLE mode should be justified by measured
 grayscale-path gains, preserve palette mapping and retain explicit unsupported
@@ -641,7 +641,7 @@ single-game execution boundary; it does not launch an OS menu or another game.
 The process-backed core sends frames, button levels and tone events between
 the frontend and a worker. The worker is separate so the frontend can
 terminate a non-cooperative game; MicroPython is not embedded in the
-frontend-side core. A separate experimental thread-backed session and bridge
+frontend-side core. A separate thread-backed session and bridge
 remain development interfaces and are not safe for frontend shutdown. The
 [in-process execution investigation](IN_PROCESS_SANDBOX.md) records the current
 stop probes, thread-lifecycle constraints and a candidate path to a controlled
@@ -674,7 +674,7 @@ core and its staged directory is left in place; the worker may outlive the
 frontend until the OS lets it exit. External reaping and `SIGCHLD` auto-reap
 are supported, but make the exit status unavailable. Tests cover prompt
 SIGKILL termination of a busy worker, not a worker that remains alive through
-final teardown. The core remains experimental.
+final teardown. Final cleanup is best effort.
 
 ### Frontend behavior and limitations
 
@@ -752,8 +752,8 @@ remaining child-management limitation is final teardown after a worker exceeds
 the wait bound: the child and staged directory can outlive the core. If general
 frontend distribution requires guaranteed eventual reaping and directory
 cleanup, add an independent reaper or supervisor and a deterministic delayed-
-reap teardown test. Otherwise, keep this documented as best-effort cleanup for
-the experimental release. Expand API and game compatibility using repeatable
+reap teardown test. Otherwise, keep this documented as best-effort cleanup.
+Expand API and game compatibility using repeatable
 local tests, and design game storage and audio timing rather than assuming
 firmware behavior transfers to this core. Save-state feasibility remains a
 separate investigation.

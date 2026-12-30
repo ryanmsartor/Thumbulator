@@ -839,7 +839,7 @@ opcode_misc:
         } else {
             cpu->waiting_for_event = true;
         }
-    } else if (opcode == 0xbf30u && chip->experimental_multicore) {
+    } else if (opcode == 0xbf30u && chip->multicore_enabled) {
         cpu->waiting_for_interrupt = true;
     } else if (opcode == 0xb662u || opcode == 0xb672u) {
         cpu->primask = opcode == 0xb672u;

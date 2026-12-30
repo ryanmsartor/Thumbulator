@@ -87,7 +87,7 @@ thumby_machine_status thumby_machine_configure_board(thumby_machine *machine)
 {
     if (machine == NULL || !machine->initialized)
         return THUMBY_MACHINE_INVALID_ARGUMENT;
-    if (rp2040_set_experimental_multicore(&machine->chip, true) != RP2040_OK)
+    if (rp2040_set_multicore_enabled(&machine->chip, true) != RP2040_OK)
         return THUMBY_MACHINE_CPU_ERROR;
     if (rp2040_write32(&machine->chip, RP2040_PSM_BASE + 0x2004,
                        0x10000u) != RP2040_OK)
@@ -104,12 +104,12 @@ thumby_machine_status thumby_machine_configure_pinned_editor(thumby_machine *mac
     if (thumby_machine_configure_board(machine) != THUMBY_MACHINE_OK)
         return THUMBY_MACHINE_CPU_ERROR;
     if (machine->chip.flash.writable_image == NULL ||
-        rp2040_set_experimental_editor_flash_program(&machine->chip,
+        rp2040_set_editor_flash_program(&machine->chip,
                                                      machine->chip.flash.writable_image,
                                                      RP2040_FLASH_SIZE) != RP2040_OK ||
-        thumby_display_set_experimental_ssd1315_iref(&machine->display, true) != THUMBY_DISPLAY_OK ||
-        thumby_display_set_experimental_short_multiplex(&machine->display, true) != THUMBY_DISPLAY_OK ||
-        thumby_display_set_experimental_grayscale_nop(&machine->display, true) != THUMBY_DISPLAY_OK)
+        thumby_display_set_ssd1315_iref(&machine->display, true) != THUMBY_DISPLAY_OK ||
+        thumby_display_set_short_multiplex(&machine->display, true) != THUMBY_DISPLAY_OK ||
+        thumby_display_set_grayscale_nop(&machine->display, true) != THUMBY_DISPLAY_OK)
         return THUMBY_MACHINE_CPU_ERROR;
     return THUMBY_MACHINE_OK;
 }
@@ -201,7 +201,7 @@ static inline thumby_machine_status step_initialized(thumby_machine *machine, ui
         machine->core0_waiting = machine->cpu_status == RP2040_WAITING_EVENT;
         if (machine->cpu_status != RP2040_OK && !machine->core0_waiting) return THUMBY_MACHINE_CPU_ERROR;
         machine->core1_pending =
-            machine->chip.experimental_multicore &&
+            machine->chip.multicore_enabled &&
             (machine->chip.peripherals.psm_force_off & 0x10000u) == 0;
     }
     if (machine->core1_pending) {
@@ -262,7 +262,7 @@ thumby_machine_status thumby_machine_advance_clocks(thumby_machine *machine,
     }
     if (machine->chip.peripherals.divider.cycles_remaining != 0 ||
         machine->chip.peripherals.divider.dirty ||
-        (machine->chip.experimental_multicore &&
+        (machine->chip.multicore_enabled &&
          (machine->chip.peripherals.psm_force_off & 0x10000u) == 0 &&
          (machine->chip.core1_divider.cycles_remaining != 0 ||
           machine->chip.core1_divider.dirty))) {
