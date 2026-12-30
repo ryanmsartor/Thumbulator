@@ -28,6 +28,9 @@ class MatrixTests(unittest.TestCase):
             root = Path(temp)
             (root / 'A').mkdir()
             (root / 'A' / 'A.py').write_text('pass\n')
+            for name in ('A_Reboot', 'OSMods'):
+                (root / name).mkdir()
+                (root / name / (name + '.py')).write_text('pass\n')
 
             def measure(executable, system, game, backend, warmup, frames, timeout):
                 return (1.0 if backend == 'Interpreter' else 0.8), ''
@@ -39,6 +42,7 @@ class MatrixTests(unittest.TestCase):
                 with contextlib.redirect_stdout(output):
                     self.assertEqual(wall_corpus.main(), 0)
             rows = list(csv.DictReader(io.StringIO(output.getvalue())))
+            self.assertEqual([row['game'] for row in rows], ['A', 'ARITHMETIC MEAN'])
             self.assertEqual(rows[0]['interpreter_seconds'], '1.000000')
             self.assertEqual(rows[0]['jit_seconds'], '0.800000')
             self.assertEqual(rows[0]['jit_faster_percent'], '20.000')
@@ -47,9 +51,9 @@ class MatrixTests(unittest.TestCase):
     def test_independent_pairs_and_entry_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for name in ('A', 'B', 'C', 'Empty'):
+            for name in ('A', 'B', 'C', 'Empty', 'A_Reboot', 'OSMods'):
                 (root / name).mkdir()
-            for name in ('A', 'B', 'C'):
+            for name in ('A', 'B', 'C', 'A_Reboot', 'OSMods'):
                 (root / name / (name + '.py')).write_text('pass\n')
             thumb = root / 'thumb'
             tetra = root / 'tetra'
@@ -76,6 +80,8 @@ class MatrixTests(unittest.TestCase):
                     self.assertEqual(corpus.main(), 0)
             rows = list(csv.DictReader(io.StringIO(output.getvalue())))
             by_name = {row['game']: row for row in rows}
+            self.assertNotIn('A_Reboot', by_name)
+            self.assertNotIn('OSMods', by_name)
             self.assertEqual(by_name['A']['jit_cpu_reduction_percent'], '20.000')
             self.assertEqual(by_name['A']['tetra_cpu_reduction_percent'], '50.000')
             self.assertEqual(by_name['A']['tetra_vs_jit_cpu_reduction_percent'], '37.500')

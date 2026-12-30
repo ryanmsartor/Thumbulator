@@ -14,8 +14,8 @@ from pathlib import Path
 
 
 BACKENDS = ('Interpreter', 'JIT', 'Tetracheilostoma')
-# A_Reboot intentionally attempts to reboot the physical Thumby.
-EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot'})
+# See docs/GAME_COMPATIBILITY.md for out-of-scope entries.
+EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods'})
 
 
 def run(executable, system, game, backend, warmup_frames, frames, timeout):

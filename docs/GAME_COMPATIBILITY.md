@@ -3,9 +3,8 @@
 This source-based inventory covers the 191 top-level game directories in the
 [TinyCircuits-Thumby-Games](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
 checkout at commit `5e1c52ff246d55da4c63d656c778447bbe7ba2f8`. A status is a
-prediction unless a tested path is named in the cell. `A_Reboot` is intentionally
-out of scope because it attempts to reboot the physical Thumby; corpus benchmark
-scripts skip it.
+prediction unless a tested path is named in the cell. The out-of-scope entries
+listed below are omitted from the matrix and skipped by corpus benchmark scripts.
 
 ## Legend
 
@@ -15,7 +14,6 @@ scripts skip it.
 | L | Limited: only the named path or API behavior is established; full gameplay is not. |
 | T | Theoretical: no successful game-path test; compatibility is predicted from source. |
 | B | Blocked: a known requirement prevents the recorded entrypoint or path. |
-| O | Out of scope for the named core. |
 
 | Tag | Meaning |
 | --- | --- |
@@ -154,7 +152,6 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | ObliqueStrategies | T · FW | T · U |
 | OBS | T · FW | T · U |
 | Orion_Trail_Beta | T · FW | T · U |
-| OSMods | O · replacement menu bypassed by Python launch | O · installs a replacement firmware menu |
 | OutThumb | T · FW | T · U |
 | PicoBomb! | T · FW | T · U |
 | PicoInvaders | L · HW, no game trace | L · API(freq) |
@@ -174,7 +171,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | SlotMachine | T · FW | T · U |
 | Snake | T · FW | T · U |
 | SnekePal | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| SongOfMorus | L · Viper, no game trace | B · C, index error; Viper |
+| SongOfMorus | L · Viper, no game trace | B · title animation, Viper pointer indexing |
 | SortingAlgorithms | T · FW | T · U |
 | SpaceDebris | L · Viper, HW, no game trace | T · Viper, API |
 | SpaceEvader | T · FW | T · U |
@@ -254,4 +251,4 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Game/file | Reason |
 | --- | --- |
 | A_Reboot | Attempts to forcibly reboot the physical Thumby; excluded from compatibility tracking and corpus benchmarks. |
-| OSMods | Installs a replacement firmware menu. Tetracheilostoma does not run the firmware menu, and Thumbulator's `.py` content workflow bypasses it. A UF2 image with OSMods installed may work in Thumbulator, but that path is not verified. |
+| OSMods | Installs a replacement firmware menu. Tetracheilostoma does not run the firmware menu, and Thumbulator's `.py` content workflow bypasses it. A UF2 image with OSMods installed may work in Thumbulator, but that path is not verified. Excluded from corpus benchmarks. |
