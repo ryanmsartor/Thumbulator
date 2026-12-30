@@ -830,6 +830,44 @@ int main(void)
         machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
         CHECK(rp2040_jit_try_cycle_block(&machine.chip, 9, &cycles));
         CHECK(cycles == 5 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
+        /* Follow a register block with an aligned SRAM load; a short budget
+         * must leave the load for the scheduler, without changing its target. */
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x21012001)) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x100, UINT32_C(0x12345678)) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0x68232201)) == RP2040_OK);
+        machine.chip.cpu.registers[4] = RP2040_SRAM_BASE + 0x100;
+        machine.chip.cpu.registers[3] = 0;
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 4, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[3] == 0 &&
+              machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 5 && machine.chip.cpu.registers[3] == UINT32_C(0x12345678) &&
+              machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 8);
+        machine.chip.cpu.registers[4] = RP2040_SIO_BASE;
+        machine.chip.cpu.registers[3] = UINT32_C(0xabcdef01);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[3] == UINT32_C(0xabcdef01) &&
+              machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6);
+        /* STR r3,[r4], then PUSH {r0,r1}: both write only after the full
+         * transfer cost fits. */
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0x60232201)) == RP2040_OK);
+        machine.chip.cpu.registers[4] = RP2040_SRAM_BASE + 0x100;
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 5 && rp2040_read_le32(&machine.chip.sram[0x100]) == UINT32_C(0xabcdef01));
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xb4032201)) == RP2040_OK);
+        machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x120;
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[13] == RP2040_SRAM_BASE + 0x120);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 6, &cycles));
+        CHECK(cycles == 6 && machine.chip.cpu.registers[13] == RP2040_SRAM_BASE + 0x118 &&
+              rp2040_read_le32(&machine.chip.sram[0x118]) == 1 &&
+              rp2040_read_le32(&machine.chip.sram[0x11c]) == 1);
         rp2040_jit_destroy(&machine.chip);
     }
     {
