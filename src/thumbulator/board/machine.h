@@ -107,7 +107,7 @@ thumby_machine_status thumby_machine_step(thumby_machine *machine, uint16_t spi_
  * This does not derive elapsed time from the system clock. */
 thumby_machine_status thumby_machine_advance_clocks(thumby_machine *machine,
                                                     const thumby_machine_timing *elapsed);
-/* Reference time scheduler state. Persist all fields with the machine state. */
+/* Guest-time scheduler state. Persist all fields with the machine state. */
 typedef struct {
     thumby_clock_time fractional;
     uint64_t ahead_microseconds;

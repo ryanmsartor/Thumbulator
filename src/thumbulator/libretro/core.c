@@ -21,7 +21,7 @@
 #endif
 
 enum { CORE_FPS = 60, CORE_RATE = 48000, CORE_AUDIO_FRAMES = CORE_RATE / CORE_FPS,
-       CORE_STEPS = 50000, CORE_PATH_SIZE = 4096 };
+       CORE_PATH_SIZE = 4096 };
 
 static retro_environment_t environment;
 static retro_log_printf_t logger;
@@ -288,14 +288,6 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
         report(message);
         return false;
     }
-    {
-        unsigned slice_index;
-        for (slice_index = 0; slice_index < CORE_AUDIO_FRAMES; ++slice_index) {
-            session->audio_slices[slice_index] =
-                (uint16_t)((slice_index + 1u) * CORE_STEPS / CORE_AUDIO_FRAMES -
-                           slice_index * CORE_STEPS / CORE_AUDIO_FRAMES);
-        }
-    }
     session->storage_persistent = is_pinned_editor_image(session);
     if (python_content && !session->storage_persistent) {
         thumbulator_firmware_destroy(session);
@@ -520,11 +512,10 @@ RETRO_API void retro_run(void)
     }
 #endif
     for (i = 0; i < CORE_AUDIO_FRAMES; ++i) {
-        size_t slice = session->audio_slices[i];
+        uint32_t sample_interval_us;
         uint64_t sample_cycles;
         status = thumbulator_firmware_advance_audio_sample(
-            session, THUMBULATOR_SCHEDULER_LEGACY_STEPS, (uint16_t)slice, 0,
-            &sample_cycles);
+            session, 0, &sample_interval_us, &sample_cycles);
         if (status != THUMBY_MACHINE_OK) {
             if (status == THUMBY_MACHINE_CPU_ERROR) {
                 if (session->machine.chip.fault_address == RP2040_CLOCKS_BASE + 0x38 ||
@@ -599,7 +590,7 @@ RETRO_API void retro_run(void)
                 return;
             } else if (!thumbulator_display_exposure_add(&exposure, &frame,
                                                          session->machine.display.controller.contrast,
-                                                         (uint32_t)slice)) {
+                                                         sample_interval_us)) {
                 fail_runtime("could not accumulate display exposure");
                 return;
             }

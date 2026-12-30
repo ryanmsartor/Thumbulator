@@ -94,14 +94,15 @@ single-cycle timing primitive remains private to the budgeted scheduler for
 cases where batching is unsafe. Earlier measurements below that compare these
 models are historical and are not current equivalence tests.
 
-A separate cycle-budgeted scheduler now batches safe CPU work
-across register operations, direct branches, calls, and validated memory and
+A cycle-budgeted scheduler batches safe CPU work across register operations,
+direct branches, calls, and validated memory and
 stack transfers. It advances the RTC and eligible free-running PWM in bulk,
 and falls back to single-cycle timing for other peripheral, interrupt, and
 multicore conditions. Its frequency conversion is cached until the guest
 changes the clock. Safe batches and fallback both use the timing interpreter;
-the native JIT does not run in this scheduler. Libretro still selects the
-legacy-step mode.
+the native JIT does not yet run in this scheduler, so selecting JIT currently
+does not change scheduler execution. Libretro now advances this scheduler once
+per 48 kHz audio sample, with input polled once per video frame.
 
 On the AArch64 host, a Release build ran each local game for a two-second
 scripted warmup, then measured one emulated second with 48 kHz LLE audio
@@ -266,16 +267,16 @@ performance improvement.
 - 2026-12-29 — Added an exact integer-microsecond cadence helper for 48 kHz
   audio samples and used it in the timed firmware scheduler comparison. It
   distributes samples as 20/21 us intervals, carries phase in scheduler state,
-  and a full 48,000-sample check sums to exactly one second. The production
-  libretro loop still uses fixed CPU-step slices; wiring this clock into that
-  loop and its save states is the next migration step.
+  and a full 48,000-sample check sums to exactly one second.
 - 2026-12-29 — Added a session-level audio-sample adapter that owns scheduler
-  time and dispatches each sample interval to either the cycle reference or
-  budgeted scheduler. The timed comparison now uses this adapter. Libretro
-  routes its sample slices through it in legacy-step mode, preserving existing
-  behavior while centralizing the wait/advance loop. Build-only validation
-  passed; differential execution is deferred to the next checkpoint.
+  time and advances one sample interval through the budgeted scheduler. The
+  timed firmware harness uses the same path.
 - 2026-12-29 — Extended libretro save states to version 2 and included the
   session scheduler clock. Version 1 states remain loadable with a zeroed
-  scheduler clock. The runtime still uses legacy-step mode. Build-only
-  validation passed; save/load tests are deferred until the next checkpoint.
+  scheduler clock.
+- 2026-12-29 — Routed libretro audio-sample advancement through the budgeted
+  scheduler and removed fixed 50,000-step frame slices. Inputs remain sampled
+  once per frontend frame; audio cadence is distributed across 48 kHz sample
+  intervals. The synthetic libretro save/load test now checks deterministic
+  continuation after restore. Targeted TinyBlocks and libretro save/load
+  checks passed; this is not a full-corpus or hardware validation.

@@ -379,16 +379,26 @@ int main(int argc, char **argv)
     old_shutdowns = shutdowns;
     {
         size_t state_size = retro_serialize_size();
-        uint8_t *state;
+        uint8_t *state, *expected, *replay;
         CHECK(state_size != 0);
         state = malloc(state_size);
-        CHECK(state != NULL);
+        expected = malloc(state_size);
+        replay = malloc(state_size);
+        CHECK(state != NULL && expected != NULL && replay != NULL);
         CHECK(retro_serialize(state, state_size));
         state[36] ^= 0x5a;
         CHECK(!retro_unserialize(state, state_size));
         state[36] ^= 0x5a;
         CHECK(retro_unserialize(state, state_size));
+        retro_run();
+        CHECK(retro_serialize(expected, state_size));
+        CHECK(retro_unserialize(state, state_size));
+        retro_run();
+        CHECK(retro_serialize(replay, state_size));
+        CHECK(memcmp(expected, replay, state_size) == 0);
         free(state);
+        free(expected);
+        free(replay);
     }
     save_size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     save = malloc(save_size);

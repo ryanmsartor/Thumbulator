@@ -478,12 +478,13 @@ if(BUILD_TESTING)
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin")
             set_tests_properties(firmware_timed_tinyblocks_budgeted PROPERTIES TIMEOUT 180)
-            add_test(NAME firmware_timed_tinyblocks_budgeted_jit COMMAND firmware_timed_tests
+            add_test(NAME firmware_timed_tinyblocks_budgeted_jit_selected COMMAND firmware_timed_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/bootrom.bin"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/ThumbyFirmware.uf2"
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor/CoreThumbyFiles/lib/font5x7.bin" JIT)
-            set_tests_properties(firmware_timed_tinyblocks_budgeted_jit PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
+            set_tests_properties(firmware_timed_tinyblocks_budgeted_jit_selected
+                                 PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
             add_test(NAME firmware_tinyblocks_game COMMAND firmware_game_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor"
                      "${THUMBULATOR_FIRMWARE_TINYBLOCKS_SOURCE}"
