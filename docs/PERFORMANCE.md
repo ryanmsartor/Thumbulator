@@ -282,6 +282,12 @@ matches the test-only single-clock driver through that transfer and checkpoint.
 DMA currently approximates one byte per active channel per system clock; this
 test does not validate transfer arbitration or timing against the RP2040.
 
+At a modeled 48 MHz, a timer alarm test now checks that a pending IRQ waits
+for a three-cycle PUSH to finish, with the interrupted PC saved for return.
+Restoring a checkpoint taken during that stall reproduces the same machine and
+timing state after interrupt entry. This verifies the model's ordering, not
+physical exception-entry latency or bus timing.
+
 ## Experiment log
 
 - 2026-12-28 — Skipped N/Z flag stores for all but the final instruction in

@@ -67,6 +67,61 @@ static int test_timer_interrupt_boundary(void)
     return 0;
 }
 
+/* At 48 MHz, an alarm can become pending while a multi-cycle instruction
+ * still has clocks remaining. Neither core may treat that stall as time that
+ * can be skipped by the peripherals. */
+static int test_alarm_during_stall(void)
+{
+    thumby_machine_time time = { 0 };
+    uint64_t elapsed;
+    uint32_t stacked_pc;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == 48000000);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xbf00b403)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x140, RP2040_SRAM_BASE + 0x201) == RP2040_OK);
+    machine.chip.cpu.vector_table_offset = RP2040_SRAM_BASE + 0x100;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    machine.chip.cpu.interrupt_enabled = 1;
+    CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x38, 1) == RP2040_OK);
+    time.fractional.fraction = UINT32_MAX;
+    CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(elapsed == 1 && time.core_stall[0] == 2 &&
+          (machine.chip.cpu.interrupt_pending & 1u) && machine.chip.cpu.active_exception == 0);
+    size_t size = thumby_machine_save_size(&machine);
+    uint8_t *saved = malloc(size), *expected = malloc(size), *actual = malloc(size);
+    thumby_machine_time saved_time = time, expected_time;
+    CHECK(saved && expected && actual && thumby_machine_save(&machine, saved, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 1 && machine.chip.cpu.active_exception == 0);
+    CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(time.core_stall[0] == 0 && machine.chip.cpu.active_exception == 0);
+    CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.cpu.active_exception == 16 && machine.chip.cpu.registers[14] == UINT32_C(0xfffffff9));
+    CHECK(rp2040_read32(&machine.chip, machine.chip.cpu.registers[13] + 24, &stacked_pc) == RP2040_OK);
+    CHECK(stacked_pc == RP2040_SRAM_BASE + 2);
+    expected_time = time;
+    CHECK(thumby_machine_save(&machine, expected, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_load(&machine, saved, size) == THUMBY_MACHINE_OK);
+    time = saved_time;
+    for (unsigned i = 0; i < 3; ++i)
+        CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_save(&machine, actual, size) == THUMBY_MACHINE_OK);
+    CHECK(memcmp(expected, actual, size) == 0 &&
+          time.fractional.fraction == expected_time.fractional.fraction &&
+          time.core_stall[0] == expected_time.core_stall[0]);
+    free(saved); free(expected); free(actual);
+    return 0;
+}
+
 static thumby_machine_status run_one_clock_at_a_time(thumby_machine *m,
     thumby_machine_time *time, uint64_t microseconds, uint64_t *cycles);
 
@@ -546,6 +601,7 @@ int main(void)
     uint32_t single_increments, dual_increments;
     CHECK(test_exception_return_modes() == 0);
     CHECK(test_timer_interrupt_boundary() == 0);
+    CHECK(test_alarm_during_stall() == 0);
     CHECK(test_dma_multicore_boundary() == 0);
     if (rp2040_jit_host_supported()) {
         size_t cycles = 0;
