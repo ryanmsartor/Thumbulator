@@ -325,6 +325,21 @@ bus masters. A handler-only delay would still expose the stacked frame too
 early; accurate ordering needs stack-transfer progress and the relevant
 late-arrival and tail-chaining behavior. Keep the current ordering tests, but
 defer an entry-cost change until that model is specified.
+Today, `rp2040_enter_exception` writes the full eight-word frame, changes the
+active exception and PC, and returns before the next scheduler clock. A future
+timing model therefore needs serialized per-core entry state, staged stack
+writes and vectoring, plus explicit interaction with another core observing
+SRAM. This is a scheduler architecture change, not a constant to add to the
+current stall counter.
+
+The implementation contract should keep interrupt acceptance distinct from
+entry completion, track entry independently for each core, and advance stack
+and vector bus activity while the other core and peripherals continue. It must
+define when a higher-priority late arrival replaces the selected exception,
+when tail chaining skips unstack/restack work, and what save states capture
+mid-entry. JIT blocks must return at acceptance so the scheduler owns this
+sequence. A zero-wait SRAM case can establish the first supported timing
+profile; XIP and bus contention need separately stated timing assumptions.
 
 The production audio cadence also runs through three 60 Hz frames in a focused
 equivalence case. Across 2,400 intervals of 20 or 21 microseconds, both paths
