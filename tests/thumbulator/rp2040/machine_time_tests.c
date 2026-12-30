@@ -868,6 +868,33 @@ int main(void)
         CHECK(cycles == 6 && machine.chip.cpu.registers[13] == RP2040_SRAM_BASE + 0x118 &&
               rp2040_read_le32(&machine.chip.sram[0x118]) == 1 &&
               rp2040_read_le32(&machine.chip.sram[0x11c]) == 1);
+        /* BX r4 requires two cycles and must reject non-Thumb targets. */
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0x47202201)) == RP2040_OK);
+        machine.chip.cpu.registers[4] = RP2040_SRAM_BASE + 0x101;
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 4, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 5 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 0x100);
+        machine.chip.cpu.registers[4] = RP2040_SRAM_BASE + 0x100;
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6);
+        machine.chip.cpu.active_exception = 11;
+        machine.chip.cpu.registers[4] = UINT32_C(0xfffffff9);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6 &&
+              machine.chip.cpu.active_exception == 11);
+        machine.chip.cpu.active_exception = 0;
+        /* BL with zero displacement costs three cycles and sets LR. */
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xf0002201)) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 8, UINT32_C(0x0000f800)) == RP2040_OK);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 6, &cycles));
+        CHECK(cycles == 6 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 10 &&
+              machine.chip.cpu.registers[14] == RP2040_SRAM_BASE + 11);
         rp2040_jit_destroy(&machine.chip);
     }
     {

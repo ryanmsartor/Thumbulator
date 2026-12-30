@@ -1353,11 +1353,12 @@ static bool cycle_block_fits(const rp2040_jit_block *block, size_t limit)
 
 static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last);
 
-static bool cycle_memory_opcode(uint16_t opcode)
+static bool cycle_transfer_opcode(uint16_t opcode)
 {
     return (opcode & 0xf800u) == 0x4800u || (opcode & 0xf000u) == 0x5000u ||
            (opcode & 0xe000u) == 0x6000u || (opcode & 0xf000u) == 0x8000u ||
-           (opcode & 0xf000u) == 0x9000u || rp2040_jit_multiple(opcode);
+           (opcode & 0xf000u) == 0x9000u || rp2040_jit_multiple(opcode) ||
+           rp2040_jit_control_transfer(opcode);
 }
 
 bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
@@ -1442,7 +1443,7 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
             uint16_t opcode;
             uint32_t target = chip->cpu.registers[REG_PC];
             if (!rp2040_jit_fetch_opcode(chip, target, &opcode) ||
-                !cycle_memory_opcode(opcode) || !rp2040_budget_opcode(chip, opcode)) break;
+                !cycle_transfer_opcode(opcode) || !rp2040_budget_opcode(chip, opcode)) break;
             unsigned cost = rp2040_instruction_cycles(opcode, &chip->cpu);
             if (cost > limit - consumed || !finish_target(chip, target, &last)) break;
             consumed += cost;

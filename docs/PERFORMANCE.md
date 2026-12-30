@@ -206,6 +206,21 @@ not measure complete game frame pacing.
 
 ## Recent four-game JIT profiling
 
+On 2026-12-30, before adding cycle-budget call and return continuation, two
+interleaved Release runs per mode (30 warmup, 120 measured frames, no input)
+compared JIT with the current interpreter. Mean CPU times in seconds were:
+
+| Game | Interpreter | JIT | JIT CPU change |
+|---|---:|---:|---:|
+| 1nvader | 6.533 | 6.704 | +2.62% |
+| Fifteen | 6.410 | 6.701 | +4.55% |
+| TinyBlocks | 3.117 | 3.239 | +3.94% |
+| Thumbdoku | 4.309 | 4.489 | +4.20% |
+
+The arithmetic mean was 3.83% more CPU time for JIT. This short run establishes
+neither input behavior nor game-state equivalence and predates the call/return
+change; compare production builds again after validating that change.
+
 Diagnostic profiles of the 1nvader, Fifteen, TinyBlocks, and Thumbdoku input
 harnesses found repeated `0xf3bf` barriers and `0xf3ef` MRS instructions at
 branch targets. Adding exact continuation handlers removed those misses. Two
