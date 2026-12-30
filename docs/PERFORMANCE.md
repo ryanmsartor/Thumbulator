@@ -275,6 +275,13 @@ Focused tests cover thread and nested-handler entry and the modeled timer alarm
 becoming pending at a clock boundary. Exception entry latency itself remains
 unmodeled; these tests establish the current ordering, not hardware latency.
 
+A focused DMA/SPI test now checks the current model's ordering with both cores
+running: each core executes before DMA advances, DMA completion pends its IRQ
+on both cores, and both can subsequently enter the handler. The budgeted path
+matches the test-only single-clock driver through that transfer and checkpoint.
+DMA currently approximates one byte per active channel per system clock; this
+test does not validate transfer arbitration or timing against the RP2040.
+
 ## Experiment log
 
 - 2026-12-28 — Skipped N/Z flag stores for all but the final instruction in
