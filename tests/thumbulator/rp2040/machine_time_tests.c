@@ -252,6 +252,56 @@ static thumby_machine_status run_one_clock_at_a_time(thumby_machine *m,
     return THUMBY_MACHINE_OK;
 }
 
+/* Match the production 48 kHz audio cadence over three 60 Hz video frames.
+ * Three frames should total exactly 50 ms, including the carried sample phase. */
+static int test_audio_sample_scheduler_boundary(void)
+{
+    thumby_machine_time reference_time = {0}, budget_time = {0};
+    uint64_t reference_cycles = 0, budget_cycles = 0, one_call_cycles;
+    size_t size;
+    uint8_t *initial, *reference, *budgeted;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == UINT64_C(48000000));
+    /* MOVS r0,#1; ADDS r2,#1; B back to ADDS. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x32013001)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xe7fde7fd)) == RP2040_OK);
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    size = thumby_machine_save_size(&machine);
+    initial = malloc(size); reference = malloc(size); budgeted = malloc(size);
+    CHECK(initial && reference && budgeted &&
+          thumby_machine_save(&machine, initial, size) == THUMBY_MACHINE_OK);
+    for (unsigned sample = 0; sample < 2400; ++sample) {
+        uint32_t interval = thumby_machine_next_audio_sample_us(&reference_time);
+        CHECK(interval == 20 || interval == 21);
+        CHECK(run_one_clock_at_a_time(&machine, &reference_time, interval, &one_call_cycles) == THUMBY_MACHINE_OK);
+        reference_cycles += one_call_cycles;
+    }
+    CHECK(reference_time.audio_sample_phase == 0 && machine.chip.peripherals.timer_time == 50000);
+    CHECK(thumby_machine_save(&machine, reference, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_load(&machine, initial, size) == THUMBY_MACHINE_OK);
+    for (unsigned sample = 0; sample < 2400; ++sample) {
+        uint32_t interval = thumby_machine_next_audio_sample_us(&budget_time);
+        CHECK(interval == 20 || interval == 21);
+        CHECK(thumby_machine_run_for_us_budgeted(&machine, &budget_time, interval, 0,
+                                                  &one_call_cycles) == THUMBY_MACHINE_OK);
+        budget_cycles += one_call_cycles;
+    }
+    CHECK(budget_time.audio_sample_phase == 0 && machine.chip.peripherals.timer_time == 50000);
+    CHECK(thumby_machine_save(&machine, budgeted, size) == THUMBY_MACHINE_OK);
+    CHECK(reference_cycles == budget_cycles && memcmp(reference, budgeted, size) == 0 &&
+          reference_time.fractional.fraction == budget_time.fractional.fraction &&
+          reference_time.ahead_microseconds == budget_time.ahead_microseconds);
+    free(initial); free(reference); free(budgeted);
+    return 0;
+}
+
 static int run_case(bool multicore, bool jit, uint64_t *cycles_out, uint32_t *increments)
 {
     thumby_machine_time time = {0};
@@ -778,6 +828,7 @@ int main(void)
         CHECK(jit_cycles == dual_cycles && jit_increments == dual_increments);
     }
     CHECK(test_guest_clock_change() == 0);
+    CHECK(test_audio_sample_scheduler_boundary() == 0);
     CHECK(test_alarm_across_guest_clock_change() == 0);
     CHECK(test_clock_change_during_stall() == 0);
     CHECK(test_core_instruction_timing() == 0);

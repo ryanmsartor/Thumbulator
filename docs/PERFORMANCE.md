@@ -312,6 +312,11 @@ stall clock; both scheduler drivers then consume that clock at the new rate and
 match machine and fractional-time state. This confirms the current model's
 frequency sampling at instruction issue and stall advancement boundaries.
 
+The production audio cadence also runs through three 60 Hz frames in a focused
+equivalence case. Across 2,400 intervals of 20 or 21 microseconds, both paths
+match CPU cycles, machine state and fractional time; the intervals total
+50,000 microseconds and the audio-sample phase returns to zero.
+
 ## Experiment log
 
 - 2026-12-28 — Skipped N/Z flag stores for all but the final instruction in

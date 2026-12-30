@@ -334,8 +334,11 @@ the editor hook signature and has a writable flash image.
   Configured PLL output rates use the modeled dividers and the board's 12 MHz
   crystal; bypass, startup delay and post-divider settling are not modeled.
   Watchdog scratch is modeled, but the watchdog TICK status is supplied through
-  a host API rather than advanced from guest time. No TICK-register use was
-  found in the local Thumby game corpus.
+  a host API rather than advanced from guest time. The SDK divides XOSC to
+  generate the timer reference, and the TICK count reports input-clock cycles;
+  CLK_SYS cycles cannot stand in for that separate phase. No TICK-register use
+  was found in the local Thumby game corpus, so clocked status is deferred until
+  the model has a justified XOSC-time requirement.
   NMI and fault exception behavior, full interrupt priority/control-register
   coverage, cycle-accurate clock timing, PIO execution, and much of the peripheral set
   remain unimplemented. GPIO bank 0 models per-pin level and latched edge
