@@ -261,6 +261,35 @@ checkpoints and cumulative audio hashes matched the earlier baseline for all
 four games. Results are host-specific; the compiler directive is supported by
 GCC and Clang and affects the budgeted interpreter used by both backends.
 
+After that change, two interleaved production runs per backend with the same
+30-frame warmup and 120 measured frames produced these mean CPU times:
+
+| Game | Interpreter | JIT | JIT CPU change |
+|---|---:|---:|---:|
+| 1nvader | 5.418 s | 5.547 s | +2.40% |
+| Fifteen | 5.599 s | 5.864 s | +4.73% |
+| TinyBlocks | 2.623 s | 2.748 s | +4.76% |
+| Thumbdoku | 3.573 s | 3.743 s | +4.77% |
+
+JIT used 4.16% more CPU on average. A separate production `perf` sample of
+TinyBlocks attributed approximately 77% of samples to the budgeted
+interpreter's `execute_batch` and 6% to its timed counterpart. This is a
+sampling profile of whole-process CPU, including warmup; inline eligibility
+work is included in `execute_batch`. JIT execution and lookup individually
+accounted for much smaller shares. Investigate the budgeted interpreter's
+hot instruction and eligibility paths before assuming JIT lookup dominates.
+
+On 2026-12-30, moving high-register eligibility checks before the BL and
+multiple-transfer checks made the four-game JIT comparison slower: 1nvader
++1.39%, Fifteen +1.61%, TinyBlocks +2.65%, and Thumbdoku +1.65% CPU time
+(1.83% mean), in two interleaved Release pairs with 30 warmup and 120 measured
+frames. The ordering change was removed. Future dispatch changes should account
+for the cost paid by other instruction classes, not just the targeted opcode.
+Grouping those high-register cases behind one early opcode-class check was
+also removed: two interleaved pairs gave +1.61%, -0.59%, +0.93%, and +1.94%
+respectively (0.97% mean increase). Later samples varied substantially, so
+this short run does not establish a precise effect.
+
 Diagnostic profiles of the 1nvader, Fifteen, TinyBlocks, and Thumbdoku input
 harnesses found repeated `0xf3bf` barriers and `0xf3ef` MRS instructions at
 branch targets. Adding exact continuation handlers removed those misses. Two
