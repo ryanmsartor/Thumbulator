@@ -1340,6 +1340,16 @@ static rp2040_jit_block *lookup_valid_block(rp2040 *chip, uint32_t pc)
     return block;
 }
 
+static bool cycle_block_fits(const rp2040_jit_block *block, size_t limit)
+{
+    if (block->count + (is_branch(block->opcodes[block->count - 1]) ? 1u : 0u) > limit)
+        return false;
+    for (unsigned i = 0; i < block->count; ++i)
+        if (!cycle_block_opcode(block->opcodes[i]) &&
+            !(i + 1 == block->count && is_branch(block->opcodes[i]))) return false;
+    return true;
+}
+
 bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
 {
     struct rp2040_jit_cache *cache;
@@ -1373,10 +1383,7 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
     }
     block = lookup_valid_block(chip, pc);
     if (block) {
-        if (block->count + (is_branch(block->opcodes[block->count - 1]) ? 1u : 0u) > limit) return false;
-        for (unsigned i = 0; i < block->count; ++i)
-            if (!cycle_block_opcode(block->opcodes[i]) &&
-                !(i + 1 == block->count && is_branch(block->opcodes[i]))) return false;
+        if (!cycle_block_fits(block, limit)) return false;
         PROFILE(hits);
     } else {
         while (count < limit && count < JIT_BLOCK_MAX) {
@@ -1405,16 +1412,29 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
         profile_block_length(block->count);
 #endif
     }
-    ((rp2040_jit_function)block->code.address)(&chip->cpu);
-    uint16_t last = block->opcodes[block->count - 1];
-    size_t consumed = block->count;
-    if (is_branch(last)) {
-        unsigned branch_cost = rp2040_instruction_cycles(last, &chip->cpu);
-        consumed += branch_cost - 1;
+    size_t consumed = 0;
+    uint16_t last;
+#ifdef THUMBULATOR_JIT_PROFILE
+    unsigned chain_blocks = 0;
+#endif
+    for (;;) {
+        ((rp2040_jit_function)block->code.address)(&chip->cpu);
+        last = block->opcodes[block->count - 1];
+        consumed += block->count;
+        TRANSLATED(block->count);
+#ifdef THUMBULATOR_JIT_PROFILE
+        ++chain_blocks;
+#endif
+        if (!is_branch(last)) break;
+        consumed += rp2040_instruction_cycles(last, &chip->cpu) - 1;
         finish_conditional_branch(&chip->cpu, last);
+        if (consumed == limit) break;
+        block = lookup_valid_block(chip, chip->cpu.registers[REG_PC]);
+        if (!block || !cycle_block_fits(block, limit - consumed)) break;
+        PROFILE(hits);
     }
 #ifdef THUMBULATOR_JIT_PROFILE
-    profile_block_chain(1);
+    profile_block_chain(chain_blocks);
     {
         uint16_t next;
         if (rp2040_jit_fetch_opcode(chip, chip->cpu.registers[REG_PC], &next))
@@ -1424,7 +1444,6 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
 #endif
     chip->fault_instruction = last;
     *cycles = consumed;
-    TRANSLATED(block->count);
     return true;
 }
 

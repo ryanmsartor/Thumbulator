@@ -824,6 +824,12 @@ int main(void)
         machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
         CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
         CHECK(cycles == 5 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 10, &cycles));
+        CHECK(cycles == 10 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 9, &cycles));
+        CHECK(cycles == 5 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
         rp2040_jit_destroy(&machine.chip);
     }
     {
