@@ -267,6 +267,29 @@ recorded 1,452 compiles and 129 evictions. Compiled blocks ranged from 1 to
 The earlier counts omitted cycle-budget blocks. Chain length counts cached
 blocks per call and excludes interpreted instructions at block exits.
 
+On 2026-12-29, a cycle-budget continuation experiment followed a direct
+branch after a translated block and chained a cached target when its cycles
+fit. A 1nvader Release run (300 warmup, 1,200 measured frames) took 69.142 s
+CPU, versus 69.085 s before the change. This single comparison shows no gain;
+the experiment was removed. Revisit with a different approach to branch and
+cache overhead, and measure chain coverage as well as game runtime.
+
+On 2026-12-29, caching the cycle-safety classification in each compiled block
+instead of rechecking its opcodes on every hit yielded mixed results. Two
+interleaved Release pairs with 30 warmup and 120 measured frames changed CPU
+time by -0.28% for 1nvader, -0.51% for Fifteen, +0.84% for TinyBlocks, and
++0.66% for Thumbdoku (mean +0.18% slower). The experiment was removed; the
+short measurement does not establish a small gain or loss.
+
+On 2026-12-29, a 30-warmup, 120-frame profile of all four games found
+conditional branches `d102` and `d017` most often after cycle-budget blocks;
+returns and memory accesses also appeared frequently. A continuation that
+executed a following conditional branch when its full cycle cost fit passed
+the focused JIT and scheduler tests. Two interleaved Release pairs showed
+CPU time changes of +0.15%, +0.06%, +0.03%, and +0.04% respectively for
+1nvader, Fifteen, TinyBlocks, and Thumbdoku (mean +0.07% slower). The change
+was removed; this short comparison shows no measurable gain.
+
 ## Scheduler correctness plan
 
 Before expanding the cycle-aware JIT, establish the scheduler contract:
