@@ -4,6 +4,7 @@
 #include "jit.h"
 #include "jit_memory.h"
 #include "rp2040_internal.h"
+#include "cpu_timing.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -1372,15 +1373,21 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
     }
     block = lookup_valid_block(chip, pc);
     if (block) {
-        if (block->count > limit) return false;
+        if (block->count + (is_branch(block->opcodes[block->count - 1]) ? 1u : 0u) > limit) return false;
         for (unsigned i = 0; i < block->count; ++i)
-            if (!cycle_block_opcode(block->opcodes[i])) return false;
+            if (!cycle_block_opcode(block->opcodes[i]) &&
+                !(i + 1 == block->count && is_branch(block->opcodes[i]))) return false;
         PROFILE(hits);
     } else {
         while (count < limit && count < JIT_BLOCK_MAX) {
             uint16_t opcode;
             if (!rp2040_jit_fetch_opcode(chip, pc + count * 2u, &opcode) ||
-                !cycle_block_opcode(opcode) || !is_translatable(opcode)) break;
+                !is_translatable(opcode)) break;
+            if (is_branch(opcode)) {
+                if (count && count + 2 <= limit) opcodes[count++] = opcode;
+                break;
+            }
+            if (!cycle_block_opcode(opcode)) break;
             opcodes[count++] = opcode;
         }
         if (count < 3) return false;
@@ -1399,6 +1406,13 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
 #endif
     }
     ((rp2040_jit_function)block->code.address)(&chip->cpu);
+    uint16_t last = block->opcodes[block->count - 1];
+    size_t consumed = block->count;
+    if (is_branch(last)) {
+        unsigned branch_cost = rp2040_instruction_cycles(last, &chip->cpu);
+        consumed += branch_cost - 1;
+        finish_conditional_branch(&chip->cpu, last);
+    }
 #ifdef THUMBULATOR_JIT_PROFILE
     profile_block_chain(1);
     {
@@ -1408,8 +1422,8 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
         else ++profile_cycle_exit_unfetchable;
     }
 #endif
-    chip->fault_instruction = block->opcodes[block->count - 1];
-    *cycles = block->count;
+    chip->fault_instruction = last;
+    *cycles = consumed;
     TRANSLATED(block->count);
     return true;
 }

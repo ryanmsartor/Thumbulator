@@ -808,6 +808,22 @@ int main(void)
         CHECK(cycles == 3 && machine.chip.cpu.registers[0] == 11 &&
               machine.chip.cpu.registers[1] == 12 &&
               machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6);
+        /* The translated branch sees flags written inside the block. */
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x21012001)) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xd1002200)) == RP2040_OK);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 4 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 8);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xd1002201)) == RP2040_OK);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 5 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 10);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(!rp2040_jit_try_cycle_block(&machine.chip, 4, &cycles));
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xe7fb2201)) == RP2040_OK);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 5, &cycles));
+        CHECK(cycles == 5 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE);
         rp2040_jit_destroy(&machine.chip);
     }
     {
