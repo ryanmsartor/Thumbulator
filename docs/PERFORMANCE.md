@@ -312,10 +312,29 @@ stall clock; both scheduler drivers then consume that clock at the new rate and
 match machine and fractional-time state. This confirms the current model's
 frequency sampling at instruction issue and stall advancement boundaries.
 
+The current timing table's covered branch, PC-write, register-list, and memory
+access costs match the zero-wait-state Cortex-M0+ instruction summary. That
+confirms the selected core costs against the architectural reference only;
+RP2040 bus contention, peripheral wait states, and exception entry timing
+remain outside the model.
+
+Exception entry needs a fuller model before assigning it a fixed scheduler
+cost. Arm gives 15 cycles as the zero-wait-state Cortex-M0+ worst case, while
+the RP2040 datasheet says fixed latency depends on handler placement and other
+bus masters. A handler-only delay would still expose the stacked frame too
+early; accurate ordering needs stack-transfer progress and the relevant
+late-arrival and tail-chaining behavior. Keep the current ordering tests, but
+defer an entry-cost change until that model is specified.
+
 The production audio cadence also runs through three 60 Hz frames in a focused
 equivalence case. Across 2,400 intervals of 20 or 21 microseconds, both paths
 match CPU cycles, machine state and fractional time; the intervals total
 50,000 microseconds and the audio-sample phase returns to zero.
+
+Deferred: revisit grayscale exposure accumulation after scheduler timing work
+settles. It currently weights each display snapshot by the 20/21-microsecond
+audio interval and renders once per frontend frame; compare its effective time
+window and motion trails against the new frame cadence before changing it.
 
 ## Experiment log
 
