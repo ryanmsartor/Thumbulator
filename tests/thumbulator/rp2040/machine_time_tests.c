@@ -72,9 +72,11 @@ static int test_timer_interrupt_boundary(void)
  * can be skipped by the peripherals. */
 static int test_alarm_during_stall(void)
 {
-    thumby_machine_time time = { 0 };
-    uint64_t elapsed;
+    thumby_machine_time time = { 0 }, budget_time = { 0 }, saved_time, expected_time;
+    uint64_t elapsed, budget_cycles;
     uint32_t stacked_pc;
+    uint8_t *initial, *saved, *expected, *actual;
+    size_t size;
     CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
     CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
@@ -92,14 +94,31 @@ static int test_alarm_during_stall(void)
     machine.chip.cpu.interrupt_enabled = 1;
     CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, 1) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x38, 1) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000, RP2040_RESET_RTC) == RP2040_OK);
+    CHECK(rp2040_set_rtc_calendar(&machine.chip, 0x00202401, 0x01020304) == RP2040_OK);
+    CHECK(rp2040_set_rtc_active(&machine.chip, true) == RP2040_OK);
+    machine.chip.peripherals.rtc_clkdiv_m1 = 0;
+    machine.chip.peripherals.rtc_source_ticks = 0;
+    machine.chip.peripherals.rtc_source_remainder = 999999;
     time.fractional.fraction = UINT32_MAX;
+    budget_time.fractional.fraction = UINT32_MAX;
+    size = thumby_machine_save_size(&machine);
+    initial = malloc(size); saved = malloc(size); expected = malloc(size); actual = malloc(size);
+    CHECK(initial && saved && expected && actual &&
+          thumby_machine_save(&machine, initial, size) == THUMBY_MACHINE_OK);
     CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
     CHECK(elapsed == 1 && time.core_stall[0] == 2 &&
-          (machine.chip.cpu.interrupt_pending & 1u) && machine.chip.cpu.active_exception == 0);
-    size_t size = thumby_machine_save_size(&machine);
-    uint8_t *saved = malloc(size), *expected = malloc(size), *actual = malloc(size);
-    thumby_machine_time saved_time = time, expected_time;
-    CHECK(saved && expected && actual && thumby_machine_save(&machine, saved, size) == THUMBY_MACHINE_OK);
+          (machine.chip.cpu.interrupt_pending & 1u) && machine.chip.cpu.active_exception == 0 &&
+          (machine.chip.peripherals.rtc_calendar[1] & 0x3fu) == 5u);
+    saved_time = time;
+    CHECK(thumby_machine_save(&machine, saved, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_load(&machine, initial, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run_for_us_budgeted(&machine, &budget_time, 1, 0, &budget_cycles) == THUMBY_MACHINE_OK);
+    CHECK(budget_cycles == 1 && thumby_machine_save(&machine, actual, size) == THUMBY_MACHINE_OK);
+    CHECK(memcmp(saved, actual, size) == 0 && budget_time.core_stall[0] == saved_time.core_stall[0] &&
+          budget_time.fractional.fraction == saved_time.fractional.fraction);
+    CHECK(thumby_machine_load(&machine, saved, size) == THUMBY_MACHINE_OK);
+    time = saved_time;
     CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
     CHECK(time.core_stall[0] == 1 && machine.chip.cpu.active_exception == 0);
     CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
@@ -118,14 +137,15 @@ static int test_alarm_during_stall(void)
     CHECK(memcmp(expected, actual, size) == 0 &&
           time.fractional.fraction == expected_time.fractional.fraction &&
           time.core_stall[0] == expected_time.core_stall[0]);
-    free(saved); free(expected); free(actual);
+    free(initial); free(saved); free(expected); free(actual);
     return 0;
 }
 
 static thumby_machine_status run_one_clock_at_a_time(thumby_machine *m,
     thumby_machine_time *time, uint64_t microseconds, uint64_t *cycles);
 
-/* The current model runs both CPUs before advancing DMA on each clock. */
+/* Both CPUs run before DMA advances; a DMA IRQ can therefore arrive while a
+ * multi-cycle instruction is still stalled, with the other core independent. */
 static int test_dma_multicore_boundary(void)
 {
     thumby_machine_time time = { 0 };
@@ -135,10 +155,16 @@ static int test_dma_multicore_boundary(void)
     CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
                          RP2040_RESET_DMA | RP2040_RESET_SPI1) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_PSM_BASE + 0x3004, 0x10000) == RP2040_OK);
-    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x30013001)) == RP2040_OK);
+    /* Core 0 begins a three-cycle PUSH; core 1 keeps issuing one-cycle adds. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0xbf00b403)) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x20, UINT32_C(0x31013101)) == RP2040_OK);
     machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
     machine.chip.core1.registers[15] = RP2040_SRAM_BASE + 0x20;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
+    machine.chip.cpu.vector_table_offset = RP2040_SRAM_BASE + 0x100;
+    machine.chip.cpu.interrupt_enabled = 1u << 11;
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x16c,
+                         RP2040_SRAM_BASE + 0x201) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SPI1_BASE, 7) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SPI1_BASE + 0x10, 2) == RP2040_OK);
     CHECK(rp2040_write32(&machine.chip, RP2040_SPI1_BASE + 4, 2) == RP2040_OK);
@@ -174,19 +200,24 @@ static int test_dma_multicore_boundary(void)
         free(initial); free(expected); free(actual);
     }
     CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
-    CHECK(machine.chip.cpu.registers[0] == 1 && machine.chip.core1.registers[1] == 1);
+    CHECK(machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 2 &&
+          machine.chip.cpu.registers[13] == RP2040_SRAM_BASE + 0xff8 &&
+          time.core_stall[0] == 2 && machine.chip.cpu.active_exception == 0 &&
+          machine.chip.core1.registers[1] == 1);
     CHECK(machine.chip.peripherals.dma[0].transfer_count == 0 &&
           machine.chip.peripherals.spi[1].tx_count == 1);
     CHECK((machine.chip.cpu.interrupt_pending & (1u << 11)) &&
           (machine.chip.core1.interrupt_pending & (1u << 11)));
     CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
-    CHECK(machine.chip.cpu.registers[0] == 2 && machine.chip.core1.registers[1] == 2);
-    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x16c,
-                         RP2040_SRAM_BASE + 0x201) == RP2040_OK);
-    machine.chip.cpu.vector_table_offset = machine.chip.core1.vector_table_offset = RP2040_SRAM_BASE + 0x100;
+    CHECK(time.core_stall[0] == 1 && machine.chip.cpu.active_exception == 0 &&
+          machine.chip.core1.registers[1] == 2);
+    machine.chip.core1.vector_table_offset = RP2040_SRAM_BASE + 0x100;
     machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
     machine.chip.core1.registers[13] = RP2040_SRAM_BASE + 0x2000;
-    machine.chip.cpu.interrupt_enabled = machine.chip.core1.interrupt_enabled = 1u << 11;
+    machine.chip.core1.interrupt_enabled = 1u << 11;
+    CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.cpu.active_exception == 0 && machine.chip.core1.active_exception == 27 &&
+          time.core_stall[0] == 0);
     CHECK(thumby_machine_step_time(&machine, &time, 0, &elapsed) == THUMBY_MACHINE_OK);
     CHECK(machine.chip.cpu.active_exception == 27 && machine.chip.core1.active_exception == 27 &&
           machine.chip.cpu.registers[14] == UINT32_C(0xfffffff9) &&

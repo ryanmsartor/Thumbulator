@@ -281,12 +281,23 @@ on both cores, and both can subsequently enter the handler. The budgeted path
 matches the test-only single-clock driver through that transfer and checkpoint.
 DMA currently approximates one byte per active channel per system clock; this
 test does not validate transfer arbitration or timing against the RP2040.
+The case also holds core 0 in a three-cycle PUSH when DMA completion pends its
+IRQ: core 1 enters first, while core 0 waits for the PUSH stall to end. This
+checks the modeled device ordering and per-core interrupt boundary.
 
 At a modeled 48 MHz, a timer alarm test now checks that a pending IRQ waits
 for a three-cycle PUSH to finish, with the interrupted PC saved for return.
 Restoring a checkpoint taken during that stall reproduces the same machine and
 timing state after interrupt entry. This verifies the model's ordering, not
 physical exception-entry latency or bus timing.
+
+The same stall case now places the RTC one source tick before its configured
+rollover. RTC calendar advancement occurs on the instruction's first clock
+while the timer IRQ is pending and the remaining PUSH stall is active. The
+budgeted path matches the single-clock checkpoint, and save/restore reproduces
+the subsequent interrupt entry. The accelerated RTC divider is for exercising
+the boundary; it does not imply an RP2040 RTC register can be freely changed
+while active.
 
 A second alarm case runs a guest write that switches `clk_sys` to 48 MHz while
 the timer remains active. Its alarm expires after the write; the batched and
