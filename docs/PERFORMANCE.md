@@ -240,6 +240,36 @@ four games: 1nvader +1.34%, Fifteen +2.31%, TinyBlocks +0.64%, and Thumbdoku
 path was removed. Keep the diagnostic-only interpreted-opcode histogram for
 future profiling; branch frequency alone does not justify dispatch changes.
 
+## JIT block cap comparison (2026-12-29)
+
+Compared compile-time block caps of 16, 24, 32, 40, and 48 on 1nvader, using
+two Release runs per cap with 300 warmup frames and 1,200 measured frames.
+Order was reversed for the second pass. Peak RSS sampled across the benchmark
+process and its worker stayed between 26.8 MB and 26.9 MB for every run.
+
+| Cap | CPU time, two runs (s) | Mean vs 32 |
+|---:|---:|---:|
+| 16 | 69.467, 69.056 | -0.04% |
+| 24 | 69.274, 69.704 | +0.29% |
+| 32 | 69.069, 69.507 | baseline |
+| 40 | 68.649, 69.109 | -0.59% |
+| 48 | 69.143, 69.162 | -0.20% |
+
+Diagnostic runs over the same game and frame count reported exactly 366
+compiles and 38 evictions for every cap, with identical translated and
+fallback instruction counts. The measured runtime differences are smaller
+than the run-to-run spread for most caps, so 32 remains the default. This is a
+single-game result; it does not establish a corpus-wide optimum. Before
+revisiting the cap, profile compiled block lengths and branch-chain lengths,
+then work on extending the average chain if short chains are common.
+
+A cap-32 profile recorded 366 compiled blocks, all one instruction long. Across
+2,242,221 `execute_blocks` calls, the cached-block chain length was also one
+for every call (median 1, p90 1, max 1). Here, chain length means the number of
+native cached blocks executed in one continuation call; it excludes interpreted
+instructions handled at a block exit. These 1nvader measurements support
+improving block formation and continuation before changing the cap.
+
 ## Scheduler correctness plan
 
 Before expanding the cycle-aware JIT, establish the scheduler contract:

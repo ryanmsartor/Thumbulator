@@ -8,6 +8,9 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef THUMBULATOR_JIT_BLOCK_MAX
+#define THUMBULATOR_JIT_BLOCK_MAX 32
+#endif
 #ifdef THUMBULATOR_JIT_PROFILE
 #include <stdio.h>
 #include <time.h>
@@ -24,6 +27,10 @@ static unsigned long long profile_exit_nonbranch, profile_exit_limit, profile_ex
 static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit_budget;
 static unsigned long long profile_exit_transfer_opcodes[65536];
 static unsigned long long profile_interpreted_opcodes[65536];
+static unsigned long long profile_block_lengths[THUMBULATOR_JIT_BLOCK_MAX + 1];
+static unsigned long long profile_block_chain_lengths[257];
+static unsigned long long profile_block_chain_calls, profile_block_chain_total;
+static unsigned profile_block_chain_max;
 static unsigned long long profile_exit_miss_opcodes[65536];
 static unsigned long long profile_exit_miss_regions[5];
 static struct { uint32_t address; uint16_t opcode; unsigned long long count; }
@@ -84,7 +91,7 @@ void rp2040_jit_profile_interpreted_opcode(uint16_t opcode)
 #endif
 
 /* A32 emits up to four condition-code stores per arithmetic instruction. */
-enum { JIT_BLOCK_MAX = 32, JIT_CODE_CAPACITY = 4096 };
+enum { JIT_BLOCK_MAX = THUMBULATOR_JIT_BLOCK_MAX, JIT_CODE_CAPACITY = 4096 };
 
 #ifdef THUMBULATOR_JIT_CACHE_SIZE
 _Static_assert(THUMBULATOR_JIT_CACHE_SIZE >= 2 &&
@@ -1144,10 +1151,38 @@ void rp2040_jit_destroy(rp2040 *chip)
             profile_interpreted_opcodes[best] = 0;
         }
     }
+    if (chip->jit_enabled) {
+        unsigned long long seen = 0;
+        unsigned long long p50_target = (profile_block_chain_calls + 1) / 2;
+        unsigned long long p90_target = (profile_block_chain_calls * 9 + 9) / 10;
+        unsigned p50 = 0, p90 = 0;
+        fprintf(stderr, "jit_profile_block_lengths");
+        for (unsigned i = 1; i <= JIT_BLOCK_MAX; ++i)
+            if (profile_block_lengths[i]) fprintf(stderr, " %u:%llu", i, profile_block_lengths[i]);
+        fputc('\n', stderr);
+        for (unsigned i = 0; i <= 256; ++i) {
+            seen += profile_block_chain_lengths[i];
+            if (!p50 && seen >= p50_target) p50 = i;
+            if (!p90 && seen >= p90_target) p90 = i;
+        }
+        fprintf(stderr, "jit_profile_block_chains calls=%llu total_blocks=%llu p50=%u p90=%u max=%u histogram=",
+                profile_block_chain_calls, profile_block_chain_total, p50, p90,
+                profile_block_chain_max);
+        bool first_chain_bucket = true;
+        for (unsigned i = 0; i <= 256; ++i)
+            if (profile_block_chain_lengths[i]) {
+                fprintf(stderr, "%s%u:%llu", first_chain_bucket ? "" : ",", i,
+                        profile_block_chain_lengths[i]);
+                first_chain_bucket = false;
+            }
+        fputc('\n', stderr);
+    }
     profile_exit_nonbranch = profile_exit_limit = profile_exit_source = 0;
     profile_exit_miss = profile_exit_transfer = profile_exit_budget = 0;
     memset(profile_exit_transfer_opcodes, 0, sizeof(profile_exit_transfer_opcodes));
     memset(profile_interpreted_opcodes, 0, sizeof(profile_interpreted_opcodes));
+    memset(profile_block_lengths, 0, sizeof(profile_block_lengths));
+    memset(profile_block_chain_lengths, 0, sizeof(profile_block_chain_lengths));
     memset(profile_exit_miss_opcodes, 0, sizeof(profile_exit_miss_opcodes));
     memset(profile_exit_miss_regions, 0, sizeof(profile_exit_miss_regions));
     memset(profile_memory_misses, 0, sizeof(profile_memory_misses));
@@ -1158,6 +1193,8 @@ void rp2040_jit_destroy(rp2040 *chip)
     profile_compile_ns = 0;
     profile_lookup_ns = profile_lookup_samples = 0;
     profile_native_ns = profile_native_samples = profile_native_instructions = 0;
+    profile_block_chain_calls = profile_block_chain_total = 0;
+    profile_block_chain_max = 0;
 #endif
     rp2040_jit_cache_destroy(chip);
     chip->jit_enabled = false;
@@ -1679,8 +1716,14 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
 {
     size_t completed = block ? 0 : 1;
     uint16_t last = chip->fault_instruction;
+#ifdef THUMBULATOR_JIT_PROFILE
+    unsigned chain_blocks = 0;
+#endif
     for (;;) {
         if (block) {
+#ifdef THUMBULATOR_JIT_PROFILE
+            ++chain_blocks;
+#endif
             last = block->opcodes[block->count - 1];
 #ifdef THUMBULATOR_JIT_PROFILE
             static unsigned long long native_calls;
@@ -1757,6 +1800,12 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
         if (block->count > limit - completed) { PROFILE(exit_budget); break; }
         PROFILE(hits);
     }
+#ifdef THUMBULATOR_JIT_PROFILE
+    ++profile_block_chain_calls;
+    profile_block_chain_total += chain_blocks;
+    if (chain_blocks > profile_block_chain_max) profile_block_chain_max = chain_blocks;
+    ++profile_block_chain_lengths[chain_blocks > 256 ? 256 : chain_blocks];
+#endif
     chip->fault_instruction = last;
     TRANSLATED(completed);
     *steps = completed;
@@ -1859,6 +1908,9 @@ bool rp2040_jit_try_block(rp2040 *chip, uint16_t first_opcode, size_t limit, siz
             if (!compiled) { PROFILE(failure); return false; }
         }
         PROFILE(compiles);
+#ifdef THUMBULATOR_JIT_PROFILE
+        ++profile_block_lengths[block->count];
+#endif
     }
     execute_blocks(chip, block, limit, steps);
     return true;
