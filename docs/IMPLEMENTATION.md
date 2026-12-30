@@ -178,24 +178,21 @@ grayscale intensities between the selected background and foreground colors;
 this does not make the grayscale model more accurate.
 
 Strict behavior is the default: unavailable hardware inputs and unsupported
-operations stop execution and report an error. Frame scheduling is an
-approximation: up to 50,000 scheduling steps, one SSI cycle, two system cycles
-and one timer microsecond per scheduling step. Each step attempts one instruction
-on each runnable processor. When both processors wait, remaining clocks in the
-current audio sample advance before execution is retried in the next sample.
-Button pins are supplied, while other GPIO inputs are currently supplied
-as zero rather than electrically modeled.
+operations stop execution and report an error. Frame scheduling converts the
+requested guest time to CLK_SYS clocks using the current modeled frequency and
+carries fractional time across calls and clock changes. The scheduler retains
+per-core instruction stalls and advances peripherals from the resulting system
+cycles and elapsed timer microseconds. It batches only when the active machine
+state and instruction stream meet its safety checks; otherwise it advances one
+clock at a time. Button pins are supplied, while other GPIO inputs are currently
+supplied as zero rather than electrically modeled.
 
-An isolated reference scheduler can instead advance both processors against
-one CLK_SYS time domain and advance peripheral cycles separately from timer
-microseconds. It carries fractional microseconds across calls and clock changes;
-its caller must persist that scheduler state alongside machine save states.
-It models base cycle counts for common branch, memory and stack instructions,
-with independent per-core stalls, but applies memory effects at instruction
-issue and does not yet model bus contention, wait states or exception timing.
-It is not connected to libretro. The pinned firmware reaches a visible display
-after one second under this reference scheduler; game behavior and performance
-are not yet established.
+This timing model is not cycle-accurate hardware emulation. Instruction effects
+occur at issue, memory wait states and bus contention are not modeled, and
+exception entry has no cycle cost. Timer time advances in whole microseconds.
+Focused tests compare the batched scheduler with a test-only single-clock
+driver, which establishes batching equivalence rather than physical timing
+accuracy.
 
 Core 1 runs automatically, including after reset. Both CPUs use shared memory, with separate CPU
 and divider state, inter-core FIFOs, SEV/WFE, event-on-pending, WFI and core-1 reset. The pinned
@@ -213,11 +210,10 @@ instructions are fetched on each step.
 
 ### JIT execution
 
-The libretro option defaults to JIT. The guest-time scheduler can execute
-straight-line blocks of one-cycle instructions when they fit its deadline;
-other work uses the interpreter. The following describes the broader existing
-instruction-budgeted JIT implementation, which needs cycle accounting before
-the guest-time scheduler can use it.
+The libretro option defaults to JIT. The guest-time scheduler first offers safe
+straight-line one-cycle blocks to the JIT within its current clock budget. Other
+work uses the instruction-budgeted JIT dispatcher or interpreter, with the same
+budget and peripheral advancement rules.
 
 Translation must preserve the scheduler's existing instruction budget and
 return to the board after memory operations, exceptions, waits, and other
@@ -337,6 +333,9 @@ the editor hook signature and has a writable flash image.
   PLL LOCK is derived from enabled feedback-divider and power-control state.
   Configured PLL output rates use the modeled dividers and the board's 12 MHz
   crystal; bypass, startup delay and post-divider settling are not modeled.
+  Watchdog scratch is modeled, but the watchdog TICK status is supplied through
+  a host API rather than advanced from guest time. No TICK-register use was
+  found in the local Thumby game corpus.
   NMI and fault exception behavior, full interrupt priority/control-register
   coverage, cycle-accurate clock timing, PIO execution, and much of the peripheral set
   remain unimplemented. GPIO bank 0 models per-pin level and latched edge
@@ -347,12 +346,11 @@ the editor hook signature and has a writable flash image.
   PSM reset, and configures the Thumby QSPI input pattern `0x3e` automatically
   during machine initialization. Pinned-editor compatibility is limited to
   the exact-ROM flash-copy hook and display shortcuts.
-- Timer counters, alarms and timer interrupts advance from caller-supplied
-  microseconds. SSI and divider clocks are also supplied by the caller; none
-  is a cycle-accurate CPU timing model. Machine clock advances use a coarse
-  integer CLK_SYS multiplier for SSI, divider, timer, PWM and DMA; frequencies
-  below 125 MHz fall back to one, and timer time is not yet independent of
-  system-clock changes.
+- Timer counters, alarms and timer interrupts advance from elapsed whole
+  microseconds derived from CLK_SYS clocks. SSI, divider, PWM and DMA advance
+  from modeled system cycles. The scheduler retains fractional guest time and
+  refreshes its cached frequency after guest clock-register changes; this is
+  still an approximate timing model, not bus-accurate peripheral timing.
   The approximate DMA scheduler uses
   FIFO readiness rather than actual DREQ, arbitration or bus timing.
 - The PWM register model is enabled by default. The board scheduler advances counters with approximate system
