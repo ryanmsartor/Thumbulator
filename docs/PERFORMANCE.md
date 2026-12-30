@@ -231,6 +231,50 @@ timing pass. This is no demonstrated runtime gain, so retain the change for
 coverage and confirm with repeated interleaved timings before claiming a
 performance improvement.
 
+## Scheduler correctness plan
+
+Before expanding the cycle-aware JIT, establish the scheduler contract:
+
+- Audit instruction, exception, memory and multicore timing against RP2040
+  documentation and available hardware observations.
+- Check ordering at timer, DMA, PWM, SPI, GPIO, clock-change and core-1
+  boundaries, including when interrupts become visible.
+- Validate audio and grayscale presentation at sample boundaries and retain
+  fractional time and per-core stalls through save and restore.
+- Compare batching with a test-only per-cycle driver, and add independent
+  expected results and authentic-game traces. A shared timing primitive alone
+  cannot establish physical timing accuracy.
+- Once those boundaries are established, extend JIT coverage and benchmark
+  JIT against the interpreter on representative games.
+
+The initial audit found several model limitations. At clock rates below 1 MHz,
+a single system clock can advance the machine beyond the requested audio or
+frontend deadline; `ahead_microseconds` carries that time forward, but the
+caller can observe device effects early. Defer this case: a search of the local
+game corpus found 48 MHz as the lowest explicit CPU frequency request, and no
+sub-1 MHz game workload is known. Direct register manipulation and games
+outside that corpus remain possible; revisit if a real workload requires it.
+Instruction effects occur on issue and exception entry does not have a modeled cycle cost.
+Neither batching equivalence nor the current replay tests validate those
+behaviors against hardware. Timer time is advanced in whole microseconds;
+display and audio observations occur at sample boundaries. The RP2040
+datasheet and Cortex-M0+ instruction summary are listed in
+[SOURCES.md](SOURCES.md); further source review and hardware checks are needed
+before treating individual costs or ordering as verified.
+
+The scheduler unit test now compares the batched path with a test-only driver
+that advances one clock at a time, including a JIT-eligible instruction run.
+It checks machine state, time state and cycle counts around its existing timer,
+RTC, PWM, multicore, SRAM and clock-change scenarios. Both paths share the
+single-clock implementation, so this checks batching rather than hardware
+accuracy.
+
+The interrupt audit also corrected exception entry's return-mode value: it is
+selected from the mode interrupted, before the active exception changes.
+Focused tests cover thread and nested-handler entry and the modeled timer alarm
+becoming pending at a clock boundary. Exception entry latency itself remains
+unmodeled; these tests establish the current ordering, not hardware latency.
+
 ## Experiment log
 
 - 2026-12-28 — Skipped N/Z flag stores for all but the final instruction in

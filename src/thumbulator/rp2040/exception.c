@@ -67,9 +67,9 @@ rp2040_status rp2040_enter_exception(rp2040 *chip, unsigned exception, uint32_t 
         status = rp2040_write32(chip, frame + 4u * i, words[i]);
         if (status != RP2040_OK) return status;
     }
+    cpu->registers[REG_LR] = cpu->active_exception == 0 ? UINT32_C(0xfffffff9) : UINT32_C(0xfffffff1);
     cpu->active_exception = exception;
     cpu->registers[REG_SP] = frame;
-    cpu->registers[REG_LR] = cpu->active_exception == 0 ? UINT32_C(0xfffffff9) : UINT32_C(0xfffffff1);
     cpu->registers[REG_PC] = vector & ~UINT32_C(1);
     cpu->waiting_for_event = false;
     cpu->waiting_for_interrupt = false;

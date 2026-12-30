@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine.h"
+#include "machine_time_internal.h"
 #include "jit.h"
 #include "rp2040_internal.h"
 
@@ -16,6 +17,82 @@
 static uint8_t rom[RP2040_BOOTROM_SIZE];
 static uint8_t flash[RP2040_FLASH_SIZE];
 static thumby_machine machine;
+
+static int test_exception_return_modes(void)
+{
+    rom[3] = 0x20;
+    rom[4] = 1;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    machine.chip.cpu.vector_table_offset = RP2040_SRAM_BASE;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 16u * 4u,
+                         RP2040_SRAM_BASE + 0x201) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 17u * 4u,
+                         RP2040_SRAM_BASE + 0x301) == RP2040_OK);
+    CHECK(rp2040_enter_exception(&machine.chip, 17, RP2040_SRAM_BASE + 0x100) == RP2040_OK);
+    CHECK(machine.chip.cpu.registers[14] == UINT32_C(0xfffffff9));
+    CHECK(rp2040_enter_exception(&machine.chip, 16, RP2040_SRAM_BASE + 0x300) == RP2040_OK);
+    CHECK(machine.chip.cpu.registers[14] == UINT32_C(0xfffffff1));
+    return 0;
+}
+
+static int test_timer_interrupt_boundary(void)
+{
+    thumby_machine_time time = { 0 };
+    uint64_t cycles;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x3000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == 1000000);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x30013001)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xbf003001)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x140, RP2040_SRAM_BASE + 0x201) == RP2040_OK);
+    machine.chip.cpu.vector_table_offset = RP2040_SRAM_BASE + 0x100;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    machine.chip.cpu.interrupt_enabled = 1;
+    CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x38, 1) == RP2040_OK);
+    CHECK(thumby_machine_run_for_us_budgeted(&machine, &time, 2, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(cycles == 2 && machine.chip.cpu.registers[0] == 2 &&
+          machine.chip.cpu.active_exception == 0 && (machine.chip.cpu.interrupt_pending & 1u));
+    CHECK(thumby_machine_run_for_us_budgeted(&machine, &time, 1, 0, &cycles) == THUMBY_MACHINE_OK);
+    CHECK(machine.chip.cpu.active_exception == 16 && machine.chip.cpu.registers[0] == 2 &&
+          machine.chip.cpu.registers[14] == UINT32_C(0xfffffff9));
+    return 0;
+}
+
+/* Test-only unbatched driver: device and CPU timing share the production
+ * single-clock primitive, while deadline and batching decisions do not. */
+static thumby_machine_status run_one_clock_at_a_time(thumby_machine *m,
+    thumby_machine_time *time, uint64_t microseconds, uint64_t *cycles)
+{
+    uint64_t remaining;
+    *cycles = 0;
+    if (time->ahead_microseconds >= microseconds) {
+        time->ahead_microseconds -= microseconds;
+        return THUMBY_MACHINE_OK;
+    }
+    remaining = microseconds - time->ahead_microseconds;
+    time->ahead_microseconds = 0;
+    while (remaining) {
+        uint64_t elapsed;
+        thumby_machine_status status = thumby_machine_step_time(m, time, 0, &elapsed);
+        if (status != THUMBY_MACHINE_OK) return status;
+        ++*cycles;
+        if (elapsed >= remaining) {
+            time->ahead_microseconds = elapsed - remaining;
+            break;
+        }
+        remaining -= elapsed;
+    }
+    return THUMBY_MACHINE_OK;
+}
 
 static int run_case(bool multicore, bool jit, uint64_t *cycles_out, uint32_t *increments)
 {
@@ -362,9 +439,17 @@ static int test_budgeted_replay(bool jit)
             time.core_stall[0] = 0;
         }
         if (i == 18) CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x10000) == RP2040_OK);
+        if (i == 20) {
+            /* Three one-cycle operations form a native block when JIT is on. */
+            CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x100) == RP2040_OK);
+            CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x800, UINT32_C(0x30013001)) == RP2040_OK);
+            CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x804, UINT32_C(0xe7fb3001)) == RP2040_OK);
+            machine.chip.cpu.registers[15] = RP2040_SRAM_BASE + 0x800;
+            time.core_stall[0] = 0;
+        }
         saved_time = time;
         CHECK(thumby_machine_save(&machine, initial, size) == THUMBY_MACHINE_OK);
-        CHECK(thumby_machine_run_for_us_budgeted(&machine, &time, 3, 0, &first_cycles) == THUMBY_MACHINE_OK);
+        CHECK(run_one_clock_at_a_time(&machine, &time, 3, &first_cycles) == THUMBY_MACHINE_OK);
         expected_time = time;
         CHECK(thumby_machine_save(&machine, first, size) == THUMBY_MACHINE_OK);
         CHECK(thumby_machine_load(&machine, initial, size) == THUMBY_MACHINE_OK);
@@ -387,6 +472,8 @@ int main(void)
 {
     uint64_t single_cycles, dual_cycles;
     uint32_t single_increments, dual_increments;
+    CHECK(test_exception_return_modes() == 0);
+    CHECK(test_timer_interrupt_boundary() == 0);
     if (rp2040_jit_host_supported()) {
         size_t cycles = 0;
         rom[3] = 0x20;
