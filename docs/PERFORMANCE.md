@@ -231,6 +231,15 @@ timing pass. This is no demonstrated runtime gain, so retain the change for
 coverage and confirm with repeated interleaved timings before claiming a
 performance improvement.
 
+Another diagnostic profile found direct conditional and unconditional
+branches near the top of interpreter counts. A branch-dispatch path that
+continued into cached code reduced interpreter fallback work in the short
+diagnostic run, but two production repetitions per game were slower for all
+four games: 1nvader +1.34%, Fifteen +2.31%, TinyBlocks +0.64%, and Thumbdoku
++1.30% (mean +1.40% slower; 30 warmup and 120 measured frames). The branch
+path was removed. Keep the diagnostic-only interpreted-opcode histogram for
+future profiling; branch frequency alone does not justify dispatch changes.
+
 ## Scheduler correctness plan
 
 Before expanding the cycle-aware JIT, establish the scheduler contract:

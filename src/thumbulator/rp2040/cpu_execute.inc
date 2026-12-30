@@ -243,6 +243,9 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
     }
 dispatch_opcode:
     chip->fault_instruction = opcode;
+#ifdef THUMBULATOR_JIT_PROFILE
+    if (chip->jit_enabled) rp2040_jit_profile_interpreted_opcode(opcode);
+#endif
     next_pc = pc + 2;
     reg = (opcode >> 8) & 7u;
 

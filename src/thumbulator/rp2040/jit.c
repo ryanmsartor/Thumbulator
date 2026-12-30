@@ -23,6 +23,7 @@ static unsigned long long profile_terminators[65536];
 static unsigned long long profile_exit_nonbranch, profile_exit_limit, profile_exit_source;
 static unsigned long long profile_exit_miss, profile_exit_transfer, profile_exit_budget;
 static unsigned long long profile_exit_transfer_opcodes[65536];
+static unsigned long long profile_interpreted_opcodes[65536];
 static unsigned long long profile_exit_miss_opcodes[65536];
 static unsigned long long profile_exit_miss_regions[5];
 static struct { uint32_t address; uint16_t opcode; unsigned long long count; }
@@ -70,6 +71,10 @@ void rp2040_jit_profile_fallback(size_t steps)
 {
     ++profile_fallbacks;
     profile_interpreted += steps;
+}
+void rp2040_jit_profile_interpreted_opcode(uint16_t opcode)
+{
+    ++profile_interpreted_opcodes[opcode];
 }
 #define PROFILE(x) (++profile_##x)
 #define TRANSLATED(n) (profile_translated += (n))
@@ -1128,9 +1133,21 @@ void rp2040_jit_destroy(rp2040 *chip)
             profile_terminators[best] = 0;
         }
     }
+    if (chip->jit_enabled) {
+        for (unsigned rank = 0; rank < 20; ++rank) {
+            unsigned best = 0;
+            for (unsigned i = 1; i < 65536; ++i)
+                if (profile_interpreted_opcodes[i] > profile_interpreted_opcodes[best]) best = i;
+            if (!profile_interpreted_opcodes[best]) break;
+            fprintf(stderr, "jit_profile_interpreted_opcode opcode=%04x count=%llu\n",
+                    best, profile_interpreted_opcodes[best]);
+            profile_interpreted_opcodes[best] = 0;
+        }
+    }
     profile_exit_nonbranch = profile_exit_limit = profile_exit_source = 0;
     profile_exit_miss = profile_exit_transfer = profile_exit_budget = 0;
     memset(profile_exit_transfer_opcodes, 0, sizeof(profile_exit_transfer_opcodes));
+    memset(profile_interpreted_opcodes, 0, sizeof(profile_interpreted_opcodes));
     memset(profile_exit_miss_opcodes, 0, sizeof(profile_exit_miss_opcodes));
     memset(profile_exit_miss_regions, 0, sizeof(profile_exit_miss_regions));
     memset(profile_memory_misses, 0, sizeof(profile_memory_misses));
