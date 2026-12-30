@@ -139,6 +139,7 @@ Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball
 `vpoker`, `Thexecutor`, `Bugdivers`, `DVD-Corner-Remix`, `Float`,
 `MineSweep`, `EscapeRoom2`, `SwordPlay`, `TinyGolf`, `TinySh`, `Thario` and
 `Journey3Dg`,
+[OSMods](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/OSMods),
 [BadApple](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
 and [XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
 The BadApple buffer adapters are original code. Local tests also use the

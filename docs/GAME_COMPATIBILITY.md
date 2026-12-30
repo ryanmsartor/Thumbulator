@@ -15,6 +15,7 @@ scripts skip it.
 | L | Limited: only the named path or API behavior is established; full gameplay is not. |
 | T | Theoretical: no successful game-path test; compatibility is predicted from source. |
 | B | Blocked: a known requirement prevents the recorded entrypoint or path. |
+| O | Out of scope for the named core. |
 
 | Tag | Meaning |
 | --- | --- |
@@ -153,7 +154,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | ObliqueStrategies | T · FW | T · U |
 | OBS | T · FW | T · U |
 | Orion_Trail_Beta | T · FW | T · U |
-| OSMods | L · HW, no game trace | B · C, missing file; API |
+| OSMods | O · replacement menu bypassed by Python launch | O · installs a replacement firmware menu |
 | OutThumb | T · FW | T · U |
 | PicoBomb! | T · FW | T · U |
 | PicoInvaders | L · HW, no game trace | L · API(freq) |
@@ -253,3 +254,4 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Game/file | Reason |
 | --- | --- |
 | A_Reboot | Attempts to forcibly reboot the physical Thumby; excluded from compatibility tracking and corpus benchmarks. |
+| OSMods | Installs a replacement firmware menu. Tetracheilostoma does not run the firmware menu, and Thumbulator's `.py` content workflow bypasses it. A UF2 image with OSMods installed may work in Thumbulator, but that path is not verified. |
