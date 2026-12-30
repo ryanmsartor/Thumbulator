@@ -279,6 +279,38 @@ work is included in `execute_batch`. JIT execution and lookup individually
 accounted for much smaller shares. Investigate the budgeted interpreter's
 hot instruction and eligibility paths before assuming JIT lookup dominates.
 
+### Budgeted interpreter opcode profile (2026-12-30)
+
+An instrumented build with `THUMBULATOR_BUDGET_PROFILE` counted executed
+opcodes in the budgeted interpreter for 1nvader, Fifteen, TinyBlocks, and
+Thumbdoku with JIT selected, 30 warmup and 120 measured frames. Counts include
+initialization and warmup, exclude JIT and single-clock interpreter execution,
+and are not production timing measurements. Across the four runs, the most
+frequent 64-opcode groups were register CMP (`4280`, 48.55 million), BNE
+(`d100`, 42.68 million), and LSL #0 (`0000`, 41.81 million), out of 784.41
+million budgeted instructions. The broader stack-relative LDR family (`9800`
+through `9fff`) accounted for 80.21 million instructions. The counters also
+report modeled cycles per top-level opcode family.
+
+The following candidates were compared one at a time using two interleaved
+production JIT pairs per game with the same frame counts. CPU changes are
+arithmetic means across games; negative values indicate less CPU time:
+
+| Candidate | Mean CPU change | Result |
+|---|---:|---|
+| Direct register CMP handling | +0.05% | Removed; mixed results |
+| Direct BNE handling | -1.15% | Retained |
+| Direct LSL #0 handling, on top of BNE | -0.10% | Removed; within noise |
+| Direct SRAM stack load, on top of BNE | +0.75% | Removed |
+| Direct BNE cycle-cost handling, on top of BNE | +0.78% | Removed |
+
+For the retained BNE path, interpreter-mode production pairs also reduced
+CPU time by 1.16%, 1.38%, 2.71%, and 2.66% respectively for the four games
+(1.98% mean). The JIT-mode reductions were 1.17%, 2.19%, 1.05%, and 0.18%.
+All four scripted timed-firmware machine checkpoint files and cumulative
+audio hashes matched the earlier baseline. Measurements are host-specific
+and short; profiling and benchmarking each use separate builds.
+
 On 2026-12-30, moving high-register eligibility checks before the BL and
 multiple-transfer checks made the four-game JIT comparison slower: 1nvader
 +1.39%, Fifteen +1.61%, TinyBlocks +2.65%, and Thumbdoku +1.65% CPU time

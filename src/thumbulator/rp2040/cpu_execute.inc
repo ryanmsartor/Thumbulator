@@ -12,6 +12,49 @@
 #include "jit.h"
 
 #include <string.h>
+#if defined(THUMBULATOR_BUDGET_CPU) && defined(THUMBULATOR_BUDGET_PROFILE)
+#include <stdio.h>
+#include <stdlib.h>
+static uint64_t budget_profile_opcodes[65536], budget_profile_cycles[32];
+static void budget_profile_report(void)
+{
+    uint64_t families[32] = {0}, subfamilies[1024] = {0}, total = 0;
+    for (unsigned i = 0; i < 65536; ++i) {
+        families[i >> 11] += budget_profile_opcodes[i];
+        subfamilies[i >> 6] += budget_profile_opcodes[i];
+        total += budget_profile_opcodes[i];
+    }
+    fprintf(stderr, "budget_profile total=%llu\n", (unsigned long long)total);
+    for (unsigned i = 0; i < 32; ++i)
+        if (families[i]) fprintf(stderr, "budget_profile_family opcode=%04x count=%llu cycles=%llu\n",
+            i << 11, (unsigned long long)families[i], (unsigned long long)budget_profile_cycles[i]);
+    for (unsigned rank = 0; rank < 25; ++rank) {
+        unsigned best = 0;
+        for (unsigned i = 1; i < 1024; ++i)
+            if (subfamilies[i] > subfamilies[best]) best = i;
+        if (!subfamilies[best]) break;
+        fprintf(stderr, "budget_profile_subfamily opcode=%04x count=%llu\n", best << 6,
+                (unsigned long long)subfamilies[best]);
+        subfamilies[best] = 0;
+    }
+    for (unsigned rank = 0; rank < 30; ++rank) {
+        unsigned best = 0;
+        for (unsigned i = 1; i < 65536; ++i)
+            if (budget_profile_opcodes[i] > budget_profile_opcodes[best]) best = i;
+        if (!budget_profile_opcodes[best]) break;
+        fprintf(stderr, "budget_profile_opcode opcode=%04x count=%llu\n", best,
+                (unsigned long long)budget_profile_opcodes[best]);
+        budget_profile_opcodes[best] = 0;
+    }
+}
+static void budget_profile_instruction(uint16_t opcode, unsigned cycles)
+{
+    static bool registered;
+    if (!registered) { atexit(budget_profile_report); registered = true; }
+    ++budget_profile_opcodes[opcode];
+    budget_profile_cycles[opcode >> 11] += cycles;
+}
+#endif
 #ifdef THUMBULATOR_JIT_PROFILE
 #include <time.h>
 static unsigned long long profile_now(void)
@@ -243,6 +286,9 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
     }
 dispatch_opcode:
     chip->fault_instruction = opcode;
+#if defined(THUMBULATOR_BUDGET_CPU) && defined(THUMBULATOR_BUDGET_PROFILE)
+    budget_profile_instruction(opcode, *timed_cycles);
+#endif
 #ifdef THUMBULATOR_JIT_PROFILE
     if (chip->jit_enabled) rp2040_jit_profile_interpreted_opcode(opcode);
 #endif
@@ -721,6 +767,16 @@ opcode_high_register:
     goto advance;
 
 opcode_conditional_branch:
+#ifdef THUMBULATOR_BUDGET_CPU
+    if ((opcode & 0xff00u) == 0xd100u) {
+        if (!cpu->zero) {
+            int32_t offset = (int32_t)((opcode & 0x7fu) << 1) -
+                             (int32_t)((opcode & 0x80u) << 1);
+            next_pc = pc + 4 + (uint32_t)offset;
+        }
+        goto advance;
+    }
+#endif
     {
         unsigned condition = (opcode >> 8) & 15u;
         if (condition == 15) return rp2040_enter_exception(chip, 11u, next_pc);

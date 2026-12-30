@@ -785,6 +785,32 @@ int main(void)
     CHECK(test_timer_interrupt_boundary() == 0);
     CHECK(test_alarm_during_stall() == 0);
     CHECK(test_dma_multicore_boundary() == 0);
+    /* BNE uses the budgeted interpreter's direct path for both outcomes and
+     * both signs of displacement, preserving flags and branch timing. */
+    {
+        const uint16_t branches[] = { UINT16_C(0xd102), UINT16_C(0xd1fc) };
+        const uint32_t targets[] = { RP2040_SRAM_BASE + 8, RP2040_SRAM_BASE - 4 };
+        rom[3] = 0x20;
+        rom[4] = 1;
+        CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+        for (unsigned i = 0; i < 2; ++i) {
+            for (unsigned taken = 0; taken < 2; ++taken) {
+                uint64_t used = 0;
+                unsigned stall = 0;
+                CHECK(rp2040_write16(&machine.chip, RP2040_SRAM_BASE, branches[i]) == RP2040_OK);
+                machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+                machine.chip.cpu.zero = !taken;
+                machine.chip.cpu.negative = true;
+                machine.chip.cpu.carry = true;
+                machine.chip.cpu.overflow = true;
+                CHECK(rp2040_step_budgeted(&machine.chip, taken ? 2 : 1, &used, &stall) == RP2040_OK);
+                CHECK(used == (taken ? 2u : 1u) && stall == 0 &&
+                      machine.chip.cpu.registers[15] == (taken ? targets[i] : RP2040_SRAM_BASE + 2) &&
+                      machine.chip.cpu.zero == !taken && machine.chip.cpu.negative &&
+                      machine.chip.cpu.carry && machine.chip.cpu.overflow);
+            }
+        }
+    }
     if (rp2040_jit_host_supported()) {
         size_t cycles = 0;
         rom[3] = 0x20;
