@@ -255,20 +255,17 @@ process and its worker stayed between 26.8 MB and 26.9 MB for every run.
 | 40 | 68.649, 69.109 | -0.59% |
 | 48 | 69.143, 69.162 | -0.20% |
 
-Diagnostic runs over the same game and frame count reported exactly 366
-compiles and 38 evictions for every cap, with identical translated and
-fallback instruction counts. The measured runtime differences are smaller
+The measured runtime differences are smaller
 than the run-to-run spread for most caps, so 32 remains the default. This is a
 single-game result; it does not establish a corpus-wide optimum. Before
 revisiting the cap, profile compiled block lengths and branch-chain lengths,
 then work on extending the average chain if short chains are common.
 
-A cap-32 profile recorded 366 compiled blocks, all one instruction long. Across
-2,242,221 `execute_blocks` calls, the cached-block chain length was also one
-for every call (median 1, p90 1, max 1). Here, chain length means the number of
-native cached blocks executed in one continuation call; it excludes interpreted
-instructions handled at a block exit. These 1nvader measurements support
-improving block formation and continuation before changing the cap.
+Corrected cap-16 and cap-32 profiles included cycle-budget blocks and each
+recorded 1,452 compiles and 129 evictions. Compiled blocks ranged from 1 to
+15 instructions; all 2,764,414 continuation calls executed one cached block.
+The earlier counts omitted cycle-budget blocks. Chain length counts cached
+blocks per call and excludes interpreted instructions at block exits.
 
 ## Scheduler correctness plan
 

@@ -31,6 +31,18 @@ static unsigned long long profile_block_lengths[THUMBULATOR_JIT_BLOCK_MAX + 1];
 static unsigned long long profile_block_chain_lengths[257];
 static unsigned long long profile_block_chain_calls, profile_block_chain_total;
 static unsigned profile_block_chain_max;
+static void profile_block_length(unsigned count)
+{
+    if (count <= THUMBULATOR_JIT_BLOCK_MAX) ++profile_block_lengths[count];
+}
+static void profile_block_chain(unsigned count)
+{
+    unsigned bucket = count > 256 ? 256 : count;
+    ++profile_block_chain_calls;
+    profile_block_chain_total += count;
+    if (count > profile_block_chain_max) profile_block_chain_max = count;
+    ++profile_block_chain_lengths[bucket];
+}
 static unsigned long long profile_exit_miss_opcodes[65536];
 static unsigned long long profile_exit_miss_regions[5];
 static struct { uint32_t address; uint16_t opcode; unsigned long long count; }
@@ -402,6 +414,13 @@ static bool is_branch(uint16_t opcode)
 static bool can_continue(uint16_t opcode)
 {
     return opcode < 0x4400 || (opcode & 0xff00u) == 0x4600;
+}
+
+static bool cycle_block_opcode(uint16_t opcode)
+{
+    unsigned operation, destination, source;
+    return opcode < 0x4400u ||
+           decode_high_register(opcode, &operation, &destination, &source);
 }
 
 static void jit_apply_register_shift(rp2040_cpu *cpu, uint16_t opcode)
@@ -1341,24 +1360,37 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
     if (block) {
         if (block->count > limit) return false;
         for (unsigned i = 0; i < block->count; ++i)
-            if (block->opcodes[i] >= 0x4400u) return false;
+            if (!cycle_block_opcode(block->opcodes[i])) return false;
+        PROFILE(hits);
     } else {
         while (count < limit && count < JIT_BLOCK_MAX) {
             uint16_t opcode;
             if (!rp2040_jit_fetch_opcode(chip, pc + count * 2u, &opcode) ||
-                opcode >= 0x4400u || !is_translatable(opcode) || !can_continue(opcode)) break;
+                !cycle_block_opcode(opcode) || !is_translatable(opcode)) break;
             opcodes[count++] = opcode;
         }
         if (count < 3) return false;
         set = (pc >> 1) & (cache->set_count - 1);
         cache->recent[set] ^= 1u;
         block = &cache->blocks[set * 2 + cache->recent[set]];
+        if (block->valid) PROFILE(evictions);
         clear_block(block);
-        if (!compile_block(block, pc, opcodes, count)) return false;
+        if (!compile_block(block, pc, opcodes, count)) {
+            PROFILE(failure);
+            return false;
+        }
+        PROFILE(compiles);
+#ifdef THUMBULATOR_JIT_PROFILE
+        profile_block_length(block->count);
+#endif
     }
     ((rp2040_jit_function)block->code.address)(&chip->cpu);
+#ifdef THUMBULATOR_JIT_PROFILE
+    profile_block_chain(1);
+#endif
     chip->fault_instruction = block->opcodes[block->count - 1];
     *cycles = block->count;
+    TRANSLATED(block->count);
     return true;
 }
 
@@ -1801,10 +1833,7 @@ static void execute_blocks(rp2040 *chip, const rp2040_jit_block *block,
         PROFILE(hits);
     }
 #ifdef THUMBULATOR_JIT_PROFILE
-    ++profile_block_chain_calls;
-    profile_block_chain_total += chain_blocks;
-    if (chain_blocks > profile_block_chain_max) profile_block_chain_max = chain_blocks;
-    ++profile_block_chain_lengths[chain_blocks > 256 ? 256 : chain_blocks];
+    profile_block_chain(chain_blocks);
 #endif
     chip->fault_instruction = last;
     TRANSLATED(completed);
@@ -1909,7 +1938,7 @@ bool rp2040_jit_try_block(rp2040 *chip, uint16_t first_opcode, size_t limit, siz
         }
         PROFILE(compiles);
 #ifdef THUMBULATOR_JIT_PROFILE
-        ++profile_block_lengths[block->count];
+        profile_block_length(block->count);
 #endif
     }
     execute_blocks(chip, block, limit, steps);
