@@ -1252,6 +1252,62 @@ static rp2040_jit_block *lookup_valid_block(rp2040 *chip, uint32_t pc)
     return block;
 }
 
+bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
+{
+    struct rp2040_jit_cache *cache;
+    rp2040_jit_block *block;
+    uint16_t opcodes[JIT_BLOCK_MAX];
+    uint32_t pc;
+    unsigned count = 0, set;
+    if (!chip || !cycles || limit < 3 || !chip->jit_enabled ||
+        !rp2040_jit_host_supported() || chip->cpu.waiting_for_event ||
+        chip->cpu.waiting_for_interrupt ||
+        (chip->cpu.interrupt_pending & chip->cpu.interrupt_enabled) ||
+        rp2040_timer_active_irqs(chip) || chip->peripherals.gpio_irq_active[chip->active_core] ||
+        rp2040_dma_active_irqs(chip, 0) || rp2040_dma_active_irqs(chip, 1) ||
+        rp2040_core1_running(chip)) return false;
+    pc = chip->cpu.registers[REG_PC];
+    if (pc & 1u) return false;
+    cache = chip->jit_cache;
+    if (!cache) {
+        unsigned sets = cache_slots() / 2;
+        if (!sets) return false;
+        cache = calloc(1, sizeof(*cache) + sets * 2 * sizeof(cache->blocks[0]));
+        if (!cache) return false;
+        cache->short_xip = calloc(sets * 2, sizeof(*cache->short_xip));
+        cache->recent = calloc(sets, sizeof(*cache->recent));
+        if (!cache->short_xip || !cache->recent) {
+            free(cache->short_xip); free(cache->recent); free(cache);
+            return false;
+        }
+        cache->set_count = sets;
+        chip->jit_cache = cache;
+    }
+    block = lookup_valid_block(chip, pc);
+    if (block) {
+        if (block->count > limit) return false;
+        for (unsigned i = 0; i < block->count; ++i)
+            if (block->opcodes[i] >= 0x4400u) return false;
+    } else {
+        while (count < limit && count < JIT_BLOCK_MAX) {
+            uint16_t opcode;
+            if (!rp2040_jit_fetch_opcode(chip, pc + count * 2u, &opcode) ||
+                opcode >= 0x4400u || !is_translatable(opcode) || !can_continue(opcode)) break;
+            opcodes[count++] = opcode;
+        }
+        if (count < 3) return false;
+        set = (pc >> 1) & (cache->set_count - 1);
+        cache->recent[set] ^= 1u;
+        block = &cache->blocks[set * 2 + cache->recent[set]];
+        clear_block(block);
+        if (!compile_block(block, pc, opcodes, count)) return false;
+    }
+    ((rp2040_jit_function)block->code.address)(&chip->cpu);
+    chip->fault_instruction = block->opcodes[block->count - 1];
+    *cycles = block->count;
+    return true;
+}
+
 /* Finish a transfer at the scheduler boundary only when its address
  * can be resolved without touching the bus or changing peripheral state. */
 static bool finish_target(rp2040 *chip, uint32_t target, uint16_t *last)

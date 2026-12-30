@@ -73,9 +73,8 @@ button, and Fifteen reaches its puzzle grid and moves a tile with sound. PWM
 audio approximates the GP28 buzzer; timing and game compatibility remain
 incomplete. The `Audio Model` option selects per-slice `LLE` sampling or a
 64-sample-cached `HLE` renderer; switching it requires content reload.
-The `CPU Backend` option defaults to `Interpreter`; `JIT`
-translates straight runs of immediate moves and high-register moves/adds on
-supported hosts, and falls back to the interpreter for other instructions.
+The `CPU Backend` option defaults to `JIT`. The guest-time scheduler translates
+eligible straight-line one-cycle instructions and interprets other instructions.
 Both processors run automatically with approximate scheduling; multicore timing
 and peripherals remain incomplete.
 

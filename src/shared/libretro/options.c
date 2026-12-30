@@ -55,7 +55,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         {
             .key = "thumbulator_execution_backend",
             .desc = "CPU Backend",
-            .info = "JIT executes supported Thumb instruction blocks natively. Unsupported instructions use the interpreter.",
+            .info = "JIT translates eligible straight-line one-cycle instructions. Other instructions use the interpreter.",
             .values = { { "JIT", NULL }, { "Interpreter", NULL }, { NULL, NULL } },
             .default_value = "JIT"
         },

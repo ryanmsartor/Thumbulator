@@ -38,6 +38,8 @@ static inline bool rp2040_jit_candidate(uint16_t opcode, size_t limit)
 rp2040_status rp2040_jit_step_batch(rp2040 *chip, size_t limit, size_t *steps,
                                     bool *handled);
 bool rp2040_jit_try_block(rp2040 *chip, uint16_t first_opcode, size_t limit, size_t *steps);
+/* Execute a straight-line, one-cycle-per-instruction block within a cycle budget. */
+bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles);
 #ifdef THUMBULATOR_JIT_PROFILE
 void rp2040_jit_profile_transfer(void);
 #endif

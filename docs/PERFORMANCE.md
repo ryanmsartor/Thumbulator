@@ -99,10 +99,10 @@ direct branches, calls, and validated memory and
 stack transfers. It advances the RTC and eligible free-running PWM in bulk,
 and falls back to single-cycle timing for other peripheral, interrupt, and
 multicore conditions. Its frequency conversion is cached until the guest
-changes the clock. Safe batches and fallback both use the timing interpreter;
-the native JIT does not yet run in this scheduler, so selecting JIT currently
-does not change scheduler execution. Libretro now advances this scheduler once
-per 48 kHz audio sample, with input polled once per video frame.
+changes the clock. The native JIT handles eligible straight-line one-cycle
+blocks that fit the remaining budget; other work uses the timing interpreter.
+Libretro advances the scheduler once per 48 kHz audio sample, with input polled
+once per video frame. The JIT path needs real-game performance measurement.
 
 On the AArch64 host, a Release build ran each local game for a two-second
 scripted warmup, then measured one emulated second with 48 kHz LLE audio

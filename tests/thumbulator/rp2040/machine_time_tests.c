@@ -387,6 +387,23 @@ int main(void)
 {
     uint64_t single_cycles, dual_cycles;
     uint32_t single_increments, dual_increments;
+    if (rp2040_jit_host_supported()) {
+        size_t cycles = 0;
+        rom[3] = 0x20;
+        rom[4] = 1;
+        CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+        CHECK(rp2040_set_jit_enabled(&machine.chip, true) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x30013001)) == RP2040_OK);
+        CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0xe7fe3001)) == RP2040_OK);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(!rp2040_jit_try_cycle_block(&machine.chip, 2, &cycles));
+        CHECK(rp2040_jit_try_cycle_block(&machine.chip, 3, &cycles));
+        CHECK(cycles == 3 && machine.chip.cpu.registers[0] == 3 &&
+              machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 6);
+        machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+        CHECK(!rp2040_jit_try_cycle_block(&machine.chip, 2, &cycles));
+        rp2040_jit_destroy(&machine.chip);
+    }
     {
         thumby_machine_time sample_time = { 0 };
         uint64_t elapsed = 0;

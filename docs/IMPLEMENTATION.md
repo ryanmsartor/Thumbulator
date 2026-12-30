@@ -213,11 +213,11 @@ instructions are fetched on each step.
 
 ### JIT execution
 
-The interpreter remains the default execution backend. The JIT is opt-in
-through a libretro option, with unsupported host architectures or instruction
-blocks falling back to the interpreter. Its first target is the RG Cube XX's
-AArch64 host; a portable interpreter build remains available for other targets
-and as the correctness reference.
+The libretro option defaults to JIT. The guest-time scheduler can execute
+straight-line blocks of one-cycle instructions when they fit its deadline;
+other work uses the interpreter. The following describes the broader existing
+instruction-budgeted JIT implementation, which needs cycle accounting before
+the guest-time scheduler can use it.
 
 Translation must preserve the scheduler's existing instruction budget and
 return to the board after memory operations, exceptions, waits, and other
@@ -227,8 +227,8 @@ target when the entire next block fits the remaining budget. It returns the
 total instruction count to the board. SRAM targets return to the normal
 dispatch path for opcode validation.
 
-Backend choice is the `CPU Backend` libretro option, defaulting to
-`Interpreter`. `JIT` is available on POSIX x86-64 and AArch64
+The instruction-budgeted `JIT` is available on supported POSIX x86-64, AArch64,
+and ARMv7
 hosts. Its translator compiles straight runs of Thumb `MOVS Rd, #imm`,
 immediate `LSL`/`LSR`/`ASR`, immediate `CMP`/`ADDS`/`SUBS`, low-register
 three-operand `ADDS`/`SUBS`, register `CMP`/`AND`/`EOR`, and high-register

@@ -4,6 +4,7 @@
 #include "machine.h"
 #include "machine_time_internal.h"
 #include "rp2040_internal.h"
+#include "jit.h"
 
 /* Free-running PWM with no pending latch changes is associative across a
  * cycle batch. Other modes remain on the per-cycle path. */
@@ -118,7 +119,12 @@ thumby_machine_status thumby_machine_run_for_us_budgeted(thumby_machine *machine
             }
             if (consumed < budget) {
                 uint64_t executed = 0;
-                status = rp2040_step_budgeted(&machine->chip, (size_t)(budget - consumed), &executed, &stall);
+                size_t jit_cycles = 0;
+                if (rp2040_jit_try_cycle_block(&machine->chip,
+                                               (size_t)(budget - consumed), &jit_cycles))
+                    executed = jit_cycles;
+                else
+                    status = rp2040_step_budgeted(&machine->chip, (size_t)(budget - consumed), &executed, &stall);
                 consumed += executed;
                 if (executed) {
                     time->core_stall[0] = (uint8_t)stall;
