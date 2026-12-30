@@ -288,6 +288,19 @@ Restoring a checkpoint taken during that stall reproduces the same machine and
 timing state after interrupt entry. This verifies the model's ordering, not
 physical exception-entry latency or bus timing.
 
+A second alarm case runs a guest write that switches `clk_sys` to 48 MHz while
+the timer remains active. Its alarm expires after the write; the batched and
+single-clock drivers match in cycle count, saved machine state, interrupt
+frame, and fractional timing after four microseconds. This checks continuity
+across the scheduler's frequency-cache invalidation point, within the current
+timer and clock model.
+
+A separate two-cycle clock-divider store starts at 1 MHz and changes `clk_sys`
+to 48 MHz. The first microsecond issues the store and leaves one instruction
+stall clock; both scheduler drivers then consume that clock at the new rate and
+match machine and fractional-time state. This confirms the current model's
+frequency sampling at instruction issue and stall advancement boundaries.
+
 ## Experiment log
 
 - 2026-12-28 — Skipped N/Z flag stores for all but the final instruction in

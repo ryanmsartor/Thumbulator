@@ -320,6 +320,107 @@ static int test_guest_clock_change(void)
     return 0;
 }
 
+/* A guest clock write changes the cycle quantum while the timer continues
+ * in wall time. Check that an alarm which expires after the write is handled
+ * identically by the batched and one-clock-at-a-time drivers. */
+static int test_alarm_across_guest_clock_change(void)
+{
+    thumby_machine_time time = {0}, expected_time;
+    uint64_t expected_cycles, actual_cycles;
+    uint32_t stacked_pc;
+    size_t size;
+    uint8_t *initial, *expected, *actual;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    /* STR r0,[r1]; ADDS r2,#1; B to the ADDS. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x32016008)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0x0000e7fd)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 0x140,
+                         RP2040_SRAM_BASE + 0x201) == RP2040_OK);
+    machine.chip.cpu.registers[0] = 1;
+    machine.chip.cpu.registers[1] = RP2040_CLOCKS_BASE + 0x3c;
+    machine.chip.cpu.registers[13] = RP2040_SRAM_BASE + 0x1000;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    machine.chip.cpu.vector_table_offset = RP2040_SRAM_BASE + 0x100;
+    machine.chip.cpu.interrupt_enabled = 1u;
+    CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x10, 2) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_TIMER_BASE + 0x38, 1) == RP2040_OK);
+    size = thumby_machine_save_size(&machine);
+    initial = malloc(size); expected = malloc(size); actual = malloc(size);
+    CHECK(initial && expected && actual);
+    CHECK(thumby_machine_save(&machine, initial, size) == THUMBY_MACHINE_OK);
+    CHECK(run_one_clock_at_a_time(&machine, &time, 4, &expected_cycles) == THUMBY_MACHINE_OK);
+    expected_time = time;
+    CHECK(thumby_machine_save(&machine, expected, size) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == UINT64_C(48000000) &&
+          machine.chip.cpu.active_exception == 16 &&
+          rp2040_read32(&machine.chip, machine.chip.cpu.registers[13] + 24, &stacked_pc) == RP2040_OK);
+    CHECK(stacked_pc >= RP2040_SRAM_BASE + 2 && stacked_pc <= RP2040_SRAM_BASE + 8);
+    CHECK(thumby_machine_load(&machine, initial, size) == THUMBY_MACHINE_OK);
+    time = (thumby_machine_time){0};
+    CHECK(thumby_machine_run_for_us_budgeted(&machine, &time, 4, 0, &actual_cycles) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_save(&machine, actual, size) == THUMBY_MACHINE_OK);
+    CHECK(expected_cycles == actual_cycles && memcmp(expected, actual, size) == 0 &&
+          time.fractional.fraction == expected_time.fractional.fraction &&
+          time.ahead_microseconds == expected_time.ahead_microseconds &&
+          time.core_stall[0] == expected_time.core_stall[0]);
+    free(initial); free(expected); free(actual);
+    return 0;
+}
+
+/* The clock write itself is a two-cycle store. Its remaining modeled clock
+ * must use the newly selected SYS frequency after the instruction issues. */
+static int test_clock_change_during_stall(void)
+{
+    thumby_machine_time reference_time = {0}, budget_time = {0};
+    uint64_t reference_cycles, budget_cycles;
+    size_t size;
+    uint8_t *initial, *reference, *budgeted;
+    CHECK(thumby_machine_init(&machine, rom, sizeof(rom), flash, sizeof(flash)) == THUMBY_MACHINE_OK);
+    CHECK(rp2040_set_flash_writable(&machine.chip, flash, sizeof(flash)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_RESETS_BASE + 0x3000,
+                         RP2040_RESET_TIMER | RP2040_RESET_PLL_SYS) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 8, 120) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 12, 0x65000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_PLL_SYS_BASE + 4, 0) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x40, 0x3000) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_CLOCKS_BASE + 0x3c, 1) == RP2040_OK);
+    CHECK(rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == UINT64_C(1000000));
+    /* STR r0,[r1]; ADDS r2,#1; B to the ADDS. */
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE, UINT32_C(0x32016008)) == RP2040_OK);
+    CHECK(rp2040_write32(&machine.chip, RP2040_SRAM_BASE + 4, UINT32_C(0x0000e7fd)) == RP2040_OK);
+    machine.chip.cpu.registers[0] = 0x100;
+    machine.chip.cpu.registers[1] = RP2040_CLOCKS_BASE + 0x40;
+    machine.chip.cpu.registers[15] = RP2040_SRAM_BASE;
+    size = thumby_machine_save_size(&machine);
+    initial = malloc(size); reference = malloc(size); budgeted = malloc(size);
+    CHECK(initial && reference && budgeted);
+    CHECK(thumby_machine_save(&machine, initial, size) == THUMBY_MACHINE_OK);
+    CHECK(run_one_clock_at_a_time(&machine, &reference_time, 1, &reference_cycles) == THUMBY_MACHINE_OK);
+    CHECK(reference_cycles == 1 && machine.chip.cpu.registers[15] == RP2040_SRAM_BASE + 2 &&
+          rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == UINT64_C(48000000) &&
+          reference_time.core_stall[0] == 1);
+    CHECK(run_one_clock_at_a_time(&machine, &reference_time, 1, &reference_cycles) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_save(&machine, reference, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_load(&machine, initial, size) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_run_for_us_budgeted(&machine, &budget_time, 1, 0, &budget_cycles) == THUMBY_MACHINE_OK);
+    CHECK(budget_cycles == 1 && budget_time.core_stall[0] == 1 &&
+          rp2040_clock_frequency_hz(&machine.chip, RP2040_CLOCK_SYS) == UINT64_C(48000000));
+    CHECK(thumby_machine_run_for_us_budgeted(&machine, &budget_time, 1, 0, &budget_cycles) == THUMBY_MACHINE_OK);
+    CHECK(thumby_machine_save(&machine, budgeted, size) == THUMBY_MACHINE_OK);
+    CHECK(reference_cycles == budget_cycles && memcmp(reference, budgeted, size) == 0 &&
+          reference_time.fractional.fraction == budget_time.fractional.fraction &&
+          reference_time.ahead_microseconds == budget_time.ahead_microseconds &&
+          reference_time.core_stall[0] == budget_time.core_stall[0]);
+    free(initial); free(reference); free(budgeted);
+    return 0;
+}
+
 static int test_core_instruction_timing(void)
 {
     thumby_machine_time time = {0};
@@ -646,6 +747,8 @@ int main(void)
         CHECK(jit_cycles == dual_cycles && jit_increments == dual_increments);
     }
     CHECK(test_guest_clock_change() == 0);
+    CHECK(test_alarm_across_guest_clock_change() == 0);
+    CHECK(test_clock_change_during_stall() == 0);
     CHECK(test_core_instruction_timing() == 0);
     CHECK(test_core1_transition() == 0);
     CHECK(test_budgeted_cpu_cycles() == 0);
