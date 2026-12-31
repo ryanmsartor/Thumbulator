@@ -109,6 +109,16 @@ path that actually invokes each conversion before extending these optimizations.
 - A JIT block-cap sweep from 16 to 48 instructions on 1nvader found all runtime
   differences within run variation; retain the default cap of 32 unless a new
   profile shows a different block or chain distribution.
+- For the Tetra 30-warmup/240-frame CPU outliers, `perf` sampling is blocked by
+  this host's `perf_event_paranoid=2`, and GCC `gprof` does not flush because
+  the worker is terminated with `SIGKILL`. Attaching GDB directly to the worker
+  and taking periodic stack snapshots worked; treat sample counts as location
+  evidence, not CPU percentages. The snapshots repeatedly found button and
+  sprite qstr conversion and no-timer clock polling. Caching the qstrs and
+  skipping polling when no timer is registered removed those stacks. Stacker
+  still sampled entirely in `machine_idle`/`sched_yield`. Three post-change CPU
+  samples per title remained near the four-second pacing window, so they do not
+  establish a general whole-game speedup.
 
 The scheduler is not cycle-accurate hardware emulation. Instruction effects
 occur at issue, memory wait states and bus contention are not modeled, exception

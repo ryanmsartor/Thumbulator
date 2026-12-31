@@ -72,8 +72,8 @@ unverified. A separate input-driven run pressed A to clear that prompt and
 captured the title/menu screen. The upstream asset history confirms the font
 file was empty from its introduction; the default `Empty Custom Font Fallback`
 option now supplies the canonical 3x5 glyphs at runtime. Interactive gameplay
-was reported working. See [SOURCES.md](SOURCES.md) for the repository and
-commit references.
+was verified. See [SOURCES.md](SOURCES.md) for the repository and commit
+references.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ commit references.
 | DarkEscape | T · FW | T · Reset |
 | DemoRT | L · Native, HW, no game trace | B · masked marker: incompatible thumbyrt.mpy architecture |
 | DiceRoll | L · HW, no game trace | L · Reset |
-| DiscDungeon | T · FW | L · title/menu reached with A; gameplay reported working; empty font uses default canonical fallback |
+| DiscDungeon | T · FW | V · title/menu and gameplay tested interactively; default empty-font fallback enabled |
 | DonutClicker | T · FW | T · U |
 | DrCDice | L · HW, no game trace | L · Reset |
 | DVD-Corner-Remix | T · FW | L · short bitmap, no-input run |

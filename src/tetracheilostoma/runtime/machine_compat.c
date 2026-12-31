@@ -657,7 +657,7 @@ void tetracheilostoma_machine_compat_poll(void)
 {
     /* Timer callbacks belong to the runtime's main thread and may themselves
      * execute bytecode or yield a frame. Do not recursively dispatch them. */
-    if (!pthread_equal(timer_owner, pthread_self()) || timer_polling) return;
+    if (timer_count == 0 || !pthread_equal(timer_owner, pthread_self()) || timer_polling) return;
     uint64_t now = timer_now_ns();
     if (now == 0) return;
     timer_polling = true;

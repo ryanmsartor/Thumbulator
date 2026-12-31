@@ -7,6 +7,7 @@
 static const tetracheilostoma_config *active_config;
 static uint32_t previous_buttons;
 static uint32_t latched_buttons;
+static qstr attr_pressed, attr_just_pressed, attr_update, attr_pin;
 
 static uint32_t read_buttons(void)
 {
@@ -157,10 +158,10 @@ static void button_attr(mp_obj_t self, qstr attr, mp_obj_t *dest)
 {
     tetracheilostoma_button *button = MP_OBJ_TO_PTR(self);
     if (dest[0] != MP_OBJ_NULL) return;
-    if (attr == qstr_from_str("pressed")) dest[0] = button->pressed_fn;
-    else if (attr == qstr_from_str("justPressed")) dest[0] = button->just_fn;
-    else if (attr == qstr_from_str("update")) dest[0] = button->update_fn;
-    else if (attr == qstr_from_str("pin")) dest[0] = button->pin;
+    if (attr == attr_pressed) dest[0] = button->pressed_fn;
+    else if (attr == attr_just_pressed) dest[0] = button->just_fn;
+    else if (attr == attr_update) dest[0] = button->update_fn;
+    else if (attr == attr_pin) dest[0] = button->pin;
 }
 
 static mp_obj_type_t button_type = {
@@ -198,6 +199,10 @@ void tetracheilostoma_buttons_register(const tetracheilostoma_config *config)
     active_config = config;
     previous_buttons = 0;
     latched_buttons = 0;
+    attr_pressed = qstr_from_str("pressed");
+    attr_just_pressed = qstr_from_str("justPressed");
+    attr_update = qstr_from_str("update");
+    attr_pin = qstr_from_str("pin");
     ADD_BUTTON(thumby, "buttonA", THUMBULATOR_BUTTON_A, button_a);
     ADD_BUTTON(thumby, "buttonB", THUMBULATOR_BUTTON_B, button_b);
     ADD_BUTTON(thumby, "buttonU", THUMBULATOR_BUTTON_UP, button_u);

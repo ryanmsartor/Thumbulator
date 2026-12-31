@@ -17,6 +17,7 @@
 static const tetracheilostoma_config *active_config;
 static mp_obj_t active_display;
 static qstr text_bitmap_file, text_width, text_height, text_spacing, text_count;
+static qstr sprite_fields[8];
 static uint64_t frame_period_ms;
 static uint64_t last_update_ms;
 static bool has_last_update, panel_inverted, panel_powered;
@@ -214,16 +215,14 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_blit_mask_obj, 9, 9, display_
 
 static mp_obj_t display_draw_sprite(size_t count, const mp_obj_t *args)
 {
-    static const char *const names[] = { "bitmap", "x", "y", "width", "height",
-                                        "key", "mirrorX", "mirrorY" };
     mp_obj_t blit_args[9];
     size_t i;
     for (i = 0; i < 8; ++i)
-        blit_args[i] = mp_load_attr(args[0], qstr_from_str(names[i]));
+        blit_args[i] = mp_load_attr(args[0], sprite_fields[i]);
     blit_args[1] = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_int), blit_args[1]);
     blit_args[2] = mp_call_function_1(MP_OBJ_FROM_PTR(&mp_type_int), blit_args[2]);
     if (count == 2) {
-        blit_args[8] = mp_load_attr(args[1], qstr_from_str("bitmap"));
+        blit_args[8] = mp_load_attr(args[1], sprite_fields[0]);
         return display_blit_mask(9, blit_args);
     }
     return display_blit(8, blit_args);
@@ -516,6 +515,8 @@ static MP_DEFINE_CONST_FUN_OBJ_0(display_update_obj, display_update);
 
 void tetracheilostoma_display_register(const tetracheilostoma_config *config)
 {
+    static const char *const sprite_field_names[] = { "bitmap", "x", "y", "width", "height",
+                                                       "key", "mirrorX", "mirrorY" };
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     mp_obj_t graphics = mp_obj_new_module(qstr_from_str("thumbyGraphics"));
@@ -527,6 +528,8 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     text_height = qstr_from_str("textHeight");
     text_spacing = qstr_from_str("textSpaceWidth");
     text_count = qstr_from_str("textCharCount");
+    for (size_t i = 0; i < sizeof(sprite_fields) / sizeof(sprite_fields[0]); ++i)
+        sprite_fields[i] = qstr_from_str(sprite_field_names[i]);
     frame_period_ms = 0;
     has_last_update = false;
     panel_inverted = false;
