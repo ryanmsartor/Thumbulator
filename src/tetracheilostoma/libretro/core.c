@@ -206,6 +206,11 @@ static bool start_session(void)
         .file_count = game_files.count
     };
     int error;
+    struct retro_variable marker = { "tetracheilostoma_mask_emulator", NULL };
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE, &marker) && marker.value != NULL) {
+        if (strcmp(marker.value, "Disabled") == 0) start.expose_emulator_module = true;
+        else if (strcmp(marker.value, "Enabled") != 0) report(RETRO_LOG_WARN, "unknown emulator module option", 0);
+    }
 #ifdef THUMBULATOR_EMBEDDED_WORKER
     uintptr_t begin = (uintptr_t)tetracheilostoma_worker_image_start;
     uintptr_t end = (uintptr_t)tetracheilostoma_worker_image_end;

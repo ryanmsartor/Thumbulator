@@ -69,13 +69,6 @@ static void *control_loop(void *opaque)
     }
 }
 
-static bool game_hides_emulator_marker(const char *name)
-{
-    const char *base = strrchr(name, '/');
-    base = base == NULL ? name : base + 1;
-    return strcmp(base, "BadApple.py") == 0 || strcmp(base, "Journey3Dg.py") == 0;
-}
-
 static bool parent_connected(void *context)
 {
     (void)context;
@@ -377,7 +370,7 @@ int main(void)
                                          .play_tone = play_tone,
                                          .stop_tone = stop_tone,
                                          .pwm_sample = queue_pwm_sample,
-                                         .hide_emulator_module = game_hides_emulator_marker(start.name) || polysynth,
+                                         .hide_emulator_module = !start.expose_emulator_module,
                                          .polysynth_compat = polysynth, .poly_event = send_poly_event,
                                          .ssd1306grey_compat = tetracheilostoma_ssd1306grey_supported(runtime_root, runtime_import),
                                          .filesystem_root = runtime_root,

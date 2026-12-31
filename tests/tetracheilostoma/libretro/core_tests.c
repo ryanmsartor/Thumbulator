@@ -80,7 +80,11 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             definition->values[6].value == NULL &&
             strcmp(definition[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
             strcmp(definition[2].key, "thumbulator_audio_filter_mix") == 0 &&
-            definition[3].key == NULL;
+            strcmp(definition[3].key, "tetracheilostoma_mask_emulator") == 0 &&
+            strcmp(definition[3].default_value, "Enabled") == 0 &&
+            strcmp(definition[3].values[0].value, "Enabled") == 0 &&
+            strcmp(definition[3].values[1].value, "Disabled") == 0 &&
+            definition[4].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
@@ -89,7 +93,8 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry|Low Contrast") == 0 &&
             strcmp(variables[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
             strcmp(variables[2].key, "thumbulator_audio_filter_mix") == 0 &&
-            variables[3].key == NULL;
+            strcmp(variables[3].key, "tetracheilostoma_mask_emulator") == 0 &&
+            variables[4].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {

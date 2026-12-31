@@ -52,6 +52,17 @@ int main(void)
         CHECK(tetracheilostoma_process_get_u32(payload) == TETRACHEILOSTOMA_PROCESS_START_MAGIC);
         CHECK(tetracheilostoma_process_get_u32(payload + 4) == TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION);
         CHECK(tetracheilostoma_process_start_read(payload, size, &decoded));
+        CHECK(!decoded.expose_emulator_module);
+        tetracheilostoma_process_start exposed = start;
+        exposed.expose_emulator_module = true;
+        CHECK(tetracheilostoma_process_start_write(&exposed, payload, size));
+        CHECK(tetracheilostoma_process_start_read(payload, size, &decoded) && decoded.expose_emulator_module);
+        tetracheilostoma_process_put_u32(payload + 32, 1);
+        CHECK(tetracheilostoma_process_start_read(payload, size, &decoded) && decoded.expose_emulator_module);
+        tetracheilostoma_process_put_u32(payload + 32, 2);
+        CHECK(!tetracheilostoma_process_start_read(payload, size, &decoded));
+        tetracheilostoma_process_put_u32(payload + 32, 0);
+        CHECK(tetracheilostoma_process_start_read(payload, size, &decoded));
         CHECK(strcmp(decoded.name, start.name) == 0 && decoded.source_length == 3 &&
               memcmp(decoded.source, "x=1", 3) == 0 && decoded.font_length == 5 &&
               memcmp(decoded.font, font, 5) == 0);

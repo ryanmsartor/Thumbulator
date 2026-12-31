@@ -47,7 +47,7 @@ typedef struct {
     tetracheilostoma_tone_fn play_tone;
     tetracheilostoma_stop_tone_fn stop_tone;
     tetracheilostoma_pwm_sample_fn pwm_sample;
-    /* Hide the emulator marker from games that mute themselves when detected. */
+    /* Hide the editor emulator module for the current runtime. */
     bool hide_emulator_module;
     /* Replace a supported SSD1306 grayscale driver with the host display. */
     bool ssd1306grey_compat;

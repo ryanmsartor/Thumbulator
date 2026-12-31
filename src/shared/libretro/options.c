@@ -36,6 +36,15 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
                         { "100%", NULL }, { NULL, NULL } },
             .default_value = "50%"
         },
+#ifndef THUMBULATOR_LIBRETRO_HARDWARE
+        {
+            .key = "tetracheilostoma_mask_emulator",
+            .desc = "Mask Emulator Module",
+            .info = "Hide the emulator module from games. Changes apply when content starts or resets.",
+            .values = { { "Enabled", NULL }, { "Disabled", NULL }, { NULL, NULL } },
+            .default_value = "Enabled"
+        },
+#endif
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         {
             .key = "thumbulator_use_parent",
@@ -68,6 +77,9 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         { "thumbulator_palette", "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry|Low Contrast" },
         { "thumbulator_audio_filter_cutoff", "Audio Low-Pass Cutoff; Off|2 kHz|4 kHz|6 kHz|8 kHz|10 kHz|12 kHz|16 kHz" },
         { "thumbulator_audio_filter_mix", "Audio Filter Mix; 25%|50%|75%|100%" },
+#ifndef THUMBULATOR_LIBRETRO_HARDWARE
+        { "tetracheilostoma_mask_emulator", "Mask Emulator Module (restart); Enabled|Disabled" },
+#endif
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },
         { "thumbulator_audio_model", "Audio Model; LLE|HLE" },

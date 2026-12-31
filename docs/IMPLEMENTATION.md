@@ -502,8 +502,7 @@ versions and unrelated modules with the same name are left untouched. Exact
 fingerprints do not establish compatibility with modified driver versions.
 
 Journey3Dg’s original loader detects an `emulator` marker and displays its
-refusal. Tetracheilostoma still hides that marker specifically for this
-entrypoint. Its PWM register writes are translated to the host tone output.
+refusal. Tetracheilostoma masks that marker by default for all content. Its PWM register writes are translated to the host tone output.
 A 600-frame production-core run verifies moving video and audible music;
 interactive controls remain to be exercised.
 
@@ -614,9 +613,9 @@ hardware addresses are rejected. On 64-bit hosts, four-byte guest elements of
 long and pointer arrays are mapped to their wider host elements. Buffers whose
 addresses are exported are pinned for the lifetime of the runtime, and resizing
 such buffers is not a supported use of exported addresses. These are bounded
-compatibility views, not general RP2040 memory emulation. TinyGolf's original
-startup and a headless input probe reached level start, aim, power selection and
-ball roll with these views. Its visual and timing accuracy still need interactive
+compatibility views, not general RP2040 memory emulation. With the marker exposed,
+TinyGolf's original startup and a headless input probe reached level start, aim,
+power selection and ball roll with these views. Its visual and timing accuracy still need interactive
 verification.
 The normalizer wraps pointer-annotated parameters for Viper functions with
 simple single-line signatures and a simple first statement. Other signatures,
@@ -683,10 +682,11 @@ title, and reached the office loop. The stand-ins did not render audio or model
 FIFO timing, so this establishes a possible integration boundary, not sound
 accuracy or compatibility with arbitrary PIO programs.
 
-The worker now identifies three known normalized versions of the shared
-polysynth library by length and fingerprint, independently of game name. Only
-then does it hide the emulator marker and provide a restricted `rp2` adapter
-for the library's three programs; unrelated PIO declarations are rejected.
+The worker identifies three known normalized versions of the shared
+polysynth library by length and fingerprint, independently of game name, and
+provides a restricted `rp2` adapter for its three programs; unrelated PIO
+declarations are rejected. The marker is masked by default. If it is exposed,
+the library selects its own emulator fallback instead of the PIO path.
 The game's own sequencer sends timestamped channel and mixer operations to a
 frontend renderer with seven square/noise voices. The renderer mixes with the
 existing tone or PCM stream. Its oscillator, FIFO and phase behavior are
@@ -703,9 +703,9 @@ broader gameplay, overlapping effects, timer behavior, save reload, pause and
 fast-forward remain open. A short PSdemo run reached its synth but its
 oscilloscope thread raised a separate unsupported pointer error. Thumbulator
 completed a 180-frame no-input JIT run, with no game-level path established.
-The `emulator` module lets games select their emulator path. The Unix build
-enables MicroPython's `_thread` module. The worker hides the emulator marker
-for BadApple so the game can start its audio thread.
+The optional `emulator` module lets games select their editor-emulator path.
+The Unix build enables MicroPython's `_thread` module. With the default mask,
+BadApple can start its audio thread.
 
 On the RG Cube XX, an AArch64 release build with the embedded worker
 passed playback, menu and replay through a libretro harness calling
@@ -797,7 +797,12 @@ hardware model from a native-only build.
 - On other supported Unix hosts, put the matching executable
   `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
   directory itself is checked as a fallback. The worker protocol is version
-  10; update the external worker and core together.
+  11; update the external worker and core together.
+- `Mask Emulator Module` is enabled by default, causing `import emulator` to
+  raise `ImportError` for all games. Disable it to expose the editor-emulator
+  marker; its breakpoint functions are not implemented. The setting is sampled
+  when content starts or resets, and changing it can select different game
+  paths for audio, saves, graphics, or other features.
 - The core embeds [fallback fonts](SOURCES.md#embedded-fallback-fonts) for
   the 5x7, 3x5 and 8x8 sizes. Optional 480-byte `font5x7.bin`, 288-byte
   `font3x5.bin` and

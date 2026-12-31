@@ -152,6 +152,9 @@ ctest --test-dir build/native --output-on-failure
 ```
 
 This builds the pinned MicroPython fork's Unix port and its core and worker.
+The `Mask Emulator Module` core option is enabled by default. Disable it to
+expose the editor-emulator marker; changes take effect on reset or reload. The
+marker's editor-specific breakpoint functions are not implemented.
 Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
 the system folder itself is checked as a fallback. Non-Linux builds also need
 the worker executable in `<system>/thumby/`, with the system folder checked
