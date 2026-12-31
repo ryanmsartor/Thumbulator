@@ -703,6 +703,47 @@ broader gameplay, overlapping effects, timer behavior, save reload, pause and
 fast-forward remain open. A short PSdemo run reached its synth but its
 oscilloscope thread raised a separate unsupported pointer error. Thumbulator
 completed a 180-frame no-input JIT run, with no game-level path established.
+With the marker masked, a 120-frame no-input source-corpus probe covered the
+24 in-scope directories containing an explicit `import emulator`, including
+bundled libraries. Twenty completed the frontend run; PSdemo additionally
+reported a background-thread exception. Completion is not evidence of playable
+screens, audio, saves or full gameplay. The concrete failures were:
+
+- DemoRT selects its ARM-native `thumbyrt.mpy`, which the host runtime rejects.
+  An alternative requires a compatible implementation of its native raytracing
+  interface or support for that architecture; the game's Python fallback is
+  selected by an exposed marker instead.
+- RocketCup's grayscale `Sprite` factory rejects keyword arguments, first seen
+  for `key=1`. Its hardware-mode link also uses UART; Tetra's UART is a stub,
+  so linked play needs a transport and separate testing.
+- Tinymine requests `font5x7.bin` with height 10, rejected by `setFont`.
+  Firmware-compatible behavior for this mismatched height and its background
+  audio task need separate validation.
+- Umby&Glow first fails because its display driver calls `Pin` objects as
+  functions. Its hardware grayscale driver also uses direct SPI, SIO and timer
+  registers and reads buttons through `Pin`; callable pins alone are not a
+  complete solution. A generalized high-level display adapter or broader
+  peripheral emulation and input mapping are possible approaches.
+- PSdemo's oscilloscope thread casts RP2040 GPIO and timer addresses to Viper
+  pointers. The bounded buffer pointer adapter rejects them; waveform capture
+  needs a safe model of the relevant GPIO, timer and synth signal behavior, or
+  a suitable higher-level interface.
+- Thexecutor's input-driven local probe entered its main screen and loaded
+  bundled audio, but its playback thread failed at `ptr32(0x40054028)`, an
+  RP2040 microsecond timer register. The 600-frame probe recorded no nonzero
+  output samples. A safe guest-time timer-register model and audio timing tests
+  would address the first observed blocker; later decoding remains unverified.
+
+MidiPlayer's local checkout contains no `songs` directory; its short run can
+show the no-songs message without exercising playback. TinyFreddy's audio HLE,
+BadApple's streaming audio, Journey3Dg's grayscale path, TinyGolf's physical
+settings path and each game's save or thread behavior require the longer or
+interactive tests described elsewhere. Orion_Trail_Beta's source saves under
+`Games/Orion_Trail_Beta` but loads from `Games/Orion`, an apparent game-side
+path mismatch that should be verified before proposing a generic filesystem
+change. Thexecutor requires its alternate entrypoint `Thexecuter.py` and its
+bundled audio assets.
+
 The optional `emulator` module lets games select their editor-emulator path.
 The Unix build enables MicroPython's `_thread` module. With the default mask,
 BadApple can start its audio thread.
@@ -869,8 +910,8 @@ BadApple's video and audio stream completed on the RG Cube XX. Its `audio.py`
 decompresses packed 4-bit samples and uses a background `_thread` to update
 PWM duty at 8 kHz. The runtime enables MicroPython threads, batches those duty
 samples through the worker protocol, and resamples them into the libretro
-audio stream. For `BadApple.py`, the worker hides the `emulator` marker that
-the game uses to mute itself. The device harness received 10,694,400 stereo
+audio stream. The default masked `emulator` marker avoids the game's emulator-specific
+mute. The device harness received 10,694,400 stereo
 frames, including 8,839,326 nonzero frames, then observed the audio thread
 finish and the game exit cleanly. The final compressed audio block is shorter
 than the regular buffer size, so safe Viper pointer reads now provide zeroes

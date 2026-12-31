@@ -94,7 +94,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Crawler | T · FW | T · U |
 | Dance! | T · FW | T · U |
 | DarkEscape | T · FW | T · Reset |
-| DemoRT | L · Native, HW, no game trace | L · Native, API(freq) |
+| DemoRT | L · Native, HW, no game trace | B · masked marker: incompatible thumbyrt.mpy architecture |
 | DiceRoll | L · HW, no game trace | L · Reset |
 | DiscDungeon | T · FW | T · U |
 | DonutClicker | T · FW | T · U |
@@ -159,10 +159,10 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | PicoPac | L · HW, no game trace | T · API(freq) |
 | PogoPicross | T · FW | T · U |
 | pokeclicker | T · FW | T · U |
-| PSdemo | L · Native, Viper, HW, no game trace | L · synth startup; oscilloscope pointer error, Viper, Thread, Native |
+| PSdemo | L · Native, Viper, HW, no game trace | L · synth startup; oscilloscope hardware address unsupported, Viper, Thread, Native |
 | QuickQuest | L · HW, no game trace | L · API |
 | RexyRunner | T · FW | T · U |
-| RocketCup | L · Native, Viper, Gray, HW, no game trace | T · Viper, Thread, Native, API, Gray |
+| RocketCup | L · Native, Viper, Gray, HW, no game trace | B · Sprite keyword arguments; Viper, Thread, Native, API, Gray |
 | RockPaperScissors | T · FW | T · U |
 | SaurRun | L · HW, no game trace | T · API |
 | Silicon8 | L · Native, Viper, HW, no game trace | L · framebuf, no-input run; Viper, Native, API(Timer) |
@@ -190,7 +190,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Thasteroids | T · FW | T · U |
 | Thelda | T · FW | T · U |
 | TheTowers | T · FW | L · relative font, no-input run |
-| Thexecutor | B · Alt, Viper, Thread, HW | L · Alt, Viper, Thread, no-input run |
+| Thexecutor | B · Alt, Viper, Thread, HW | L · title/input; audio thread timer address unsupported, Alt, Viper, Thread |
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
@@ -219,7 +219,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyGolf | L · Native, Viper, Gray, HW, no game trace | L · gameplay headless with emulator marker exposed; Viper, Native, Gray, visual fidelity open |
 | TinyHeli | L · HW, no game trace | L · API |
 | tinymem | T · FW | T · U |
-| Tinymine | T · FW | T · Thread |
+| Tinymine | T · FW | B · font height 10; Thread |
 | Tinynvaders | T · FW | T · U |
 | TinyRogue | L · HW, no game trace | L · API |
 | TinySkylines | L · HW, no game trace | L · API(freq) |
@@ -230,7 +230,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyTunes | T · FW | T · U |
 | TopThumb | T · FW | T · U |
 | TreeTasker | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| Umby&Glow | L · Native, Viper, HW, no game trace | B · C, missing screen_breakpoint; Viper, Thread, Native, API |
+| Umby&Glow | L · Native, Viper, HW, no game trace | B · masked marker: Pin not callable; grayscale hardware driver, Viper, Thread, Native, API |
 | VirtualPet | L · HW, no game trace | L · API |
 | vpoker | T · FW | L · font and save reload |
 | WallRacer | T · FW | L · framebuf, no-input run |
