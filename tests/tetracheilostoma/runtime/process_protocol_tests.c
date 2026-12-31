@@ -25,6 +25,10 @@ int main(void)
     CHECK(type == TETRACHEILOSTOMA_PROCESS_FRAME && length == THUMBY_FRAMEBUFFER_2BPP_SIZE);
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_FRAME,
                                             THUMBY_FRAMEBUFFER_2BPP_SIZE - 1));
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_CONTROL, 8));
+    CHECK(tetracheilostoma_process_header_read(header, &type, &length) &&
+          type == TETRACHEILOSTOMA_PROCESS_CONTROL && length == 8);
+    CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_CONTROL, 4));
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, TETRACHEILOSTOMA_PROCESS_MAX_START + 1));
     CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, TETRACHEILOSTOMA_PROCESS_START_PREFIX));
     tetracheilostoma_process_put_u32(header, 99);

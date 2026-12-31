@@ -208,7 +208,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Thumgeon | L · HW, no game trace | L · RNG seed, no-input run; API |
 | TicTac | T · FW | T · U |
 | TimePlanner | T · FW | T · FontFallback |
-| Tiny_Monster_Trainer | L · 180-frame no-input run, no game trace; HW | B · title animation, A-release freeze; Reset |
+| Tiny_Monster_Trainer | L · 180-frame no-input run, no game trace; HW | L · character creation, save and wilderness movement; Reset, Link Battle unsupported |
 | TinyBlocks | L · title/score/game-over/restart tested; broad game open | L · libretro frame test |
 | TinyBuzzer | T · Alt | T · Alt |
 | TinyCalc | T · FW | L · runtime test |

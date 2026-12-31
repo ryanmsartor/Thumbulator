@@ -14,11 +14,11 @@
     } \
 } while (0)
 
-static bool first, second, sound;
+static bool first, second, third, sound, pressed = true;
 static void RETRO_CALLCONV poll_input(void) {}
 static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 {
-    return port == 0 && device == RETRO_DEVICE_JOYPAD && index == 0 && id == RETRO_DEVICE_ID_JOYPAD_A;
+    return port == 0 && device == RETRO_DEVICE_JOYPAD && index == 0 && id == RETRO_DEVICE_ID_JOYPAD_A && pressed;
 }
 static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned height, size_t pitch)
 {
@@ -27,6 +27,7 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
         pitch != THUMBY_WIDTH * sizeof(*pixels)) return;
     if (pixels[0] == 0x00ffffff) first = true;
     if (pixels[1] == 0x00ffffff) second = true;
+    if (pixels[2] == 0x00ffffff) third = true;
 }
 static size_t RETRO_CALLCONV output(const int16_t *samples, size_t frames)
 {
@@ -97,6 +98,71 @@ static int check_audio_state_edges(void)
     return 0;
 }
 
+static int check_release_without_frame(const char *worker)
+{
+    static const char source[] =
+        "import thumby\n"
+        "while not thumby.buttonA.pressed(): thumby.display.update()\n"
+        "thumby.display.setPixel(0, 0, 1)\n"
+        "thumby.display.update()\n"
+        "while thumby.buttonA.pressed(): pass\n"
+        "thumby.display.setPixel(1, 0, 1)\n"
+        "thumby.display.update()\n"
+        "while not thumby.buttonA.pressed(): pass\n"
+        "thumby.display.setPixel(2, 0, 1)\n"
+        "thumby.display.update()\n";
+    tetracheilostoma_process_start start = { "button_loop.py", source, sizeof(source) - 1, NULL, 0 };
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_libretro_process_bridge bridge;
+    const struct timespec delay = { 0, 1000000 };
+    bool done = false;
+    int status;
+    unsigned i;
+    first = second = third = false;
+    pressed = false;
+    CHECK(tetracheilostoma_process_session_create(worker, &start, &session) == 0);
+    CHECK(tetracheilostoma_libretro_process_bridge_init(&bridge, session, 1000));
+    for (i = 0; i < 50; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        nanosleep(&delay, NULL);
+    }
+    pressed = true;
+    for (i = 0; i < 3000 && !first; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        if (!first) nanosleep(&delay, NULL);
+    }
+    CHECK(first && !second);
+    for (i = 0; i < 50; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        CHECK(!second);
+        nanosleep(&delay, NULL);
+    }
+    pressed = false;
+    for (i = 0; i < 3000 && !second; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        if (!second) nanosleep(&delay, NULL);
+    }
+    CHECK(second);
+    for (i = 0; i < 50; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        CHECK(!third);
+        nanosleep(&delay, NULL);
+    }
+    pressed = true;
+    for (i = 0; i < 3000 && !third; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
+        if (!third) nanosleep(&delay, NULL);
+    }
+    CHECK(third);
+    CHECK(tetracheilostoma_libretro_process_bridge_stop(&bridge) == 0);
+    for (i = 0; i < 3000 && !done; ++i) {
+        CHECK(tetracheilostoma_process_session_reap(session, &done, &status) == 0);
+        if (!done) nanosleep(&delay, NULL);
+    }
+    CHECK(done && tetracheilostoma_process_session_close(session) == 0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const char source[] =
@@ -158,5 +224,6 @@ int main(int argc, char **argv)
         if (!done) nanosleep(&delay, NULL);
     }
     CHECK(done && tetracheilostoma_process_session_close(session) == 0);
+    CHECK(check_release_without_frame(argv[1]) == 0);
     return 0;
 }

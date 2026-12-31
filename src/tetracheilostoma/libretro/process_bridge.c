@@ -66,7 +66,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
         return EINVAL;
     input_poll();
     if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
-    if (tetracheilostoma_process_session_set_rate(bridge->session, bridge->clock_rate) != 0) return EINVAL;
+    if (tetracheilostoma_process_session_set_control(bridge->session, buttons, bridge->clock_rate) != 0) return EINVAL;
     if (bridge->has_pending_audio_event) {
         size_t pending_samples = bridge->pending_audio_event.length / 2;
         if (!valid_pwm_audio_event(&bridge->pending_audio_event)) return EPROTO;

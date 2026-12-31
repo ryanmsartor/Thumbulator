@@ -17,7 +17,7 @@ struct tetracheilostoma_process_session {
     tetracheilostoma_process_transport transport;
     tetracheilostoma_process_state state;
     int error;
-    uint32_t clock_rate, requested_rate;
+    uint32_t clock_rate, requested_rate, requested_buttons;
     bool heartbeat_pending;
     uint64_t last_heartbeat_ns;
     char *filesystem_root;
@@ -190,9 +190,10 @@ int tetracheilostoma_process_session_pump(tetracheilostoma_process_session *sess
     if (*available) {
         return accept_event(session, event);
     } else if (session->clock_rate != session->requested_rate || session->heartbeat_pending) {
-        uint8_t payload[4];
+        uint8_t payload[8];
         tetracheilostoma_process_put_u32(payload, session->requested_rate);
-        error = tetracheilostoma_process_transport_queue(&session->transport, TETRACHEILOSTOMA_PROCESS_RATE,
+        tetracheilostoma_process_put_u32(payload + 4, session->requested_buttons);
+        error = tetracheilostoma_process_transport_queue(&session->transport, TETRACHEILOSTOMA_PROCESS_CONTROL,
                                                           payload, sizeof(payload));
         if (error != 0) return fail(session, error);
         session->clock_rate = session->requested_rate;
@@ -221,6 +222,7 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
     if (error != 0) return fail(session, error);
     session->state = TETRACHEILOSTOMA_PROCESS_RUNNING;
     session->clock_rate = session->requested_rate = clock_rate;
+    session->requested_buttons = buttons;
     session->heartbeat_pending = false;
     session->last_heartbeat_ns = monotonic_ns();
     /* Wake the worker this tick. The next pump retries any partial write. */
@@ -229,9 +231,12 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
     return 0;
 }
 
-int tetracheilostoma_process_session_set_rate(tetracheilostoma_process_session *session, uint32_t clock_rate)
+int tetracheilostoma_process_session_set_control(tetracheilostoma_process_session *session,
+                                                uint32_t buttons, uint32_t clock_rate)
 {
-    if (session == NULL || clock_rate < TETRACHEILOSTOMA_CLOCK_MIN) return EINVAL;
+    if (session == NULL || (buttons & ~THUMBULATOR_BUTTON_ALL) != 0 ||
+        clock_rate < TETRACHEILOSTOMA_CLOCK_MIN) return EINVAL;
+    session->requested_buttons = buttons;
     session->requested_rate = clock_rate;
     session->heartbeat_pending = true;
     return 0;

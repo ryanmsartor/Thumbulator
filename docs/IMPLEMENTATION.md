@@ -631,16 +631,17 @@ replacing compiled modules with unrelated source nor treating ARM machine
 code as host bytecode is a general compatibility solution.
 
 Tiny Monster Trainer's nested `Curtain` modules now stage and import on
-Tetracheilostoma, and a 180-frame no-input run completes. An input probe
-reaches its animated title but freezes after A is pressed. A separate synthetic
-game confirmed that a button-release loop sees A pressed but never receives its
-release when it stops presenting frames. The frontend sends button state with
-frame resumes; while the worker is running without a new frame, its rate
-heartbeats do not carry input. A fix needs input updates independent of frame
-presentation, with tests for button edges, ordering, pause and worker teardown.
-The game's Link Battle also uses `thumby.link`, which Tetracheilostoma does not
-currently provide; later single-player paths remain untested. Thumbulator
-completed a 180-frame no-input JIT run, without establishing a game-level path.
+Tetracheilostoma. Previously, an input probe froze after A was pressed because
+the game waited for release without presenting a frame, and only frame resumes
+carried button state. Running-state control messages now carry the latest
+frontend button sample as well as the worker clock rate. A synthetic game tests
+press and release while no new frame is presented; input is still sampled by
+the frontend, so transitions between samples are not guaranteed. A temporary
+instrumented game probe passed the old freeze, created a player and monster,
+saved, and moved in the wilderness. The game's Link Battle uses
+`thumby.link`, which Tetracheilostoma does not currently provide; broader
+single-player gameplay remains unverified. Thumbulator completed a 180-frame
+no-input JIT run, without establishing a game-level path.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.
@@ -734,7 +735,8 @@ hardware model from a native-only build.
   both workers and cores. The [README](../README.md) lists the release archives.
 - On other supported Unix hosts, put the matching executable
   `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
-  directory itself is checked as a fallback.
+  directory itself is checked as a fallback. The input-control protocol changed
+  in version 9; update the external worker and core together.
 - The core embeds [fallback fonts](SOURCES.md#embedded-fallback-fonts) for
   the 5x7, 3x5 and 8x8 sizes. Optional 480-byte `font5x7.bin`, 288-byte
   `font3x5.bin` and
