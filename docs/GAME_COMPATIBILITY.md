@@ -65,6 +65,10 @@ directories: 183 completed; DemoRT stopped on an incompatible `.mpy`
 architecture, DiscDungeon raised `ValueError: invalid font dimensions` during
 warmup, three directories had no unique entrypoint, and ThumbCommander was
 out of scope. Completion does not verify a title screen.
+A DiscDungeon follow-up now accepts its zero-byte custom font and completes
+30 warmup plus 240 measured frames in Tetracheilostoma. With zero input, its
+source waits at the initial control prompt, so the menu/title path remains
+unverified.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -107,7 +111,7 @@ out of scope. Completion does not verify a title screen.
 | DarkEscape | T · FW | T · Reset |
 | DemoRT | L · Native, HW, no game trace | B · masked marker: incompatible thumbyrt.mpy architecture |
 | DiceRoll | L · HW, no game trace | L · Reset |
-| DiscDungeon | T · FW | L · C · invalid font dimensions during warmup after 2 frames |
+| DiscDungeon | T · FW | L · zero-byte custom font accepted; no-input run waits at the initial control prompt |
 | DonutClicker | T · FW | T · U |
 | DrCDice | L · HW, no game trace | L · Reset |
 | DVD-Corner-Remix | T · FW | L · short bitmap, no-input run |

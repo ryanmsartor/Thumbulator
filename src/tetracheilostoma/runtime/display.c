@@ -240,8 +240,10 @@ static void display_draw_stream_text(mp_obj_t display, mp_obj_t stream, const by
     int64_t position = x, step = (int64_t)width + spacing;
     size_t i;
     const uint8_t space = ' ';
-    if (width <= 0 || height <= 0 || glyph_count <= 0)
+    if (width <= 0 || height <= 0 || glyph_count < 0)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font metadata"));
+    if (glyph_count == 0)
+        return;
     mp_get_buffer_raise(bitmap, &data, MP_BUFFER_WRITE);
     if (data.len != (size_t)width)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font bitmap size"));
@@ -337,14 +339,15 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
         stream = mp_vfs_open(2, open_args, (mp_map_t *)&mp_const_empty_map);
         mp_call_function_2(mp_load_attr(stream, qstr_from_str("seek")), MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_NEW_SMALL_INT(2));
         size = mp_obj_get_int(mp_call_function_0(mp_load_attr(stream, qstr_from_str("tell"))));
-        if (size < 0 || (size_t)size < (size_t)width || (size_t)size % (size_t)width != 0) {
+        if (size < 0 || (size != 0 && ((size_t)size < (size_t)width ||
+                                       (size_t)size % (size_t)width != 0))) {
             mp_call_function_0(mp_load_attr(stream, qstr_from_str("close")));
             mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
         }
         font_length = (size_t)size;
         mp_call_function_2(mp_load_attr(stream, qstr_from_str("seek")), MP_OBJ_NEW_SMALL_INT(0), MP_OBJ_NEW_SMALL_INT(0));
     } else {
-        if (font_length < (size_t)width || font_length % (size_t)width != 0)
+        if (font_length != 0 && (font_length < (size_t)width || font_length % (size_t)width != 0))
             mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
         io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
         font_bytes = mp_obj_new_bytes(font, font_length);

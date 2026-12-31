@@ -627,7 +627,8 @@ white, checks the saved choice, and reloads the game. Its visual and timing
 accuracy still need interactive verification.
 Font glyphs use one byte per column, as in the editor library's `setFont`.
 If a requested text height exceeds eight, the additional rows are blank rather
-than reading beyond that buffer. This does not implement multi-page font data.
+than reading beyond that buffer. Empty custom font files have zero glyphs and
+draw no text. This does not implement multi-page font data.
 The normalizer wraps pointer-annotated parameters for Viper functions with
 simple single-line signatures and a simple first statement. Other signatures,
 docstring-first functions and compound first statements retain the ordinary
