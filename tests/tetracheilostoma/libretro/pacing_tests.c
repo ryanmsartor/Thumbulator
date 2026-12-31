@@ -3,6 +3,8 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "libretro.h"
+#include "../../../src/tetracheilostoma/libretro/pacing.h"
+#include "../../../src/tetracheilostoma/runtime/worker_clock.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -78,6 +80,26 @@ static void run_for(uint64_t duration, bool paced)
 {
     run_for_interval(duration, paced ? UINT64_C(16666667) : 0);
 }
+
+static int test_observed_clock_rate(void)
+{
+    tetracheilostoma_pacing pacing = { 0 };
+    uint64_t start = monotonic_ns(), next = start;
+    uint32_t rate = 0;
+    fastforward = true;
+    requested_rate = 120; /* Observed cadence, not this hint, controls the clock. */
+    while (monotonic_ns() - start < UINT64_C(350000000)) {
+        rate = tetracheilostoma_pacing_update(&pacing, environment, 60);
+        next += UINT64_C(2083333);
+        uint64_t now = monotonic_ns();
+        if (next > now) sleep_ns(next - now);
+    }
+    CHECK(rate > 6 * TETRACHEILOSTOMA_CLOCK_ONE && rate < 10 * TETRACHEILOSTOMA_CLOCK_ONE);
+    fastforward = false;
+    CHECK(tetracheilostoma_pacing_update(&pacing, environment, 60) == TETRACHEILOSTOMA_CLOCK_ONE);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const char source[] =
@@ -92,7 +114,7 @@ int main(int argc, char **argv)
     struct retro_game_info game = { "pacing.py", source, sizeof(source) - 1, NULL };
     char directory[256], worker[320];
     unsigned normal_frames, normal_changes, fast_frames, fast_changes, normal_audio, fast_audio;
-    CHECK(argc == 2 && mkdtemp(system_dir) != NULL);
+    CHECK(argc == 2 && test_observed_clock_rate() == 0 && mkdtemp(system_dir) != NULL);
     CHECK(snprintf(directory, sizeof(directory), "%s/thumby", system_dir) < (int)sizeof(directory));
     CHECK(snprintf(worker, sizeof(worker), "%s/tetracheilostoma_worker", directory) < (int)sizeof(worker));
     CHECK(mkdir(directory, 0700) == 0 && symlink(argv[1], worker) == 0);
@@ -111,17 +133,21 @@ int main(int argc, char **argv)
     fastforward = true;
     requested_rate = 120;
     frames = changes = audio_calls = 0;
-    run_for(500000000u, false);
+    run_for_interval(500000000u, 8333333u);
     CHECK(frames >= 50 && frames <= 65 && audio_calls == frames);
-    requested_rate = 0; /* An unlimited frontend uses the bounded default. */
-    run_for(100000000u, false);
+    requested_rate = 480;
+    run_for_interval(300000000u, 2083333u);
     frames = changes = audio_calls = 0;
-    run_for(500000000u, false);
+    run_for_interval(500000000u, 2083333u);
     fast_frames = frames; fast_changes = changes; fast_audio = audio_calls;
     CHECK(!shutdown_requested && !bad_audio);
     CHECK(normal_frames >= 25 && normal_frames <= 35 && normal_audio == normal_frames);
-    CHECK(fast_frames >= 80 && fast_frames <= 125 && fast_audio == fast_frames);
+    CHECK(fast_frames >= 200 && fast_frames <= 260 && fast_audio == fast_frames);
     CHECK(normal_changes >= 15 && fast_changes >= normal_changes * 2);
+    requested_rate = 0; /* Unlimited frontend: the core must not sleep to throttle it. */
+    frames = changes = audio_calls = 0;
+    run_for(350000000u, false);
+    CHECK(frames > 350 && changes >= 2 && audio_calls == frames && !shutdown_requested);
     fastforward = false;
     sleep_ns(250000000u); /* Frontend pause while the worker waits at a frame. */
     frames = changes = audio_calls = 0;

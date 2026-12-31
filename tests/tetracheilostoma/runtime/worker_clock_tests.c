@@ -125,6 +125,10 @@ int main(void)
     CHECK(resumed_ms == 1259);
     host_ms += 10;
     CHECK(guest_ms() == 1269);
+    tetracheilostoma_worker_clock_resume_at_rate(8 * TETRACHEILOSTOMA_CLOCK_ONE);
+    CHECK(__wrap_nanosleep(&request, NULL) == 0 && last_sleep.tv_nsec == 1000000);
+    host_ms += 10;
+    CHECK(guest_ms() == 1349);
     CHECK(sem_destroy(&parked) == 0);
     return 0;
 }

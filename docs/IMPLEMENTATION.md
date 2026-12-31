@@ -464,14 +464,13 @@ not loaded wholesale. An adapted `framebuf` module checks dimensions, backing bu
 resized buffers before drawing. It accepts mutable bytearrays and arrays;
 memoryviews and the framebuffer buffer protocol are not supported.
 
-On Linux, fast forward scales the worker's monotonic clock and waits along
-with the frontend's audio timeline. The core honors a frontend-reported
-fast-forward rate up to 4x; an unspecified or unlimited rate uses 4x. The
-worker follows sustained frontend throughput, freezes its guest clock after a
+On Linux, fast forward scales the worker's monotonic clock to follow sustained
+frontend throughput; the frontend controls throttling. The worker freezes its guest clock after a
 frontend pause, and changes rate without jumping the clock. Throughput is
 measured over a 250 ms window, so abrupt load changes take time to settle.
-Games that cannot keep up with the requested rate can still produce fewer
-frames. Other platforms retain normal worker clock speed.
+The Q16 clock rate is limited by its 32-bit representation. Games that cannot
+keep up with the frontend can still produce fewer frames. Other platforms
+retain normal worker clock speed.
 
 The host build does not supply a machine-code emitter. Native execution,
 Viper pointer semantics, and inline assembly remain unsupported; games that

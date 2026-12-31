@@ -74,7 +74,7 @@ void tetracheilostoma_worker_clock_resume_at_rate(uint32_t rate)
         advance_clock(now);
     }
     deadline = 0;
-    if (rate >= TETRACHEILOSTOMA_CLOCK_MIN && rate <= TETRACHEILOSTOMA_CLOCK_MAX)
+    if (rate >= TETRACHEILOSTOMA_CLOCK_MIN)
         clock_rate = rate;
     pthread_cond_broadcast(&resumed);
     pthread_mutex_unlock(&lock);
@@ -88,7 +88,7 @@ void tetracheilostoma_worker_clock_resume(void)
 void tetracheilostoma_worker_clock_heartbeat(uint32_t rate)
 {
     uint64_t now;
-    if (rate < TETRACHEILOSTOMA_CLOCK_MIN || rate > TETRACHEILOSTOMA_CLOCK_MAX) return;
+    if (rate < TETRACHEILOSTOMA_CLOCK_MIN) return;
     pthread_mutex_lock(&lock);
     now = host_ns();
     if (deadline && now > deadline) {

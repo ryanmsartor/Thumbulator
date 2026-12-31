@@ -47,7 +47,7 @@ static void *control_loop(void *unused)
             !read_exact(payload, length)) _exit(1);
         rate = type == TETRACHEILOSTOMA_PROCESS_RATE ? tetracheilostoma_process_get_u32(payload) :
                length == 8 ? tetracheilostoma_process_get_u32(payload + 4) : TETRACHEILOSTOMA_CLOCK_ONE;
-        if (rate < TETRACHEILOSTOMA_CLOCK_MIN || rate > TETRACHEILOSTOMA_CLOCK_MAX) _exit(1);
+        if (rate < TETRACHEILOSTOMA_CLOCK_MIN) _exit(1);
         if (type == TETRACHEILOSTOMA_PROCESS_RATE) {
             tetracheilostoma_worker_clock_heartbeat(rate);
             continue;

@@ -211,7 +211,7 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
     bool complete;
     int error;
     if (session == NULL || (buttons & ~THUMBULATOR_BUTTON_ALL) != 0 ||
-        clock_rate < TETRACHEILOSTOMA_CLOCK_MIN || clock_rate > TETRACHEILOSTOMA_CLOCK_MAX) return EINVAL;
+        clock_rate < TETRACHEILOSTOMA_CLOCK_MIN) return EINVAL;
     if (session->state != TETRACHEILOSTOMA_PROCESS_READY && session->state != TETRACHEILOSTOMA_PROCESS_FRAME_READY)
         return EBUSY;
     tetracheilostoma_process_put_u32(payload, buttons);
@@ -231,8 +231,7 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
 
 int tetracheilostoma_process_session_set_rate(tetracheilostoma_process_session *session, uint32_t clock_rate)
 {
-    if (session == NULL || clock_rate < TETRACHEILOSTOMA_CLOCK_MIN ||
-        clock_rate > TETRACHEILOSTOMA_CLOCK_MAX) return EINVAL;
+    if (session == NULL || clock_rate < TETRACHEILOSTOMA_CLOCK_MIN) return EINVAL;
     session->requested_rate = clock_rate;
     session->heartbeat_pending = true;
     return 0;
