@@ -602,6 +602,16 @@ The runtime supplies checked little-endian buffer indexing through `ptr8`,
 `ptr16` and `ptr32`. For short bitmap and mask buffers, display blits treat
 missing bytes as zero, matching the bounded `ptr8` fallback; native firmware
 reads beyond the buffer do not have a defined value. Ordinary bytecode uses Python integer semantics.
+`ptr()` and integer conversions also provide guest addresses for buffer-backed
+pointers. Addresses resolve only to registered buffers; arbitrary host and
+hardware addresses are rejected. On 64-bit hosts, four-byte guest elements of
+long and pointer arrays are mapped to their wider host elements. Buffers whose
+addresses are exported are pinned for the lifetime of the runtime, and resizing
+such buffers is not a supported use of exported addresses. These are bounded
+compatibility views, not general RP2040 memory emulation. TinyGolf's original
+startup and a headless input probe reached level start, aim, power selection and
+ball roll with these views. Its visual and timing accuracy still need interactive
+verification.
 The normalizer wraps pointer-annotated parameters for Viper functions with
 simple single-line signatures and a simple first statement. Other signatures,
 docstring-first functions and compound first statements retain the ordinary

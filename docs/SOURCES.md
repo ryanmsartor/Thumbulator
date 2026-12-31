@@ -134,10 +134,10 @@ The [game inventory](GAME_COMPATIBILITY.md) and local tests use
 [TinyCircuits-Thumby-Games at `5e1c52ff246d55da4c63d656c778447bbe7ba2f8`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8).
 Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball.py`,
 `TinyCalc/TinyCalc.py`, `Fifteen/Fifteen.py`, `Langton/Langton.py`,
-`TinyBlocks/TinyBlocks.py`, `TimePlanner/events.py`, `TinyGolf/game_state.py`,
+`TinyBlocks/TinyBlocks.py`, `TimePlanner/events.py`,
 `Thumbdoku` and its companions, `Canvas`, `HollowSeeker`, `TheTowers`,
 `vpoker`, `Thexecutor`, `Bugdivers`, `DVD-Corner-Remix`, `Float`,
-`MineSweep`, `EscapeRoom2`, `SwordPlay`, `TinyGolf`, `TinySh`, `Thario` and
+`MineSweep`, `EscapeRoom2`, `SwordPlay`, `TinySh`, `Thario` and
 `Journey3Dg`,
 [OSMods](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/OSMods),
 [SongOfMorus](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/SongOfMorus),
@@ -145,6 +145,7 @@ Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball
 [ThumbWeb](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/ThumbWeb),
 [Tiny Monster Trainer](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Tiny_Monster_Trainer),
 [TinyFreddy](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/TinyFreddy),
+[TinyGolf](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/TinyGolf) by Daniel Schroeder,
 [MidiPlayer](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/MidiPlayer),
 [PSdemo](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/PSdemo),
 [BadApple](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)

@@ -22,11 +22,11 @@ needs_fullpath = "false"
 
 # Runtime files, relative to the frontend system directory
 firmware_count = 4
-firmware0_desc = "font5x7.bin (optional 480-byte font override)"
-firmware0_path = "thumby/font5x7.bin"
+firmware0_desc = "font3x5.bin (optional 288-byte font override)"
+firmware0_path = "thumby/font3x5.bin"
 firmware0_opt = "true"
-firmware1_desc = "font3x5.bin (optional 288-byte font override)"
-firmware1_path = "thumby/font3x5.bin"
+firmware1_desc = "font5x7.bin (optional 480-byte font override)"
+firmware1_path = "thumby/font5x7.bin"
 firmware1_opt = "true"
 firmware2_desc = "font8x8.bin (optional 768-byte font override)"
 firmware2_path = "thumby/font8x8.bin"
