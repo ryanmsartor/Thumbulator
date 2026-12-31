@@ -190,7 +190,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Thasteroids | T · FW | T · U |
 | Thelda | T · FW | T · U |
 | TheTowers | T · FW | L · relative font, no-input run |
-| Thexecutor | B · Alt, Viper, Thread, HW | L · title/input/audio headless; Alt, Viper, Thread, audio fidelity open |
+| Thexecutor | L · menu and audio headless with parent-directory option; Alt, Viper, Thread, audio fidelity open | L · title/input/audio headless; Alt, Viper, Thread, audio fidelity open |
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |

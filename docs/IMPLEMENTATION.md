@@ -809,6 +809,11 @@ screens, audio, saves or full gameplay. The concrete failures were:
   timer model now permits this access. A 420-frame input-driven run produced
   positive and negative nonzero samples. Audio fidelity and complete playback
   remain unverified; deterministic tests cover guest-clock pause and rate.
+  Thumbulator also reached its sound-selection menu and produced audio after a
+  scripted button press, using its JIT backend and the parent-directory option
+  to stage the alternate entrypoint and bundled assets. An optional headless
+  test checks that path when `THUMBULATOR_THEXECUTOR_SOURCE` points to the local
+  `Thexecuter.py`. This does not establish audio fidelity or all sound effects.
 
 MidiPlayer's local checkout contains no `songs` directory; its short run can
 show the no-songs message without exercising playback. TinyFreddy's audio HLE,
