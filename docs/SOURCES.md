@@ -103,6 +103,11 @@ The in-process execution investigation references the pinned MicroPython fork's
 (Damien P. George), all MIT-licensed. The existing checkpoint probe adapts a
 VM suspension sequence as credited in its source; the stop probe is original.
 
+The Tetracheilostoma VM profile adds original, diagnostic-only counters to the
+pinned fork's `py/vm.c`, `py/runtime.c`, `py/map.c`, and `py/obj.c`. They are
+compiled only when `TETRACHEILOSTOMA_VM_PROFILE` is enabled; normal builds
+compile the hook sites out.
+
 ### Tetracheilostoma worker licenses
 
 On Linux, the shared core contains the complete native worker executable.

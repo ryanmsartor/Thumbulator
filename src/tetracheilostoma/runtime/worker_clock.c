@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <time.h>
 #include <unistd.h>
@@ -17,7 +18,7 @@ enum { PAUSE_THRESHOLD_NS = 50000000 };
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t resumed = PTHREAD_COND_INITIALIZER;
 static uint64_t deadline, host_anchor, guest_time;
-static uint64_t control_generation;
+static _Atomic uint32_t control_generation;
 static uint32_t clock_rate = TETRACHEILOSTOMA_CLOCK_ONE, fractional_ns;
 static bool initialized;
 
@@ -62,28 +63,24 @@ static uint64_t guest_duration_to_host_ns(uint64_t guest_ns, uint32_t rate)
     return whole > UINT64_MAX - fraction ? UINT64_MAX : whole + fraction;
 }
 
-uint64_t tetracheilostoma_worker_clock_generation(void)
+uint32_t tetracheilostoma_worker_clock_generation(void)
 {
-    uint64_t generation;
-    pthread_mutex_lock(&lock);
-    generation = control_generation;
-    pthread_mutex_unlock(&lock);
-    return generation;
+    return atomic_load_explicit(&control_generation, memory_order_acquire);
 }
 
 /* Wait for new frontend control, or for a guest timer deadline. The caller
  * passes the most recent generation observed with its button state so a
  * control update between the button read and this wait cannot be lost. */
-uint64_t tetracheilostoma_worker_clock_idle(uint64_t generation, uint64_t timeout_ns)
+uint32_t tetracheilostoma_worker_clock_idle(uint32_t generation, uint64_t timeout_ns)
 {
     struct timespec absolute;
-    uint64_t current;
+    uint32_t current;
     int error = 0;
     pthread_mutex_lock(&lock);
-    current = control_generation;
+    current = atomic_load_explicit(&control_generation, memory_order_relaxed);
     if (current == generation && timeout_ns != 0) {
         if (timeout_ns == UINT64_MAX) {
-            while (control_generation == generation)
+            while (atomic_load_explicit(&control_generation, memory_order_relaxed) == generation)
                 pthread_cond_wait(&resumed, &lock);
         } else if (clock_gettime(CLOCK_REALTIME, &absolute) == 0) {
             uint64_t host_ns = guest_duration_to_host_ns(timeout_ns, clock_rate);
@@ -91,11 +88,12 @@ uint64_t tetracheilostoma_worker_clock_idle(uint64_t generation, uint64_t timeou
             uint64_t nanoseconds = (uint64_t)absolute.tv_nsec + host_ns % UINT64_C(1000000000);
             absolute.tv_sec += (time_t)(seconds + nanoseconds / UINT64_C(1000000000));
             absolute.tv_nsec = (long)(nanoseconds % UINT64_C(1000000000));
-            while (control_generation == generation && error != ETIMEDOUT && error == 0)
+            while (atomic_load_explicit(&control_generation, memory_order_relaxed) == generation &&
+                   error != ETIMEDOUT && error == 0)
                 error = pthread_cond_timedwait(&resumed, &lock, &absolute);
         }
     }
-    current = control_generation;
+    current = atomic_load_explicit(&control_generation, memory_order_relaxed);
     pthread_mutex_unlock(&lock);
     return current;
 }
@@ -150,7 +148,7 @@ void tetracheilostoma_worker_clock_heartbeat(uint32_t rate)
     }
     clock_rate = rate;
     deadline = now + ((uint64_t)PAUSE_THRESHOLD_NS * TETRACHEILOSTOMA_CLOCK_ONE) / rate;
-    ++control_generation;
+    atomic_fetch_add_explicit(&control_generation, 1, memory_order_release);
     pthread_cond_broadcast(&resumed);
     pthread_mutex_unlock(&lock);
 }

@@ -1,6 +1,9 @@
 build/
 build-native-version/
 build-perf/
+build-perf-cache512/
+build-perf-vmprofile/
+build-perf-vmprofile-512/
 build-tetra-version/
 /thumbulator_libretro.info
 *.o

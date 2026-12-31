@@ -50,6 +50,27 @@ time includes the frontend and worker threads. CPU time is not achieved frame
 rate, and these runs do not establish behavior equivalence or compatibility.
 The two CSV formats measure different things and should not be compared.
 
+For an interpreter profile, build a separate diagnostic worker and set an
+output path for its snapshots:
+
+```sh
+cmake -S . -B build-perf-vmprofile -DCMAKE_BUILD_TYPE=Release \
+  -DTHUMBULATOR_BUILD_HARDWARE=OFF \
+  -DTETRACHEILOSTOMA_BUILD_RUNTIME=ON -DTETRACHEILOSTOMA_BUILD_LIBRETRO=ON \
+  -DTETRACHEILOSTOMA_STATIC_WORKER=ON -DTETRACHEILOSTOMA_VM_PROFILE=ON
+cmake --build build-perf-vmprofile --target tetracheilostoma_frame_benchmark
+TETRACHEILOSTOMA_VM_PROFILE_PATH=/tmp/game-vm-profile.tsv \
+  build-perf-vmprofile/tetracheilostoma_frame_benchmark \
+  deps/thumby-code-editor /path/to/game.py Tetracheilostoma 30 240
+```
+
+The TSV contains bytecode totals and selected runtime-call counts. Snapshots
+refresh every 4,194,304 bytecodes and once when the worker finishes, so a
+frontend shutdown cannot discard the last profile. Counts include startup and
+warmup; profiling adds overhead and is for locating hot operations, not timing.
+`TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE` can override the upstream default for
+cache-size comparisons; use a separate build directory for each value.
+
 For small performance changes, use production builds and repeated interleaved
 samples. Keep content, inputs, reset checkpoints, and stop conditions identical.
 Report host, compiler and flags, sample count, order, and whether startup is
@@ -114,6 +135,26 @@ path that actually invokes each conversion before extending these optimizations.
   passed, but pokeclicker and the nearby-title CPU samples showed no repeatable
   end-to-end reduction beyond run variation. The changes were dropped; profile
   a blit-heavy workload with a more precise timer before revisiting this path.
+- Raising the MicroPython map lookup cache from 128 to 512 entries improved
+  TinyBlocks' diagnostic cache hit rate from 75% to over 99.99%, but three
+  interleaved uninstrumented 30-warmup/240-frame samples each for TinyBlocks,
+  ThumbyCommand and GuiguitteTribute showed no repeatable CPU reduction. Keep
+  the upstream 128-entry default unless a more targeted workload proves a gain.
+- The gated interpreter profile found long guest-side polling loops: TinyBlocks
+  spent 102.9 million bytecodes in `getcharinputNew`, Suits spent 115.5 million
+  in `get_user_input`, and tinymem spent 167.8 million in `wait_press` during
+  their 30-warmup/240-frame samples. Those titles call button `justPressed()`
+  repeatedly while waiting for input. The diagnostic counters identify where
+  execution stays; they do not imply that changing input behavior is safe.
+- The same profiles recorded 45–68 million `mp_map_lookup` calls per sample
+  across the non-pokeclicker titles. Raising the map cache removed most misses
+  but did not reduce measured CPU time, so method and map dispatch still need
+  more targeted evidence before changing MicroPython's generic lookup path.
+- Input sampling used to take the worker-clock mutex for each generation read.
+  The generation is now an atomic read; the wait and clock state remain under
+  the mutex. Runtime, worker-clock and libretro tests pass. Five-run CPU samples
+  still overlap normal run variation, so this change has no claimed whole-game
+  speedup yet.
 - For the Tetra 30-warmup/240-frame CPU outliers, `perf` sampling is blocked by
   this host's `perf_event_paranoid=2`, and GCC `gprof` does not flush because
   the worker is terminated with `SIGKILL`. Attaching GDB directly to the worker

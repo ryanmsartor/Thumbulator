@@ -73,9 +73,9 @@ static void *read_clock(void *result)
 }
 
 typedef struct {
-    uint64_t generation;
+    uint32_t generation;
     uint64_t timeout_ns;
-    uint64_t result;
+    uint32_t result;
 } idle_wait_state;
 
 static void *wait_for_idle_wake(void *opaque)
@@ -152,7 +152,7 @@ int main(void)
     host_ms += 1000000;
     CHECK(tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL, &timer) &&
           timer == (uint32_t)((uint64_t)guest_ms() * 1000));
-    uint64_t generation = tetracheilostoma_worker_clock_generation();
+    uint32_t generation = tetracheilostoma_worker_clock_generation();
     idle_wait_state idle = { .generation = generation, .timeout_ns = UINT64_MAX };
     CHECK(pthread_create(&reader, NULL, wait_for_idle_wake, &idle) == 0);
     CHECK(sem_wait(&parked) == 0);

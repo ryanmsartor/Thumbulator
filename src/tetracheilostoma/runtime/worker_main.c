@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "process_protocol.h"
 #include "worker_files.h"
+#include "usermods/vm_hook/vm_hook.h"
 #include "runtime.h"
 #include "worker_clock.h"
 #include "polysynth_identity.h"
@@ -62,8 +63,8 @@ static void *control_loop(void *opaque)
         if (pthread_mutex_lock(&control_mutex) != 0) _exit(1);
         if (resume_pending) _exit(1);
         tetracheilostoma_worker_clock_resume_at_rate(rate);
-        tetracheilostoma_worker_clock_heartbeat(rate);
         atomic_store_explicit(&context->buttons, buttons, memory_order_relaxed);
+        tetracheilostoma_worker_clock_heartbeat(rate);
         resume_pending = true;
         pthread_cond_signal(&control_ready);
         pthread_mutex_unlock(&control_mutex);
@@ -178,7 +179,7 @@ static bool buttons(void *context, uint32_t *value)
     return true;
 }
 
-static _Thread_local uint64_t last_input_generation;
+static _Thread_local uint32_t last_input_generation;
 
 static bool sampled_buttons(void *context, uint32_t *value)
 {
@@ -396,6 +397,9 @@ int main(void)
     result = tetracheilostoma_run_source(&config, start.name, start.source, start.source_length);
     tetracheilostoma_worker_files_remove(&start, game_directory);
 send_result:
+#if defined(TETRACHEILOSTOMA_VM_PROFILE)
+    thumbulator_vm_profile_dump();
+#endif
     free(payload);
     tetracheilostoma_process_put_u32(result_bytes, (uint32_t)result);
     return send_message(TETRACHEILOSTOMA_PROCESS_FINISH, result_bytes, sizeof(result_bytes)) ? 0 : 1;

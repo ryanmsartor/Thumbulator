@@ -40,6 +40,12 @@ endif()
 
 option(TETRACHEILOSTOMA_BUILD_RUNTIME "Build the MicroPython runtime and worker" OFF)
 option(TETRACHEILOSTOMA_BUILD_LIBRETRO "Build the Tetracheilostoma libretro core" OFF)
+option(TETRACHEILOSTOMA_VM_PROFILE "Enable diagnostic MicroPython opcode and runtime-call counters" OFF)
+set(TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE "0" CACHE STRING
+    "MicroPython map lookup cache entries; 0 keeps the upstream default")
+if(NOT TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE must be a nonnegative integer")
+endif()
 if(TETRACHEILOSTOMA_BUILD_LIBRETRO AND NOT TETRACHEILOSTOMA_BUILD_RUNTIME)
     message(FATAL_ERROR "The Tetracheilostoma core requires TETRACHEILOSTOMA_BUILD_RUNTIME")
 endif()
@@ -94,7 +100,17 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     string(REPLACE "\n" "\\n\"\n\"" TETRACHEILOSTOMA_POLYSYNTH_CODE "${TETRACHEILOSTOMA_POLYSYNTH_CODE}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/tetracheilostoma_polysynth_source.h"
          "static const char tetracheilostoma_polysynth_source[] =\n\"${TETRACHEILOSTOMA_POLYSYNTH_CODE}\";\n")
-    set(TETRACHEILOSTOMA_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
+    if(TETRACHEILOSTOMA_VM_PROFILE)
+        set(TETRACHEILOSTOMA_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-profile")
+        set(TETRACHEILOSTOMA_MP_EXTRA_CFLAGS "-DTETRACHEILOSTOMA_VM_PROFILE=1")
+    else()
+        set(TETRACHEILOSTOMA_MP_BUILD "${CMAKE_CURRENT_BINARY_DIR}/micropython-native-safe")
+        set(TETRACHEILOSTOMA_MP_EXTRA_CFLAGS "")
+    endif()
+    if(TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE GREATER 0)
+        string(APPEND TETRACHEILOSTOMA_MP_EXTRA_CFLAGS
+               " -DMICROPY_OPT_MAP_LOOKUP_CACHE_SIZE=${TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE}")
+    endif()
     set(TETRACHEILOSTOMA_MP_EXE "${TETRACHEILOSTOMA_MP_BUILD}/micropython")
     set(TETRACHEILOSTOMA_MP_LIB "${TETRACHEILOSTOMA_MP_BUILD}/libmicropython.a")
     get_filename_component(TETRACHEILOSTOMA_CC_NAME "${CMAKE_C_COMPILER}" NAME)
@@ -111,7 +127,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
                 MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_USSL=0
                 MICROPY_PY_SOCKET=0 MICROPY_PY_TERMIOS=0
                 MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods"
-                "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 -include ${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods/vm_hook/vm_hook.h"
+                "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 ${TETRACHEILOSTOMA_MP_EXTRA_CFLAGS} -include ${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods/vm_hook/vm_hook.h"
                 "CWARN=-Wall -Wextra -Wno-unused-parameter"
                 "LIBMICROPYTHON=${TETRACHEILOSTOMA_MP_LIB}" all "${TETRACHEILOSTOMA_MP_LIB}"
         BYPRODUCTS "${TETRACHEILOSTOMA_MP_EXE}" "${TETRACHEILOSTOMA_MP_LIB}"
@@ -149,6 +165,9 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     endif()
     add_executable(tetracheilostoma_worker src/tetracheilostoma/runtime/worker_main.c)
     target_link_libraries(tetracheilostoma_worker PRIVATE tetracheilostoma_runtime)
+    if(TETRACHEILOSTOMA_VM_PROFILE)
+        target_compile_definitions(tetracheilostoma_worker PRIVATE TETRACHEILOSTOMA_VM_PROFILE=1)
+    endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(tetracheilostoma_worker PRIVATE src/tetracheilostoma/runtime/worker_clock.c)
         target_link_options(tetracheilostoma_worker PRIVATE "LINKER:--wrap=clock_gettime" "LINKER:--wrap=nanosleep" "LINKER:--wrap=usleep")
