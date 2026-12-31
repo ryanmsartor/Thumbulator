@@ -54,6 +54,17 @@ relative-font follow-ups used 60 warmup and 120 measured frontend frames.
 The vpoker save check also supplied input and reloaded its configuration.
 The short-bitmap follow-ups used 180 warmup and 300 measured frontend frames.
 The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured frames.
+In a separate 30-warmup/240-measured-frame CPU sample, Battery stopped in
+Thumbulator with machine status 3 on core 0, CPU 5, at PC `0x10025f86` and
+address `0x4004c000` after 27 measured frames. BatteryPet and BlackThumb
+stopped with the same status and location after 109 and 51 measured frames,
+respectively. Tetracheilostoma completed these samples. This run used zero
+input and did not check whether a game reached a title screen.
+A Tetracheilostoma-only sample used the same frame counts across 189 corpus
+directories: 183 completed; DemoRT stopped on an incompatible `.mpy`
+architecture, DiscDungeon raised `ValueError: invalid font dimensions` during
+warmup, three directories had no unique entrypoint, and ThumbCommander was
+out of scope. Completion does not verify a title screen.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -72,10 +83,10 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | AstroJumper | T · FW | T · U |
 | AstroSpace | T · FW | T · U |
 | BadApple | L · Viper, HW, no game trace | V · full A/V playback and menu resume on RG Cube XX |
-| Battery | L · HW, no game trace | L · API |
-| BatteryPet | L · HW, no game trace | T · API |
+| Battery | L · HW, no game trace; C · machine status 3, CPU 5 at PC `0x10025f86`, address `0x4004c000` after 27 measured frames | L · API |
+| BatteryPet | L · HW, no game trace; C · machine status 3, CPU 5 at PC `0x10025f86`, address `0x4004c000` after 109 measured frames | T · API |
 | BerryCatch | T · FW | T · U |
-| BlackThumb | L · HW, no game trace | L · API |
+| BlackThumb | L · HW, no game trace; C · machine status 3, CPU 5 at PC `0x10025f86`, address `0x4004c000` after 51 measured frames | L · API |
 | Bouncer | L · HW, no game trace | L · Reset |
 | Bowling Days | T · FW | L · save API, no-input run |
 | Brickd | T · FW | T · U |
@@ -96,7 +107,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | DarkEscape | T · FW | T · Reset |
 | DemoRT | L · Native, HW, no game trace | B · masked marker: incompatible thumbyrt.mpy architecture |
 | DiceRoll | L · HW, no game trace | L · Reset |
-| DiscDungeon | T · FW | T · U |
+| DiscDungeon | T · FW | L · C · invalid font dimensions during warmup after 2 frames |
 | DonutClicker | T · FW | T · U |
 | DrCDice | L · HW, no game trace | L · Reset |
 | DVD-Corner-Remix | T · FW | L · short bitmap, no-input run |

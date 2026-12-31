@@ -1,5 +1,6 @@
 build/
 build-native-version/
+build-perf/
 build-tetra-version/
 /thumbulator_libretro.info
 *.o
