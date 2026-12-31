@@ -9,22 +9,20 @@ has two independently buildable libretro cores:
 | Content | Complete `.uf2` flash image or single `.py` game, plus a boot ROM | Trusted `.py` source |
 | Runtime | Emulated CPU and peripherals in the core | MicroPython in a separate worker process |
 | Display and sound | Emulated SPI display; approximate PWM audio | High-level framebuffer and approximate synthesized tones |
-| Current milestone | Conditional startup logo and selected Python game frames | Selected game paths run; compatibility is incomplete |
+| Current status | RP2040 firmware and board emulation ([game results](GAME_COMPATIBILITY.md)) | Host MicroPython Thumby adapters ([game results](GAME_COMPATIBILITY.md)) |
 | Save states | Versioned Thumbulator machine checkpoints | Unsupported |
 
-Neither core is a substitute for the other. The native core does not boot
-firmware or emulate hardware accesses, timing, native/Viper code, inline
-assembly, or multicore behavior. Hardware emulation aims to execute the
-firmware itself, but is currently incomplete. Both builds and metadata are
-separate; any future save-state formats will likewise be core-specific.
+Neither core is a substitute for the other. Tetracheilostoma does not boot
+firmware or emulate hardware accesses, timing, native/Viper execution, inline
+assembly, or multicore behavior. Thumbulator aims to execute the firmware
+itself, but hardware emulation is incomplete. Both builds and metadata are
+separate; save-state formats are core-specific.
 See [SOURCES.md](SOURCES.md) for provenance, licenses and distribution caveats.
 
-Thumbulator save-state support is now enabled as a versioned machine
-checkpoint. Its reset path is a deterministic state boundary: RP2040 reset
-clears fault fields and volatile SSI/flash transaction state while preserving
-attached flash contents, backing pointers, status registers and unique ID.
-The dedicated `rp2040_reset` test verifies those invariants. This is a first
-beta format, not a cross-architecture or cross-version compatibility contract.
+Thumbulator checkpoints have deterministic reset semantics: RP2040 reset clears
+fault fields and volatile SSI/flash transaction state while preserving attached
+flash contents, backing pointers, status registers and unique ID. The dedicated
+`rp2040_reset` test verifies those invariants. Format details follow below.
 
 ## Shared
 
@@ -110,14 +108,11 @@ architecture fields, and an FNV checksum before any state is committed.
 It rejects mismatched boot ROMs and flash images, peripheral ABI sizes, active
 core values, and invalid flash transaction ranges before replacing live state.
 Save/restore/save must reproduce the same checkpoint bytes for the same
-machine state. This is a beta compatibility gate, but migration between
-future format versions is not implemented. Cross-architecture or
-cross-compiler byte-layout compatibility is not guaranteed until all remaining
-raw peripheral structures are removed from the payload.
-States do not include host pointers, reserved-handler context, Python source
-buffers, frontend palette, or backend-specific session resources. The first
-format has no migration layer and is not a cross-architecture or
-cross-implementation compatibility guarantee.
+machine state. Format-version migration is not implemented. Cross-architecture
+or cross-compiler byte-layout compatibility is not guaranteed while raw
+peripheral structures remain in the payload. States do not include host
+pointers, reserved-handler context, Python source buffers, frontend palette,
+or backend-specific session resources.
 
 Set `THUMBULATOR_BUILD_LIBRETRO=ON` to build
 `thumbulator_libretro`. It requires `bootrom.bin` of exactly 16 KiB in
@@ -190,9 +185,10 @@ supplied as zero rather than electrically modeled.
 This timing model is not cycle-accurate hardware emulation. Instruction effects
 occur at issue, memory wait states and bus contention are not modeled, and
 exception entry has no cycle cost. Timer time advances in whole microseconds.
-Focused tests compare the batched scheduler with a test-only single-clock
-driver, which establishes batching equivalence rather than physical timing
-accuracy.
+[`machine_time_tests.c`](../tests/thumbulator/rp2040/machine_time_tests.c)
+compares batching with a test-only single-clock driver. Both paths use the
+same low-level clock primitive, so this establishes batching equivalence rather
+than physical timing accuracy.
 
 Core 1 runs automatically, including after reset. Both CPUs use shared memory, with separate CPU
 and divider state, inter-core FIFOs, SEV/WFE, event-on-pending, WFI and core-1 reset. The pinned
