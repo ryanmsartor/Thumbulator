@@ -178,6 +178,20 @@ static bool buttons(void *context, uint32_t *value)
     return true;
 }
 
+static _Thread_local uint64_t last_input_generation;
+
+static bool sampled_buttons(void *context, uint32_t *value)
+{
+    last_input_generation = tetracheilostoma_worker_clock_generation();
+    return buttons(context, value);
+}
+
+static void idle_until_control_or_timer(void *context, uint64_t timeout_ns)
+{
+    (void)context;
+    last_input_generation = tetracheilostoma_worker_clock_idle(last_input_generation, timeout_ns);
+}
+
 static bool send_tone(bool stop, uint32_t frequency, uint32_t duration)
 {
     uint8_t payload[9] = { 0 };
@@ -363,8 +377,9 @@ int main(void)
     const char *runtime_import = start.filesystem_import_path != NULL ? start.filesystem_import_path :
                                  import_path[0] == '\0' ? NULL : import_path;
     bool polysynth = tetracheilostoma_polysynth_supported(runtime_root, runtime_import);
-    config = (tetracheilostoma_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
+    config = (tetracheilostoma_config){ .framebuffer = &framebuffer, .present = present, .buttons = sampled_buttons,
                                          .brightness = brightness,
+                                         .idle = idle_until_control_or_timer,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
                                          .default_font_length = start.font_length,
                                          .fonts = font_mappings, .font_count = font_mapping_count,

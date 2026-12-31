@@ -123,7 +123,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
                                                                strlen(config->filesystem_import_path)));
             }
             tetracheilostoma_viper_register(!config->hide_emulator_module);
-            tetracheilostoma_machine_compat_register();
+            tetracheilostoma_machine_compat_register(config);
             tetracheilostoma_display_register(config);
             tetracheilostoma_buttons_register(config);
             tetracheilostoma_hardware_compat_register();

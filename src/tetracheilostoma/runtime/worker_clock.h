@@ -13,10 +13,15 @@ void tetracheilostoma_worker_clock_resume(void);
 void tetracheilostoma_worker_clock_resume_at_rate(uint32_t rate);
 void tetracheilostoma_worker_clock_heartbeat(uint32_t rate);
 void tetracheilostoma_worker_clock_checkpoint(void);
+uint64_t tetracheilostoma_worker_clock_generation(void);
+uint64_t tetracheilostoma_worker_clock_idle(uint64_t generation, uint64_t timeout_ns);
 #else
 static inline void tetracheilostoma_worker_clock_wait(void) {}
 static inline void tetracheilostoma_worker_clock_resume(void) {}
 static inline void tetracheilostoma_worker_clock_resume_at_rate(uint32_t rate) { (void)rate; }
 static inline void tetracheilostoma_worker_clock_heartbeat(uint32_t rate) { (void)rate; }
 static inline void tetracheilostoma_worker_clock_checkpoint(void) {}
+static inline uint64_t tetracheilostoma_worker_clock_generation(void) { return 0; }
+static inline uint64_t tetracheilostoma_worker_clock_idle(uint64_t generation, uint64_t timeout_ns)
+{ (void)timeout_ns; return generation; }
 #endif

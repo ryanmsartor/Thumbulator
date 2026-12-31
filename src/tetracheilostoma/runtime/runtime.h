@@ -8,12 +8,15 @@
 #include "button_state.h"
 #include "poly_protocol.h"
 #include <stddef.h>
+#include <stdint.h>
 
 typedef bool (*tetracheilostoma_present_fn)(void *context, const thumby_framebuffer *buffer);
 /* On success, write a combination of THUMBULATOR_BUTTON_* bits to buttons. */
 typedef bool (*tetracheilostoma_buttons_fn)(void *context, uint32_t *buttons);
 /* Called at MicroPython VM jump checks; return false to request interruption. */
 typedef bool (*tetracheilostoma_poll_fn)(void *context);
+/* Wait until input or a timer deadline. UINT64_MAX means no timer deadline. */
+typedef void (*tetracheilostoma_idle_fn)(void *context, uint64_t timeout_ns);
 /* Start a nonblocking tone; the host must stop it after duration_ms. */
 typedef bool (*tetracheilostoma_tone_fn)(void *context, uint32_t frequency_hz, uint32_t duration_ms);
 typedef bool (*tetracheilostoma_stop_tone_fn)(void *context);
@@ -59,6 +62,8 @@ typedef struct {
     bool (*poly_event)(void *context, const tetracheilostoma_poly_event *event);
     /* Replace empty custom fonts with a canonical font when dimensions match. */
     bool empty_font_fallback;
+    /* Optional event-aware implementation for machine.idle(). */
+    tetracheilostoma_idle_fn idle;
 } tetracheilostoma_config;
 
 typedef enum {

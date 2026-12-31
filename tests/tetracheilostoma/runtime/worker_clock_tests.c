@@ -42,6 +42,7 @@ int __wrap_usleep(unsigned usec);
 
 int clock_gettime(clockid_t clock, struct timespec *time)
 {
+    if (clock == CLOCK_REALTIME) return timespec_get(time, TIME_UTC) == TIME_UTC ? 0 : -1;
     if (clock != CLOCK_MONOTONIC) return -1;
     int64_t ms = host_ms;
     time->tv_sec = ms / 1000;
@@ -68,6 +69,19 @@ static int64_t guest_ms(void)
 static void *read_clock(void *result)
 {
     *(int64_t *)result = guest_ms();
+    return NULL;
+}
+
+typedef struct {
+    uint64_t generation;
+    uint64_t timeout_ns;
+    uint64_t result;
+} idle_wait_state;
+
+static void *wait_for_idle_wake(void *opaque)
+{
+    idle_wait_state *state = opaque;
+    state->result = tetracheilostoma_worker_clock_idle(state->generation, state->timeout_ns);
     return NULL;
 }
 
@@ -138,6 +152,14 @@ int main(void)
     host_ms += 1000000;
     CHECK(tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL, &timer) &&
           timer == (uint32_t)((uint64_t)guest_ms() * 1000));
+    uint64_t generation = tetracheilostoma_worker_clock_generation();
+    idle_wait_state idle = { .generation = generation, .timeout_ns = UINT64_MAX };
+    CHECK(pthread_create(&reader, NULL, wait_for_idle_wake, &idle) == 0);
+    CHECK(sem_wait(&parked) == 0);
+    tetracheilostoma_worker_clock_heartbeat(TETRACHEILOSTOMA_CLOCK_ONE);
+    CHECK(pthread_join(reader, NULL) == 0 && idle.result == generation + 1);
+    CHECK(tetracheilostoma_worker_clock_idle(generation, UINT64_MAX) == idle.result);
+    CHECK(tetracheilostoma_worker_clock_idle(idle.result, 1000000) == idle.result);
     CHECK(sem_destroy(&parked) == 0);
     return 0;
 }

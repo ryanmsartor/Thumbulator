@@ -521,6 +521,74 @@ static int test_machine_button_pin(void)
     return 0;
 }
 
+typedef struct {
+    unsigned calls;
+    uint64_t timeout_ns[4];
+} idle_state;
+
+static void record_idle(void *context, uint64_t timeout_ns)
+{
+    idle_state *state = context;
+    if (state->calls < sizeof(state->timeout_ns) / sizeof(state->timeout_ns[0]))
+        state->timeout_ns[state->calls] = timeout_ns;
+    ++state->calls;
+}
+
+static int test_machine_idle(void)
+{
+    thumby_framebuffer buffer;
+    idle_state state = { 0 };
+    tetracheilostoma_config config = { .framebuffer = &buffer, .context = &state, .idle = record_idle };
+    CHECK(tetracheilostoma_run(&config,
+          "import machine\n"
+          "machine.idle()\n"
+          "timer = machine.Timer(-1)\n"
+          "machine.idle()\n"
+          "timer.init(period=5000, callback=lambda t: None)\n"
+          "machine.idle()\n"
+          "timer.deinit()\n"
+          "machine.idle()\n") == TETRACHEILOSTOMA_OK);
+    CHECK(state.calls == 4);
+    CHECK(state.timeout_ns[0] == UINT64_MAX && state.timeout_ns[1] == UINT64_MAX);
+    CHECK(state.timeout_ns[2] > 0 && state.timeout_ns[2] <= UINT64_C(5000000000));
+    CHECK(state.timeout_ns[3] == UINT64_MAX);
+    return 0;
+}
+
+typedef struct {
+    unsigned calls;
+    uint32_t buttons;
+} idle_input_state;
+
+static bool idle_input_buttons(void *context, uint32_t *buttons)
+{
+    *buttons = ((idle_input_state *)context)->buttons;
+    return true;
+}
+
+static void idle_input_wake(void *context, uint64_t timeout_ns)
+{
+    idle_input_state *state = context;
+    (void)timeout_ns;
+    ++state->calls;
+    state->buttons = THUMBULATOR_BUTTON_A;
+}
+
+static int test_machine_idle_input(void)
+{
+    thumby_framebuffer buffer;
+    idle_input_state state = { 0 };
+    tetracheilostoma_config config = {
+        .framebuffer = &buffer, .buttons = idle_input_buttons, .context = &state, .idle = idle_input_wake
+    };
+    CHECK(tetracheilostoma_run(&config,
+          "import machine, thumby\n"
+          "while not thumby.buttonA.justPressed():\n"
+          "    machine.idle()\n") == TETRACHEILOSTOMA_OK);
+    CHECK(state.calls == 1 && state.buttons == THUMBULATOR_BUTTON_A);
+    return 0;
+}
+
 static int test_machine_timer(void)
 {
     thumby_framebuffer buffer;
@@ -1048,6 +1116,7 @@ int main(void)
            test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||
            test_machine_mem_sio_gpio_out() ||
-           test_machine_adc() || test_machine_button_pin() || test_machine_timer() ||
+           test_machine_adc() || test_machine_button_pin() || test_machine_idle() ||
+           test_machine_idle_input() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();
 }

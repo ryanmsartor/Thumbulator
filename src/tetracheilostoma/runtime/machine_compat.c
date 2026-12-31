@@ -76,6 +76,8 @@ static tetracheilostoma_mem machine_mem16 = { { &machine_mem_type }, 2 };
 static tetracheilostoma_mem machine_mem32 = { { &machine_mem_type }, 4 };
 static tetracheilostoma_timer *timers[TIMER_MAX_INSTANCES];
 static size_t timer_count;
+static const tetracheilostoma_config *active_config;
+static mp_obj_t platform_idle;
 static pthread_t timer_owner;
 static bool timer_polling;
 static tetracheilostoma_pwm_play_fn pwm_play;
@@ -569,6 +571,33 @@ static uint64_t timer_now_ns(void)
     return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
 }
 
+static uint64_t timer_idle_timeout_ns(void)
+{
+    uint64_t now, timeout = UINT64_MAX;
+    if (timer_count == 0) return timeout;
+    now = timer_now_ns();
+    if (now == 0) return 0;
+    for (size_t i = 0; i < timer_count; ++i) {
+        tetracheilostoma_timer *timer = timers[i];
+        uint64_t remaining;
+        if (!timer->active) continue;
+        if (timer->deadline_ns <= now) return 0;
+        remaining = timer->deadline_ns - now;
+        if (remaining < timeout) timeout = remaining;
+    }
+    return timeout;
+}
+
+static mp_obj_t machine_idle(void)
+{
+    if (active_config != NULL && active_config->idle != NULL) {
+        active_config->idle(active_config->context, timer_idle_timeout_ns());
+        return mp_const_none;
+    }
+    return mp_call_function_0(platform_idle);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(machine_idle_obj, machine_idle);
+
 static void timer_register(tetracheilostoma_timer *timer)
 {
     size_t i;
@@ -819,8 +848,9 @@ static mp_obj_t unsupported_mem_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t v
                  MP_ERROR_TEXT("unsupported machine.mem32 address"));
 }
 
-void tetracheilostoma_machine_compat_register(void)
+void tetracheilostoma_machine_compat_register(const tetracheilostoma_config *config)
 {
+    active_config = config;
     machine_reset_requested = false;
     machine_soft_reset_requested = false;
     machine_frequency_hz = 125000000;
@@ -907,7 +937,9 @@ void tetracheilostoma_machine_compat_register(void)
     tetracheilostoma_add_attribute(machine, "mem8", MP_OBJ_FROM_PTR(&machine_mem8));
     tetracheilostoma_add_attribute(machine, "mem16", MP_OBJ_FROM_PTR(&machine_mem16));
     tetracheilostoma_add_attribute(machine, "mem32", MP_OBJ_FROM_PTR(&machine_mem32));
-    tetracheilostoma_add_attribute(machine, "idle", mp_load_attr(platform, qstr_from_str("idle")));
+    platform_idle = mp_load_attr(platform, qstr_from_str("idle"));
+    tetracheilostoma_add_attribute(machine, "idle", config != NULL && config->idle != NULL ?
+                                     MP_OBJ_FROM_PTR(&machine_idle_obj) : platform_idle);
     tetracheilostoma_add_attribute(machine, "PinBase", mp_load_attr(platform, qstr_from_str("PinBase")));
     tetracheilostoma_add_attribute(machine, "Signal", mp_load_attr(platform, qstr_from_str("Signal")));
     tetracheilostoma_add_attribute(machine, "Pin", MP_OBJ_FROM_PTR(&pin_type));

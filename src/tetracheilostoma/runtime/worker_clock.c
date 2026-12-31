@@ -17,6 +17,7 @@ enum { PAUSE_THRESHOLD_NS = 50000000 };
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t resumed = PTHREAD_COND_INITIALIZER;
 static uint64_t deadline, host_anchor, guest_time;
+static uint64_t control_generation;
 static uint32_t clock_rate = TETRACHEILOSTOMA_CLOCK_ONE, fractional_ns;
 static bool initialized;
 
@@ -47,6 +48,56 @@ static void advance_clock(uint64_t now)
     guest_time += scaled / TETRACHEILOSTOMA_CLOCK_ONE;
     fractional_ns = (uint32_t)(scaled % TETRACHEILOSTOMA_CLOCK_ONE);
     host_anchor = now;
+}
+
+static uint64_t guest_duration_to_host_ns(uint64_t guest_ns, uint32_t rate)
+{
+    uint64_t whole, remainder, fraction;
+    if (rate == 0) rate = TETRACHEILOSTOMA_CLOCK_ONE;
+    whole = guest_ns / rate;
+    remainder = guest_ns % rate;
+    if (whole > UINT64_MAX / TETRACHEILOSTOMA_CLOCK_ONE) return UINT64_MAX;
+    fraction = (remainder * TETRACHEILOSTOMA_CLOCK_ONE + rate - 1) / rate;
+    whole *= TETRACHEILOSTOMA_CLOCK_ONE;
+    return whole > UINT64_MAX - fraction ? UINT64_MAX : whole + fraction;
+}
+
+uint64_t tetracheilostoma_worker_clock_generation(void)
+{
+    uint64_t generation;
+    pthread_mutex_lock(&lock);
+    generation = control_generation;
+    pthread_mutex_unlock(&lock);
+    return generation;
+}
+
+/* Wait for new frontend control, or for a guest timer deadline. The caller
+ * passes the most recent generation observed with its button state so a
+ * control update between the button read and this wait cannot be lost. */
+uint64_t tetracheilostoma_worker_clock_idle(uint64_t generation, uint64_t timeout_ns)
+{
+    struct timespec absolute;
+    uint64_t current;
+    int error = 0;
+    pthread_mutex_lock(&lock);
+    current = control_generation;
+    if (current == generation && timeout_ns != 0) {
+        if (timeout_ns == UINT64_MAX) {
+            while (control_generation == generation)
+                pthread_cond_wait(&resumed, &lock);
+        } else if (clock_gettime(CLOCK_REALTIME, &absolute) == 0) {
+            uint64_t host_ns = guest_duration_to_host_ns(timeout_ns, clock_rate);
+            uint64_t seconds = host_ns / UINT64_C(1000000000);
+            uint64_t nanoseconds = (uint64_t)absolute.tv_nsec + host_ns % UINT64_C(1000000000);
+            absolute.tv_sec += (time_t)(seconds + nanoseconds / UINT64_C(1000000000));
+            absolute.tv_nsec = (long)(nanoseconds % UINT64_C(1000000000));
+            while (control_generation == generation && error != ETIMEDOUT && error == 0)
+                error = pthread_cond_timedwait(&resumed, &lock, &absolute);
+        }
+    }
+    current = control_generation;
+    pthread_mutex_unlock(&lock);
+    return current;
 }
 
 void tetracheilostoma_worker_clock_wait(void)
@@ -99,6 +150,7 @@ void tetracheilostoma_worker_clock_heartbeat(uint32_t rate)
     }
     clock_rate = rate;
     deadline = now + ((uint64_t)PAUSE_THRESHOLD_NS * TETRACHEILOSTOMA_CLOCK_ONE) / rate;
+    ++control_generation;
     pthread_cond_broadcast(&resumed);
     pthread_mutex_unlock(&lock);
 }

@@ -116,9 +116,20 @@ path that actually invokes each conversion before extending these optimizations.
   evidence, not CPU percentages. The snapshots repeatedly found button and
   sprite qstr conversion and no-timer clock polling. Caching the qstrs and
   skipping polling when no timer is registered removed those stacks. Stacker
-  still sampled entirely in `machine_idle`/`sched_yield`. Three post-change CPU
-  samples per title remained near the four-second pacing window, so they do not
-  establish a general whole-game speedup.
+  still sampled entirely in `machine_idle`/`sched_yield`; its no-input title
+  loop calls `idle()` while waiting for an action. Tetra now blocks that call
+  until frontend control arrives or an active machine timer reaches its
+  deadline. On Stacker, the 30-warmup/240-frame CPU sample fell from
+  4.008 seconds to a median of 15.50 ms across three runs (13.48, 19.86, and
+  15.50 ms), while wall time stayed near 4.5 seconds. This is a large worker
+  CPU reduction for idle-heavy games, not a change to their frame pacing. The
+  other nine nearby titles remained around four seconds of worker CPU in a
+  single post-change run each. In pokeclicker, post-change
+  snapshots still landed in `display_draw_sprite` and the framebuffer blit.
+  That adapter loads eight sprite attributes for each draw, and the shared blit
+  walks visible pixels and updates each destination pixel. Three post-change
+  CPU samples per title remained near the four-second pacing window, so they do
+  not establish a general whole-game speedup.
 
 The scheduler is not cycle-accurate hardware emulation. Instruction effects
 occur at issue, memory wait states and bus contention are not modeled, exception
