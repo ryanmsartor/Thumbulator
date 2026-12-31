@@ -171,7 +171,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | SlotMachine | T · FW | T · U |
 | Snake | T · FW | T · U |
 | SnekePal | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| SongOfMorus | L · Viper, no game trace | L · title animation, 1,500-frame no-input run; Viper |
+| SongOfMorus | L · Viper, no game trace | V · interactive gameplay; Viper, timing [1] |
 | SortingAlgorithms | T · FW | T · U |
 | SpaceDebris | L · Viper, HW, no game trace | T · Viper, API |
 | SpaceEvader | T · FW | T · U |
@@ -193,7 +193,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
-| ThumbCommander | L · Native, HW, no game trace | B · C, MPY architecture; Native, API |
+| ThumbCommander | L · 180-frame no-input run, no game trace; Native, HW | B · startup, ARMv6-M MPY; Native, API |
 | Thumbdoku | L · grayscale path tested; full game open | L · grayscale test; save API, no-input run |
 | ThumBird | T · FW | T · U |
 | Thumbius | T · FW | T · U |
@@ -245,6 +245,10 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | yatzy | T · FW | T · U |
 | YurisGame | T · FW | T · U |
 | Zig | T · FW | L · save API, no-input run |
+
+[1] SongOfMorus: Re-investigate frame rate and timing during interactive play;
+the previously observed approximately 52 FPS was not reproduced in the
+recorded pacing probes. See [PERFORMANCE.md](PERFORMANCE.md#songofmorus-pacing-investigation).
 
 ## Intentionally out of scope
 

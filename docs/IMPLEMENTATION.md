@@ -612,7 +612,23 @@ animation uses pointer-annotated bitmap arguments and reads outside its bitmap.
 A temporary local probe wrapping those arguments passed the original failure
 but failed on a negative pointer read, so conversion alone was insufficient.
 With bounded negative reads and parameter wrapping, an authentic 1,500-frame
-no-input run completed; gameplay and visual accuracy remain unverified.
+no-input run completed and interactive gameplay was tested; timing and visual
+accuracy remain open.
+
+ThumbCommander's local arcade release imports an ARMv6-M native
+`platform_loader.mpy` at startup. Tetracheilostoma rejects it with
+`ValueError: incompatible .mpy arch`; `fpmath.mpy` and `grayscale.mpy` also
+declare that architecture. Thumbulator completed a 60-warmup, 120-measured
+frame JIT run, but no title or gameplay path was established. A temporary
+source-substitution probe used the upstream `platform_loader.py` at the
+revision cited in [SOURCES.md](SOURCES.md#local-compatibility-inputs), which
+is not proven to match the local arcade binary. It passed the architecture
+check but failed because Tetracheilostoma's `thumbyButton` does not export
+`ButtonClass`. That probe does not establish later compatibility. The
+upstream grayscale and fixed-point modules use hardware access and Viper, so
+their behavior and additional APIs need separate investigation; neither
+replacing compiled modules with unrelated source nor treating ARM machine
+code as host bytecode is a general compatibility solution.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.
