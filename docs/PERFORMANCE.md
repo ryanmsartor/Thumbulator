@@ -233,6 +233,38 @@ not measure complete game frame pacing.
 
 ## Recent four-game JIT profiling
 
+On 2026-12-31, a temporary userspace sampling probe on the production AArch64
+build attributed 989 of 1,552 sampled program counters to `execute_batch`,
+311 to `thumby_machine_step_time_cached`, and 78 to its separate
+`clocks_need_zero_time_advance` helper during a 1nvader run. The probe used a
+1 ms process-CPU timer, included startup and warmup, and perturbed execution;
+it was not included in the benchmark builds. Inlining that existing helper
+removes a call in the one-clock fallback without changing its conditions.
+
+Interleaved production JIT comparisons on the same host used GCC 14.2,
+`-O3`, LLE audio, 30 warmup and 120 measured frontend frames, with no input.
+The table gives mean process CPU seconds; two baseline/candidate pairs were
+run for TinyBlocks and four for each other game, alternating their order.
+
+| Game | Before | After | CPU reduction |
+|---|---:|---:|---:|
+| 1nvader | 5.5568 | 5.4760 | 1.46% |
+| Fifteen | 5.8331 | 5.7569 | 1.31% |
+| TinyBlocks | 2.6939 | 2.6949 | -0.04% |
+| Thumbdoku | 3.6692 | 3.6603 | 0.24% |
+
+Two additional interleaved interpreter pairs under the same conditions
+measured 1nvader at 5.3465 s before and 5.3000 s after (0.87% less CPU), and
+TinyBlocks at 2.5645 s before and 2.5607 s after (0.15% less CPU).
+
+The four-game JIT arithmetic mean of 0.74% is small and host/workload
+dependent; the latter two game results are within short-run variation. These no-input runs do
+not establish gameplay or physical timing accuracy. The machine-time,
+reset, save-state, clock-profile and timed-firmware tests passed. Scripted
+three-second JIT runs of 1nvader and TinyBlocks also produced byte-identical
+machine checkpoints and cumulative audio hashes against the preserved
+pre-change build; these are model-equivalence checks, not hardware validation.
+
 On 2026-12-30, before adding cycle-budget call and return continuation, two
 interleaved Release runs per mode (30 warmup, 120 measured frames, no input)
 compared JIT with the current interpreter. Mean CPU times in seconds were:

@@ -86,7 +86,10 @@ static inline thumby_machine_status step_clock(thumby_machine *machine,
 
 /* With no whole microsecond elapsed, only active cycle-driven peripherals,
  * timer IRQ repending, or deferred RTC flushing can change clock state. */
-static bool clocks_need_zero_time_advance(const rp2040 *chip)
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline bool clocks_need_zero_time_advance(const rp2040 *chip)
 {
     const rp2040_peripherals *p = &chip->peripherals;
     return p->ssi.tx_active || p->ssi.tx_count || p->ssi.rx_count ||
