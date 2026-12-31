@@ -754,9 +754,20 @@ screens, audio, saves or full gameplay. The concrete failures were:
   recognized dual-plane adapter now reach the animated menu and respond to
   input. An input-driven probe reaches gameplay but then fails on a negative
   shift in bytecode-fallback Viper code. Its source also contains many
-  `<< 1 | 1` assignments that appear to depend on Viper's raw small-integer
-  representation, so silently changing ordinary Python shift behavior would
-  not establish correct gameplay. A synthetic native-Viper probe on this
+  `<< 1 | 1` assignments that depend on Viper's raw small-integer
+  representation. An optional synthetic reference test runs the pinned
+  firmware in Thumbulator: it observes a tagged zero stored as Python zero,
+  and left shifts by -1 and 32 yielding zero. This is an emulated RP2040
+  reference, not a physical-board result. Enable it with
+  `-DTHUMBULATOR_VIPER_REFERENCE_TESTS=ON` and run
+  `ctest -R thumbulator_viper_reference` in that build directory.
+
+  A temporary negative-coordinate guard advanced the game but reached a huge
+  shift and a memory allocation failure, so it was rejected. A temporary
+  game-copy AST rewrite of tagged stores and shifts reached 1,200 gameplay
+  frames without an exception, but guessed signedness and overflow behavior
+  and needed special handling for dynamically executed code. It was rejected
+  as a production fix and does not establish gameplay correctness. A synthetic native-Viper probe on this
   AArch64 host terminated with SIGBUS directly and SIGSEGV under qemu-aarch64;
   it did not establish RP2040 semantics and is not a production solution.
 - PSdemo's oscilloscope originally failed when casting RP2040 GPIO and timer

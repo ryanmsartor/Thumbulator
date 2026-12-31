@@ -458,6 +458,9 @@ describes the `CMP` encoding (copyright Arm, all rights reserved; no code copied
   references the fork's [embedding example](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/examples/embedding/README.md)
   and Unix port initialization. The execution poll uses MicroPython's
   [`MICROPY_VM_HOOK_LOOP`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/mpconfig.h) extension point.
+  The fork's [native emitter](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/emitnative.c)
+  and [object representation](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/obj.h)
+  were consulted for the Viper investigation; no implementation was copied.
   The [machine compatibility classes](../src/tetracheilostoma/runtime/machine_compat.c)
   are original code.
   The isolated checkpoint experiment adapts the yield-state handling in
