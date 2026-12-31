@@ -230,7 +230,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyTunes | T · FW | T · U |
 | TopThumb | T · FW | T · U |
 | TreeTasker | L · Native, Viper, Gray, HW, no game trace | L · Viper, Thread, Native, API, Gray |
-| Umby&Glow | L · Native, Viper, HW, no game trace | B · masked marker: Pin not callable; grayscale hardware driver, Viper, Thread, Native, API |
+| Umby&Glow | L · Native, Viper, HW, no game trace | B · gameplay: Viper integer/shift semantics; menu and input headless, Thread, Native |
 | VirtualPet | L · HW, no game trace | L · API |
 | vpoker | T · FW | L · font and save reload |
 | WallRacer | T · FW | L · framebuf, no-input run |

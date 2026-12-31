@@ -478,8 +478,10 @@ depend on those semantics require the corresponding RP2040 firmware path.
 The runtime adds `machine.freq()` compatibility reporting 125 MHz and
 rejecting unsupported frequency changes. Setter calls preserve the emulated
 system frequency rather than changing host CPU performance. It adds a `machine.Pin` value stub and inert `machine.SPI` methods so
-games can use these APIs without touching host GPIO or SPI devices. Pin values
-are local to each object; SPI writes have no hardware effect. `machine.mem32`
+games can use these APIs without touching host GPIO or SPI devices. Callable
+`machine.Pin` input objects for the six Thumby button pins read the active-low
+frontend button state; other pin values are local to each object. SPI writes
+have no hardware effect. `machine.mem32`
 models a small set of GPIO, PWM and timer registers; unsupported `mem8`,
 `mem16` and `mem32` accesses raise `NotImplementedError` instead of delegating
 RP2040 addresses to the Unix port's host-pointer implementation.
@@ -500,6 +502,15 @@ and replaces it with an adapter mapping its two shade planes to the host
 framebuffer. Selection is independent of the game entrypoint; unknown driver
 versions and unrelated modules with the same name are left untouched. Exact
 fingerprints do not establish compatibility with modified driver versions.
+
+A recognized contiguous dual-plane `display.py` driver is also replaced by a
+host-display adapter, selected by the driver's source fingerprint rather than
+by game name. It preserves the two 360-byte display views and presents them at
+60 Hz. Its exported raw `display_buffer` spans the complete 720-byte backing
+allocation because Viper callers of the original 360-byte memoryview access the
+adjacent shade plane through a pointer. Consequently its Python length differs
+from the original memoryview; unknown driver versions and unrelated modules
+with the same name are not substituted.
 
 Journey3Dg’s original loader detects an `emulator` marker and displays its
 refusal. Tetracheilostoma masks that marker by default for all content. Its PWM register writes are translated to the host tone output.
@@ -738,11 +749,16 @@ screens, audio, saves or full gameplay. The concrete failures were:
   its bounded bitmap reads. An input-driven 900-frame run reached level one,
   created a level save, and produced audio; visual and audio fidelity remain
   unverified.
-- Umby&Glow first fails because its display driver calls `Pin` objects as
-  functions. Its hardware grayscale driver also uses direct SPI, SIO and timer
-  registers and reads buttons through `Pin`; callable pins alone are not a
-  complete solution. A generalized high-level display adapter or broader
-  peripheral emulation and input mapping are possible approaches.
+- Umby&Glow initially failed because its grayscale driver calls `Pin` objects
+  and accesses RP2040 display registers. Callable pins, input mapping and the
+  recognized dual-plane adapter now reach the animated menu and respond to
+  input. An input-driven probe reaches gameplay but then fails on a negative
+  shift in bytecode-fallback Viper code. Its source also contains many
+  `<< 1 | 1` assignments that appear to depend on Viper's raw small-integer
+  representation, so silently changing ordinary Python shift behavior would
+  not establish correct gameplay. A synthetic native-Viper probe on this
+  AArch64 host terminated with SIGBUS directly and SIGSEGV under qemu-aarch64;
+  it did not establish RP2040 semantics and is not a production solution.
 - PSdemo's oscilloscope originally failed when casting RP2040 GPIO and timer
   addresses to Viper pointers. The bounded timer and polysynth output-pin models
   now support its observed reads; a headless run and a temporary capture probe

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine_compat.h"
+#include "buttons.h"
 #include "guest_registers.h"
 #include "pin_compat.h"
 #include "module.h"
@@ -139,11 +140,25 @@ static mp_obj_t pin_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(pin_init_obj, 1, pin_init);
 
+static mp_obj_t pin_call(mp_obj_t self, size_t n_args, size_t n_kw, const mp_obj_t *args)
+{
+    tetracheilostoma_pin *pin = MP_OBJ_TO_PTR(self);
+    mp_arg_check_num(n_args, n_kw, 0, 1, false);
+    if (n_args) {
+        pin->value = mp_obj_is_true(args[0]);
+        return mp_const_none;
+    }
+    bool level;
+    uint32_t number;
+    if (pin->mode != mp_const_none && mp_obj_get_int(pin->mode) == 0 &&
+        tetracheilostoma_machine_pin_id(self, &number) &&
+        tetracheilostoma_buttons_pin_level(number, &level))
+        return MP_OBJ_NEW_SMALL_INT(level);
+    return MP_OBJ_NEW_SMALL_INT(pin->value);
+}
 static mp_obj_t pin_value(size_t n_args, const mp_obj_t *args)
 {
-    tetracheilostoma_pin *pin = MP_OBJ_TO_PTR(args[0]);
-    if (n_args == 2 && args[1] != mp_const_none) pin->value = mp_obj_is_true(args[1]);
-    return MP_OBJ_NEW_SMALL_INT(pin->value);
+    return pin_call(args[0], n_args - 1, 0, args + 1);
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(pin_value_obj, 1, 2, pin_value);
 
@@ -834,6 +849,7 @@ void tetracheilostoma_machine_compat_register(void)
     dict_set(pin_locals, "toggle", MP_OBJ_FROM_PTR(&pin_toggle_obj));
     pin_type.name = qstr_from_str("Pin");
     pin_type.make_new = pin_make_new;
+    pin_type.call = pin_call;
     pin_type.locals_dict = MP_OBJ_TO_PTR(pin_locals);
 
     dict_set(spi_locals, "MSB", MP_OBJ_NEW_SMALL_INT(0));

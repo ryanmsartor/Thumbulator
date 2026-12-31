@@ -8,6 +8,7 @@
 #include "worker_clock.h"
 #include "polysynth_identity.h"
 #include "ssd1306grey_identity.h"
+#include "dualplane_identity.h"
 #include "assets.h"
 
 #include <errno.h>
@@ -373,6 +374,7 @@ int main(void)
                                          .hide_emulator_module = !start.expose_emulator_module,
                                          .polysynth_compat = polysynth, .poly_event = send_poly_event,
                                          .ssd1306grey_compat = tetracheilostoma_ssd1306grey_supported(runtime_root, runtime_import),
+                                         .dualplane_compat = tetracheilostoma_dualplane_supported(runtime_root, runtime_import),
                                          .filesystem_root = runtime_root,
                                          .filesystem_import_path = runtime_import };
     result = tetracheilostoma_run_source(&config, start.name, start.source, start.source_length);

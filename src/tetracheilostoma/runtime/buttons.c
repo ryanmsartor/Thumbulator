@@ -19,6 +19,23 @@ static uint32_t read_buttons(void)
     return buttons;
 }
 
+bool tetracheilostoma_buttons_pin_level(unsigned pin, bool *level)
+{
+    uint32_t mask;
+    switch (pin) {
+    case 3: mask = THUMBULATOR_BUTTON_LEFT; break;
+    case 5: mask = THUMBULATOR_BUTTON_RIGHT; break;
+    case 4: mask = THUMBULATOR_BUTTON_UP; break;
+    case 6: mask = THUMBULATOR_BUTTON_DOWN; break;
+    case 27: mask = THUMBULATOR_BUTTON_A; break;
+    case 24: mask = THUMBULATOR_BUTTON_B; break;
+    default: return false;
+    }
+    if (level == NULL || active_config == NULL || active_config->buttons == NULL) return false;
+    *level = (read_buttons() & mask) == 0;
+    return true;
+}
+
 static mp_obj_t pressed(uint32_t mask)
 {
     return mp_obj_new_bool((read_buttons() & mask) != 0);

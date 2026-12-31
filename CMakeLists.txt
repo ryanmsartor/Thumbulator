@@ -125,13 +125,14 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     target_sources(tetracheilostoma_frontend PRIVATE src/shared/libretro/audio_filter.c
                    src/tetracheilostoma/libretro/pacing.c src/tetracheilostoma/libretro/poly_synth.c
                    src/tetracheilostoma/runtime/polysynth_identity.c
-                   src/tetracheilostoma/runtime/ssd1306grey_identity.c)
+                   src/tetracheilostoma/runtime/ssd1306grey_identity.c
+                   src/tetracheilostoma/runtime/dualplane_identity.c)
     target_link_libraries(tetracheilostoma_frontend PUBLIC thumby_shared)
     set_target_properties(tetracheilostoma_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(tetracheilostoma_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
     endif()
-    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/guest_registers.c src/tetracheilostoma/runtime/poly_gpio.c src/tetracheilostoma/runtime/viper_compat.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/saves_compat.c src/tetracheilostoma/runtime/ssd1306_compat.c src/tetracheilostoma/runtime/polysynth_compat.c src/tetracheilostoma/runtime/ssd1306grey_compat.c src/tetracheilostoma/runtime/hardware_compat.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
+    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/guest_registers.c src/tetracheilostoma/runtime/poly_gpio.c src/tetracheilostoma/runtime/viper_compat.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/saves_compat.c src/tetracheilostoma/runtime/ssd1306_compat.c src/tetracheilostoma/runtime/polysynth_compat.c src/tetracheilostoma/runtime/ssd1306grey_compat.c src/tetracheilostoma/runtime/dualplane_compat.c src/tetracheilostoma/runtime/hardware_compat.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
                 src/tetracheilostoma/runtime/session.c src/tetracheilostoma/runtime/mixer.c src/tetracheilostoma/libretro/thread_bridge.c src/tetracheilostoma/libretro/audio_session.c)
     add_dependencies(tetracheilostoma_runtime tetracheilostoma_micropython)
     target_include_directories(tetracheilostoma_runtime PUBLIC src/tetracheilostoma/runtime
@@ -650,6 +651,25 @@ if(BUILD_TESTING)
         add_executable(tetracheilostoma_ssd1306_tests tests/tetracheilostoma/runtime/ssd1306_tests.c)
         target_link_libraries(tetracheilostoma_ssd1306_tests PRIVATE tetracheilostoma_runtime)
         add_test(NAME tetracheilostoma_ssd1306 COMMAND tetracheilostoma_ssd1306_tests)
+        add_executable(tetracheilostoma_dualplane_compat_tests tests/tetracheilostoma/runtime/dualplane_compat_tests.c)
+        target_link_libraries(tetracheilostoma_dualplane_compat_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_dualplane_compat COMMAND tetracheilostoma_dualplane_compat_tests)
+        add_executable(tetracheilostoma_dualplane_worker_tests tests/tetracheilostoma/runtime/dualplane_worker_tests.c)
+        target_link_libraries(tetracheilostoma_dualplane_worker_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_dualplane_unknown_driver COMMAND tetracheilostoma_dualplane_worker_tests
+                 $<TARGET_FILE:tetracheilostoma_worker>)
+        set(THUMBULATOR_UMBY_SOURCE "" CACHE FILEPATH "Optional local Umby&Glow source for compatibility testing")
+        if(THUMBULATOR_UMBY_SOURCE)
+            get_filename_component(TETRACHEILOSTOMA_UMBY_DIR "${THUMBULATOR_UMBY_SOURCE}" DIRECTORY)
+            if(EXISTS "${TETRACHEILOSTOMA_UMBY_DIR}/display.py")
+                add_executable(tetracheilostoma_dualplane_identity_tests tests/tetracheilostoma/runtime/dualplane_identity_tests.c)
+                target_link_libraries(tetracheilostoma_dualplane_identity_tests PRIVATE tetracheilostoma_frontend)
+                add_test(NAME tetracheilostoma_dualplane_identity COMMAND tetracheilostoma_dualplane_identity_tests
+                         "${TETRACHEILOSTOMA_UMBY_DIR}/display.py")
+                add_test(NAME tetracheilostoma_dualplane_known_driver COMMAND tetracheilostoma_dualplane_worker_tests
+                         $<TARGET_FILE:tetracheilostoma_worker> "${TETRACHEILOSTOMA_UMBY_DIR}/display.py")
+            endif()
+        endif()
         add_executable(tetracheilostoma_ssd1306grey_compat_tests tests/tetracheilostoma/runtime/ssd1306grey_compat_tests.c)
         target_link_libraries(tetracheilostoma_ssd1306grey_compat_tests PRIVATE tetracheilostoma_runtime)
         add_test(NAME tetracheilostoma_ssd1306grey_compat COMMAND tetracheilostoma_ssd1306grey_compat_tests)
@@ -786,7 +806,7 @@ if(BUILD_TESTING)
         set(THUMBULATOR_THEXECUTOR_SOURCE "" CACHE FILEPATH "Optional local Thexecutor source for compatibility testing")
         set(THUMBULATOR_PSDEMO_SOURCE "" CACHE FILEPATH "Optional local PSdemo source for compatibility testing")
         set(THUMBULATOR_TINYMINE_SOURCE "" CACHE FILEPATH "Optional local Tinymine source for compatibility testing")
-        if(TETRACHEILOSTOMA_BUILD_LIBRETRO AND (THUMBULATOR_ROCKETCUP_SOURCE OR THUMBULATOR_THEXECUTOR_SOURCE OR THUMBULATOR_PSDEMO_SOURCE OR THUMBULATOR_TINYMINE_SOURCE))
+        if(TETRACHEILOSTOMA_BUILD_LIBRETRO AND (THUMBULATOR_ROCKETCUP_SOURCE OR THUMBULATOR_THEXECUTOR_SOURCE OR THUMBULATOR_PSDEMO_SOURCE OR THUMBULATOR_TINYMINE_SOURCE OR THUMBULATOR_UMBY_SOURCE))
             add_executable(tetracheilostoma_compat_games_tests tests/tetracheilostoma/libretro/compat_games_tests.c)
             target_link_libraries(tetracheilostoma_compat_games_tests PRIVATE tetracheilostoma_libretro tetracheilostoma_frontend)
             target_include_directories(tetracheilostoma_compat_games_tests PRIVATE src/shared/libretro)
@@ -794,6 +814,11 @@ if(BUILD_TESTING)
                 add_test(NAME tetracheilostoma_tinymine COMMAND tetracheilostoma_compat_games_tests
                          "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor" "${THUMBULATOR_TINYMINE_SOURCE}" tinymine)
                 set_tests_properties(tetracheilostoma_tinymine PROPERTIES TIMEOUT 30)
+            endif()
+            if(THUMBULATOR_UMBY_SOURCE)
+                add_test(NAME tetracheilostoma_umby_startup COMMAND tetracheilostoma_compat_games_tests
+                         "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor" "${THUMBULATOR_UMBY_SOURCE}" umby)
+                set_tests_properties(tetracheilostoma_umby_startup PROPERTIES TIMEOUT 15)
             endif()
             if(THUMBULATOR_ROCKETCUP_SOURCE)
                 add_test(NAME tetracheilostoma_rocketcup COMMAND tetracheilostoma_compat_games_tests

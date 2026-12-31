@@ -51,6 +51,8 @@ typedef struct {
     bool hide_emulator_module;
     /* Replace a supported SSD1306 grayscale driver with the host display. */
     bool ssd1306grey_compat;
+    /* Replace a supported contiguous dual-plane display driver. */
+    bool dualplane_compat;
     /* Optional display contrast callback, from 0 to 127. */
     bool (*brightness)(void *context, uint8_t level);
     bool polysynth_compat;

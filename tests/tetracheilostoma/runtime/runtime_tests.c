@@ -480,6 +480,23 @@ static int test_machine_adc(void)
     return 0;
 }
 
+static int test_machine_button_pin(void)
+{
+    static const uint32_t sequence[] = { THUMBULATOR_BUTTON_A, 0 };
+    thumby_framebuffer buffer = {0};
+    present_state state = { .succeed = true, .button_sequence = sequence, .button_sequence_size = 2 };
+    tetracheilostoma_config config = { .framebuffer = &buffer, .present = present, .buttons = buttons, .context = &state };
+    CHECK(tetracheilostoma_run(&config,
+          "import machine, thumby\n"
+          "p = machine.Pin(27, machine.Pin.IN, machine.Pin.PULL_UP)\n"
+          "assert p() == 1\n"
+          "thumby.display.update()\n"
+          "assert p.value() == 0\n"
+          "thumby.display.update()\n"
+          "assert p() == 1\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_machine_timer(void)
 {
     thumby_framebuffer buffer;
@@ -936,7 +953,17 @@ int main(void)
           "assert len(set(keys)) == 6 and thumby.buttonA != thumby.buttonB\n"
           "assert thumby.buttonA.pin.value() == 0 and thumby.buttonB.pin.value() == 1\n"
           "assert thumby.buttonL.pin.value() == 0 and thumby.buttonR.pin.value() == 1\n"
-          "assert thumby.buttonU.pin.value() == 1 and thumby.buttonD.pin.value() == 1\n"
+          "assert thumby.buttonU.pin.value() == 1 and thumby.buttonD.pin.value() == 1\n"          "p = machine.Pin(27, machine.Pin.IN, machine.Pin.PULL_UP)\n"
+          "assert p() == 0 and p.value() == 0\n"
+          "assert machine.Pin(24, machine.Pin.IN, machine.Pin.PULL_UP)() == 1\n"
+          "assert machine.Pin(3, machine.Pin.IN, machine.Pin.PULL_UP).value() == 0\n"
+          "out = machine.Pin(20, machine.Pin.OUT, value=1)\n"
+          "assert out() == 1 and out(0) is None and out.value() == 0\n"
+          "assert out.value(1) is None and out() == 1\n"
+          "try: out(1, 2)\n"
+          "except TypeError: pass\n"
+          "else: raise AssertionError\n"
+
           "assert thumby.buttonA.pressed() and not thumby.buttonB.pressed()\n"
           "assert thumby.buttonL.pressed() and not thumby.buttonR.pressed()\n"
           "assert thumby.inputPressed() and thumby.actionPressed() and thumby.dpadPressed()\n"
@@ -997,6 +1024,6 @@ int main(void)
            test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||
            test_machine_mem_sio_gpio_out() ||
-           test_machine_adc() || test_machine_timer() ||
+           test_machine_adc() || test_machine_button_pin() || test_machine_timer() ||
            test_machine_pwm() || test_machine_uart();
 }

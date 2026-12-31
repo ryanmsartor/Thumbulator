@@ -16,7 +16,7 @@ static char save_directory[] = "/tmp/tetra-compat-games-XXXXXX";
 static unsigned frames, shutdowns, changes;
 static uint64_t last_frame;
 static bool have_frame;
-static bool audio_mode, psdemo_mode, tinymine_mode, visible, positive, negative;
+static bool audio_mode, psdemo_mode, tinymine_mode, umby_mode, visible, positive, negative;
 static uint64_t nonzero;
 static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
 {
@@ -62,10 +62,11 @@ int main(int argc, char **argv)
     int saved_stderr = -1;
     CHECK(argc == 4 && mkdtemp(save_directory) != NULL);
     CHECK(strcmp(argv[3], "audio") == 0 || strcmp(argv[3], "startup") == 0 ||
-          strcmp(argv[3], "psdemo") == 0 || strcmp(argv[3], "tinymine") == 0);
+          strcmp(argv[3], "psdemo") == 0 || strcmp(argv[3], "tinymine") == 0 || strcmp(argv[3], "umby") == 0);
     audio_mode = strcmp(argv[3], "audio") == 0;
     psdemo_mode = strcmp(argv[3], "psdemo") == 0;
     tinymine_mode = strcmp(argv[3], "tinymine") == 0;
+    umby_mode = strcmp(argv[3], "umby") == 0;
     system_directory = argv[1];
     source = read_file(argv[2], &length);
     CHECK(source && length);
@@ -96,7 +97,7 @@ int main(int argc, char **argv)
         }
     }
     CHECK(!shutdowns && frames == target && visible);
-    if (psdemo_mode || tinymine_mode) CHECK(changes > 10);
+    if (psdemo_mode || tinymine_mode || umby_mode) CHECK(changes > 10);
     if (tinymine_mode) {
         char path[512], content[512];
         CHECK(snprintf(path, sizeof(path), "%s/tetracheilostoma/Saves/Tinymine/persistent.json", save_directory) < (int)sizeof(path));

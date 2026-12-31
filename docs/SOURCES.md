@@ -63,6 +63,11 @@ No implementation code was copied. `os.uname()` uses the pinned MicroPython
 fork's [`extmod/moduos.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/moduos.c)
 implementation and build version (MicroPython contributors; MIT license).
 
+The contiguous dual-plane display adapter is original code informed by the
+[Umby&Glow display driver](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/blob/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Umby%26Glow/display.py)
+and its callers, credited to John van Leeuwen and Auri in the game. No game
+implementation code was copied; original files remain local test inputs.
+
 The SSD1306 grayscale compatibility adapter is original code. Its grayscale plane
 mapping follows the public buffer layout in David Steinberg's
 [Journey3Dg driver](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/blob/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Journey3Dg/ssd1306grey.py).
