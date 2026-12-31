@@ -74,6 +74,30 @@ static bool game_hides_emulator_marker(const char *name)
     return strcmp(base, "BadApple.py") == 0 || strcmp(base, "Journey3Dg.py") == 0;
 }
 
+/* Identify the exact normalized synth source before enabling its PIO adapter. */
+static bool supported_polysynth(const char *name, const char *root, const char *import_path)
+{
+    const char *base = strrchr(name, '/');
+    char path[1024];
+    unsigned char buffer[4096];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t total = 0, n;
+    FILE *file;
+    base = base ? base + 1 : name;
+    if (strcmp(base, "TinyFreddy.py") != 0 || !root || !import_path ||
+        snprintf(path, sizeof(path), "%s%s/polysynth.py", root, import_path) >= (int)sizeof(path)) return false;
+    file = fopen(path, "rb");
+    if (!file) return false;
+    while ((n = fread(buffer, 1, sizeof(buffer), file)) != 0) {
+        total += n;
+        if (total > 20856) break;
+        for (size_t i = 0; i < n; ++i) { hash ^= buffer[i]; hash *= UINT64_C(1099511628211); }
+    }
+    bool valid = !ferror(file) && total == 20856 && hash == UINT64_C(0x16adb56a7de95529);
+    fclose(file);
+    return valid;
+}
+
 static bool parent_connected(void *context)
 {
     (void)context;
@@ -232,6 +256,19 @@ static bool stop_tone(void *context)
     return flush_audio_samples() && send_tone(true, 0, 0);
 }
 
+static bool send_poly_event(void *context, const tetracheilostoma_poly_event *event)
+{
+    uint8_t payload[TETRACHEILOSTOMA_POLY_EVENT_SIZE];
+    (void)context;
+    tetracheilostoma_process_put_u32(payload, (uint32_t)event->timestamp_ns);
+    tetracheilostoma_process_put_u32(payload + 4, (uint32_t)(event->timestamp_ns >> 32));
+    tetracheilostoma_process_put_u32(payload + 8, event->operation);
+    tetracheilostoma_process_put_u32(payload + 12, event->channel);
+    tetracheilostoma_process_put_u32(payload + 16, event->value);
+    tetracheilostoma_process_put_u32(payload + 20, event->tick_hz);
+    return send_message(TETRACHEILOSTOMA_PROCESS_POLY, payload, sizeof(payload));
+}
+
 int main(void)
 {
     uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE], result_bytes[4], *payload;
@@ -349,6 +386,11 @@ int main(void)
         if (length > 0 && (size_t)length < sizeof(path) && thumbulator_libretro_read_large_font(path, large_font) == 0)
             font_mappings[font_mapping_count++] = (tetracheilostoma_font){ "/lib/font8x8.bin", large_font, sizeof(large_font) };
     }
+    const char *runtime_root = start.filesystem_root != NULL ? start.filesystem_root :
+                               game_directory[0] == '\0' ? NULL : game_directory;
+    const char *runtime_import = start.filesystem_import_path != NULL ? start.filesystem_import_path :
+                                 import_path[0] == '\0' ? NULL : import_path;
+    bool polysynth = supported_polysynth(start.name, runtime_root, runtime_import);
     config = (tetracheilostoma_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
                                          .brightness = brightness,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,
@@ -357,15 +399,13 @@ int main(void)
                                          .play_tone = play_tone,
                                          .stop_tone = stop_tone,
                                          .pwm_sample = queue_pwm_sample,
-                                         .hide_emulator_module = game_hides_emulator_marker(start.name),
+                                         .hide_emulator_module = game_hides_emulator_marker(start.name) || polysynth,
+                                         .polysynth_compat = polysynth, .poly_event = send_poly_event,
                                          .journey3dg_compat = strcmp(strrchr(start.name, '/') == NULL ? start.name :
                                                                      strrchr(start.name, '/') + 1,
                                                                      "Journey3Dg.py") == 0,
-                                         .filesystem_root = start.filesystem_root != NULL ? start.filesystem_root :
-                                                            game_directory[0] == '\0' ? NULL : game_directory,
-                                         .filesystem_import_path = start.filesystem_import_path != NULL ?
-                                                                   start.filesystem_import_path :
-                                                                   import_path[0] == '\0' ? NULL : import_path };
+                                         .filesystem_root = runtime_root,
+                                         .filesystem_import_path = runtime_import };
     result = tetracheilostoma_run_source(&config, start.name, start.source, start.source_length);
     tetracheilostoma_worker_files_remove(&start, game_directory);
 send_result:

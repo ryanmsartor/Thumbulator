@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "process_protocol.h"
+#include "poly_protocol.h"
 #include <string.h>
 
 void tetracheilostoma_process_put_u32(uint8_t *output, uint32_t value)
@@ -27,6 +28,8 @@ static bool valid_header(uint32_t type, uint32_t length)
         return length == 4 || length == 8;
     case TETRACHEILOSTOMA_PROCESS_CONTROL:
         return length == 8;
+    case TETRACHEILOSTOMA_PROCESS_POLY:
+        return length == TETRACHEILOSTOMA_POLY_EVENT_SIZE;
     case TETRACHEILOSTOMA_PROCESS_FINISH:
         return length == 4;
     case TETRACHEILOSTOMA_PROCESS_FRAME:

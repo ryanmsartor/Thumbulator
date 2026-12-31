@@ -6,6 +6,7 @@
 
 #include "framebuffer.h"
 #include "button_state.h"
+#include "poly_protocol.h"
 #include <stddef.h>
 
 typedef bool (*tetracheilostoma_present_fn)(void *context, const thumby_framebuffer *buffer);
@@ -52,6 +53,8 @@ typedef struct {
     bool journey3dg_compat;
     /* Optional display contrast callback, from 0 to 127. */
     bool (*brightness)(void *context, uint8_t level);
+    bool polysynth_compat;
+    bool (*poly_event)(void *context, const tetracheilostoma_poly_event *event);
 } tetracheilostoma_config;
 
 typedef enum {

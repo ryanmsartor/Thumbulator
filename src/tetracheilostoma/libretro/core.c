@@ -578,6 +578,7 @@ RETRO_API void retro_run(void)
                 request_shutdown("could not advance audio", 0);
                 return;
             }
+            tetracheilostoma_poly_render(&bridge.poly, discarded, CORE_AUDIO_FRAMES);
             if (!audio_backpressure) report(RETRO_LOG_WARN, "frontend audio is backpressured", 0);
             audio_backpressure = true;
             return;

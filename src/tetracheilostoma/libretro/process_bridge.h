@@ -6,6 +6,7 @@
 
 #include "audio_bridge.h"
 #include "process_session.h"
+#include "poly_synth.h"
 
 enum { TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY = 32768 };
 
@@ -15,15 +16,18 @@ typedef struct {
     uint8_t brightness;
     uint32_t clock_rate;
     thumby_tone tone;
+    tetracheilostoma_poly_synth poly;
     thumbulator_libretro_audio audio;
     uint16_t pwm_audio[TETRACHEILOSTOMA_LIBRETRO_PWM_AUDIO_CAPACITY];
     tetracheilostoma_process_event pending_audio_event;
+    tetracheilostoma_poly_event pending_poly_event;
     size_t pwm_read;
     size_t pwm_count;
     uint32_t pwm_resample_phase;
     int16_t pwm_current_sample;
     bool pwm_stream_active;
     bool has_pending_audio_event;
+    bool has_pending_poly_event;
     tetracheilostoma_status result;
     bool has_result;
 } tetracheilostoma_libretro_process_bridge;

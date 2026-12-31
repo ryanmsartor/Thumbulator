@@ -33,6 +33,8 @@ void tetracheilostoma_viper_register(bool expose_emulator_module);
 void tetracheilostoma_saves_register(const char *filesystem_root, bool storage_available);
 void tetracheilostoma_ssd1306_compat_register(void);
 void tetracheilostoma_journey3dg_compat_register(void);
+void tetracheilostoma_polysynth_register(const tetracheilostoma_config *config);
+void tetracheilostoma_polysynth_detach(void);
 
 static atomic_flag runtime_busy = ATOMIC_FLAG_INIT;
 
@@ -129,6 +131,8 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_saves_register(config->filesystem_root, config->filesystem_root != NULL || config->allow_host_filesystem);
             tetracheilostoma_grayscale_compat_register();
             tetracheilostoma_ssd1306_compat_register();
+            if (config->polysynth_compat)
+                tetracheilostoma_polysynth_register(config);
             if (config->journey3dg_compat)
                 tetracheilostoma_journey3dg_compat_register();
             qstr source_name = qstr_from_str(name);
@@ -158,6 +162,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
         tetracheilostoma_buttons_detach();
         tetracheilostoma_machine_compat_detach();
         tetracheilostoma_audio_detach();
+        tetracheilostoma_polysynth_detach();
 #if MICROPY_PY_THREAD
         mp_thread_deinit();
 #endif
