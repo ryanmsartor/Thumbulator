@@ -511,8 +511,8 @@ Standard `staticmethod`, `classmethod` and `property` decorators are handled
 by the language runtime.
 
 The scan found nine `@rp2.asm_pio` uses in `MidiPlayer`, `PSdemo` and
-`TinyFreddy`. PIO behavior and the `rp2` module remain unsupported, so decorator
-handling alone would not make those games compatible.
+`TinyFreddy`. General PIO behavior remains unsupported; the restricted
+polysynth adapter described below handles only recognized library versions.
 
 The 399 Viper decorators occur in 49 files. A host Python AST scan classified
 375 functions; three files containing the other 24 decorators do not parse as
@@ -644,8 +644,8 @@ single-player gameplay remains unverified. Thumbulator completed a 180-frame
 no-input JIT run, without establishing a game-level path.
 
 TinyFreddy imports its bundled `polysynth.py`, which imports `rp2` and defines
-PIO wave generators and a mixer. The unmodified game currently stops at that
-missing import on Tetracheilostoma. Its bundled synth has an emulator path
+PIO wave generators and a mixer. The unmodified game previously stopped at the
+missing `rp2` import on Tetracheilostoma. Its bundled synth has an emulator path
 that replaces state machines with placeholders and sends its first square-wave
 channel to `emulator.audio_breakpoint`; the runtime exposes the `emulator`
 marker but not that function. A temporary probe with a decorator-only `rp2`
@@ -667,19 +667,26 @@ title, and reached the office loop. The stand-ins did not render audio or model
 FIFO timing, so this establishes a possible integration boundary, not sound
 accuracy or compatibility with arbitrary PIO programs.
 
-An implementation would need to identify supported synth programs and reject
-unknown PIO use, handle square and noise channels, mixer enable/disable and the
-ordered writes used for phase changes, and carry timing across the worker
-boundary into a multichannel renderer. The existing tone renderer has one
-voice and the PCM path selects a single stream, so neither directly supplies
-that mixer. Timing, overlapping effects, clipping, noise, reconfiguration,
-pause, fast-forward and cleanup require synthetic tests and local-game
-validation. Compare with hardware before claiming fidelity. Keeping the normal
-game branch also needs save/progress verification and checks for behavioral
-differences from bytecode fallback for `micropython.native` and Timer callbacks.
-These are design notes only; the silent stand-ins are not a production fix.
-Thumbulator completed a 180-frame no-input JIT run, with no game-level path
-established.
+The worker now identifies three known normalized versions of the shared
+polysynth library by length and fingerprint, independently of game name. Only
+then does it hide the emulator marker and provide a restricted `rp2` adapter
+for the library's three programs; unrelated PIO declarations are rejected.
+The game's own sequencer sends timestamped channel and mixer operations to a
+frontend renderer with seven square/noise voices. The renderer mixes with the
+existing tone or PCM stream. Its oscillator, FIFO and phase behavior are
+approximations: `tx_fifo()` reports available space, and a full four-write
+render queue replaces its last pending write. This is not general PIO
+emulation or a hardware-fidelity claim.
+
+Synthetic tests cover multiple voices, timed changes, noise, clipping,
+unsupported declarations and library identity. A 360-frame headless run of
+the authentic TinyFreddy title produced changing video and nonzero audio, and
+the normal progress branch created a save. An input-driven probe reached the
+office loop. Audio has not been auditioned or compared with hardware, and
+broader gameplay, overlapping effects, timer behavior, save reload, pause and
+fast-forward remain open. A short PSdemo run reached its synth but its
+oscilloscope thread raised a separate unsupported pointer error. Thumbulator
+completed a 180-frame no-input JIT run, with no game-level path established.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.
@@ -773,8 +780,8 @@ hardware model from a native-only build.
   both workers and cores. The [README](../README.md) lists the release archives.
 - On other supported Unix hosts, put the matching executable
   `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
-  directory itself is checked as a fallback. The input-control protocol changed
-  in version 9; update the external worker and core together.
+  directory itself is checked as a fallback. The worker protocol is version
+  10; update the external worker and core together.
 - The core embeds [fallback fonts](SOURCES.md#embedded-fallback-fonts) for
   the 5x7, 3x5 and 8x8 sizes. Optional 480-byte `font5x7.bin`, 288-byte
   `font3x5.bin` and

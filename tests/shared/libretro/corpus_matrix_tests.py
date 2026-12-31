@@ -30,7 +30,7 @@ class MatrixTests(unittest.TestCase):
             (root / 'A' / 'A.py').write_text('pass\n')
             (root / 'ThumbCommander').mkdir()
             (root / 'ThumbCommander' / 'ThumbCommander.py').write_text('pass\n')
-            for name in ('A_Reboot', 'OSMods', 'ThumbWeb'):
+            for name in ('A_Reboot', 'OSMods', 'ThumbWeb', 'TinySh'):
                 (root / name).mkdir()
                 (root / name / (name + '.py')).write_text('pass\n')
 
@@ -53,9 +53,9 @@ class MatrixTests(unittest.TestCase):
     def test_independent_pairs_and_entry_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for name in ('A', 'B', 'C', 'Empty', 'A_Reboot', 'OSMods', 'ThumbWeb', 'ThumbCommander'):
+            for name in ('A', 'B', 'C', 'Empty', 'A_Reboot', 'OSMods', 'ThumbWeb', 'TinySh', 'ThumbCommander'):
                 (root / name).mkdir()
-            for name in ('A', 'B', 'C', 'A_Reboot', 'OSMods', 'ThumbWeb', 'ThumbCommander'):
+            for name in ('A', 'B', 'C', 'A_Reboot', 'OSMods', 'ThumbWeb', 'TinySh', 'ThumbCommander'):
                 (root / name / (name + '.py')).write_text('pass\n')
             thumb = root / 'thumb'
             tetra = root / 'tetra'
@@ -85,6 +85,7 @@ class MatrixTests(unittest.TestCase):
             self.assertNotIn('A_Reboot', by_name)
             self.assertNotIn('OSMods', by_name)
             self.assertNotIn('ThumbWeb', by_name)
+            self.assertNotIn('TinySh', by_name)
             self.assertEqual(by_name['ThumbCommander']['tetra_status'], 'out of scope')
             self.assertEqual(by_name['ThumbCommander']['tetra_cpu_seconds'], '')
             self.assertEqual({backend for game, backend, _, _ in calls if game == 'ThumbCommander'},

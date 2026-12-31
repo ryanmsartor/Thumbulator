@@ -15,7 +15,7 @@ from pathlib import Path
 
 BACKENDS = ('Interpreter', 'JIT', 'Tetracheilostoma')
 # See docs/GAME_COMPATIBILITY.md for out-of-scope entries.
-EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods', 'thumbweb'})
+EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods', 'thumbweb', 'tinysh'})
 TETRACHEILOSTOMA_EXCLUDED_GAME_DIRECTORIES = frozenset({'thumbcommander'})
 
 

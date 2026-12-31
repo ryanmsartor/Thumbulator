@@ -159,7 +159,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | PicoPac | L · HW, no game trace | T · API(freq) |
 | PogoPicross | T · FW | T · U |
 | pokeclicker | T · FW | T · U |
-| PSdemo | L · Native, Viper, HW, no game trace | L · Viper, Thread, Native, API(freq,Timer) |
+| PSdemo | L · Native, Viper, HW, no game trace | L · synth startup; oscilloscope pointer error, Viper, Thread, Native |
 | QuickQuest | L · HW, no game trace | L · API |
 | RexyRunner | T · FW | T · U |
 | RocketCup | L · Native, Viper, Gray, HW, no game trace | T · Viper, Thread, Native, API, Gray |
@@ -214,7 +214,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyCalc | T · FW | L · runtime test |
 | TinyCity | T · FW | T · U |
 | TinyEdit | T · FW | L · inversion, no-input run |
-| TinyFreddy | L · 180-frame no-input run, no game trace; Native, HW | B · missing rp2; Native, audio |
+| TinyFreddy | L · 180-frame no-input run, no game trace; Native, HW | L · title/audio headless, office probe; Native, audio fidelity open |
 | TinyFrog | T · FW | T · U |
 | TinyGolf | L · Native, Viper, Gray, HW, no game trace | B · C, Viper ptr; Viper, Thread, Native, API, Gray |
 | TinyHeli | L · HW, no game trace | L · API |
@@ -222,7 +222,6 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Tinymine | T · FW | T · Thread |
 | Tinynvaders | T · FW | T · U |
 | TinyRogue | L · HW, no game trace | L · API |
-| TinySh | L · HW, no game trace | B · C, unique_id; API(unique_id) |
 | TinySkylines | L · HW, no game trace | L · API(freq) |
 | TinySort | T · FW | T · U |
 | TinyTimbers | T · FW | T · U |
@@ -257,3 +256,4 @@ recorded pacing probes. See [PERFORMANCE.md](PERFORMANCE.md#songofmorus-pacing-i
 | OSMods | Installs a replacement firmware menu. Tetracheilostoma does not run the firmware menu, and Thumbulator's `.py` content workflow bypasses it. A UF2 image with OSMods installed may work in Thumbulator, but that path is not verified. Excluded from corpus benchmarks. |
 | ThumbCommander (Tetracheilostoma) | Its required ARMv6-M native `.mpy` modules are outside the source-execution core's scope. Thumbulator remains unresolved: a 180-frame no-input run completed, but no title or gameplay path was established. Thumbulator corpus benchmarks may still include it. |
 | ThumbWeb | Requires interactive stdin/serial input, which neither core provides. Excluded from both cores' corpus benchmarks. |
+| TinySh | A device-oriented command shell and filesystem utility; excluded from both cores' compatibility tracking and corpus benchmarks. |

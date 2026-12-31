@@ -51,6 +51,23 @@ int main(void)
     tetracheilostoma_poly_render(&s, samples, 10);
     CHECK(samples[0] == INT16_MIN);
     CHECK(tetracheilostoma_poly_init(&s, 1000));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_CONFIGURE, 0, 0, 1000));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_WRITE, 0, 9, 0));
+    for (unsigned value = 19; value <= 59; value += 10)
+        CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_WRITE, 0, value, 0));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_MIXER, 0, 1, 0));
+    memset(samples, 0, sizeof(samples));
+    tetracheilostoma_poly_render(&s, samples, 1);
+    CHECK(s.voices[0].used == 4 && s.voices[0].pending[0] == 19 &&
+          s.voices[0].pending[1] == 29 && s.voices[0].pending[2] == 39 &&
+          s.voices[0].pending[3] == 59);
+    CHECK(tetracheilostoma_poly_init(&s, 1000));
+    for (unsigned i = 0; i < TETRACHEILOSTOMA_POLY_QUEUE; ++i)
+        CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_MIXER, 0, 0, 0));
+    CHECK(!event(&s, base, TETRACHEILOSTOMA_POLY_MIXER, 0, 0, 0));
+    tetracheilostoma_poly_render(&s, samples, 1);
+    CHECK(s.count == 0);
+    CHECK(tetracheilostoma_poly_init(&s, 1000));
     CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_CONFIGURE, 0, 1, 1000));
     CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_WRITE, 0, 1, 0));
     CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_MIXER, 0, 1, 0));

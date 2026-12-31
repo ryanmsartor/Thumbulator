@@ -145,6 +145,8 @@ Inputs include `1nvader/1nvader.py`, `Coinflip/coin.bin`, `Magic8Ball/Magic8Ball
 [ThumbWeb](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/ThumbWeb),
 [Tiny Monster Trainer](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Tiny_Monster_Trainer),
 [TinyFreddy](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/TinyFreddy),
+[MidiPlayer](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/MidiPlayer),
+[PSdemo](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/PSdemo),
 [BadApple](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/BadApple)
 and [XirbysDreamland](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/XirbysDreamland).
 The BadApple buffer adapters are original code. Local tests also use the
@@ -154,9 +156,12 @@ The ThumbCommander source-substitution investigation also referenced xris99's
 and the pinned MicroPython fork's [`.mpy` format documentation](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/docs/reference/mpyfiles.rst)
 and [architecture flags](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/py/persistentcode.h).
 The upstream entrypoint differs from the local arcade version; no game code was copied into this project.
-TinyFreddy credits TransitorTestor for its bundled polysynth. Its sources and
-the pinned Code Editor's `thumbyAudio.py` were referenced to investigate the
-emulator audio breakpoint; no implementation was copied.
+TinyFreddy credits TransitorTestor for its bundled polysynth; MidiPlayer credits
+transistortester for `polysynth.py` and `midi.py`. The adapter independently
+models the documented control and waveform behavior of those local synth
+sources; it is a behavioral translation, not a copied implementation. The
+pinned Code Editor's `thumbyAudio.py` was also referenced when investigating
+the emulator audio breakpoint. No game source or assets are distributed here.
 These game and font inputs are excluded from release packages. Check each
 asset's terms before reuse.
 

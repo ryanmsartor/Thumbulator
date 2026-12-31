@@ -123,7 +123,8 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
                                src/tetracheilostoma/libretro src/shared/libretro)
     target_compile_features(tetracheilostoma_frontend PUBLIC c_std_11)
     target_sources(tetracheilostoma_frontend PRIVATE src/shared/libretro/audio_filter.c
-                   src/tetracheilostoma/libretro/pacing.c src/tetracheilostoma/libretro/poly_synth.c)
+                   src/tetracheilostoma/libretro/pacing.c src/tetracheilostoma/libretro/poly_synth.c
+                   src/tetracheilostoma/runtime/polysynth_identity.c)
     target_link_libraries(tetracheilostoma_frontend PUBLIC thumby_shared)
     set_target_properties(tetracheilostoma_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -762,6 +763,18 @@ if(BUILD_TESTING)
             add_test(NAME tetracheilostoma_tinyfreddy COMMAND tetracheilostoma_tinyfreddy_tests
                      "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor" "${THUMBULATOR_TINYFREDDY_SOURCE}")
             set_tests_properties(tetracheilostoma_tinyfreddy PROPERTIES TIMEOUT 20)
+            get_filename_component(TETRACHEILOSTOMA_TINYFREDDY_DIR "${THUMBULATOR_TINYFREDDY_SOURCE}" DIRECTORY)
+            get_filename_component(TETRACHEILOSTOMA_GAMES_ROOT "${TETRACHEILOSTOMA_TINYFREDDY_DIR}" DIRECTORY)
+            set(TETRACHEILOSTOMA_POLYSYNTH_FIXTURES "${TETRACHEILOSTOMA_TINYFREDDY_DIR}/polysynth.py")
+            foreach(GAME IN ITEMS MidiPlayer PSdemo)
+                if(EXISTS "${TETRACHEILOSTOMA_GAMES_ROOT}/${GAME}/polysynth.py")
+                    list(APPEND TETRACHEILOSTOMA_POLYSYNTH_FIXTURES "${TETRACHEILOSTOMA_GAMES_ROOT}/${GAME}/polysynth.py")
+                endif()
+            endforeach()
+            add_executable(tetracheilostoma_polysynth_identity_tests tests/tetracheilostoma/runtime/polysynth_identity_tests.c)
+            target_link_libraries(tetracheilostoma_polysynth_identity_tests PRIVATE tetracheilostoma_frontend)
+            add_test(NAME tetracheilostoma_polysynth_identity COMMAND tetracheilostoma_polysynth_identity_tests
+                     ${TETRACHEILOSTOMA_POLYSYNTH_FIXTURES})
         endif()
         if(THUMBULATOR_1NVADER_SOURCE AND THUMBULATOR_FONT_FILE)
             add_test(NAME tetracheilostoma_1nvader_game COMMAND tetracheilostoma_1nvader_tests

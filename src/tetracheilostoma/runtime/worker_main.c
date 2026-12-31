@@ -6,6 +6,7 @@
 #include "worker_files.h"
 #include "runtime.h"
 #include "worker_clock.h"
+#include "polysynth_identity.h"
 #include "assets.h"
 
 #include <errno.h>
@@ -72,30 +73,6 @@ static bool game_hides_emulator_marker(const char *name)
     const char *base = strrchr(name, '/');
     base = base == NULL ? name : base + 1;
     return strcmp(base, "BadApple.py") == 0 || strcmp(base, "Journey3Dg.py") == 0;
-}
-
-/* Identify the exact normalized synth source before enabling its PIO adapter. */
-static bool supported_polysynth(const char *name, const char *root, const char *import_path)
-{
-    const char *base = strrchr(name, '/');
-    char path[1024];
-    unsigned char buffer[4096];
-    uint64_t hash = UINT64_C(14695981039346656037);
-    size_t total = 0, n;
-    FILE *file;
-    base = base ? base + 1 : name;
-    if (strcmp(base, "TinyFreddy.py") != 0 || !root || !import_path ||
-        snprintf(path, sizeof(path), "%s%s/polysynth.py", root, import_path) >= (int)sizeof(path)) return false;
-    file = fopen(path, "rb");
-    if (!file) return false;
-    while ((n = fread(buffer, 1, sizeof(buffer), file)) != 0) {
-        total += n;
-        if (total > 20856) break;
-        for (size_t i = 0; i < n; ++i) { hash ^= buffer[i]; hash *= UINT64_C(1099511628211); }
-    }
-    bool valid = !ferror(file) && total == 20856 && hash == UINT64_C(0x16adb56a7de95529);
-    fclose(file);
-    return valid;
 }
 
 static bool parent_connected(void *context)
@@ -390,7 +367,7 @@ int main(void)
                                game_directory[0] == '\0' ? NULL : game_directory;
     const char *runtime_import = start.filesystem_import_path != NULL ? start.filesystem_import_path :
                                  import_path[0] == '\0' ? NULL : import_path;
-    bool polysynth = supported_polysynth(start.name, runtime_root, runtime_import);
+    bool polysynth = tetracheilostoma_polysynth_supported(runtime_root, runtime_import);
     config = (tetracheilostoma_config){ .framebuffer = &framebuffer, .present = present, .buttons = buttons,
                                          .brightness = brightness,
                                          .context = &context, .poll = parent_connected, .default_font = start.font,

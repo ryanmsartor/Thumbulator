@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 # See docs/GAME_COMPATIBILITY.md for out-of-scope entries.
-EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods', 'thumbweb'})
+EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods', 'thumbweb', 'tinysh'})
 
 
 def run(executable, system, game, backend, warmup_frames, frames, timeout):

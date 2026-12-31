@@ -12,21 +12,26 @@ class PIO:
 _programs = ('pio_mixer', 'pio_wavegen', 'pio_lfsr')
 _next_channel = 0
 
+class _Program:
+    def __init__(self, name):
+        self.name = name
+
 def asm_pio(*args, **kwargs):
     if args:
         raise NotImplementedError('unsupported PIO declaration')
     def decorate(function):
         name = function.__name__
-        if name not in _programs:
+        if name not in _programs or function.__globals__.get('__name__') != 'polysynth':
             raise NotImplementedError('unsupported PIO program')
-        return name
+        return _Program(name)
     return decorate
 
 class StateMachine:
     def __init__(self, number, program, **kwargs):
         global _next_channel
-        if not 0 <= number <= 7 or program not in _programs:
+        if not 0 <= number <= 7 or not isinstance(program, _Program) or program.name not in _programs:
             raise NotImplementedError('unsupported PIO state machine')
+        program = program.name
         self._program = program
         self._active = False
         if program == 'pio_mixer':
