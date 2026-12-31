@@ -686,7 +686,13 @@ static int test_text(void)
           "assert d.getPixel(0, 1) and not d.getPixel(0, 0)\n"
           "d.drawText('!', 0, 0, 1)\n"
           "d.drawText('!', 0, 0, 0)\n"
-          "assert not d.getPixel(0, 0) and not d.getPixel(0, 1)\n") == TETRACHEILOSTOMA_OK);
+          "assert not d.getPixel(0, 0) and not d.getPixel(0, 1)\n"
+          "d.textHeight = 10\n"
+          "d.drawText('!', 0, 0, 1)\n"
+          "assert d.getPixel(0, 0) and not d.getPixel(0, 8)\n"
+          "d.setPixel(0, 9, 1)\n"
+          "d.drawText('!', 0, 0, 0)\n"
+          "assert d.getPixel(0, 9) and not d.getPixel(0, 0)\n") == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_run(&config,
           "import thumby, io, gc\n"
           "d = thumby.display\n"

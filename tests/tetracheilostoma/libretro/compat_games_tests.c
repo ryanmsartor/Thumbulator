@@ -16,7 +16,7 @@ static char save_directory[] = "/tmp/tetra-compat-games-XXXXXX";
 static unsigned frames, shutdowns, changes;
 static uint64_t last_frame;
 static bool have_frame;
-static bool audio_mode, psdemo_mode, visible, positive, negative;
+static bool audio_mode, psdemo_mode, tinymine_mode, visible, positive, negative;
 static uint64_t nonzero;
 static bool RETRO_CALLCONV environment(unsigned cmd, void *data)
 {
@@ -50,8 +50,9 @@ static int16_t RETRO_CALLCONV input(unsigned port, unsigned device, unsigned ind
 {
     if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0 || id != RETRO_DEVICE_ID_JOYPAD_A)
         return 0;
-    return psdemo_mode ? frames >= 300 && frames < 306 :
-           audio_mode && frames > 90 && frames % 120 < 5;
+    if (psdemo_mode) return frames >= 300 && frames < 306;
+    if (tinymine_mode) return frames >= 120 && frames % 240 < 120;
+    return audio_mode && frames > 90 && frames % 120 < 5;
 }
 int main(int argc, char **argv)
 {
@@ -60,9 +61,11 @@ int main(int argc, char **argv)
     FILE *diagnostics = NULL;
     int saved_stderr = -1;
     CHECK(argc == 4 && mkdtemp(save_directory) != NULL);
-    CHECK(strcmp(argv[3], "audio") == 0 || strcmp(argv[3], "startup") == 0 || strcmp(argv[3], "psdemo") == 0);
+    CHECK(strcmp(argv[3], "audio") == 0 || strcmp(argv[3], "startup") == 0 ||
+          strcmp(argv[3], "psdemo") == 0 || strcmp(argv[3], "tinymine") == 0);
     audio_mode = strcmp(argv[3], "audio") == 0;
     psdemo_mode = strcmp(argv[3], "psdemo") == 0;
+    tinymine_mode = strcmp(argv[3], "tinymine") == 0;
     system_directory = argv[1];
     source = read_file(argv[2], &length);
     CHECK(source && length);
@@ -76,7 +79,7 @@ int main(int argc, char **argv)
     }
     CHECK(retro_load_game(&game));
     const struct timespec delay = { 0, 16666667 };
-    unsigned target = psdemo_mode ? 720 : audio_mode ? 420 : 180;
+    unsigned target = tinymine_mode ? 900 : psdemo_mode ? 720 : audio_mode ? 420 : 180;
     for (unsigned i = 0; i < target && !shutdowns; ++i) { retro_run(); nanosleep(&delay, NULL); }
     retro_unload_game(); retro_deinit(); free(source);
     if (psdemo_mode) {
@@ -93,7 +96,17 @@ int main(int argc, char **argv)
         }
     }
     CHECK(!shutdowns && frames == target && visible);
-    if (psdemo_mode) CHECK(changes > 10);
+    if (psdemo_mode || tinymine_mode) CHECK(changes > 10);
+    if (tinymine_mode) {
+        char path[512], content[512];
+        CHECK(snprintf(path, sizeof(path), "%s/tetracheilostoma/Saves/Tinymine/persistent.json", save_directory) < (int)sizeof(path));
+        FILE *file = fopen(path, "rb");
+        CHECK(file != NULL);
+        size_t n = fread(content, 1, sizeof(content) - 1, file);
+        CHECK(!ferror(file) && fclose(file) == 0);
+        content[n] = '\0';
+        CHECK(strstr(content, "\"levelNumber\"") != NULL);
+    }
     if (audio_mode || psdemo_mode) CHECK(nonzero > 1000 && positive && negative);
     tetracheilostoma_worker_files_remove_directory(save_directory);
     return 0;

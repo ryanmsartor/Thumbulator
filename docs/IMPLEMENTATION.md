@@ -620,6 +620,9 @@ compatibility views, not general RP2040 memory emulation. With the marker expose
 TinyGolf's original startup and a headless input probe reached level start, aim,
 power selection and ball roll with these views. Its visual and timing accuracy still need interactive
 verification.
+Font glyphs use one byte per column, as in the editor library's `setFont`.
+If a requested text height exceeds eight, the additional rows are blank rather
+than reading beyond that buffer. This does not implement multi-page font data.
 The normalizer wraps pointer-annotated parameters for Viper functions with
 simple single-line signatures and a simple first statement. Other signatures,
 docstring-first functions and compound first statements retain the ordinary
@@ -728,9 +731,13 @@ screens, audio, saves or full gameplay. The concrete failures were:
   underlying sprite class, and an authentic 180-frame startup run completed.
   Hardware-mode link uses UART; Tetra's UART is a stub, so linked play needs a
   transport and separate testing.
-- Tinymine requests `font5x7.bin` with height 10, rejected by `setFont`.
-  Firmware-compatible behavior for this mismatched height and its background
-  audio task need separate validation.
+- Tinymine requests `font5x7.bin` with height 10. The firmware's text renderer
+  allocates only one byte per column and reads outside that buffer for rows
+  above eight, so those rows are undefined on hardware. The runtime retains
+  the requested height and treats those missing rows as zero, consistent with
+  its bounded bitmap reads. An input-driven 900-frame run reached level one,
+  created a level save, and produced audio; visual and audio fidelity remain
+  unverified.
 - Umby&Glow first fails because its display driver calls `Pin` objects as
   functions. Its hardware grayscale driver also uses direct SPI, SIO and timer
   registers and reads buttons through `Pin`; callable pins alone are not a

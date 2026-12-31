@@ -219,7 +219,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyGolf | L · Native, Viper, Gray, HW, no game trace | L · gameplay headless with emulator marker exposed; Viper, Native, Gray, visual fidelity open |
 | TinyHeli | L · HW, no game trace | L · API |
 | tinymem | T · FW | T · U |
-| Tinymine | T · FW | B · font height 10; Thread |
+| Tinymine | T · FW | L · title, first level and save headless; Thread, visual fidelity open |
 | Tinynvaders | T · FW | T · U |
 | TinyRogue | L · HW, no game trace | L · API |
 | TinySkylines | L · HW, no game trace | L · API(freq) |

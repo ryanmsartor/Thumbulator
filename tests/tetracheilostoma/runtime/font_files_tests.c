@@ -38,6 +38,17 @@ int main(void)
         "else: assert False\n"
         "d.drawText('!', 3, 0, 1)\n"
         "assert d.getPixel(3,0) and d.getPixel(4,1)\n"
+        "d.setFont('/font.bin', 2, 10, 1)\n"
+        "assert d.textHeight == 10\n"
+        "d.fill(0)\n"
+        "d.drawText('!', 0, 0, 1)\n"
+        "assert d.getPixel(0, 0) and d.getPixel(1, 1)\n"
+        "assert not d.getPixel(0, 8) and not d.getPixel(1, 9)\n"
+        "d.setPixel(0, 8, 1)\n"
+        "d.drawText('!', 0, 0, 0)\n"
+        "assert d.getPixel(0, 8) and not d.getPixel(0, 0)\n"
+        "d.drawText('!', 3, -9, 1)\n"
+        "assert not d.getPixel(3, 0)\n"
         "d.setFont('font.bin', 2, 2, 1)\n"
         "assert d.textBitmapSource == 'font.bin'\n") == TETRACHEILOSTOMA_OK);
     CHECK(unlink(path) == 0 && rmdir(root) == 0);

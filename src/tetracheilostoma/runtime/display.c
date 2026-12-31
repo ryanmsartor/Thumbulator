@@ -240,7 +240,7 @@ static void display_draw_stream_text(mp_obj_t display, mp_obj_t stream, const by
     int64_t position = x, step = (int64_t)width + spacing;
     size_t i;
     const uint8_t space = ' ';
-    if (width <= 0 || height <= 0 || height > 8 || glyph_count <= 0)
+    if (width <= 0 || height <= 0 || glyph_count <= 0)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font metadata"));
     mp_get_buffer_raise(bitmap, &data, MP_BUFFER_WRITE);
     if (data.len != (size_t)width)
@@ -258,8 +258,10 @@ static void display_draw_stream_text(mp_obj_t display, mp_obj_t stream, const by
             read_count = mp_call_function_1(mp_load_attr(stream, qstr_from_str("readinto")), bitmap);
             if (mp_obj_get_int(read_count) != width)
                 mp_raise_ValueError(MP_ERROR_TEXT("incomplete font glyph"));
-            if (!thumby_framebuffer_text(active_config->framebuffer, data.buf, data.len, width, height,
-                                         spacing, &space, 1, (int)position, y, color))
+            /* Glyph buffers contain one byte per column. Missing rows above
+             * that byte are zero, as for other bounded bitmap reads. */
+            if (!thumby_framebuffer_text(active_config->framebuffer, data.buf, data.len, width,
+                                         height > 8 ? 8 : height, spacing, &space, 1, (int)position, y, color))
                 mp_raise_ValueError(MP_ERROR_TEXT("invalid font"));
         }
         if (step > 0 && position > INT64_MAX - step) position = INT64_MAX;
@@ -295,7 +297,7 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
     if (width <= 0 || glyph_count <= 0 || (size_t)glyph_count > font_length / (size_t)width)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font metadata"));
     if (!thumby_framebuffer_text(active_config->framebuffer, font, (size_t)glyph_count * (size_t)width,
-                                 width, height, spacing, text, length,
+                                 width, height > 8 ? 8 : height, spacing, text, length,
                                  x, y, (int)color))
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font"));
     return mp_const_none;
@@ -327,7 +329,7 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
         font = active_config->default_font;
         font_length = active_config->default_font_length;
     }
-    if (width <= 0 || height <= 0 || height > 8)
+    if (width <= 0 || height <= 0)
         mp_raise_ValueError(MP_ERROR_TEXT("invalid font dimensions"));
     if (font == NULL) {
         mp_obj_t open_args[] = { args[0], mp_obj_new_str("rb", 2) };
