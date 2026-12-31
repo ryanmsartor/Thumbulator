@@ -3,8 +3,9 @@
 This source-based inventory covers the 191 top-level game directories in the
 [TinyCircuits-Thumby-Games](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games)
 checkout at commit `5e1c52ff246d55da4c63d656c778447bbe7ba2f8`. A status is a
-prediction unless a tested path is named in the cell. The out-of-scope entries
-listed below are omitted from the matrix and skipped by corpus benchmark scripts.
+prediction unless a tested path is named in the cell. Out-of-scope entries
+listed below are omitted from the matrix and skipped by corpus benchmark scripts
+for the affected cores.
 
 ## Legend
 
@@ -193,14 +194,12 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
-| ThumbCommander | L · 180-frame no-input run, no game trace; Native, HW | B · startup, ARMv6-M MPY; Native, API |
 | Thumbdoku | L · grayscale path tested; full game open | L · grayscale test; save API, no-input run |
 | ThumBird | T · FW | T · U |
 | Thumbius | T · FW | T · U |
 | ThumbMat | T · FW | T · U |
 | Thumbs Run | T · FW | T · U |
 | Thumbthello | T · FW | T · U |
-| ThumbWeb | B · Alt, Input | B · Alt, Input |
 | Thumby Surf | T · FW | T · U |
 | thumby_smash | T · FW | T · U |
 | ThumbyAI | T · FW | T · U |
@@ -209,7 +208,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Thumgeon | L · HW, no game trace | L · RNG seed, no-input run; API |
 | TicTac | T · FW | T · U |
 | TimePlanner | T · FW | T · FontFallback |
-| Tiny_Monster_Trainer | L · HW, no game trace | B · C, missing classLib; Reset |
+| Tiny_Monster_Trainer | L · 180-frame no-input run, no game trace; HW | B · title animation, A-release freeze; Reset |
 | TinyBlocks | L · title/score/game-over/restart tested; broad game open | L · libretro frame test |
 | TinyBuzzer | T · Alt | T · Alt |
 | TinyCalc | T · FW | L · runtime test |
@@ -256,3 +255,5 @@ recorded pacing probes. See [PERFORMANCE.md](PERFORMANCE.md#songofmorus-pacing-i
 | --- | --- |
 | A_Reboot | Attempts to forcibly reboot the physical Thumby; excluded from compatibility tracking and corpus benchmarks. |
 | OSMods | Installs a replacement firmware menu. Tetracheilostoma does not run the firmware menu, and Thumbulator's `.py` content workflow bypasses it. A UF2 image with OSMods installed may work in Thumbulator, but that path is not verified. Excluded from corpus benchmarks. |
+| ThumbCommander (Tetracheilostoma) | Its required ARMv6-M native `.mpy` modules are outside the source-execution core's scope. Thumbulator remains unresolved: a 180-frame no-input run completed, but no title or gameplay path was established. Thumbulator corpus benchmarks may still include it. |
+| ThumbWeb | Requires interactive stdin/serial input, which neither core provides. Excluded from both cores' corpus benchmarks. |

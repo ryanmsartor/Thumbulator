@@ -28,7 +28,9 @@ class MatrixTests(unittest.TestCase):
             root = Path(temp)
             (root / 'A').mkdir()
             (root / 'A' / 'A.py').write_text('pass\n')
-            for name in ('A_Reboot', 'OSMods'):
+            (root / 'ThumbCommander').mkdir()
+            (root / 'ThumbCommander' / 'ThumbCommander.py').write_text('pass\n')
+            for name in ('A_Reboot', 'OSMods', 'ThumbWeb'):
                 (root / name).mkdir()
                 (root / name / (name + '.py')).write_text('pass\n')
 
@@ -42,7 +44,7 @@ class MatrixTests(unittest.TestCase):
                 with contextlib.redirect_stdout(output):
                     self.assertEqual(wall_corpus.main(), 0)
             rows = list(csv.DictReader(io.StringIO(output.getvalue())))
-            self.assertEqual([row['game'] for row in rows], ['A', 'ARITHMETIC MEAN'])
+            self.assertEqual([row['game'] for row in rows], ['A', 'ThumbCommander', 'ARITHMETIC MEAN'])
             self.assertEqual(rows[0]['interpreter_seconds'], '1.000000')
             self.assertEqual(rows[0]['jit_seconds'], '0.800000')
             self.assertEqual(rows[0]['jit_faster_percent'], '20.000')
@@ -51,9 +53,9 @@ class MatrixTests(unittest.TestCase):
     def test_independent_pairs_and_entry_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for name in ('A', 'B', 'C', 'Empty', 'A_Reboot', 'OSMods'):
+            for name in ('A', 'B', 'C', 'Empty', 'A_Reboot', 'OSMods', 'ThumbWeb', 'ThumbCommander'):
                 (root / name).mkdir()
-            for name in ('A', 'B', 'C', 'A_Reboot', 'OSMods'):
+            for name in ('A', 'B', 'C', 'A_Reboot', 'OSMods', 'ThumbWeb', 'ThumbCommander'):
                 (root / name / (name + '.py')).write_text('pass\n')
             thumb = root / 'thumb'
             tetra = root / 'tetra'
@@ -82,6 +84,11 @@ class MatrixTests(unittest.TestCase):
             by_name = {row['game']: row for row in rows}
             self.assertNotIn('A_Reboot', by_name)
             self.assertNotIn('OSMods', by_name)
+            self.assertNotIn('ThumbWeb', by_name)
+            self.assertEqual(by_name['ThumbCommander']['tetra_status'], 'out of scope')
+            self.assertEqual(by_name['ThumbCommander']['tetra_cpu_seconds'], '')
+            self.assertEqual({backend for game, backend, _, _ in calls if game == 'ThumbCommander'},
+                             {'Interpreter', 'JIT'})
             self.assertEqual(by_name['A']['jit_cpu_reduction_percent'], '20.000')
             self.assertEqual(by_name['A']['tetra_cpu_reduction_percent'], '50.000')
             self.assertEqual(by_name['A']['tetra_vs_jit_cpu_reduction_percent'], '37.500')
@@ -91,12 +98,12 @@ class MatrixTests(unittest.TestCase):
             self.assertEqual(by_name['C']['tetra_cpu_reduction_percent'], '')
             self.assertEqual(by_name['C']['tetra_vs_jit_cpu_reduction_percent'], '-25.000')
             self.assertEqual(by_name['Empty']['interpreter_status'], 'no unique matching entry point')
-            self.assertEqual(by_name['ARITHMETIC MEAN']['jit_cpu_reduction_percent'], '20.000')
+            self.assertEqual(by_name['ARITHMETIC MEAN']['jit_cpu_reduction_percent'], '40.000')
             self.assertEqual(by_name['ARITHMETIC MEAN']['tetra_cpu_reduction_percent'], '50.000')
             self.assertEqual(by_name['ARITHMETIC MEAN']['tetra_vs_jit_cpu_reduction_percent'], '6.250')
-            self.assertEqual(by_name['ARITHMETIC MEAN']['jit_status'], '1 interpreter/jit pairs')
+            self.assertEqual(by_name['ARITHMETIC MEAN']['jit_status'], '2 interpreter/jit pairs')
             self.assertEqual(by_name['ARITHMETIC MEAN']['tetra_status'], '2 interpreter/tetra, 2 jit/tetra pairs')
-            self.assertEqual(len(calls), 9)
+            self.assertEqual(len(calls), 11)
             self.assertTrue(all(warmup == 3 and frames == 5 for _, _, warmup, frames in calls))
             self.assertEqual([b for g, b, _, _ in calls if g == 'A'], list(corpus.BACKENDS))
             self.assertEqual([b for g, b, _, _ in calls if g == 'B'], list(corpus.BACKENDS[1:] + corpus.BACKENDS[:1]))

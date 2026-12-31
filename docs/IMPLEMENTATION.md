@@ -629,6 +629,18 @@ upstream grayscale and fixed-point modules use hardware access and Viper, so
 their behavior and additional APIs need separate investigation; neither
 replacing compiled modules with unrelated source nor treating ARM machine
 code as host bytecode is a general compatibility solution.
+
+Tiny Monster Trainer's nested `Curtain` modules now stage and import on
+Tetracheilostoma, and a 180-frame no-input run completes. An input probe
+reaches its animated title but freezes after A is pressed. A separate synthetic
+game confirmed that a button-release loop sees A pressed but never receives its
+release when it stops presenting frames. The frontend sends button state with
+frame resumes; while the worker is running without a new frame, its rate
+heartbeats do not carry input. A fix needs input updates independent of frame
+presentation, with tests for button edges, ordering, pause and worker teardown.
+The game's Link Battle also uses `thumby.link`, which Tetracheilostoma does not
+currently provide; later single-player paths remain untested. Thumbulator
+completed a 180-frame no-input JIT run, without establishing a game-level path.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.

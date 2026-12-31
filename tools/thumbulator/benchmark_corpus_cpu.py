@@ -15,7 +15,8 @@ from pathlib import Path
 
 BACKENDS = ('Interpreter', 'JIT', 'Tetracheilostoma')
 # See docs/GAME_COMPATIBILITY.md for out-of-scope entries.
-EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods'})
+EXCLUDED_GAME_DIRECTORIES = frozenset({'a_reboot', 'osmods', 'thumbweb'})
+TETRACHEILOSTOMA_EXCLUDED_GAME_DIRECTORIES = frozenset({'thumbcommander'})
 
 
 def run(executable, system, game, backend, warmup_frames, frames, timeout):
@@ -100,9 +101,13 @@ def main():
             sys.stdout.flush()
             continue
         results = {}
+        if directory.name.casefold() in TETRACHEILOSTOMA_EXCLUDED_GAME_DIRECTORIES:
+            results['Tetracheilostoma'] = (None, 'out of scope')
         shift = index % len(BACKENDS)
         order = BACKENDS[shift:] + BACKENDS[:shift]
         for backend in order:
+            if backend in results:
+                continue
             results[backend] = run(tetra if backend == 'Tetracheilostoma' else executable,
                                    system, candidates[0].resolve(), backend,
                                    args.warmup_frames, args.frames, args.timeout)
