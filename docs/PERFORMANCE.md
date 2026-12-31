@@ -109,6 +109,11 @@ path that actually invokes each conversion before extending these optimizations.
 - A JIT block-cap sweep from 16 to 48 instructions on 1nvader found all runtime
   differences within run variation; retain the default cap of 32 unless a new
   profile shows a different block or chain distribution.
+- A packed-page framebuffer blit and a direct `drawSprite` adapter path were
+  tried against the Tetra 30-warmup/240-frame workload. Pixel-reference tests
+  passed, but pokeclicker and the nearby-title CPU samples showed no repeatable
+  end-to-end reduction beyond run variation. The changes were dropped; profile
+  a blit-heavy workload with a more precise timer before revisiting this path.
 - For the Tetra 30-warmup/240-frame CPU outliers, `perf` sampling is blocked by
   this host's `perf_event_paranoid=2`, and GCC `gprof` does not flush because
   the worker is terminated with `SIGKILL`. Attaching GDB directly to the worker
