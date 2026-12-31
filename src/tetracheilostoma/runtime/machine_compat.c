@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "machine_compat.h"
+#include "guest_registers.h"
+#include "pin_compat.h"
 #include "module.h"
 #include "py/obj.h"
 
 #include "py/objstr.h"
 #include "py/runtime.h"
 
+#include <pthread.h>
 #include <string.h>
 #include <time.h>
 
@@ -72,6 +75,8 @@ static tetracheilostoma_mem machine_mem16 = { { &machine_mem_type }, 2 };
 static tetracheilostoma_mem machine_mem32 = { { &machine_mem_type }, 4 };
 static tetracheilostoma_timer *timers[TIMER_MAX_INSTANCES];
 static size_t timer_count;
+static pthread_t timer_owner;
+static bool timer_polling;
 static tetracheilostoma_pwm_play_fn pwm_play;
 static tetracheilostoma_pwm_stop_fn pwm_stop;
 static tetracheilostoma_machine_pwm_sample_fn pwm_sample;
@@ -82,6 +87,15 @@ static tetracheilostoma_pwm *pwm_pin28;
 static uint32_t pwm_slice6_divider;
 static uint32_t pwm_slice6_top;
 static uint32_t sio_gpio_out;
+
+bool tetracheilostoma_machine_pin_id(mp_obj_t object, uint32_t *number)
+{
+    if (!mp_obj_is_type(object, &pin_type) || number == NULL) return false;
+    mp_int_t id = mp_obj_get_int(((tetracheilostoma_pin *)MP_OBJ_TO_PTR(object))->id);
+    if (id < 0 || id >= 30) return false;
+    *number = (uint32_t)id;
+    return true;
+}
 
 static mp_obj_t pin_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args)
 {
@@ -626,19 +640,30 @@ static MP_DEFINE_CONST_FUN_OBJ_1(timer_deinit_obj, timer_deinit);
 
 void tetracheilostoma_machine_compat_poll(void)
 {
+    /* Timer callbacks belong to the runtime's main thread and may themselves
+     * execute bytecode or yield a frame. Do not recursively dispatch them. */
+    if (!pthread_equal(timer_owner, pthread_self()) || timer_polling) return;
     uint64_t now = timer_now_ns();
-    size_t i;
     if (now == 0) return;
-    for (i = 0; i < timer_count; ++i) {
-        tetracheilostoma_timer *timer = timers[i];
-        if (!timer->active || now < timer->deadline_ns) continue;
-        if (timer->periodic) {
-            uint64_t elapsed_periods = (now - timer->deadline_ns) / timer->period_ns + 1;
-            timer->deadline_ns += elapsed_periods * timer->period_ns;
-        } else {
-            timer->active = false;
+    timer_polling = true;
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        for (size_t i = 0; i < timer_count; ++i) {
+            tetracheilostoma_timer *timer = timers[i];
+            if (!timer->active || now < timer->deadline_ns) continue;
+            if (timer->periodic) {
+                uint64_t elapsed_periods = (now - timer->deadline_ns) / timer->period_ns + 1;
+                timer->deadline_ns += elapsed_periods * timer->period_ns;
+            } else {
+                timer->active = false;
+            }
+            mp_call_function_1(timer->callback, MP_OBJ_FROM_PTR(timer));
         }
-        mp_call_function_1(timer->callback, MP_OBJ_FROM_PTR(timer));
+        nlr_pop();
+        timer_polling = false;
+    } else {
+        timer_polling = false;
+        nlr_jump(nlr.ret_val);
     }
 }
 
@@ -730,6 +755,9 @@ static mp_obj_t unsupported_mem_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t v
     if ((address & 3) != 0)
         mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("machine.mem32 address is unaligned"));
     if (value == MP_OBJ_SENTINEL) {
+        uint32_t register_value;
+        if (tetracheilostoma_guest_read32((uint32_t)address, &register_value))
+            return mp_obj_new_int_from_uint(register_value);
         if ((uint32_t)address == UINT32_C(0xd0000010))
             return mp_obj_new_int_from_uint(sio_gpio_out);
         if ((uint32_t)address == UINT32_C(0x4005007c))
@@ -785,6 +813,8 @@ void tetracheilostoma_machine_compat_register(void)
     pwm_slice6_divider = 0;
     pwm_slice6_top = 0;
     timer_count = 0;
+    timer_owner = pthread_self();
+    timer_polling = false;
     mp_obj_t platform = mp_import_name(qstr_from_str("umachine"), mp_const_none,
                                        MP_OBJ_NEW_SMALL_INT(0));
     mp_obj_t machine = mp_obj_new_module(qstr_from_str("machine"));

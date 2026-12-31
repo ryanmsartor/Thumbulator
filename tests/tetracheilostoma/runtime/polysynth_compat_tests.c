@@ -17,7 +17,7 @@ static bool record(void *context, const tetracheilostoma_poly_event *event)
 int main(void)
 {
     static const char script[] =
-        "import rp2\n"
+        "import rp2, machine\n"
         "scope = {'__name__': 'polysynth', 'rp2': rp2}\n"
         "exec('@rp2.asm_pio(out_init=rp2.PIO.OUT_LOW)\\ndef pio_mixer(): pass\\n'\n"
         "     '@rp2.asm_pio(out_init=rp2.PIO.OUT_LOW)\\ndef pio_wavegen(): pass\\n'\n"
@@ -37,8 +37,17 @@ int main(void)
         "    raise AssertionError\n"
         "except NotImplementedError: pass\n"
         "m = rp2.StateMachine(0, scope['pio_mixer'])\n"
-        "a = rp2.StateMachine(3, scope['pio_wavegen'])\n"
-        "b = rp2.StateMachine(7, scope['pio_lfsr'])\n"
+        "a = rp2.StateMachine(3, scope['pio_wavegen'], out_base=machine.Pin(7))\n"
+        "b = rp2.StateMachine(7, scope['pio_lfsr'], out_base=machine.Pin(8))\n"
+        "gpio = ptr32(0x40014000)\n"
+        "assert gpio[14] in (0, 512) and machine.mem32[0x40014038] in (0, 512)\n"
+        "assert gpio[16] in (0, 512)\n"
+        "try: gpio[15]\n"
+        "except IndexError: pass\n"
+        "else: raise AssertionError\n"
+        "try: gpio[14] = 1\n"
+        "except IndexError: pass\n"
+        "else: raise AssertionError\n"
         "a.active(1)\n"
         "assert a.active() == 1 and a.tx_fifo() == 0\n"
         "a.put(9)\n"

@@ -34,6 +34,17 @@ int main(void)
     memset(samples, 0, sizeof(samples));
     tetracheilostoma_poly_render(&s, samples, 20);
     CHECK(samples[0] != 0 && samples[10 * 2] == 0 && samples[19 * 2] == 0);
+    /* Unmixed voices still run while the mixer is active, matching PIO's
+     * shared inhibit pin; their samples do not enter the output. */
+    CHECK(tetracheilostoma_poly_init(&s, 1000));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_CONFIGURE, 0, 0, 1000));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_CONFIGURE, 1, 0, 1000));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_WRITE, 0, 9, 0));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_WRITE, 1, 9, 0));
+    CHECK(event(&s, base, TETRACHEILOSTOMA_POLY_MIXER, 0, 1, 0));
+    memset(samples, 0, sizeof(samples));
+    tetracheilostoma_poly_render(&s, samples, 10);
+    CHECK(samples[0] == -8192 && s.voices[0].high && s.voices[1].high);
     CHECK(!event(&s, base, TETRACHEILOSTOMA_POLY_MIXER, 0, 8, 0));
     CHECK(!event(&s, base, TETRACHEILOSTOMA_POLY_CONFIGURE, 7, 0, 1000));
     CHECK(!event(&s, base, TETRACHEILOSTOMA_POLY_CONFIGURE, 0, 0, 50000001));

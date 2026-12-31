@@ -5,30 +5,37 @@
 #include "module.h"
 #include "framebuffer.h"
 
-static mp_obj_t grayscale_sprite_factory(size_t n_args, const mp_obj_t *args)
+static mp_obj_t grayscale_sprite_factory(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
 {
+    mp_arg_t allowed[] = {
+        { qstr_from_str("width"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = MP_OBJ_NULL } },
+        { qstr_from_str("height"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = MP_OBJ_NULL } },
+        { qstr_from_str("bitmapData"), MP_ARG_REQUIRED | MP_ARG_OBJ, { .u_obj = MP_OBJ_NULL } },
+        { qstr_from_str("x"), MP_ARG_OBJ, { .u_obj = MP_OBJ_NEW_SMALL_INT(0) } },
+        { qstr_from_str("y"), MP_ARG_OBJ, { .u_obj = MP_OBJ_NEW_SMALL_INT(0) } },
+        { qstr_from_str("key"), MP_ARG_OBJ, { .u_obj = MP_OBJ_NEW_SMALL_INT(-1) } },
+        { qstr_from_str("mirrorX"), MP_ARG_OBJ, { .u_obj = mp_const_false } },
+        { qstr_from_str("mirrorY"), MP_ARG_OBJ, { .u_obj = mp_const_false } },
+    };
+    mp_arg_val_t values[MP_ARRAY_SIZE(allowed)];
+    mp_obj_t call_args[MP_ARRAY_SIZE(allowed)];
+    mp_arg_parse_all(n_args, args, kw_args, MP_ARRAY_SIZE(allowed), allowed, values);
+    for (size_t i = 0; i < MP_ARRAY_SIZE(allowed); ++i) call_args[i] = values[i].u_obj;
+    mp_obj_t bitmap = call_args[2];
+    bool two_planes = mp_obj_is_type(bitmap, &mp_type_tuple) || mp_obj_is_type(bitmap, &mp_type_list);
+    if (two_planes) {
+        mp_obj_t *planes;
+        mp_obj_get_array_fixed_n(bitmap, 2, &planes);
+        call_args[2] = planes[0];
+    }
     mp_obj_t sprite_type = mp_load_attr(mp_import_name(qstr_from_str("thumby"), mp_const_none,
                                                        MP_OBJ_NEW_SMALL_INT(0)),
                                         qstr_from_str("Sprite"));
-    mp_obj_t bitmap = args[2];
-    mp_obj_t call_args[8];
-    size_t call_count = n_args;
-    if (mp_obj_is_type(bitmap, &mp_type_tuple) || mp_obj_is_type(bitmap, &mp_type_list)) {
-        mp_obj_t *planes;
-        mp_obj_get_array_fixed_n(bitmap, 2, &planes);
-        call_args[0] = args[0];
-        call_args[1] = args[1];
-        call_args[2] = planes[0];
-        for (size_t i = 3; i < n_args; ++i) call_args[i] = args[i];
-    } else {
-        for (size_t i = 0; i < n_args; ++i) call_args[i] = args[i];
-    }
-    mp_obj_t sprite = mp_call_function_n_kw(sprite_type, call_count, 0, call_args);
-    if (mp_obj_is_type(bitmap, &mp_type_tuple) || mp_obj_is_type(bitmap, &mp_type_list))
-        mp_store_attr(sprite, qstr_from_str("bitmap"), bitmap);
+    mp_obj_t sprite = mp_call_function_n_kw(sprite_type, MP_ARRAY_SIZE(call_args), 0, call_args);
+    if (two_planes) mp_store_attr(sprite, qstr_from_str("bitmap"), bitmap);
     return sprite;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(grayscale_sprite_factory_obj, 3, 8, grayscale_sprite_factory);
+static MP_DEFINE_CONST_FUN_OBJ_KW(grayscale_sprite_factory_obj, 0, grayscale_sprite_factory);
 
 static mp_obj_t grayscale_mode_noop(void)
 {

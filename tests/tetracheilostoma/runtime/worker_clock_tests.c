@@ -3,6 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "worker_clock.h"
+#include "guest_registers.h"
 #include <pthread.h>
 #include <semaphore.h>
 #include <stdatomic.h>
@@ -39,7 +40,7 @@ int __real_usleep(unsigned usec)
 int __wrap_nanosleep(const struct timespec *requested, struct timespec *remaining);
 int __wrap_usleep(unsigned usec);
 
-int __real_clock_gettime(clockid_t clock, struct timespec *time)
+int clock_gettime(clockid_t clock, struct timespec *time)
 {
     if (clock != CLOCK_MONOTONIC) return -1;
     int64_t ms = host_ms;
@@ -76,6 +77,9 @@ int main(void)
     int64_t resumed_ms;
     CHECK(sem_init(&parked, 0, 0) == 0);
     CHECK(guest_ms() == 990);
+    uint32_t timer;
+    CHECK(tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL, &timer) && timer == 990000);
+    CHECK(!tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL + 4, &timer));
     tetracheilostoma_worker_clock_wait();
     host_ms += 17;
     CHECK(guest_ms() == 1007);
@@ -93,6 +97,7 @@ int main(void)
     tetracheilostoma_worker_clock_resume();
     CHECK(pthread_join(reader, NULL) == 0);
     CHECK(resumed_ms == 1073);
+    CHECK(tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL, &timer) && timer == 1073000);
 
     tetracheilostoma_worker_clock_wait();
     host_ms += 33;
@@ -104,6 +109,7 @@ int main(void)
     CHECK(__wrap_usleep(500) == 0 && last_usleep == 125);
     host_ms += 10;
     CHECK(guest_ms() == 1146);
+    CHECK(tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL, &timer) && timer == 1146000);
     tetracheilostoma_worker_clock_wait();
     host_ms += 100;
     tetracheilostoma_worker_clock_resume_at_rate(TETRACHEILOSTOMA_CLOCK_ONE);
@@ -129,6 +135,9 @@ int main(void)
     CHECK(__wrap_nanosleep(&request, NULL) == 0 && last_sleep.tv_nsec == 1000000);
     host_ms += 10;
     CHECK(guest_ms() == 1349);
+    host_ms += 1000000;
+    CHECK(tetracheilostoma_guest_read32(TETRACHEILOSTOMA_TIMERAWL, &timer) &&
+          timer == (uint32_t)((uint64_t)guest_ms() * 1000));
     CHECK(sem_destroy(&parked) == 0);
     return 0;
 }

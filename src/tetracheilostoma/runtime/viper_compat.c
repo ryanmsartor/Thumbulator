@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "module.h"
+#include "guest_registers.h"
 #include "py/objarray.h"
 
 typedef struct {
@@ -9,6 +10,7 @@ typedef struct {
     mp_obj_t owner;
     unsigned width;
     size_t offset;
+    uint32_t register_address;
 } buffer_pointer;
 
 /* Guest addresses are handles into pinned Python buffers, never host pointers.
@@ -54,7 +56,8 @@ static mp_obj_t pointer_unary(mp_unary_op_t op, mp_obj_t self)
 {
     buffer_pointer *pointer = MP_OBJ_TO_PTR(self);
     if (op == MP_UNARY_OP_INT)
-        return mp_obj_new_int_from_uint(address_for(pointer->owner) + pointer->offset);
+        return mp_obj_new_int_from_uint(pointer->register_address ? pointer->register_address :
+                                        address_for(pointer->owner) + pointer->offset);
     return MP_OBJ_NULL;
 }
 
@@ -64,6 +67,14 @@ static mp_obj_t pointer_subscr(mp_obj_t self, mp_obj_t index, mp_obj_t value)
     mp_buffer_info_t buffer;
     if (value == MP_OBJ_NULL) return MP_OBJ_NULL;
     bool reading = value == MP_OBJ_SENTINEL;
+    if (pointer->register_address) {
+        uint32_t result;
+        mp_int_t element = mp_obj_get_int(index);
+        if (element < 0 || element >= 60 || !reading ||
+            !tetracheilostoma_guest_read32(pointer->register_address + (uint32_t)element * 4, &result))
+            mp_raise_msg(&mp_type_IndexError, MP_ERROR_TEXT("unsupported register access"));
+        return mp_obj_new_int_from_uint(result);
+    }
     mp_get_buffer_raise(pointer->owner, &buffer, reading ? MP_BUFFER_READ : MP_BUFFER_WRITE);
     size_t len = guest_length(&buffer);
     mp_int_t element = mp_obj_get_int(index);
@@ -98,7 +109,12 @@ static mp_obj_type_t pointer_type = { .base = { &mp_type_type }, .unary_op = poi
 static mp_obj_t make_pointer(mp_obj_t owner, unsigned width)
 {
     size_t offset = 0;
-    if (mp_obj_is_int(owner)) {
+    uint32_t register_address = 0;
+    if (mp_obj_is_int(owner) && width == 4 &&
+        tetracheilostoma_guest_pointer32((uint32_t)mp_obj_get_int_truncated(owner))) {
+        register_address = (uint32_t)mp_obj_get_int_truncated(owner);
+        owner = mp_const_none;
+    } else if (mp_obj_is_int(owner)) {
         mp_uint_t address = mp_obj_get_int_truncated(owner);
         size_t count;
         mp_obj_t *entries;
@@ -117,15 +133,19 @@ static mp_obj_t make_pointer(mp_obj_t owner, unsigned width)
     } else if (mp_obj_is_type(owner, &pointer_type)) {
         buffer_pointer *other = MP_OBJ_TO_PTR(owner);
         offset = other->offset;
+        register_address = other->register_address;
+        if (register_address && width != 4)
+            mp_raise_ValueError(MP_ERROR_TEXT("unsupported register width"));
         owner = other->owner;
     }
     mp_buffer_info_t buffer;
-    mp_get_buffer_raise(owner, &buffer, MP_BUFFER_READ);
+    if (!register_address) mp_get_buffer_raise(owner, &buffer, MP_BUFFER_READ);
     buffer_pointer *pointer = m_new_obj(buffer_pointer);
     pointer->base.type = &pointer_type;
     pointer->owner = owner;
     pointer->width = width;
     pointer->offset = offset;
+    pointer->register_address = register_address;
     return MP_OBJ_FROM_PTR(pointer);
 }
 

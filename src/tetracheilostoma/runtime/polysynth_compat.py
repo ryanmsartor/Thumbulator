@@ -46,6 +46,9 @@ class StateMachine:
             self._channel = _next_channel
             _next_channel += 1
             _tetra_poly.emit(2, self._channel, 1 if program == 'pio_lfsr' else 0, machine.freq() // 8)
+            pin = kwargs.get('out_base')
+            if pin is not None:
+                _tetra_poly.bind(self._channel, pin)
 
     def active(self, value=None):
         if value is not None:

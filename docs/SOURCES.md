@@ -29,6 +29,11 @@ descriptions in the [RP2040 datasheet](https://datasheets.raspberrypi.org/rp2040
 particularly sections 2.3, 2.4, and 2.19. This is a documentation reference;
 no implementation code was copied or translated from it.
 
+Tetracheilostoma's bounded, read-only `TIMERAWL` register model also uses the
+RP2040 datasheet's timer and IO_BANK0 GPIO status register descriptions as
+references; its guest-clock and bounded output-bit models are original and do
+not reproduce the peripheral hardware.
+
 The Linux worker uses constants from
 [`linux/memfd.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/memfd.h)
 and [`linux/fcntl.h`](https://github.com/torvalds/linux/blob/master/include/uapi/linux/fcntl.h)

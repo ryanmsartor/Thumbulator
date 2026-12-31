@@ -480,9 +480,9 @@ rejecting unsupported frequency changes. Setter calls preserve the emulated
 system frequency rather than changing host CPU performance. It adds a `machine.Pin` value stub and inert `machine.SPI` methods so
 games can use these APIs without touching host GPIO or SPI devices. Pin values
 are local to each object; SPI writes have no hardware effect. `machine.mem32`
-and other direct peripheral access are not emulated. The `mem8`, `mem16` and
-`mem32` objects explicitly raise `NotImplementedError` on access instead of
-delegating RP2040 addresses to the Unix port's host-pointer implementation.
+models a small set of GPIO, PWM and timer registers; unsupported `mem8`,
+`mem16` and `mem32` accesses raise `NotImplementedError` instead of delegating
+RP2040 addresses to the Unix port's host-pointer implementation.
 The runtime provides `os.uname()` with the embedded MicroPython version and a
 Tetracheilostoma host identity. It includes `/lib` on the guest Python import
 path, enables
@@ -608,8 +608,11 @@ The runtime supplies checked little-endian buffer indexing through `ptr8`,
 missing bytes as zero, matching the bounded `ptr8` fallback; native firmware
 reads beyond the buffer do not have a defined value. Ordinary bytecode uses Python integer semantics.
 `ptr()` and integer conversions also provide guest addresses for buffer-backed
-pointers. Addresses resolve only to registered buffers; arbitrary host and
-hardware addresses are rejected. On 64-bit hosts, four-byte guest elements of
+pointers. Addresses resolve to registered buffers or to the read-only
+RP2040 `TIMERAWL` register at `0x40054028`. When the supported polysynth
+adapter is active, they also resolve its bounded GPIO status window; other
+hardware and host addresses are rejected. The register's 32-bit microsecond count follows the worker guest
+clock, including pause and fast-forward, and wraps at 2^32 microseconds. On 64-bit hosts, four-byte guest elements of
 long and pointer arrays are mapped to their wider host elements. Buffers whose
 addresses are exported are pinned for the lifetime of the runtime, and resizing
 such buffers is not a supported use of exported addresses. These are bounded
@@ -691,8 +694,13 @@ The game's own sequencer sends timestamped channel and mixer operations to a
 frontend renderer with seven square/noise voices. The renderer mixes with the
 existing tone or PCM stream. Its oscillator, FIFO and phase behavior are
 approximations: `tx_fifo()` reports available space, and a full four-write
-render queue replaces its last pending write. This is not general PIO
-emulation or a hardware-fidelity claim.
+render queue replaces its last pending write. The worker also models the
+configured channel output pins from the same commands and guest timestamps.
+GPIO status reads expose only output-to-pad bit 9; unassigned pins read low,
+and other status fields are zero. This worker-side approximation is not a
+full GPIO or PIO model and is not guaranteed to be phase-aligned with audio.
+When the mixer is active, all configured channels advance even if only some
+are mixed, matching the shared PIO inhibit signal.
 
 Synthetic tests cover multiple voices, timed changes, noise, clipping,
 unsupported declarations and library identity. A 360-frame headless run of
@@ -700,10 +708,12 @@ the authentic TinyFreddy title produced changing video and nonzero audio, and
 the normal progress branch created a save. An input-driven probe reached the
 office loop. Audio has not been auditioned or compared with hardware, and
 broader gameplay, overlapping effects, timer behavior, save reload, pause and
-fast-forward remain open. A short PSdemo run reached its synth but its
-oscilloscope thread raised a separate unsupported pointer error. Thumbulator
+fast-forward remain open. A 720-frame input-driven PSdemo run produced changing video and nonzero audio
+without a background-thread exception. A temporary 1,200-frame instrumented
+probe observed nonzero captured channel bits; oscilloscope phase and audio
+fidelity have not been verified interactively. Thumbulator
 completed a 180-frame no-input JIT run, with no game-level path established.
-With the marker masked, a 120-frame no-input source-corpus probe covered the
+An initial 120-frame no-input source-corpus probe with the marker masked covered the
 24 in-scope directories containing an explicit `import emulator`, including
 bundled libraries. Twenty completed the frontend run; PSdemo additionally
 reported a background-thread exception. Completion is not evidence of playable
@@ -713,9 +723,11 @@ screens, audio, saves or full gameplay. The concrete failures were:
   An alternative requires a compatible implementation of its native raytracing
   interface or support for that architecture; the game's Python fallback is
   selected by an exposed marker instead.
-- RocketCup's grayscale `Sprite` factory rejects keyword arguments, first seen
-  for `key=1`. Its hardware-mode link also uses UART; Tetra's UART is a stub,
-  so linked play needs a transport and separate testing.
+- RocketCup's grayscale `Sprite` factory originally rejected keyword arguments,
+  first seen for `key=1`. The factory now accepts the same arguments as the
+  underlying sprite class, and an authentic 180-frame startup run completed.
+  Hardware-mode link uses UART; Tetra's UART is a stub, so linked play needs a
+  transport and separate testing.
 - Tinymine requests `font5x7.bin` with height 10, rejected by `setFont`.
   Firmware-compatible behavior for this mismatched height and its background
   audio task need separate validation.
@@ -724,15 +736,15 @@ screens, audio, saves or full gameplay. The concrete failures were:
   registers and reads buttons through `Pin`; callable pins alone are not a
   complete solution. A generalized high-level display adapter or broader
   peripheral emulation and input mapping are possible approaches.
-- PSdemo's oscilloscope thread casts RP2040 GPIO and timer addresses to Viper
-  pointers. The bounded buffer pointer adapter rejects them; waveform capture
-  needs a safe model of the relevant GPIO, timer and synth signal behavior, or
-  a suitable higher-level interface.
-- Thexecutor's input-driven local probe entered its main screen and loaded
-  bundled audio, but its playback thread failed at `ptr32(0x40054028)`, an
-  RP2040 microsecond timer register. The 600-frame probe recorded no nonzero
-  output samples. A safe guest-time timer-register model and audio timing tests
-  would address the first observed blocker; later decoding remains unverified.
+- PSdemo's oscilloscope originally failed when casting RP2040 GPIO and timer
+  addresses to Viper pointers. The bounded timer and polysynth output-pin models
+  now support its observed reads; a headless run and a temporary capture probe
+  reached the synth display. Other GPIO register behavior is not implemented.
+- Thexecutor's initial input-driven probe failed in its audio thread at the
+  RP2040 microsecond timer register and produced silence. A read-only guest-time
+  timer model now permits this access. A 420-frame input-driven run produced
+  positive and negative nonzero samples. Audio fidelity and complete playback
+  remain unverified; deterministic tests cover guest-clock pause and rate.
 
 MidiPlayer's local checkout contains no `songs` directory; its short run can
 show the no-songs message without exercising playback. TinyFreddy's audio HLE,
@@ -770,10 +782,17 @@ The local scan found `machine.freq()` in 24 files, `machine.reset()` in 14,
 limited behavior for frequency, reset, ADC, timers, PWM and UART; it does not
 emulate physical UART traffic. `machine.unique_id()` raises
 `NotImplementedError` because the runtime has no board identity to return.
-`machine.mem32` models only the SIO GPIO output latch and its set, clear and
-toggle aliases; `mem8`, `mem16` and other `mem32` addresses raise
-`NotImplementedError`. This bounded model does not connect GPIO state to pins
-or emulate other RP2040 peripherals.
+`machine.mem32` models the SIO GPIO output latch and its set, clear and
+toggle aliases, a few PWM registers, a read-only microsecond timer and, when
+polysynth HLE is active, its limited GPIO status window. `mem8`, `mem16` and
+other `mem32` addresses raise `NotImplementedError`.
+This bounded model does not connect GPIO state to pins or emulate other RP2040
+peripherals.
+
+The high-level `Timer` dispatcher runs callbacks on the runtime's main thread
+and prevents recursive dispatch while a callback is executing. This avoids
+re-entering a callback that yields a display frame; it is not an RP2040
+interrupt-priority or cross-core timing model.
 
 `machine.soft_reset()` ends the current Tetracheilostoma game run with an OK
 status and does not restart the same source. `machine.reset()` remains a

@@ -84,10 +84,10 @@ void tetracheilostoma_poly_render(tetracheilostoma_poly_synth *s, int16_t *sampl
             --s->count;
         }
         int32_t mixed = 0;
-        if (s->enabled) for (unsigned j = 0; j < s->enabled; ++j) {
+        if (s->enabled) for (unsigned j = 0; j < TETRACHEILOSTOMA_POLY_CHANNELS; ++j) {
             tetracheilostoma_poly_voice *v = &s->voices[j];
             if (!v->configured || !v->count) continue;
-            mixed += v->high ? 8192 : -8192;
+            if (j < s->enabled) mixed += v->high ? 8192 : -8192;
             v->phase += v->tick_hz;
             uint64_t period = ((uint64_t)v->count + 1) * s->sample_rate;
             while (v->phase >= period) {

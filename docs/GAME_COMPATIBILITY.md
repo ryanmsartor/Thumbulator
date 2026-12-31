@@ -159,10 +159,10 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | PicoPac | L · HW, no game trace | T · API(freq) |
 | PogoPicross | T · FW | T · U |
 | pokeclicker | T · FW | T · U |
-| PSdemo | L · Native, Viper, HW, no game trace | L · synth startup; oscilloscope hardware address unsupported, Viper, Thread, Native |
+| PSdemo | L · Native, Viper, HW, no game trace | L · synth and oscilloscope headless; Viper, Thread, Native, fidelity open |
 | QuickQuest | L · HW, no game trace | L · API |
 | RexyRunner | T · FW | T · U |
-| RocketCup | L · Native, Viper, Gray, HW, no game trace | B · Sprite keyword arguments; Viper, Thread, Native, API, Gray |
+| RocketCup | L · Native, Viper, Gray, HW, no game trace | L · 180-frame startup; Viper, Thread, Native, API, Gray, link untested |
 | RockPaperScissors | T · FW | T · U |
 | SaurRun | L · HW, no game trace | T · API |
 | Silicon8 | L · Native, Viper, HW, no game trace | L · framebuf, no-input run; Viper, Native, API(Timer) |
@@ -190,7 +190,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | Thasteroids | T · FW | T · U |
 | Thelda | T · FW | T · U |
 | TheTowers | T · FW | L · relative font, no-input run |
-| Thexecutor | B · Alt, Viper, Thread, HW | L · title/input; audio thread timer address unsupported, Alt, Viper, Thread |
+| Thexecutor | B · Alt, Viper, Thread, HW | L · title/input/audio headless; Alt, Viper, Thread, audio fidelity open |
 | ThimZardly | T · FW | T · U |
 | Thlap | T · FW | T · U |
 | Thoom | L · Native, Viper, no game trace | L · Viper, Native |
