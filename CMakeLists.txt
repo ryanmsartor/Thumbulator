@@ -124,13 +124,14 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     target_compile_features(tetracheilostoma_frontend PUBLIC c_std_11)
     target_sources(tetracheilostoma_frontend PRIVATE src/shared/libretro/audio_filter.c
                    src/tetracheilostoma/libretro/pacing.c src/tetracheilostoma/libretro/poly_synth.c
-                   src/tetracheilostoma/runtime/polysynth_identity.c)
+                   src/tetracheilostoma/runtime/polysynth_identity.c
+                   src/tetracheilostoma/runtime/ssd1306grey_identity.c)
     target_link_libraries(tetracheilostoma_frontend PUBLIC thumby_shared)
     set_target_properties(tetracheilostoma_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(tetracheilostoma_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
     endif()
-    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/viper_compat.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/saves_compat.c src/tetracheilostoma/runtime/ssd1306_compat.c src/tetracheilostoma/runtime/polysynth_compat.c src/tetracheilostoma/runtime/journey3dg_compat.c src/tetracheilostoma/runtime/hardware_compat.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
+    add_library(tetracheilostoma_runtime STATIC src/tetracheilostoma/runtime/runtime.c src/tetracheilostoma/runtime/viper_compat.c src/tetracheilostoma/runtime/display.c src/tetracheilostoma/runtime/buttons.c src/tetracheilostoma/runtime/audio.c src/tetracheilostoma/runtime/sprite.c src/tetracheilostoma/runtime/saves_compat.c src/tetracheilostoma/runtime/ssd1306_compat.c src/tetracheilostoma/runtime/polysynth_compat.c src/tetracheilostoma/runtime/ssd1306grey_compat.c src/tetracheilostoma/runtime/hardware_compat.c src/tetracheilostoma/runtime/machine_compat.c src/tetracheilostoma/runtime/grayscale_compat.c src/tetracheilostoma/runtime/font_assets.c
                 src/tetracheilostoma/runtime/session.c src/tetracheilostoma/runtime/mixer.c src/tetracheilostoma/libretro/thread_bridge.c src/tetracheilostoma/libretro/audio_session.c)
     add_dependencies(tetracheilostoma_runtime tetracheilostoma_micropython)
     target_include_directories(tetracheilostoma_runtime PUBLIC src/tetracheilostoma/runtime
@@ -639,9 +640,25 @@ if(BUILD_TESTING)
         add_executable(tetracheilostoma_ssd1306_tests tests/tetracheilostoma/runtime/ssd1306_tests.c)
         target_link_libraries(tetracheilostoma_ssd1306_tests PRIVATE tetracheilostoma_runtime)
         add_test(NAME tetracheilostoma_ssd1306 COMMAND tetracheilostoma_ssd1306_tests)
-        add_executable(tetracheilostoma_journey3dg_compat_tests tests/tetracheilostoma/runtime/journey3dg_compat_tests.c)
-        target_link_libraries(tetracheilostoma_journey3dg_compat_tests PRIVATE tetracheilostoma_runtime)
-        add_test(NAME tetracheilostoma_journey3dg_compat COMMAND tetracheilostoma_journey3dg_compat_tests)
+        add_executable(tetracheilostoma_ssd1306grey_compat_tests tests/tetracheilostoma/runtime/ssd1306grey_compat_tests.c)
+        target_link_libraries(tetracheilostoma_ssd1306grey_compat_tests PRIVATE tetracheilostoma_runtime)
+        add_test(NAME tetracheilostoma_ssd1306grey_compat COMMAND tetracheilostoma_ssd1306grey_compat_tests)
+        set(THUMBULATOR_JOURNEY3DG_SOURCE "" CACHE FILEPATH "Optional local Journey3Dg source for compatibility testing")
+        add_executable(tetracheilostoma_ssd1306grey_worker_tests tests/tetracheilostoma/runtime/ssd1306grey_worker_tests.c)
+        target_link_libraries(tetracheilostoma_ssd1306grey_worker_tests PRIVATE tetracheilostoma_frontend)
+        add_test(NAME tetracheilostoma_ssd1306grey_unknown_driver COMMAND tetracheilostoma_ssd1306grey_worker_tests
+                 $<TARGET_FILE:tetracheilostoma_worker>)
+        if(THUMBULATOR_JOURNEY3DG_SOURCE)
+            get_filename_component(TETRACHEILOSTOMA_JOURNEY3DG_DIR "${THUMBULATOR_JOURNEY3DG_SOURCE}" DIRECTORY)
+            if(EXISTS "${TETRACHEILOSTOMA_JOURNEY3DG_DIR}/ssd1306grey.py")
+                add_test(NAME tetracheilostoma_ssd1306grey_known_driver COMMAND tetracheilostoma_ssd1306grey_worker_tests
+                         $<TARGET_FILE:tetracheilostoma_worker> "${TETRACHEILOSTOMA_JOURNEY3DG_DIR}/ssd1306grey.py")
+                add_executable(tetracheilostoma_ssd1306grey_identity_tests tests/tetracheilostoma/runtime/ssd1306grey_identity_tests.c)
+                target_link_libraries(tetracheilostoma_ssd1306grey_identity_tests PRIVATE tetracheilostoma_frontend)
+                add_test(NAME tetracheilostoma_ssd1306grey_identity COMMAND tetracheilostoma_ssd1306grey_identity_tests
+                         "${TETRACHEILOSTOMA_JOURNEY3DG_DIR}/ssd1306grey.py")
+            endif()
+        endif()
         add_executable(tetracheilostoma_font_files_tests tests/tetracheilostoma/runtime/font_files_tests.c)
         target_link_libraries(tetracheilostoma_font_files_tests PRIVATE tetracheilostoma_runtime)
         add_test(NAME tetracheilostoma_font_files COMMAND tetracheilostoma_font_files_tests)
@@ -741,7 +758,6 @@ if(BUILD_TESTING)
         set(THUMBULATOR_FONT_FILE "" CACHE FILEPATH "Optional local 5x7 font for game compatibility testing")
         add_executable(tetracheilostoma_journey3dg_gate_tests tests/tetracheilostoma/runtime/journey3dg_gate_tests.c)
         target_link_libraries(tetracheilostoma_journey3dg_gate_tests PRIVATE tetracheilostoma_runtime)
-        set(THUMBULATOR_JOURNEY3DG_SOURCE "" CACHE FILEPATH "Optional local Journey3Dg source for compatibility testing")
         if(THUMBULATOR_JOURNEY3DG_SOURCE AND THUMBULATOR_FONT_FILE)
             add_test(NAME tetracheilostoma_journey3dg_gate COMMAND tetracheilostoma_journey3dg_gate_tests
                      "${THUMBULATOR_JOURNEY3DG_SOURCE}" "${THUMBULATOR_FONT_FILE}")

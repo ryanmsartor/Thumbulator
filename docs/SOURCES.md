@@ -58,8 +58,10 @@ No implementation code was copied. `os.uname()` uses the pinned MicroPython
 fork's [`extmod/moduos.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/extmod/moduos.c)
 implementation and build version (MicroPython contributors; MIT license).
 
-The Journey3Dg compatibility adapter is original code. Its grayscale plane
-mapping follows the game's public buffer layout, and its PWM register handling
+The SSD1306 grayscale compatibility adapter is original code. Its grayscale plane
+mapping follows the public buffer layout in David Steinberg's
+[Journey3Dg driver](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/blob/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Journey3Dg/ssd1306grey.py).
+The PWM register handling
 uses the RP2 PWM frequency formula in the pinned MicroPython fork's
 [`machine_pwm.c`](https://github.com/TinyCircuits/micropython/blob/04d97bf4e61a9cb288d8337d3305067b7b668556/ports/rp2/machine_pwm.c).
 No game implementation code was copied or translated. Journey3Dg's source and

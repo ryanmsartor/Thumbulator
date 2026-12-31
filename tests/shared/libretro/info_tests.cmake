@@ -7,8 +7,12 @@ function(check_info path platform)
             "corename = \"Tetracheilostoma\""
             "supported_extensions = \"py\""
             "display_version = \"${TETRACHEILOSTOMA_VERSION}\""
-            "firmware0_path = \"thumby/font5x7.bin\""
-            "firmware0_opt = \"true\"")
+            "firmware0_path = \"thumby/font3x5.bin\""
+            "firmware0_opt = \"true\""
+            "firmware1_path = \"thumby/font5x7.bin\""
+            "firmware1_opt = \"true\""
+            "firmware2_path = \"thumby/font8x8.bin\""
+            "firmware2_opt = \"true\"")
         string(FIND "${info}" "${entry}" found)
         if(found EQUAL -1)
             message(FATAL_ERROR "Missing metadata entry: ${entry}")

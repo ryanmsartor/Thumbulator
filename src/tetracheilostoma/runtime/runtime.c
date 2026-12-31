@@ -32,7 +32,7 @@
 void tetracheilostoma_viper_register(bool expose_emulator_module);
 void tetracheilostoma_saves_register(const char *filesystem_root, bool storage_available);
 void tetracheilostoma_ssd1306_compat_register(void);
-void tetracheilostoma_journey3dg_compat_register(void);
+void tetracheilostoma_ssd1306grey_compat_register(void);
 void tetracheilostoma_polysynth_register(const tetracheilostoma_config *config);
 void tetracheilostoma_polysynth_detach(void);
 
@@ -133,8 +133,8 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_ssd1306_compat_register();
             if (config->polysynth_compat)
                 tetracheilostoma_polysynth_register(config);
-            if (config->journey3dg_compat)
-                tetracheilostoma_journey3dg_compat_register();
+            if (config->ssd1306grey_compat)
+                tetracheilostoma_ssd1306grey_compat_register();
             qstr source_name = qstr_from_str(name);
             mp_lexer_t *lexer = mp_lexer_new_from_str_len(source_name, compatible_source, compatible_length, false);
             mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);

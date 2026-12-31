@@ -33,7 +33,7 @@ int main(void)
         .framebuffer = &framebuffer,
         .present = present,
         .context = &result,
-        .journey3dg_compat = true,
+        .ssd1306grey_compat = true,
     };
     CHECK(tetracheilostoma_run(&config,
         "from array import array\n"

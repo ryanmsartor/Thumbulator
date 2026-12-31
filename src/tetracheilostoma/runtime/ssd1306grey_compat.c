@@ -4,7 +4,7 @@
 #include "py/compile.h"
 #include "py/runtime.h"
 
-static const char journey3dg_display_adapter[] =
+static const char ssd1306grey_display_adapter[] =
     "import thumby\n"
     "class SSD1306_SPI_Grey:\n"
     "    def __init__(self, delay_start):\n"
@@ -38,7 +38,7 @@ static const char journey3dg_display_adapter[] =
     "    def contrast(self, value):\n"
     "        thumby.display.brightness(max(0, min(127, value >> 1)))\n";
 
-void tetracheilostoma_journey3dg_compat_register(void)
+void tetracheilostoma_ssd1306grey_compat_register(void)
 {
     qstr name = qstr_from_str("ssd1306grey");
     mp_obj_t module = mp_obj_new_module(name);
@@ -47,8 +47,8 @@ void tetracheilostoma_journey3dg_compat_register(void)
     mp_obj_dict_t *globals = mp_obj_module_get_globals(module);
     mp_globals_set(globals);
     mp_locals_set(globals);
-    mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, journey3dg_display_adapter,
-                                                   sizeof(journey3dg_display_adapter) - 1, false);
+    mp_lexer_t *lexer = mp_lexer_new_from_str_len(name, ssd1306grey_display_adapter,
+                                                   sizeof(ssd1306grey_display_adapter) - 1, false);
     mp_parse_tree_t tree = mp_parse(lexer, MP_PARSE_FILE_INPUT);
     mp_call_function_0(mp_compile(&tree, name, false));
     mp_globals_set(previous_globals);

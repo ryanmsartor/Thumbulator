@@ -7,6 +7,7 @@
 #include "runtime.h"
 #include "worker_clock.h"
 #include "polysynth_identity.h"
+#include "ssd1306grey_identity.h"
 #include "assets.h"
 
 #include <errno.h>
@@ -378,9 +379,7 @@ int main(void)
                                          .pwm_sample = queue_pwm_sample,
                                          .hide_emulator_module = game_hides_emulator_marker(start.name) || polysynth,
                                          .polysynth_compat = polysynth, .poly_event = send_poly_event,
-                                         .journey3dg_compat = strcmp(strrchr(start.name, '/') == NULL ? start.name :
-                                                                     strrchr(start.name, '/') + 1,
-                                                                     "Journey3Dg.py") == 0,
+                                         .ssd1306grey_compat = tetracheilostoma_ssd1306grey_supported(runtime_root, runtime_import),
                                          .filesystem_root = runtime_root,
                                          .filesystem_import_path = runtime_import };
     result = tetracheilostoma_run_source(&config, start.name, start.source, start.source_length);

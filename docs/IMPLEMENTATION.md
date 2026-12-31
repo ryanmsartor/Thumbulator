@@ -494,12 +494,18 @@ supports its display context manager and `show()` interface. The partial
 same presentation path. Their buffers remain separate until `show()`, and
 contrast, inversion and power state affect presentation without accessing host
 hardware. Contrast uses Tetra's 0–127 brightness scale, clamping higher values.
+The worker recognizes the known `ssd1306grey.py` driver from the local
+Journey3Dg release by source fingerprint, in either original or staged form,
+and replaces it with an adapter mapping its two shade planes to the host
+framebuffer. Selection is independent of the game entrypoint; unknown driver
+versions and unrelated modules with the same name are left untouched. Exact
+fingerprints do not establish compatibility with modified driver versions.
+
 Journey3Dg’s original loader detects an `emulator` marker and displays its
-refusal. Tetracheilostoma hides that marker for this entrypoint and replaces the
-game's RP2040-only grayscale display thread with an adapter that maps its two
-shade planes to the host framebuffer. Its PWM register writes are translated to
-the host tone output. A 600-frame production-core run verifies moving video and
-audible music; interactive controls remain to be exercised.
+refusal. Tetracheilostoma still hides that marker specifically for this
+entrypoint. Its PWM register writes are translated to the host tone output.
+A 600-frame production-core run verifies moving video and audible music;
+interactive controls remain to be exercised.
 
 ### Local game compatibility inventory
 
