@@ -634,3 +634,16 @@ window and motion trails against the new frame cadence before changing it.
   intervals. The synthetic libretro save/load test now checks deterministic
   continuation after restore. Targeted TinyBlocks and libretro save/load
   checks passed; this is not a full-corpus or hardware validation.
+- 2026-12-31 — After budget eligibility accepts a load/store, reuse that
+  decision to charge the ordinary two-cycle memory cost instead of calculating
+  the effective address again in the timing helper. An exhaustive comparison
+  over all 16-bit opcodes and 32 register/address/flag setups matched generic
+  timing for 1,059,431 accepted cases, including 139,384 eligible memory cases;
+  34,752 SIO-targeting cases were rejected. Two interleaved production JIT
+  pairs (30 warmup, 120 measured frames) reduced CPU time by 4.92% for
+  1nvader, 4.38% for Fifteen, 7.12% for TinyBlocks, and 6.03% for Thumbdoku
+  (5.61% mean). Four authentic-game timed-firmware traces had byte-identical
+  machine checkpoints and cumulative audio hashes against the prior build.
+  Dispatch, JIT, timing, reset, save-state, and profile checks passed. The
+  broader `rp2040_unit` test fails at its framebuffer byte assertion on both
+  candidate and baseline builds.

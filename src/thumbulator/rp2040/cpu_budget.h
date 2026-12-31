@@ -5,6 +5,18 @@
 #define THUMBULATOR_RP2040_CPU_BUDGET_H
 
 #include "rp2040.h"
+#include "cpu_timing.h"
+
+/* For budget-eligible loads and stores, the address check below has already
+ * excluded SIO and every other peripheral. Those accesses always use the
+ * two-cycle zero-wait-state memory path, so avoid calculating the address a
+ * second time in the generic timing helper. */
+static inline unsigned rp2040_budget_instruction_cycles(uint16_t opcode,
+                                                         const rp2040_cpu *cpu)
+{
+    if (opcode >= 0x4800u && opcode < 0xa000u) return 2;
+    return rp2040_instruction_cycles(opcode, cpu);
+}
 
 /* These instructions have no externally visible effects other than CPU and
  * SRAM state. Anything else returns to the cycle-by-cycle scheduler. */
