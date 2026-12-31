@@ -642,6 +642,44 @@ saved, and moved in the wilderness. The game's Link Battle uses
 `thumby.link`, which Tetracheilostoma does not currently provide; broader
 single-player gameplay remains unverified. Thumbulator completed a 180-frame
 no-input JIT run, without establishing a game-level path.
+
+TinyFreddy imports its bundled `polysynth.py`, which imports `rp2` and defines
+PIO wave generators and a mixer. The unmodified game currently stops at that
+missing import on Tetracheilostoma. Its bundled synth has an emulator path
+that replaces state machines with placeholders and sends its first square-wave
+channel to `emulator.audio_breakpoint`; the runtime exposes the `emulator`
+marker but not that function. A temporary probe with a decorator-only `rp2`
+stub exposed the missing breakpoint. A second temporary probe made the
+breakpoint silent and reached the title, selected a game, dismissed the phone
+prompt and entered the office loop during 1,500 frontend frames. This was a
+diagnostic of the visual path, not a sound or complete-game compatibility
+test, and neither stub was added to production. The existing 50 Hz Timer path
+did not stop that probe, but callback timing and interactions remain open.
+
+The synth's built-in emulator branch reduces audio to one channel and the
+game's emulator branch changes progress behavior, including starting at night 2
+and bypassing normal save loading. A higher-level alternative is to let the
+game's own Python sequencer run and model the specific mixer and channel
+operations it sends to `rp2.StateMachine`. A temporary silent probe hid the
+emulator marker and substituted state-machine stand-ins; the normal branch
+created one mixer and seven channel machines, sent channel updates during the
+title, and reached the office loop. The stand-ins did not render audio or model
+FIFO timing, so this establishes a possible integration boundary, not sound
+accuracy or compatibility with arbitrary PIO programs.
+
+An implementation would need to identify supported synth programs and reject
+unknown PIO use, handle square and noise channels, mixer enable/disable and the
+ordered writes used for phase changes, and carry timing across the worker
+boundary into a multichannel renderer. The existing tone renderer has one
+voice and the PCM path selects a single stream, so neither directly supplies
+that mixer. Timing, overlapping effects, clipping, noise, reconfiguration,
+pause, fast-forward and cleanup require synthetic tests and local-game
+validation. Compare with hardware before claiming fidelity. Keeping the normal
+game branch also needs save/progress verification and checks for behavioral
+differences from bytecode fallback for `micropython.native` and Timer callbacks.
+These are design notes only; the silent stand-ins are not a production fix.
+Thumbulator completed a 180-frame no-input JIT run, with no game-level path
+established.
 The `emulator` module lets games select their emulator path. The Unix build
 enables MicroPython's `_thread` module. The worker hides the emulator marker
 for BadApple so the game can start its audio thread.

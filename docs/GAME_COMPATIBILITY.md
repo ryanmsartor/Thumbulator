@@ -214,7 +214,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyCalc | T · FW | L · runtime test |
 | TinyCity | T · FW | T · U |
 | TinyEdit | T · FW | L · inversion, no-input run |
-| TinyFreddy | L · Native, HW, no game trace | B · C, missing rp2; Native, API(freq,Timer) |
+| TinyFreddy | L · 180-frame no-input run, no game trace; Native, HW | B · missing rp2; Native, audio |
 | TinyFrog | T · FW | T · U |
 | TinyGolf | L · Native, Viper, Gray, HW, no game trace | B · C, Viper ptr; Viper, Thread, Native, API, Gray |
 | TinyHeli | L · HW, no game trace | L · API |
