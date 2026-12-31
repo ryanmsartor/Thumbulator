@@ -216,7 +216,7 @@ The hardware, MineSweep and SSD1306 follow-ups used 60 warmup and 120 measured f
 | TinyEdit | T · FW | L · inversion, no-input run |
 | TinyFreddy | L · 180-frame no-input run, no game trace; Native, HW | L · title/audio headless, office probe; Native, audio fidelity open |
 | TinyFrog | T · FW | T · U |
-| TinyGolf | L · Native, Viper, Gray, HW, no game trace | L · gameplay headless with emulator marker exposed; Viper, Native, Gray, visual fidelity open |
+| TinyGolf | L · Native, Viper, Gray, HW, no game trace | L · gameplay headless with marker masked and exposed; graphics setting saved and reloaded; Viper, Native, Gray, visual fidelity open |
 | TinyHeli | L · HW, no game trace | L · API |
 | tinymem | T · FW | T · U |
 | Tinymine | T · FW | L · title, first level and save headless; Thread, visual fidelity open |

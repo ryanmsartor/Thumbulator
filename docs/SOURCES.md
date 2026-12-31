@@ -169,6 +169,13 @@ The masked-marker compatibility audit also inspected the local source for
 [Tinymine](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Tinymine),
 [Umby&Glow](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Umby%26Glow), and
 [Orion_Trail_Beta](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/tree/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/Orion_Trail_Beta).
+DemoRT, by Will DiSanto, supplies the local
+[`DemoRT.py`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/blob/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/DemoRT/DemoRT.py)
+fallback and `thumbyrt.mpy` used for the raytracing investigation. A temporary
+C translation of the fallback was evaluated and removed; it is not included in
+the project. The synthetic reference test runs the user-supplied local module
+without copying game source or the module into the repository. No redistribution
+license for those game files was established in the local checkout.
 The BadApple buffer adapters are original code. Local tests also use the
 Code Editor's `CoreThumbyFiles/lib/font5x7.bin` and `font8x8.bin`.
 The ThumbCommander source-substitution investigation also referenced xris99's

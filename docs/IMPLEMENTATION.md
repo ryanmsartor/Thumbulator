@@ -627,10 +627,12 @@ clock, including pause and fast-forward, and wraps at 2^32 microseconds. On 64-b
 long and pointer arrays are mapped to their wider host elements. Buffers whose
 addresses are exported are pinned for the lifetime of the runtime, and resizing
 such buffers is not a supported use of exported addresses. These are bounded
-compatibility views, not general RP2040 memory emulation. With the marker exposed,
-TinyGolf's original startup and a headless input probe reached level start, aim,
-power selection and ball roll with these views. Its visual and timing accuracy still need interactive
-verification.
+compatibility views, not general RP2040 memory emulation. Input-driven TinyGolf
+probes with the marker both masked and exposed reached level start, aim, power
+selection and ball roll with these views. The masked path starts at a graphics
+selection screen on a fresh save. A separate headless test selects black and
+white, checks the saved choice, and reloads the game. Its visual and timing
+accuracy still need interactive verification.
 Font glyphs use one byte per column, as in the editor library's `setFont`.
 If a requested text height exceeds eight, the additional rows are blank rather
 than reading beyond that buffer. This does not implement multi-page font data.
@@ -734,9 +736,21 @@ reported a background-thread exception. Completion is not evidence of playable
 screens, audio, saves or full gameplay. The concrete failures were:
 
 - DemoRT selects its ARM-native `thumbyrt.mpy`, which the host runtime rejects.
-  An alternative requires a compatible implementation of its native raytracing
-  interface or support for that architecture; the game's Python fallback is
-  selected by an exposed marker instead.
+  The module exports `productf`, which takes a light position and fills a
+  2,880-byte array with monochrome pixel values. A synthetic probe running the
+  local module on the pinned firmware under Thumbulator checks two positions,
+  output bounds and compact output checksums; it does not establish physical
+  board behavior. Enable it with `THUMBULATOR_DEMORT_SOURCE` pointing to the
+  local `DemoRT.py` and run `ctest -R thumbulator_raytrace_reference`.
+  An independently written C translation of the game's Python fallback matched
+  that fallback for both positions and produced frames differing from the native
+  module at 6 and 8 pixels respectively. The temporary adapter reached a
+  changing, input-driven display in Tetracheilostoma, but was not retained:
+  redistribution terms for the game source used to derive the scene and
+  algorithm were not established. It also approximated the native module
+  rather than implementing its fixed-point behavior. A compatible independent
+  implementation with established source terms or ARM native execution remains
+  necessary; exposing the marker selects the game's existing Python fallback.
 - RocketCup's grayscale `Sprite` factory originally rejected keyword arguments,
   first seen for `key=1`. The factory now accepts the same arguments as the
   underlying sprite class, and an authentic 180-frame startup run completed.
@@ -798,8 +812,8 @@ screens, audio, saves or full gameplay. The concrete failures were:
 
 MidiPlayer's local checkout contains no `songs` directory; its short run can
 show the no-songs message without exercising playback. TinyFreddy's audio HLE,
-BadApple's streaming audio, Journey3Dg's grayscale path, TinyGolf's physical
-settings path and each game's save or thread behavior require the longer or
+BadApple's streaming audio, Journey3Dg's grayscale path, TinyGolf's visual and
+timing fidelity and each game's remaining save or thread behavior require the longer or
 interactive tests described elsewhere. Orion_Trail_Beta's source saves under
 `Games/Orion_Trail_Beta` but loads from `Games/Orion`, an apparent game-side
 path mismatch that should be verified before proposing a generic filesystem
