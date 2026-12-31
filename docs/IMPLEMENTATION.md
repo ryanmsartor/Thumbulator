@@ -757,7 +757,10 @@ screens, audio, saves or full gameplay. The concrete failures were:
   `<< 1 | 1` assignments that depend on Viper's raw small-integer
   representation. An optional synthetic reference test runs the pinned
   firmware in Thumbulator: it observes a tagged zero stored as Python zero,
-  and left shifts by -1 and 32 yielding zero. This is an emulated RP2040
+  left shifts by -1 and 32 yielding zero, and a left shift by 256 yielding
+  the original value. Signed right shifts preserve the sign, unsigned right
+  shifts fill with zero, and signed addition wraps at the 32-bit boundary.
+  This is an emulated RP2040
   reference, not a physical-board result. Enable it with
   `-DTHUMBULATOR_VIPER_REFERENCE_TESTS=ON` and run
   `ctest -R thumbulator_viper_reference` in that build directory.
