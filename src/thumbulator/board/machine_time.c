@@ -92,8 +92,12 @@ __attribute__((always_inline))
 static inline bool clocks_need_zero_time_advance(const rp2040 *chip)
 {
     const rp2040_peripherals *p = &chip->peripherals;
-    return p->ssi.tx_active || p->ssi.tx_count || p->ssi.rx_count ||
-           p->divider.cycles_remaining || p->divider.dirty || p->pwm_enabled || p->dma_active ||
+    unsigned active = (unsigned)p->ssi.tx_active | (unsigned)(p->ssi.tx_count != 0) |
+                      (unsigned)(p->ssi.rx_count != 0) |
+                      (unsigned)(p->divider.cycles_remaining != 0) |
+                      (unsigned)p->divider.dirty | (unsigned)(p->pwm_enabled != 0) |
+                      (unsigned)(p->dma_active != 0);
+    return active != 0 ||
            (rp2040_core1_running(chip) &&
             (chip->core1_divider.cycles_remaining || chip->core1_divider.dirty)) ||
            rp2040_timer_active_irqs(chip) != 0 ||

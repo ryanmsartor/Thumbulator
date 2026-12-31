@@ -647,3 +647,16 @@ window and motion trails against the new frame cadence before changing it.
   Dispatch, JIT, timing, reset, save-state, and profile checks passed. The
   broader `rp2040_unit` test fails at its framebuffer byte assertion on both
   candidate and baseline builds.
+- 2026-12-31 — Rewrote the conditional-branch eligibility range as bit-mask
+  checks. The exhaustive opcode/cycle comparison passed, but two interleaved
+  production JIT pairs (30 warmup, 120 measured frames) increased CPU time by
+  0.70% for 1nvader, 2.27% for Fifteen, 1.78% for TinyBlocks, and 2.77% for
+  Thumbdoku (1.88% mean). Restored the range checks; avoid this mask rewrite.
+- 2026-12-31 — Grouped the simple cycle-driven peripheral flags in the
+  one-clock scheduler check, avoiding a chain of short-circuit branches when
+  those devices are idle. Five interleaved production JIT pairs (30 warmup,
+  240 measured frames) reduced CPU time by 1.26% for 1nvader, 0.34% for
+  TinyBlocks, and 1.35% for Thumbdoku; Fifteen was 0.08% slower (0.72% mean
+  reduction). Machine-time and budget-cycle tests passed, and four authentic
+  game timed-firmware traces had byte-identical machine checkpoints and audio
+  hashes against the ungrouped build.
