@@ -76,7 +76,8 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition->values[2].value, "Terminal") == 0 &&
             strcmp(definition->values[3].value, "Virtual") == 0 &&
             strcmp(definition->values[4].value, "Blue Raspberry") == 0 &&
-            definition->values[5].value == NULL &&
+            strcmp(definition->values[5].value, "Low Contrast") == 0 &&
+            definition->values[6].value == NULL &&
             strcmp(definition[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
             strcmp(definition[2].key, "thumbulator_audio_filter_mix") == 0 &&
             definition[3].key == NULL;
@@ -85,7 +86,7 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
         const struct retro_variable *variables = data;
         legacy_options_valid = strcmp(variables[0].key, "thumbulator_palette") == 0 &&
-            strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry") == 0 &&
+            strcmp(variables[0].value, "Palette; Default|Light Mode|Terminal|Virtual|Blue Raspberry|Low Contrast") == 0 &&
             strcmp(variables[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
             strcmp(variables[2].key, "thumbulator_audio_filter_mix") == 0 &&
             variables[3].key == NULL;
