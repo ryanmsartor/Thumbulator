@@ -401,12 +401,11 @@ tests in [`src/thumbulator/rp2040`](../src/thumbulator/rp2040),
 [`rp2040_tests.c`](../tests/thumbulator/rp2040_tests.c). The test-only boot trace and
 profile must not be presented as verified physical behavior.
 
-### Next milestones
+### Release and validation priorities
 
-#### Initial beta compatibility gate
-
-The initial beta should advertise only behavior covered by the following
-measurements:
+Tie public compatibility claims to the exact paths covered by repeatable tests.
+The [compatibility matrix](GAME_COMPATIBILITY.md) is the current record of
+game-level evidence; a game name alone does not imply full-game coverage.
 
 - Boot ROM and flash: pinned boot ROM startup, XOSC/PLL/clock setup, SSI/XIP,
   flash status/unique ID, writable page writes and reset invariants.
@@ -417,31 +416,28 @@ measurements:
 - Display: static 72x40 SSD1306-style SPI mapping, known 5x7/3x5/8x8 font
   assets, palette selection and the tested logo/menu frames.
 - Compatibility: local 1nvader, Fifteen, TinyBlocks and synthetic Python
-  startup/reset cases. Each advertised game should retain the exact tested
-  result and environment fingerprint.
+  startup/reset cases, with the exact tested path and environment recorded.
 - Save states: fixed-size machine checkpoint, boot-ROM/flash fingerprint,
   checksum, reset invariants, and successful save/restore for the tested
   peripheral subset.
 
-An initial beta must not advertise PIO execution, USB host traffic, full
-interrupt priority/exception coverage, cycle-accurate timing, NMI behavior,
-analog display brightness, or general save-state compatibility across
-architectures or older versions.
+Do not claim PIO execution, USB host traffic, complete interrupt-priority or
+exception coverage, cycle-accurate timing, NMI behavior, analog display
+brightness, or general save-state compatibility across architectures or
+versions.
 
-Continue from TinyBlocks's in-game score HUD through movement, game-over handling
-and menu navigation, and replace test assumptions with evidence-backed board
-and peripheral behavior, including flash programming, GPIO interrupts,
-core-1 behavior, ROSC and PWM as needed by the measured path. Defer unrelated
-hardware until needed, while retaining explicit failure for unsupported
-operations. Eventually investigate grayscale support, which needs multicore
-and display timing beyond the current model.
+The matrix records TinyBlocks title, score, game-over and restart paths; the
+next game-level step is sustained movement and menu navigation. For other
+games, select work from named open areas in the matrix, such as grayscale paths
+or direct hardware use. Extend flash programming, GPIO interrupts, core-1,
+ROSC and PWM behavior when a measured path needs them. Keep unrelated hardware
+deferred and unsupported operations explicit. Grayscale exposure is implemented
+but still needs broader game-level validation against its open matrix entries.
 
-Deferred display optimization: benchmark an opt-in HLE display mode that
-replaces the grayscale exposure sampler with a 2-bit/4-shade
-framebuffer and frame-at-a-time snapshots. The accurate SSD1306/SPI model
-should remain the default; the HLE mode should be justified by measured
-grayscale-path gains, preserve palette mapping and retain explicit unsupported
-behavior for display configurations outside its reduced model.
+Keep a high-level display path deferred unless grayscale compatibility work
+shows a need and a repeatable whole-game benchmark demonstrates a gain. Any
+reduced display model must preserve palette mapping and report unsupported
+configurations.
 
 ## Tetracheilostoma: native MicroPython
 
@@ -979,16 +975,20 @@ See the [compatibility matrix](GAME_COMPATIBILITY.md) for game-specific results.
 
 ### Next milestones
 
+Use the [compatibility matrix](GAME_COMPATIBILITY.md) to select a named game
+path before adding API behavior. It records the current limited paths and open
+requirements, including SongOfMorus timing, Tiny Monster Trainer link battles,
+and audio or visual fidelity for selected games. Compare tone and streamed
+audio with hardware where those fidelity questions are open.
+
 Shutdown waits are bounded, and tests cover prompt SIGKILL termination. The
 remaining child-management limitation is final teardown after a worker exceeds
 the wait bound: the child and staged directory can outlive the core. If general
 frontend distribution requires guaranteed eventual reaping and directory
 cleanup, add an independent reaper or supervisor and a deterministic delayed-
 reap teardown test. Otherwise, keep this documented as best-effort cleanup.
-Expand API and game compatibility using repeatable
-local tests, and design game storage and audio timing rather than assuming
-firmware behavior transfers to this core. Save-state feasibility remains a
-separate investigation.
+Save-state feasibility remains a separate investigation and production
+support remains unavailable.
 
 BadApple's video and audio stream completed on the RG Cube XX. Its `audio.py`
 decompresses packed 4-bit samples and uses a background `_thread` to update
