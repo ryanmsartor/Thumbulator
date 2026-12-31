@@ -765,6 +765,19 @@ screens, audio, saves or full gameplay. The concrete failures were:
   `-DTHUMBULATOR_VIPER_REFERENCE_TESTS=ON` and run
   `ctest -R thumbulator_viper_reference` in that build directory.
 
+  Tetracheilostoma now provides internal 32-bit shift primitives, with the
+  signed and unsigned cases checked against those reference observations and
+  additional boundary cases. The source normalizer translates a restricted
+  form of parenthesized literal left shift by an explicitly typed Viper
+  parameter, including a decimal offset. Functions with strings, nested scopes
+  or unsupported signatures retain the previous fallback. Ordinary Python
+  operators are unchanged. Synthetic tests cover direct source, staged imports
+  and staged files read by `exec`; dynamically generated source is not covered.
+  An input-driven probe of a temporary local game copy reached the main gameplay
+  loop and completed 900 frames without shutdown. This does not establish
+  gameplay fidelity: other typed arithmetic and object conversions remain
+  unsupported.
+
   A temporary negative-coordinate guard advanced the game but reached a huge
   shift and a memory allocation failure, so it was rejected. A temporary
   game-copy AST rewrite of tagged stores and shifts reached 1,200 gameplay

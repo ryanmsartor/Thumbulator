@@ -28,11 +28,19 @@ int main(void)
         "    return left + right\n"
         "@micropython.viper\n"
         "def read(data:ptr8):\n"
-        "    return data[0], data[-1], data[1]\n";
+        "    return data[0], data[-1], data[1]\n"
+        "@micropython.viper\n"
+        "def shifted(y:int):\n"
+        "    return (1 << y)\n";
+    static const char executed[] =
+        "@micropython.viper\n"
+        "def dynamic_shift(y:int):\n"
+        "    return (1 << y - 32)\n";
     static const tetracheilostoma_process_file files[] = {
         { "pkg/__init__.py", (const uint8_t *)package_init, sizeof(package_init) - 1 },
         { "pkg/helpers.py", (const uint8_t *)helpers, sizeof(helpers) - 1 },
         { "pkg/nested.py", (const uint8_t *)nested, sizeof(nested) - 1 },
+        { "dynamic.py", (const uint8_t *)executed, sizeof(executed) - 1 },
     };
     tetracheilostoma_process_start start = { .name = "game.py", .files = files,
                                                .file_count = sizeof(files) / sizeof(files[0]) };
@@ -52,8 +60,32 @@ int main(void)
                                 "except IndexError:\n"
                                 "    pass\n"
                                 "import pkg\nassert pkg.answer() == 42\n"
-                                "from pkg.nested import read\n"
-                                "assert read(bytearray([9])) == (9, 0, 0)\n");
+                                "from pkg.nested import read, shifted\n"
+                                "assert read(bytearray([9])) == (9, 0, 0)\n"
+                                "assert shifted(-1) == 0 and shifted(256) == 1\n"
+                                "exec(open('dynamic.py').read())\n"
+                                "assert dynamic_shift(31) == 0 and dynamic_shift(32) == 1\n"
+                                "@micropython.viper\n"
+                                "def direct_shift(y:int):\n"
+                                "    return (1 << y)\n"
+                                "assert direct_shift(-1) == 0 and direct_shift(31) == -2147483648\n"
+                                "def ordinary(y:int):\n"
+                                "    return (1 << y)\n"
+                                "try:\n"
+                                "    ordinary(-1)\n"
+                                "    assert False\n"
+                                "except ValueError:\n"
+                                "    pass\n"
+                                "@micropython.viper\n"
+                                "def nested_scope(y:int):\n"
+                                "    return [x for x in ((1 << y),)]\n"
+                                "try:\n"
+                                "    nested_scope(-1)\n"
+                                "    assert False\n"
+                                "except ValueError:\n"
+                                "    pass\n"
+                                "text = '''\n@micropython.viper\ndef not_code(y:int):\n    return (1 << y)\n'''\n"
+                                "assert '(1 << y)' in text\n");
     tetracheilostoma_worker_files_remove(&start, directory);
     CHECK(status == TETRACHEILOSTOMA_OK);
     return 0;

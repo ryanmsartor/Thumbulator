@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "guest_registers.h"
+#include "viper_word.h"
 #include "py/objarray.h"
 
 typedef struct {
@@ -152,6 +153,31 @@ static mp_obj_t make_pointer(mp_obj_t owner, unsigned width)
 static mp_obj_t viper_uint(mp_obj_t value) { return mp_obj_new_int_from_uint((uint32_t)mp_obj_get_int_truncated(value)); }
 static MP_DEFINE_CONST_FUN_OBJ_1(viper_uint_obj, viper_uint);
 
+/* Internal primitives for typed source translation. Arguments are reduced to
+ * guest words; the final argument selects the result's signed interpretation. */
+static mp_obj_t viper_shift_result(uint32_t bits, bool is_unsigned)
+{
+    if (is_unsigned) return mp_obj_new_int_from_uint(bits);
+    return mp_obj_new_int((mp_int_t)tetracheilostoma_viper_signed(bits));
+}
+
+static mp_obj_t viper_lshift(mp_obj_t value, mp_obj_t count, mp_obj_t unsigned_flag)
+{
+    uint32_t bits = tetracheilostoma_viper_lshift((uint32_t)mp_obj_get_int_truncated(value),
+                                                   (uint32_t)mp_obj_get_int_truncated(count));
+    return viper_shift_result(bits, mp_obj_is_true(unsigned_flag));
+}
+
+static mp_obj_t viper_rshift(mp_obj_t value, mp_obj_t count, mp_obj_t unsigned_flag)
+{
+    bool is_unsigned = mp_obj_is_true(unsigned_flag);
+    uint32_t bits = tetracheilostoma_viper_rshift((uint32_t)mp_obj_get_int_truncated(value),
+                                                   (uint32_t)mp_obj_get_int_truncated(count), is_unsigned);
+    return viper_shift_result(bits, is_unsigned);
+}
+static MP_DEFINE_CONST_FUN_OBJ_3(viper_lshift_obj, viper_lshift);
+static MP_DEFINE_CONST_FUN_OBJ_3(viper_rshift_obj, viper_rshift);
+
 static mp_obj_t ptr(mp_obj_t owner) { return make_pointer(owner, 1); }
 static mp_obj_t ptr8(mp_obj_t owner) { return make_pointer(owner, 1); }
 static mp_obj_t ptr16(mp_obj_t owner) { return make_pointer(owner, 2); }
@@ -170,6 +196,8 @@ void tetracheilostoma_viper_register(bool expose_emulator_module)
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("_viper_address_registry")), address_registry);
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("ptr")), MP_OBJ_FROM_PTR(&ptr_obj));
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("uint")), MP_OBJ_FROM_PTR(&viper_uint_obj));
+    mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("_tetra_viper_lshift")), MP_OBJ_FROM_PTR(&viper_lshift_obj));
+    mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("_tetra_viper_rshift")), MP_OBJ_FROM_PTR(&viper_rshift_obj));
     MP_STATE_VM(mp_module_builtins_override_dict) = MP_OBJ_TO_PTR(builtins);
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("ptr8")), MP_OBJ_FROM_PTR(&ptr8_obj));
     mp_obj_dict_store(builtins, MP_OBJ_NEW_QSTR(qstr_from_str("ptr16")), MP_OBJ_FROM_PTR(&ptr16_obj));

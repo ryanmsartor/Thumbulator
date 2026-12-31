@@ -340,6 +340,30 @@ static int test_viper_buffers(void)
     return 0;
 }
 
+static int test_viper_shift_primitives(void)
+{
+    static const char source[] =
+        "assert _tetra_viper_lshift(1, -1, False) == 0\n"
+        "assert _tetra_viper_lshift(1, 256, False) == 1\n"
+        "assert _tetra_viper_lshift(1, 31, False) == -2147483648\n"
+        "assert _tetra_viper_lshift(1, 31, True) == 2147483648\n"
+        "assert _tetra_viper_rshift(-2, 1, False) == -1\n"
+        "assert _tetra_viper_rshift(4294967294, 1, True) == 2147483647\n"
+        "assert _tetra_viper_rshift(-2, 32, False) == -1\n"
+        "assert _tetra_viper_rshift(4294967294, 32, True) == 0\n"
+        "try:\n"
+        "    1 << -1\n"
+        "except ValueError:\n"
+        "    pass\n"
+        "else:\n"
+        "    raise AssertionError\n";
+    thumby_framebuffer buffer = {0};
+    tetracheilostoma_config config = { .framebuffer = &buffer };
+    CHECK(tetracheilostoma_run_source(&config, "viper_shift_primitives.py", source,
+                                      sizeof(source) - 1) == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
 static int test_viper_smoothstep_reference(void)
 {
     static const char source[] =
@@ -1019,7 +1043,7 @@ int main(void)
     CHECK(tetracheilostoma_run(&config, "import thumby\nthumby.display.update()") ==
           TETRACHEILOSTOMA_EXCEPTION);
     return test_game_loop() || test_native_decorator_fallback() ||
-           test_viper_buffers() || test_viper_smoothstep_reference() || test_sprite() || test_text() ||
+           test_viper_buffers() || test_viper_shift_primitives() || test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
            test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||

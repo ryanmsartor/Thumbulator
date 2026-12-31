@@ -18,11 +18,13 @@ bool tetracheilostoma_dualplane_supported(const char *root, const char *import_p
     if (!file) return false;
     while ((n = fread(bytes, 1, sizeof(bytes), file)) != 0) {
         total += n;
-        if (total > 18742) break;
+        if (total > 18786) break;
         for (size_t i = 0; i < n; ++i) hash = (hash ^ bytes[i]) * UINT64_C(1099511628211);
     }
-    bool supported = !ferror(file) && total == 18742 &&
-                     (hash == UINT64_C(0x9b2f7eaba0cb7692) || hash == UINT64_C(0x1764fdad14f9fb33));
+    bool supported = !ferror(file) &&
+                     ((total == 18742 && (hash == UINT64_C(0x9b2f7eaba0cb7692) ||
+                                          hash == UINT64_C(0x1764fdad14f9fb33))) ||
+                      (total == 18786 && hash == UINT64_C(0x7671793a17bf458f)));
     fclose(file);
     return supported;
 }

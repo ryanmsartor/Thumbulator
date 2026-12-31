@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "source_compat.h"
+#include "viper_shift_source.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -203,6 +204,7 @@ char *tetracheilostoma_source_strip_emit_decorators(const char *source, size_t l
         }
         line_begin = line_end + (line_end < length);
     }
-    *output_length = length + extra;
-    return copy;
+    char *translated = tetracheilostoma_viper_shift_source(source, length, copy, length + extra, output_length);
+    free(copy);
+    return translated;
 }
