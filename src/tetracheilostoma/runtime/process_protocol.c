@@ -141,7 +141,9 @@ bool tetracheilostoma_process_start_write(const tetracheilostoma_process_start *
                                (uint32_t)(strlen(start->filesystem_root) + 1));
     tetracheilostoma_process_put_u32(payload + 28, start->filesystem_import_path == NULL ? 0 :
                                (uint32_t)(strlen(start->filesystem_import_path) + 1));
-    tetracheilostoma_process_put_u32(payload + 32, start->expose_emulator_module ? 1 : 0);
+    tetracheilostoma_process_put_u32(payload + 32,
+        (start->expose_emulator_module ? UINT32_C(1) : 0) |
+        (start->empty_font_fallback ? UINT32_C(2) : 0));
     memcpy(payload + TETRACHEILOSTOMA_PROCESS_START_PREFIX, start->name, name_length);
     offset = TETRACHEILOSTOMA_PROCESS_START_PREFIX + name_length;
     memcpy(payload + offset, start->source, start->source_length);
@@ -185,7 +187,7 @@ bool tetracheilostoma_process_start_read(const uint8_t *payload, size_t size, te
     file_count = tetracheilostoma_process_get_u32(payload + 20);
     root_length = tetracheilostoma_process_get_u32(payload + 24);
     import_length = tetracheilostoma_process_get_u32(payload + 28);
-    if (tetracheilostoma_process_get_u32(payload + 32) > 1) return false;
+    if ((tetracheilostoma_process_get_u32(payload + 32) & ~UINT32_C(3)) != 0) return false;
     data_length = size - TETRACHEILOSTOMA_PROCESS_START_PREFIX;
     data = payload + TETRACHEILOSTOMA_PROCESS_START_PREFIX;
     if (name_length < 2 || name_length > data_length || source_length > data_length - name_length ||
@@ -239,7 +241,8 @@ bool tetracheilostoma_process_start_read(const uint8_t *payload, size_t size, te
                                   (const char *)data + name_length + source_length + font_length + root_length,
         .file_table = data + name_length + source_length + font_length + root_length + import_length,
         .file_table_length = data_length - name_length - source_length - font_length - root_length - import_length,
-        .expose_emulator_module = tetracheilostoma_process_get_u32(payload + 32) != 0
+        .expose_emulator_module = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(1)) != 0,
+        .empty_font_fallback = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(2)) != 0
     };
     return true;
 }

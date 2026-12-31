@@ -14,7 +14,7 @@ enum {
     TETRACHEILOSTOMA_PROCESS_MAX_START = 1024 * 1024,
     TETRACHEILOSTOMA_PROCESS_START_PREFIX = 36,
     TETRACHEILOSTOMA_PROCESS_START_MAGIC = 1, /* Invalid as a legacy name length. */
-    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 11
+    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 12
 };
 
 typedef enum {
@@ -58,6 +58,7 @@ typedef struct {
     size_t file_table_length;
     /* Zero-initialized start descriptors mask the editor emulator module. */
     bool expose_emulator_module;
+    bool empty_font_fallback;
 } tetracheilostoma_process_start;
 
 /* Start views borrow the payload; name is NUL-terminated, source is not. */

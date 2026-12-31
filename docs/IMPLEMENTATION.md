@@ -627,8 +627,9 @@ white, checks the saved choice, and reloads the game. Its visual and timing
 accuracy still need interactive verification.
 Font glyphs use one byte per column, as in the editor library's `setFont`.
 If a requested text height exceeds eight, the additional rows are blank rather
-than reading beyond that buffer. Empty custom font files have zero glyphs and
-draw no text. This does not implement multi-page font data.
+than reading beyond that buffer. With `Empty Custom Font Fallback` disabled,
+empty custom font files have zero glyphs and draw no text. This does not
+implement multi-page font data.
 The normalizer wraps pointer-annotated parameters for Viper functions with
 simple single-line signatures and a simple first statement. Other signatures,
 docstring-first functions and compound first statements retain the ordinary
@@ -919,12 +920,17 @@ hardware model from a native-only build.
 - On other supported Unix hosts, put the matching executable
   `tetracheilostoma_worker` under `<system directory>/thumby/`. The system
   directory itself is checked as a fallback. The worker protocol is version
-  11; update the external worker and core together.
+  12; update the external worker and core together.
 - `Mask Emulator Module` is enabled by default, causing `import emulator` to
   raise `ImportError` for all games. Disable it to expose the editor-emulator
   marker; its breakpoint functions are not implemented. The setting is sampled
   when content starts or resets, and changing it can select different game
   paths for audio, saves, graphics, or other features.
+- `Empty Custom Font Fallback` is enabled by default. When an empty custom font
+  requests exactly 3x5, 5x7 or 8x8 dimensions, `display.setFont()` uses the
+  matching canonical font. If disabled or no matching font is available, the
+  empty font remains zero-glyph and draws no text. The setting is sampled when
+  content starts or resets.
 - The core embeds [fallback fonts](SOURCES.md#embedded-fallback-fonts) for
   the 5x7, 3x5 and 8x8 sizes. Optional 480-byte `font5x7.bin`, 288-byte
   `font3x5.bin` and

@@ -44,6 +44,13 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
             .values = { { "Enabled", NULL }, { "Disabled", NULL }, { NULL, NULL } },
             .default_value = "Enabled"
         },
+        {
+            .key = "tetracheilostoma_empty_font_fallback",
+            .desc = "Empty Custom Font Fallback",
+            .info = "Use the canonical font when a custom font file is empty and its dimensions match.",
+            .values = { { "Enabled", NULL }, { "Disabled", NULL }, { NULL, NULL } },
+            .default_value = "Enabled"
+        },
 #endif
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         {
@@ -79,6 +86,7 @@ void thumbulator_libretro_options_register(retro_environment_t environment)
         { "thumbulator_audio_filter_mix", "Audio Filter Mix; 25%|50%|75%|100%" },
 #ifndef THUMBULATOR_LIBRETRO_HARDWARE
         { "tetracheilostoma_mask_emulator", "Mask Emulator Module (restart); Enabled|Disabled" },
+        { "tetracheilostoma_empty_font_fallback", "Empty Custom Font Fallback (restart); Enabled|Disabled" },
 #endif
 #ifdef THUMBULATOR_LIBRETRO_HARDWARE
         { "thumbulator_use_parent", "Use Python content directory; Disabled|Enabled" },

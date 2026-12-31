@@ -203,13 +203,20 @@ static bool start_session(void)
     tetracheilostoma_process_start start = {
         .name = name_copy, .source = source_copy, .source_length = source_length,
         .font = font, .font_length = sizeof(font), .files = game_files.items,
-        .file_count = game_files.count
+        .file_count = game_files.count, .empty_font_fallback = true
     };
     int error;
     struct retro_variable marker = { "tetracheilostoma_mask_emulator", NULL };
+    struct retro_variable font_fallback = { "tetracheilostoma_empty_font_fallback", NULL };
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE, &marker) && marker.value != NULL) {
         if (strcmp(marker.value, "Disabled") == 0) start.expose_emulator_module = true;
         else if (strcmp(marker.value, "Enabled") != 0) report(RETRO_LOG_WARN, "unknown emulator module option", 0);
+    }
+    if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE, &font_fallback) &&
+        font_fallback.value != NULL) {
+        if (strcmp(font_fallback.value, "Disabled") == 0) start.empty_font_fallback = false;
+        else if (strcmp(font_fallback.value, "Enabled") != 0)
+            report(RETRO_LOG_WARN, "unknown empty custom font fallback option", 0);
     }
 #ifdef THUMBULATOR_EMBEDDED_WORKER
     uintptr_t begin = (uintptr_t)tetracheilostoma_worker_image_start;

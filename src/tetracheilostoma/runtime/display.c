@@ -306,6 +306,33 @@ static mp_obj_t display_draw_text(size_t count, const mp_obj_t *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(display_draw_text_obj, 4, 4, display_draw_text);
 
+static bool display_canonical_font(int width, int height, const uint8_t **font, size_t *length)
+{
+    const char *path = NULL;
+    size_t i;
+    if (width == 5 && height == 7 && active_config->default_font != NULL &&
+        active_config->default_font_length != 0 &&
+        active_config->default_font_length % (size_t)width == 0) {
+        *font = active_config->default_font;
+        *length = active_config->default_font_length;
+        return true;
+    }
+    if (width == 3 && height == 5) path = "/lib/font3x5.bin";
+    else if (width == 8 && height == 8) path = "/lib/font8x8.bin";
+    if (path == NULL) return false;
+    for (i = 0; i < active_config->font_count; ++i) {
+        const tetracheilostoma_font *candidate = &active_config->fonts[i];
+        if (candidate->path != NULL && strcmp(candidate->path, path) == 0 &&
+            candidate->data != NULL && candidate->length != 0 &&
+            candidate->length % (size_t)width == 0) {
+            *font = candidate->data;
+            *length = candidate->length;
+            return true;
+        }
+    }
+    return false;
+}
+
 static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
 {
     static const char default_path[] = "/lib/font5x7.bin";
@@ -352,6 +379,19 @@ static mp_obj_t display_set_font(size_t count, const mp_obj_t *args)
         io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
         font_bytes = mp_obj_new_bytes(font, font_length);
         stream = mp_call_function_1(mp_load_attr(io, qstr_from_str("BytesIO")), font_bytes);
+    }
+    if (font_length == 0 && active_config->empty_font_fallback) {
+        const uint8_t *canonical_font;
+        size_t canonical_length;
+        if (display_canonical_font(width, height, &canonical_font, &canonical_length)) {
+            if (stream != mp_const_none)
+                mp_call_function_0(mp_load_attr(stream, qstr_from_str("close")));
+            font = canonical_font;
+            font_length = canonical_length;
+            io = mp_import_name(qstr_from_str("io"), mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
+            font_bytes = mp_obj_new_bytes(font, font_length);
+            stream = mp_call_function_1(mp_load_attr(io, qstr_from_str("BytesIO")), font_bytes);
+        }
     }
     width_obj = mp_obj_new_int(width);
     height_obj = mp_obj_new_int(height);

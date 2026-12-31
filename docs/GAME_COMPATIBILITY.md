@@ -68,7 +68,12 @@ out of scope. Completion does not verify a title screen.
 A DiscDungeon follow-up now accepts its zero-byte custom font and completes
 30 warmup plus 240 measured frames in Tetracheilostoma. With zero input, its
 source waits at the initial control prompt, so the menu/title path remains
-unverified.
+unverified. A separate input-driven run pressed A to clear that prompt and
+captured the title/menu screen. The upstream asset history confirms the font
+file was empty from its introduction; the default `Empty Custom Font Fallback`
+option now supplies the canonical 3x5 glyphs at runtime. Interactive gameplay
+was reported working. See [SOURCES.md](SOURCES.md) for the repository and
+commit references.
 
 | Game | Thumbulator | Tetracheilostoma |
 | --- | --- | --- |
@@ -111,7 +116,7 @@ unverified.
 | DarkEscape | T · FW | T · Reset |
 | DemoRT | L · Native, HW, no game trace | B · masked marker: incompatible thumbyrt.mpy architecture |
 | DiceRoll | L · HW, no game trace | L · Reset |
-| DiscDungeon | T · FW | L · zero-byte custom font accepted; no-input run waits at the initial control prompt |
+| DiscDungeon | T · FW | L · title/menu reached with A; gameplay reported working; empty font uses default canonical fallback |
 | DonutClicker | T · FW | T · U |
 | DrCDice | L · HW, no game trace | L · Reset |
 | DVD-Corner-Remix | T · FW | L · short bitmap, no-input run |

@@ -192,6 +192,14 @@ the emulator audio breakpoint. No game source or assets are distributed here.
 These game and font inputs are excluded from release packages. Check each
 asset's terms before reuse.
 
+DiscDungeon's `numberFont.bin` is a zero-byte tracked asset in the pinned
+[`5e1c52f` corpus revision](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/blob/5e1c52ff246d55da4c63d656c778447bbe7ba2f8/DiscDungeon/numberFont.bin)
+and current upstream [`master`](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/blob/master/DiscDungeon/numberFont.bin).
+It was introduced empty in the 2023
+[`Added DiscDungeon game` commit](https://github.com/TinyCircuits/TinyCircuits-Thumby-Games/commit/55b0919a55e168b6df4b5144b7a9e7a6a2c45b12);
+the parent commit does not contain the file. The missing numeric glyphs are an
+upstream asset omission, not a loss in the local game checkout.
+
 ### Default 5x7 font provenance
 
 The 480-byte Code Editor font at pinned revision

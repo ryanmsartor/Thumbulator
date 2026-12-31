@@ -57,6 +57,8 @@ typedef struct {
     bool (*brightness)(void *context, uint8_t level);
     bool polysynth_compat;
     bool (*poly_event)(void *context, const tetracheilostoma_poly_event *event);
+    /* Replace empty custom fonts with a canonical font when dimensions match. */
+    bool empty_font_fallback;
 } tetracheilostoma_config;
 
 typedef enum {

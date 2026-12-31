@@ -155,6 +155,9 @@ This builds the pinned MicroPython fork's Unix port and its core and worker.
 The `Mask Emulator Module` core option is enabled by default. Disable it to
 expose the editor-emulator marker; changes take effect on reset or reload. The
 marker's editor-specific breakpoint functions are not implemented.
+`Empty Custom Font Fallback` is enabled by default. It substitutes a canonical
+same-sized font when a custom font file is empty; disable it to preserve the
+empty font. Changes take effect on reset or reload.
 Put optional 5x7, 3x5 and 8x8 font overrides in `<system>/thumby/`;
 the system folder itself is checked as a fallback. Non-Linux builds also need
 the worker executable in `<system>/thumby/`, with the system folder checked

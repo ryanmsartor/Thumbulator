@@ -372,6 +372,7 @@ int main(void)
                                          .stop_tone = stop_tone,
                                          .pwm_sample = queue_pwm_sample,
                                          .hide_emulator_module = !start.expose_emulator_module,
+                                         .empty_font_fallback = start.empty_font_fallback,
                                          .polysynth_compat = polysynth, .poly_event = send_poly_event,
                                          .ssd1306grey_compat = tetracheilostoma_ssd1306grey_supported(runtime_root, runtime_import),
                                          .dualplane_compat = tetracheilostoma_dualplane_supported(runtime_root, runtime_import),

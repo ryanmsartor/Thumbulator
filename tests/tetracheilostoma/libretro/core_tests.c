@@ -84,7 +84,11 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(definition[3].default_value, "Enabled") == 0 &&
             strcmp(definition[3].values[0].value, "Enabled") == 0 &&
             strcmp(definition[3].values[1].value, "Disabled") == 0 &&
-            definition[4].key == NULL;
+            strcmp(definition[4].key, "tetracheilostoma_empty_font_fallback") == 0 &&
+            strcmp(definition[4].default_value, "Enabled") == 0 &&
+            strcmp(definition[4].values[0].value, "Enabled") == 0 &&
+            strcmp(definition[4].values[1].value, "Disabled") == 0 &&
+            definition[5].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_SET_VARIABLES) {
@@ -94,7 +98,8 @@ static bool RETRO_CALLCONV environment(unsigned command, void *data)
             strcmp(variables[1].key, "thumbulator_audio_filter_cutoff") == 0 &&
             strcmp(variables[2].key, "thumbulator_audio_filter_mix") == 0 &&
             strcmp(variables[3].key, "tetracheilostoma_mask_emulator") == 0 &&
-            variables[4].key == NULL;
+            strcmp(variables[4].key, "tetracheilostoma_empty_font_fallback") == 0 &&
+            variables[5].key == NULL;
         return true;
     }
     if (command == RETRO_ENVIRONMENT_GET_VARIABLE) {
