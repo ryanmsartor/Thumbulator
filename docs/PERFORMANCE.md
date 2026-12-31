@@ -1,5 +1,32 @@
 # Thumbulator performance
 
+## SongOfMorus pacing investigation
+
+On 2026-12-30, an AArch64 Linux host at `461f380` ran the authentic local
+SongOfMorus and 1nvader sources with Tetracheilostoma. A temporary instrumented
+frontend scheduled 60 ticks per second, measured `retro_run()` and worker CPU
+time, and supplied A followed by up/down input to SongOfMorus. Temporary game
+instrumentation confirmed the transition to gameplay and score changes. No
+instrumented game files were added to the repository.
+
+During three-second gameplay windows, the worker used 0.039–0.050 CPU seconds
+and `retro_run()` averaged 0.085–0.100 ms. In the animated title it used about
+0.5 CPU seconds per three seconds; idle 1nvader used about 0.03–0.04 seconds.
+In a separate no-input run, SongOfMorus completed approximately 30 display
+updates per 0.51 seconds. Tetra rounds the requested 60 FPS to a 17 ms update
+interval, as does the pinned Thumby graphics implementation; this implies a
+nominal maximum of roughly 58.8 game updates per second, distinct from the
+frontend's reported rate.
+
+A temporary RetroArch EGL swap probe on the same 60 Hz display, with VSync on
+and audio disabled, measured approximately 59.5–60 swaps per second in
+two-second windows after startup for SongOfMorus title and gameplay. The
+gameplay run used a temporary source copy to trigger the start transition.
+The user-observed approximately 52 FPS was not reproduced; these measurements
+do not establish hardware accuracy or rule out frontend timing issues in other
+conditions. The temporary probe and another existing RetroArch instance may
+also have affected scheduling.
+
 ## Current execution backends
 
 The JIT is the default backend. The interpreter remains selectable through the
