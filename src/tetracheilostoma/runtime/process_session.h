@@ -42,6 +42,10 @@ int tetracheilostoma_process_session_link_receive(tetracheilostoma_process_sessi
                                                   const void *data, size_t length);
 int tetracheilostoma_process_session_link_status(tetracheilostoma_process_session *session,
                                                  bool connected);
+size_t tetracheilostoma_process_session_replay_size(
+    const tetracheilostoma_process_session *session);
+bool tetracheilostoma_process_session_replay_write(
+    tetracheilostoma_process_session *session, void *data, size_t size);
 int tetracheilostoma_process_session_stop(tetracheilostoma_process_session *session);
 int tetracheilostoma_process_session_reap(tetracheilostoma_process_session *session, bool *done, int *wait_status);
 /* Blocking, potentially unbounded. Only call after stop or natural exit. */

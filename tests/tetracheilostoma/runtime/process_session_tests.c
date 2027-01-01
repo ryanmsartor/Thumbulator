@@ -3,6 +3,8 @@
 
 #define _GNU_SOURCE
 #include "process_session.h"
+#include "replay.h"
+#include "worker_clock.h"
 #ifdef __linux__
 #include "worker_image.h"
 #include <fcntl.h>
@@ -12,6 +14,7 @@
 #endif
 #include <errno.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -238,6 +241,25 @@ int main(int argc, char **argv)
     CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FRAME_READY, &event, &got) && got &&
           event.type == TETRACHEILOSTOMA_PROCESS_FRAME && (event.payload[1] & 4) != 0);
     CHECK(tetracheilostoma_process_session_resume(session, THUMBULATOR_BUTTON_A) == 0);
+    {
+        size_t replay_size = tetracheilostoma_process_session_replay_size(session);
+        uint8_t *serialized = malloc(replay_size);
+        tetracheilostoma_replay replay;
+        CHECK(serialized != NULL);
+        CHECK(tetracheilostoma_process_session_replay_write(
+                  session, serialized, replay_size));
+        CHECK(tetracheilostoma_replay_read(serialized, replay_size, &replay));
+        CHECK(replay.source_hash ==
+                  tetracheilostoma_replay_hash((const uint8_t *)source,
+                                               sizeof(source) - 1) &&
+              replay.frame_count == 2 && replay.checkpoint_frames == 2 &&
+              replay.frames[0].buttons == 0 &&
+              replay.frames[0].clock_rate == TETRACHEILOSTOMA_CLOCK_ONE &&
+              replay.frames[1].buttons == THUMBULATOR_BUTTON_A &&
+              replay.frames[1].clock_rate == TETRACHEILOSTOMA_CLOCK_ONE);
+        tetracheilostoma_replay_destroy(&replay);
+        free(serialized);
+    }
     /* The game exits on A. Wait without pumping so a deferred resume fails
      * even if the next pump would have flushed the queued message. */
     CHECK(tetracheilostoma_process_session_wait_timeout(session, 1000, &wait_status) == 0);

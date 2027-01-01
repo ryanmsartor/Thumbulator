@@ -6,6 +6,7 @@
 #include "worker_files.h"
 #include "game_storage.h"
 #include "worker_clock.h"
+#include "replay.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,7 @@ struct tetracheilostoma_process_session {
     bool heartbeat_pending;
     uint64_t last_heartbeat_ns;
     char *filesystem_root;
+    tetracheilostoma_replay replay;
     struct {
         uint8_t data[512];
         size_t length;
@@ -103,6 +105,11 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
     }
     session->transport.fd = -1;
     session->clock_rate = session->requested_rate = TETRACHEILOSTOMA_CLOCK_ONE;
+    {
+        uint64_t source_hash = tetracheilostoma_replay_hash(start->source, start->source_length);
+        tetracheilostoma_replay_init(&session->replay, source_hash,
+                                     source_hash ^ UINT64_C(0x6a09e667f3bcc909));
+    }
     args[0] = "thumbulator-native-worker";
     args[1] = NULL;
     error = tetracheilostoma_process_child_spawn(&session->child, worker, args);
@@ -268,6 +275,8 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
         clock_rate < TETRACHEILOSTOMA_CLOCK_MIN) return EINVAL;
     if (session->state != TETRACHEILOSTOMA_PROCESS_READY && session->state != TETRACHEILOSTOMA_PROCESS_FRAME_READY)
         return EBUSY;
+    if (!tetracheilostoma_replay_append(&session->replay, buttons, clock_rate))
+        return fail(session, ENOMEM);
     tetracheilostoma_process_put_u32(payload, buttons);
     tetracheilostoma_process_put_u32(payload + 4, clock_rate);
     error = tetracheilostoma_process_transport_queue(&session->transport, TETRACHEILOSTOMA_PROCESS_RESUME,
@@ -282,6 +291,19 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
     error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
     if (error != 0) return fail(session, error);
     return 0;
+}
+
+size_t tetracheilostoma_process_session_replay_size(const tetracheilostoma_process_session *session)
+{
+    return session == NULL ? 0 : tetracheilostoma_replay_size(&session->replay);
+}
+
+bool tetracheilostoma_process_session_replay_write(
+    tetracheilostoma_process_session *session, void *data, size_t size)
+{
+    if (session == NULL) return false;
+    session->replay.checkpoint_frames = (uint32_t)session->replay.frame_count;
+    return tetracheilostoma_replay_write(&session->replay, data, size);
 }
 
 int tetracheilostoma_process_session_set_control(tetracheilostoma_process_session *session,
@@ -375,6 +397,7 @@ int tetracheilostoma_process_session_close(tetracheilostoma_process_session *ses
     tetracheilostoma_process_transport_deinit(&session->transport);
     tetracheilostoma_worker_files_remove_directory(session->filesystem_root);
     free(session->filesystem_root);
+    tetracheilostoma_replay_destroy(&session->replay);
     free(session);
     return 0;
 }
@@ -388,6 +411,7 @@ int tetracheilostoma_process_session_abandon(tetracheilostoma_process_session *s
         tetracheilostoma_worker_files_remove_directory(session->filesystem_root);
     }
     free(session->filesystem_root);
+    tetracheilostoma_replay_destroy(&session->replay);
     if (session->child.socket_fd >= 0) {
         (void)close(session->child.socket_fd);
         session->child.socket_fd = -1;
