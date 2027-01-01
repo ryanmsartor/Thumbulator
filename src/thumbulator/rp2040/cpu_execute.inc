@@ -260,8 +260,9 @@ rp2040_status rp2040_step_batch(rp2040 *chip, size_t limit, size_t *steps)
 #ifdef THUMBULATOR_BUDGET_CPU
     {
         unsigned cost;
-        if (!direct_fetch || !rp2040_budget_opcode(chip, opcode)) return RP2040_OK;
-        cost = rp2040_budget_instruction_cycles(opcode, cpu);
+        if (!direct_fetch) return RP2040_OK;
+        cost = rp2040_budget_instruction_cycles(chip, opcode);
+        if (!cost) return RP2040_OK;
         *timed_cycles = cost;
         if (cost > limit - *budget_cycles) {
             *budget_stall = cost - (unsigned)(limit - *budget_cycles);
@@ -980,8 +981,8 @@ advance:
             bytes = &chip->flash.image[pc - RP2040_XIP_BASE];
         else return RP2040_OK;
         opcode = (uint16_t)(bytes[0] | (uint16_t)bytes[1] << 8);
-        if (!rp2040_budget_opcode(chip, opcode)) return RP2040_OK;
-        *timed_cycles = rp2040_budget_instruction_cycles(opcode, cpu);
+        *timed_cycles = rp2040_budget_instruction_cycles(chip, opcode);
+        if (!*timed_cycles) return RP2040_OK;
         if (*timed_cycles > limit - *budget_cycles) {
             *budget_stall = *timed_cycles - (unsigned)(limit - *budget_cycles);
             *budget_cycles = limit;

@@ -67,7 +67,7 @@ int main(void)
             }
             ++accepted;
             unsigned generic = rp2040_instruction_cycles(opcode, &chip.cpu);
-            unsigned budgeted = rp2040_budget_instruction_cycles(opcode, &chip.cpu);
+            unsigned budgeted = rp2040_budget_instruction_cycles(&chip, opcode);
             if (generic != budgeted) {
                 fprintf(stderr, "cycle mismatch opcode=%04x scenario=%u generic=%u budgeted=%u\n",
                         opcode, scenario, generic, budgeted);

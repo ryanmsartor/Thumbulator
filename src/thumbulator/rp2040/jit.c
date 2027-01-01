@@ -1455,8 +1455,9 @@ bool rp2040_jit_try_cycle_block(rp2040 *chip, size_t limit, size_t *cycles)
             uint16_t opcode;
             uint32_t target = chip->cpu.registers[REG_PC];
             if (!rp2040_jit_fetch_opcode(chip, target, &opcode) ||
-                !cycle_transfer_opcode(opcode) || !rp2040_budget_opcode(chip, opcode)) break;
-            unsigned cost = rp2040_instruction_cycles(opcode, &chip->cpu);
+                !cycle_transfer_opcode(opcode)) break;
+            unsigned cost = rp2040_budget_instruction_cycles(chip, opcode);
+            if (!cost) break;
             if (cost > limit - consumed || !finish_target(chip, target, &last)) break;
             consumed += cost;
             TRANSLATED(1);
