@@ -50,6 +50,11 @@ time includes the frontend and worker threads. CPU time is not achieved frame
 rate, and these runs do not establish behavior equivalence or compatibility.
 The two CSV formats measure different things and should not be compared.
 
+The `thumbulator_jit_benchmark` synthetic target reports both regular batch
+execution and the production cycle-budget sequence (`cycle JIT` followed by
+the budget interpreter fallback). Keep both rows when evaluating scheduler or
+JIT changes; regular-block speedups alone do not prove a budgeted-path gain.
+
 For an interpreter profile, build a separate diagnostic worker and set an
 output path for its snapshots:
 
@@ -152,6 +157,16 @@ path that actually invokes each conversion before extending these optimizations.
   cache added reset/pad invalidation comparisons without a repeatable game-wide
   reduction. Keep the smaller cache and recompute the inexpensive output flags
   per sample.
+- Iterating only enabled PWM slices and caching the PWM budget-safety predicate
+  were both within run variation or slower on the four-game samples. Keep the
+  simple eight-slice predicate scan until a profile isolates PWM scheduling
+  as the dominant cost.
+- Iterating the active DMA bitmap with set-bit operations did not produce a
+  repeatable reduction and regressed Fifteen in the reversed pair. Retain the
+  deterministic ascending channel scan.
+- Replacing the display snapshot `memcmp` with revision equality did not reduce
+  measured CPU time for the selected workloads and regressed three titles in the
+  reversed pair. Keep the existing cached-controller validation.
 - Moving high-register eligibility checks ahead of common dispatch cases made
   production JIT runs 1.83% slower on average; a grouped early check was also
   slower. The conditional-branch bit-mask rewrite was 1.88% slower. Measure the

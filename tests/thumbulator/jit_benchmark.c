@@ -3,6 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "rp2040_internal.h"
+#include "jit.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -35,15 +36,27 @@ static uint64_t now_ns(void)
 
 static void sort_samples(uint64_t samples[SAMPLE_COUNT]);
 
-static int run_sample(rp2040 *chip, uint64_t *elapsed_ns)
+static int run_sample(rp2040 *chip, bool budgeted, uint64_t *elapsed_ns)
 {
     uint64_t start = now_ns();
     size_t i;
     for (i = 0; i < BATCHES_PER_SAMPLE; ++i) {
-        size_t steps = 0;
         chip->cpu.registers[15] = 0x100;
-        if (rp2040_step_batch(chip, BATCH_INSTRUCTIONS, &steps) != RP2040_OK ||
-            steps != BATCH_INSTRUCTIONS) return 1;
+        if (budgeted) {
+            uint64_t cycles;
+            unsigned stall = 0;
+            size_t jit_cycles = 0;
+            if (chip->jit_enabled &&
+                rp2040_jit_try_cycle_block(chip, BATCH_INSTRUCTIONS, &jit_cycles))
+                cycles = jit_cycles;
+            else if (rp2040_step_budgeted(chip, BATCH_INSTRUCTIONS, &cycles, &stall) != RP2040_OK)
+                return 1;
+            if (cycles != BATCH_INSTRUCTIONS || stall != 0) return 1;
+        } else {
+            size_t steps = 0;
+            if (rp2040_step_batch(chip, BATCH_INSTRUCTIONS, &steps) != RP2040_OK ||
+                steps != BATCH_INSTRUCTIONS) return 1;
+        }
     }
     *elapsed_ns = now_ns() - start;
     return 0;
@@ -52,6 +65,7 @@ static int run_sample(rp2040 *chip, uint64_t *elapsed_ns)
 static int benchmark_workload(const char *name, const uint16_t program[BATCH_INSTRUCTIONS])
 {
     uint64_t interpreter_samples[SAMPLE_COUNT], jit_samples[SAMPLE_COUNT];
+    uint64_t budget_interpreter_samples[SAMPLE_COUNT], budget_jit_samples[SAMPLE_COUNT];
     unsigned i;
     memset(rom, 0, sizeof(rom));
     put32(0, RP2040_SRAM_BASE + RP2040_SRAM_SIZE);
@@ -63,19 +77,29 @@ static int benchmark_workload(const char *name, const uint16_t program[BATCH_INS
         rp2040_set_jit_enabled(&jit, true) != RP2040_OK) return 1;
     {
         uint64_t warmup;
-        if (run_sample(&jit, &warmup) != 0) goto failed;
+        if (run_sample(&jit, false, &warmup) != 0 ||
+            run_sample(&jit, true, &warmup) != 0) goto failed;
     }
     for (i = 0; i < SAMPLE_COUNT; ++i) {
-        if (run_sample(&interpreter, &interpreter_samples[i]) != 0 ||
-            run_sample(&jit, &jit_samples[i]) != 0) goto failed;
+        if (run_sample(&interpreter, false, &interpreter_samples[i]) != 0 ||
+            run_sample(&jit, false, &jit_samples[i]) != 0 ||
+            run_sample(&interpreter, true, &budget_interpreter_samples[i]) != 0 ||
+            run_sample(&jit, true, &budget_jit_samples[i]) != 0) goto failed;
     }
     sort_samples(interpreter_samples);
     sort_samples(jit_samples);
+    sort_samples(budget_interpreter_samples);
+    sort_samples(budget_jit_samples);
     printf("workload=%s instructions_per_sample=%u interpreter_median_ms=%.3f "
            "jit_median_ms=%.3f speedup=%.3fx\n",
            name, BATCH_INSTRUCTIONS * BATCHES_PER_SAMPLE,
            interpreter_samples[1] / 1e6, jit_samples[1] / 1e6,
            (double)interpreter_samples[1] / (double)jit_samples[1]);
+    printf("workload=%s instructions_per_sample=%u budget_interpreter_median_ms=%.3f "
+           "budget_jit_median_ms=%.3f budget_speedup=%.3fx\n",
+           name, BATCH_INSTRUCTIONS * BATCHES_PER_SAMPLE,
+           budget_interpreter_samples[1] / 1e6, budget_jit_samples[1] / 1e6,
+           (double)budget_interpreter_samples[1] / (double)budget_jit_samples[1]);
     rp2040_jit_destroy(&jit);
     return 0;
 failed:
