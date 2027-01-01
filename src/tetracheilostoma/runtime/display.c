@@ -513,6 +513,54 @@ static mp_obj_t display_update(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(display_update_obj, display_update);
 
+typedef struct {
+    mp_obj_base_t base;
+    mp_obj_t buffer;
+    mp_obj_t shading;
+} tetracheilostoma_panel;
+static qstr panel_buffer_qstr, panel_shading_qstr;
+
+static void replace_panel_buffer(mp_obj_t destination, mp_obj_t source)
+{
+    mp_buffer_info_t from, to;
+    if (source == MP_OBJ_NULL) {
+        mp_raise_msg(&mp_type_AttributeError, MP_ERROR_TEXT("cannot delete display buffer"));
+    }
+    mp_get_buffer_raise(source, &from, MP_BUFFER_READ);
+    mp_get_buffer_raise(destination, &to, MP_BUFFER_WRITE);
+    if (from.len != THUMBY_FRAMEBUFFER_SIZE || to.len != THUMBY_FRAMEBUFFER_SIZE) {
+        mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("display buffer must contain 360 bytes"));
+    }
+    memmove(to.buf, from.buf, THUMBY_FRAMEBUFFER_SIZE);
+}
+
+static void panel_attr(mp_obj_t self, qstr attr, mp_obj_t *dest)
+{
+    tetracheilostoma_panel *panel = MP_OBJ_TO_PTR(self);
+    if (dest[0] == MP_OBJ_NULL) {
+        if (attr == panel_buffer_qstr) dest[0] = panel->buffer;
+        else if (attr == panel_shading_qstr) dest[0] = panel->shading;
+        else if (attr == qstr_from_str("show")) dest[0] = MP_OBJ_FROM_PTR(&display_show_obj);
+        else if (attr == qstr_from_str("invert")) dest[0] = MP_OBJ_FROM_PTR(&panel_invert_obj);
+        else if (attr == qstr_from_str("poweroff")) dest[0] = MP_OBJ_FROM_PTR(&panel_poweroff_obj);
+        else if (attr == qstr_from_str("poweron")) dest[0] = MP_OBJ_FROM_PTR(&panel_poweron_obj);
+        return;
+    }
+    if (attr == panel_buffer_qstr) {
+        replace_panel_buffer(panel->buffer, dest[1]);
+        dest[0] = MP_OBJ_NULL;
+    } else if (attr == panel_shading_qstr) {
+        replace_panel_buffer(panel->shading, dest[1]);
+        dest[0] = MP_OBJ_NULL;
+    }
+}
+
+static mp_obj_type_t panel_type = {
+    { &mp_type_type },
+    .name = MP_QSTR_object,
+    .attr = panel_attr
+};
+
 void tetracheilostoma_display_register(const tetracheilostoma_config *config)
 {
     static const char *const sprite_field_names[] = { "bitmap", "x", "y", "width", "height",
@@ -520,7 +568,7 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     mp_obj_t thumby = mp_obj_new_module(qstr_from_str("thumby"));
     mp_obj_t display = mp_obj_new_module(qstr_from_str("_thumbulator_display"));
     mp_obj_t graphics = mp_obj_new_module(qstr_from_str("thumbyGraphics"));
-    mp_obj_t panel = mp_obj_new_module(qstr_from_str("_thumbulator_panel"));
+    tetracheilostoma_panel *panel = mp_obj_malloc(tetracheilostoma_panel, &panel_type);
     active_config = config;
     active_display = display;
     text_bitmap_file = qstr_from_str("textBitmapFile");
@@ -563,17 +611,13 @@ void tetracheilostoma_display_register(const tetracheilostoma_config *config)
     tetracheilostoma_add_attribute(display, "brightness", MP_OBJ_FROM_PTR(&display_brightness_obj));
     tetracheilostoma_add_attribute(display, "setFPS", MP_OBJ_FROM_PTR(&display_set_fps_obj));
     tetracheilostoma_add_attribute(display, "update", MP_OBJ_FROM_PTR(&display_update_obj));
-    tetracheilostoma_add_attribute(panel, "show", MP_OBJ_FROM_PTR(&display_show_obj));
-    tetracheilostoma_add_attribute(panel, "invert", MP_OBJ_FROM_PTR(&panel_invert_obj));
-    tetracheilostoma_add_attribute(panel, "poweroff", MP_OBJ_FROM_PTR(&panel_poweroff_obj));
-    tetracheilostoma_add_attribute(panel, "poweron", MP_OBJ_FROM_PTR(&panel_poweron_obj));
-    tetracheilostoma_add_attribute(panel, "buffer",
-                                     mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
-                                                                 config->framebuffer->pixels));
-    tetracheilostoma_add_attribute(panel, "shading",
-                                     mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
-                                                                 config->framebuffer->shading));
-    tetracheilostoma_add_attribute(display, "display", panel);
+    panel_buffer_qstr = qstr_from_str("buffer");
+    panel_shading_qstr = qstr_from_str("shading");
+    panel->buffer = mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
+                                                config->framebuffer->pixels);
+    panel->shading = mp_obj_new_bytearray_by_ref(THUMBY_FRAMEBUFFER_SIZE,
+                                                 config->framebuffer->shading);
+    tetracheilostoma_add_attribute(display, "display", MP_OBJ_FROM_PTR(panel));
     tetracheilostoma_add_attribute(thumby, "__version__", mp_obj_new_str("2.0", 3));
     tetracheilostoma_add_attribute(thumby, "display", display);
     tetracheilostoma_add_attribute(graphics, "display", display);

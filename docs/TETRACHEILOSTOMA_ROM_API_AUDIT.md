@@ -223,12 +223,14 @@ games instead replace `buffer` with a new object:
 thumby.display.display.buffer = other_buffer
 ```
 
-Examples exist in Canvas and MineSweep helper libraries. Replacing the module
-attribute does not retarget Tetracheilostoma's C framebuffer pointer.
+Examples exist in Canvas and MineSweep helper libraries. Replacing a normal
+module attribute would not retarget Tetracheilostoma's C framebuffer pointer.
 
-Recommendation: test this pattern. If required, expose a panel object whose
-attribute setter copies/rebinds through a controlled framebuffer owner rather
-than allowing unrestricted module-object replacement.
+Implemented: the panel is a controlled object rather than a Python module.
+Reading `buffer` or `shading` returns the original host-backed bytearray.
+Assigning a 360-byte buffer copies its contents into that object and preserves
+the C framebuffer backing pointer; invalid sizes raise `ValueError`. Mutation,
+reassignment, and renderer behavior now share one buffer identity.
 
 ### 8. `machine.mem8`, `mem16`, and unsupported addresses
 
