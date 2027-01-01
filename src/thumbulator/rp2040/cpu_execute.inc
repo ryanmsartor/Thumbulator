@@ -771,8 +771,9 @@ opcode_high_register:
 
 opcode_conditional_branch:
 #ifdef THUMBULATOR_BUDGET_CPU
-    if ((opcode & 0xff00u) == 0xd100u) {
-        if (!cpu->zero) {
+    if ((opcode & 0xfe00u) == 0xd000u) {
+        bool taken = (opcode & 0x0100u) != 0 ? !cpu->zero : cpu->zero;
+        if (taken) {
             int32_t offset = (int32_t)((opcode & 0x7fu) << 1) -
                              (int32_t)((opcode & 0x80u) << 1);
             next_pc = pc + 4 + (uint32_t)offset;
