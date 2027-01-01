@@ -668,6 +668,27 @@ int main(int argc, char **argv)
         shutdowns = 0;
     }
     if (!game_mode) {
+        static const char threaded[] =
+            "import _thread, time, thumby\n"
+            "def background():\n"
+            "    time.sleep(60)\n"
+            "_thread.start_new_thread(background, ())\n"
+            "thumby.display.setPixel(0,0,1)\n"
+            "while True: thumby.display.update()\n";
+        struct retro_game_info threaded_game = {
+            "threaded.py", threaded, sizeof(threaded) - 1, NULL
+        };
+        CHECK(retro_load_game(&threaded_game));
+        first = false;
+        for (i = 0; i < 3000 && !first; ++i) {
+            retro_run();
+            if (!first) nanosleep(&delay, NULL);
+        }
+        CHECK(first && shutdowns == 0 && retro_serialize_size() == 0);
+        retro_unload_game();
+        shutdowns = 0;
+    }
+    if (!game_mode) {
         static const char failure[] =
             "import thumby\n"
             "thumby.display.setPixel(0, 0, 1)\n"

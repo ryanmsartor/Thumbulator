@@ -33,6 +33,7 @@ typedef struct {
     retro_netpacket_send_t link_send;
     bool link_connected;
     bool checkpoint_pending;
+    bool deterministic;
 } tetracheilostoma_libretro_process_bridge;
 
 /* The caller owns the session and must negotiate XRGB8888 video. */

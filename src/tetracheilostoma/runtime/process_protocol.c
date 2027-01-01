@@ -45,6 +45,8 @@ static bool valid_header(uint32_t type, uint32_t length)
         return length <= 512;
     case TETRACHEILOSTOMA_PROCESS_LINK_STATUS:
         return length == 1;
+    case TETRACHEILOSTOMA_PROCESS_THREAD_STATUS:
+        return length == 4;
     default:
         return false;
     }

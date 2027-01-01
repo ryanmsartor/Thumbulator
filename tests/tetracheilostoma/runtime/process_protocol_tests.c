@@ -40,6 +40,10 @@ int main(void)
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_SEND, 513));
     CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_STATUS, 1));
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_STATUS, 2));
+    CHECK(tetracheilostoma_process_header_write(
+              header, TETRACHEILOSTOMA_PROCESS_THREAD_STATUS, 4));
+    CHECK(!tetracheilostoma_process_header_write(
+              header, TETRACHEILOSTOMA_PROCESS_THREAD_STATUS, 1));
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, TETRACHEILOSTOMA_PROCESS_MAX_START + 1));
     CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, TETRACHEILOSTOMA_PROCESS_START_PREFIX));
     tetracheilostoma_process_put_u32(header, 99);

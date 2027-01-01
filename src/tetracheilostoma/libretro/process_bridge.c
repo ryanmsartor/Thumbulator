@@ -51,6 +51,7 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
     bridge->session = session;
     bridge->brightness = 127;
     bridge->clock_rate = TETRACHEILOSTOMA_CLOCK_ONE;
+    bridge->deterministic = true;
     return thumby_tone_init(&bridge->tone, sample_rate) &&
            tetracheilostoma_poly_init(&bridge->poly, sample_rate) &&
            thumbulator_libretro_audio_init(&bridge->audio, sample_rate);
@@ -148,6 +149,10 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                 bridge->link_send(RETRO_NETPACKET_RELIABLE | RETRO_NETPACKET_FLUSH_HINT,
                                   packet, event.length + 4,
                                   RETRO_NETPACKET_BROADCAST);
+        } else if (event.type == TETRACHEILOSTOMA_PROCESS_THREAD_STATUS) {
+            if (event.length != 4) return EPROTO;
+            bridge->deterministic =
+                tetracheilostoma_process_get_u32(event.payload) == 0;
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_BRIGHTNESS) {
             if (event.payload[0] > 127) return EPROTO;
             bridge->brightness = event.payload[0];

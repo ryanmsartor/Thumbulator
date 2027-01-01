@@ -41,6 +41,7 @@ static uint8_t link_queue[TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY]
 static size_t link_lengths[TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY];
 static size_t link_head, link_count;
 static atomic_bool link_connected;
+static atomic_uint thread_count;
 
 typedef struct {
     atomic_uint buttons;
@@ -164,6 +165,31 @@ static bool send_message(tetracheilostoma_process_message type, const void *payl
     success = write_exact(header, sizeof(header)) && write_exact(payload, length);
     if (pthread_mutex_unlock(&protocol_mutex) != 0) return false;
     return success;
+}
+
+void __real_mp_thread_create(void *(*entry)(void *), void *arg, size_t *stack_size);
+void __real_mp_thread_finish(void);
+
+void __wrap_mp_thread_create(void *(*entry)(void *), void *arg, size_t *stack_size)
+{
+    uint8_t payload[4];
+    __real_mp_thread_create(entry, arg, stack_size);
+    uint32_t count = atomic_fetch_add_explicit(&thread_count, 1, memory_order_relaxed) + 1;
+    tetracheilostoma_process_put_u32(payload, count);
+    if (!send_message(TETRACHEILOSTOMA_PROCESS_THREAD_STATUS, payload, sizeof(payload)))
+        _exit(1);
+}
+
+void __wrap_mp_thread_finish(void)
+{
+    uint8_t payload[4];
+    uint32_t count = atomic_load_explicit(&thread_count, memory_order_relaxed);
+    if (count != 0)
+        count = atomic_fetch_sub_explicit(&thread_count, 1, memory_order_relaxed) - 1;
+    tetracheilostoma_process_put_u32(payload, count);
+    if (!send_message(TETRACHEILOSTOMA_PROCESS_THREAD_STATUS, payload, sizeof(payload)))
+        _exit(1);
+    __real_mp_thread_finish();
 }
 
 /* The control mutex is held until the worker has parked at a frame, so an

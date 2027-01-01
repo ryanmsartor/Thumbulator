@@ -158,6 +158,7 @@ int tetracheilostoma_process_transport_receive(tetracheilostoma_process_transpor
                 reader->type != TETRACHEILOSTOMA_PROCESS_AUDIO &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_POLY &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_LINK_SEND &&
+                reader->type != TETRACHEILOSTOMA_PROCESS_THREAD_STATUS &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_BRIGHTNESS &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_FINISH) return EPROTO;
             event->type = reader->type;

@@ -217,6 +217,9 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(tetracheilostoma_worker PRIVATE src/tetracheilostoma/runtime/worker_clock.c)
         target_link_options(tetracheilostoma_worker PRIVATE "LINKER:--wrap=clock_gettime" "LINKER:--wrap=nanosleep" "LINKER:--wrap=usleep")
+        target_link_options(tetracheilostoma_worker PRIVATE
+                            "LINKER:--wrap=mp_thread_create"
+                            "LINKER:--wrap=mp_thread_finish")
     endif()
     if(TETRACHEILOSTOMA_STATIC_WORKER)
         target_link_options(tetracheilostoma_worker PRIVATE -static)

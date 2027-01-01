@@ -788,7 +788,7 @@ static bool capture_checkpoint(void)
 
 RETRO_API size_t retro_serialize_size(void)
 {
-    if (netpacket_peer_connected) return 0;
+    if (netpacket_peer_connected || !bridge.deterministic) return 0;
     if (checkpoint_cache == NULL) (void)capture_checkpoint();
     return checkpoint_cache_length;
 }
