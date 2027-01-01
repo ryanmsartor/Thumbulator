@@ -53,8 +53,37 @@ The existing stackless suspension experiment builds again using a dedicated
 single-threaded variant. Its tests passed for selected nested calls, exception
 state, a display callback and a generator that defers suspension. It does not
 prove bounded pause, cover active guest threads or blocking native operations,
-or provide portable save states. It also relies on live C/runtime state. It is
-a feasibility signal, not a production sandbox.
+or provide portable VM-heap save states. It also relies on live C/runtime
+state. It is a feasibility signal, not a production sandbox.
+
+## Production replay checkpoints
+
+The process backend implements libretro checkpoints without serializing the
+MicroPython heap or native stacks. A checkpoint records the content hash, an
+initial random seed, frame-boundary controls, the mutable persistent filesystem
+baseline, and hashes of the framebuffer, accepted audio samples, and final
+storage state.
+
+Loading validates the checkpoint before replacing the active worker. The core
+then restores the recorded filesystem baseline and starts a fresh worker with
+the recorded random seed and input journal. It resumes frame by frame and
+checks the output and storage hashes at the checkpoint boundary. This makes a
+restore reproducible for supported games while remaining independent of host
+layout of MicroPython's live C and heap state.
+
+Checkpoint creation is available only while the process is deterministically
+replayable. Active guest `_thread` instances and active libretro Link sessions
+are rejected. Host-clock-dependent behavior remains outside the replayed
+state; if that affects guest-visible output or storage, the verification
+hashes fail the restore rather than accepting a silently divergent state.
+Checkpoint replay is therefore not instantaneous, and it does not cover
+native or C-extension state that is not reproduced by the source plus replay.
+
+The save directory, including both `Saves/` and a game's `Games/<name>/data/`
+tree, is captured independently of the rest of the Thumby ROM library.
+Directories and empty directories are preserved. Repeated restores begin from
+the original checkpoint baseline instead of compounding changes from an
+earlier replay.
 
 ## Candidate direction
 
