@@ -46,6 +46,11 @@ size_t tetracheilostoma_process_session_replay_size(
     const tetracheilostoma_process_session *session);
 bool tetracheilostoma_process_session_replay_write(
     tetracheilostoma_process_session *session, void *data, size_t size);
+bool tetracheilostoma_process_session_replay_restore(
+    tetracheilostoma_process_session *session, const void *data, size_t size);
+bool tetracheilostoma_process_session_replay_next(
+    tetracheilostoma_process_session *session, uint32_t *buttons,
+    uint32_t *clock_rate, bool *available);
 int tetracheilostoma_process_session_stop(tetracheilostoma_process_session *session);
 int tetracheilostoma_process_session_reap(tetracheilostoma_process_session *session, bool *done, int *wait_status);
 /* Blocking, potentially unbounded. Only call after stop or natural exit. */

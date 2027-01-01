@@ -23,6 +23,8 @@ struct tetracheilostoma_process_session {
     uint64_t last_heartbeat_ns;
     char *filesystem_root;
     tetracheilostoma_replay replay;
+    tetracheilostoma_replay replay_target;
+    size_t replay_cursor;
     struct {
         uint8_t data[512];
         size_t length;
@@ -298,6 +300,37 @@ size_t tetracheilostoma_process_session_replay_size(const tetracheilostoma_proce
     return session == NULL ? 0 : tetracheilostoma_replay_size(&session->replay);
 }
 
+bool tetracheilostoma_process_session_replay_restore(
+    tetracheilostoma_process_session *session, const void *data, size_t size)
+{
+    tetracheilostoma_replay replay;
+    tetracheilostoma_replay_init(&replay, 0, 0);
+    if (session == NULL || !tetracheilostoma_replay_read(data, size, &replay) ||
+        replay.source_hash != session->replay.source_hash) {
+        tetracheilostoma_replay_destroy(&replay);
+        return false;
+    }
+    tetracheilostoma_replay_destroy(&session->replay_target);
+    session->replay_target = replay;
+    session->replay_cursor = 0;
+    return true;
+}
+
+bool tetracheilostoma_process_session_replay_next(
+    tetracheilostoma_process_session *session, uint32_t *buttons,
+    uint32_t *clock_rate, bool *available)
+{
+    tetracheilostoma_replay_frame *frame;
+    if (session == NULL || buttons == NULL || clock_rate == NULL || available == NULL)
+        return false;
+    *available = session->replay_cursor < session->replay_target.frame_count;
+    if (!*available) return true;
+    frame = &session->replay_target.frames[session->replay_cursor++];
+    *buttons = frame->buttons;
+    *clock_rate = frame->clock_rate;
+    return true;
+}
+
 bool tetracheilostoma_process_session_replay_write(
     tetracheilostoma_process_session *session, void *data, size_t size)
 {
@@ -398,6 +431,7 @@ int tetracheilostoma_process_session_close(tetracheilostoma_process_session *ses
     tetracheilostoma_worker_files_remove_directory(session->filesystem_root);
     free(session->filesystem_root);
     tetracheilostoma_replay_destroy(&session->replay);
+    tetracheilostoma_replay_destroy(&session->replay_target);
     free(session);
     return 0;
 }
@@ -412,6 +446,7 @@ int tetracheilostoma_process_session_abandon(tetracheilostoma_process_session *s
     }
     free(session->filesystem_root);
     tetracheilostoma_replay_destroy(&session->replay);
+    tetracheilostoma_replay_destroy(&session->replay_target);
     if (session->child.socket_fd >= 0) {
         (void)close(session->child.socket_fd);
         session->child.socket_fd = -1;

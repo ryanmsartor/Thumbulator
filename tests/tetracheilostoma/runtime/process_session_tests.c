@@ -245,6 +245,9 @@ int main(int argc, char **argv)
         size_t replay_size = tetracheilostoma_process_session_replay_size(session);
         uint8_t *serialized = malloc(replay_size);
         tetracheilostoma_replay replay;
+        tetracheilostoma_process_session *restored_session;
+        uint32_t restored_buttons, restored_rate;
+        bool available;
         CHECK(serialized != NULL);
         CHECK(tetracheilostoma_process_session_replay_write(
                   session, serialized, replay_size));
@@ -257,6 +260,24 @@ int main(int argc, char **argv)
               replay.frames[0].clock_rate == TETRACHEILOSTOMA_CLOCK_ONE &&
               replay.frames[1].buttons == THUMBULATOR_BUTTON_A &&
               replay.frames[1].clock_rate == TETRACHEILOSTOMA_CLOCK_ONE);
+        CHECK(tetracheilostoma_process_session_create(worker, &start, &restored_session) == 0);
+        CHECK(tetracheilostoma_process_session_replay_restore(
+                  restored_session, serialized, replay_size));
+        CHECK(tetracheilostoma_process_session_replay_next(
+                  restored_session, &restored_buttons, &restored_rate, &available) &&
+              available && restored_buttons == 0 &&
+              restored_rate == TETRACHEILOSTOMA_CLOCK_ONE);
+        CHECK(tetracheilostoma_process_session_replay_next(
+                  restored_session, &restored_buttons, &restored_rate, &available) &&
+              available && restored_buttons == THUMBULATOR_BUTTON_A &&
+              restored_rate == TETRACHEILOSTOMA_CLOCK_ONE);
+        CHECK(tetracheilostoma_process_session_replay_next(
+                  restored_session, &restored_buttons, &restored_rate, &available) &&
+              !available);
+        CHECK(tetracheilostoma_process_session_stop(restored_session) == 0);
+        CHECK(tetracheilostoma_process_session_wait_timeout(
+                  restored_session, 3000, &wait_status) == 0);
+        CHECK(tetracheilostoma_process_session_close(restored_session) == 0);
         tetracheilostoma_replay_destroy(&replay);
         free(serialized);
     }
