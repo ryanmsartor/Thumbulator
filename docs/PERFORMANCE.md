@@ -91,6 +91,7 @@ separately; percentages are host and workload specific and are not additive.
 | Direct BNE execution path | Two interleaved production JIT pairs per game: mean reduction 1.15%. Interpreter-mode pairs averaged a 1.98% reduction. Scripted timed-firmware checkpoints and audio hashes matched. |
 | Reuse memory eligibility for instruction timing | Two interleaved JIT pairs per game, same frame counts: reductions of 4.92%, 4.38%, 7.12%, and 6.03%, respectively (5.61% mean). An exhaustive opcode/timing check and four timed-firmware traces matched. |
 | Combine budget eligibility and cycle decode | Two interleaved production JIT pairs per game with 30 warmup and 120 measured frames: mean CPU reductions of 1.10% for 1nvader, 3.27% for Fifteen, 2.87% for TinyBlocks, and 3.03% for Thumbdoku (2.57% overall). Exhaustive opcode/cycle, JIT, and machine-time checks passed. |
+| Dispatch SIO before general peripherals | Two interleaved production JIT pairs per game with 30 warmup and 120 measured frames: mean CPU reductions of 0.54% for 1nvader, 0.95% for Fifteen, 0.89% for TinyBlocks, and 1.10% for Thumbdoku (0.87% overall). JIT and multicore SIO/divider checks passed. |
 | Group simple peripheral flags in the one-clock check | Five interleaved JIT pairs per game, 30 warmup and 240 measured frames: reductions of 1.26% for 1nvader, 0.34% for TinyBlocks, and 1.35% for Thumbdoku; Fifteen was 0.08% slower (0.72% mean reduction). Machine-time tests and four timed-firmware traces matched. |
 | Bounded register runs on H700 | Seven interleaved synthetic samples on an RG Cube XX: median milliseconds per million instructions fell from 90.83 to 28.52 for a branch loop, 98.48 to 25.20 for a mixed register loop, and 118.21 to 25.77 with a distant alarm. These synthetic results do not measure full game pacing. |
 
@@ -125,6 +126,10 @@ path that actually invokes each conversion before extending these optimizations.
   within normal variation across 1nvader and Fifteen, mixed on TinyBlocks, and
   slower on Thumbdoku. Keep the normal cache lookup so its validation and
   remaining-budget checks remain on one path.
+- Lowering the cycle-JIT compilation threshold from three instructions to two
+  increased CPU time by 2.2%, 2.5%, 3.9%, and 4.2% across the four authentic
+  game workloads. Keep the three-instruction minimum; native-call overhead
+  dominates these shorter runs.
 - Moving high-register eligibility checks ahead of common dispatch cases made
   production JIT runs 1.83% slower on average; a grouped early check was also
   slower. The conditional-branch bit-mask rewrite was 1.88% slower. Measure the

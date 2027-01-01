@@ -394,6 +394,55 @@ rp2040_status rp2040_read32_mapped(rp2040 *chip, uint32_t address, uint32_t *val
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
     }
+    if (address >= RP2040_SIO_BASE && address < RP2040_SIO_BASE + 0x1000) {
+        if (address == RP2040_SIO_BASE) {
+            *value = chip->active_core;
+            return RP2040_OK;
+        }
+        if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x50) {
+            rp2040_intercore_fifo *rx = &chip->intercore_fifo[1u - chip->active_core];
+            rp2040_intercore_fifo *tx = &chip->intercore_fifo[chip->active_core];
+            *value = chip->intercore_errors[chip->active_core] |
+                     (rx->count != 0 ? 1u : 0u) | (tx->count < 8 ? 2u : 0u);
+            return RP2040_OK;
+        }
+        if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x58) {
+            rp2040_intercore_fifo *rx = &chip->intercore_fifo[1u - chip->active_core];
+            if (rx->count == 0) {
+                chip->intercore_errors[chip->active_core] |= 8u;
+                *value = 0;
+            } else {
+                *value = rx->words[rx->head];
+                rx->head = (rx->head + 1u) % 8u;
+                --rx->count;
+            }
+            return RP2040_OK;
+        }
+        if (address == RP2040_SIO_BASE + 4) {
+            return rp2040_gpio_sio_read_inputs(chip, value);
+        }
+        if (address == RP2040_SIO_BASE + 0x10 || address == RP2040_SIO_BASE + 0x20) {
+            *value = address == RP2040_SIO_BASE + 0x10 ?
+                     chip->peripherals.gpio_sio_out : chip->peripherals.gpio_sio_oe;
+            return RP2040_OK;
+        }
+        if (address == RP2040_SIO_BASE + 8) {
+            return read_qspi_inputs(chip, value);
+        }
+        if (address == RP2040_SIO_BASE + 0x5c) {
+            *value = chip->peripherals.spinlocks;
+            return RP2040_OK;
+        }
+        if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
+            uint32_t bit = UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4);
+            *value = (chip->peripherals.spinlocks & bit) == 0 ? bit : 0;
+            chip->peripherals.spinlocks |= bit;
+            return RP2040_OK;
+        }
+        if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
+            return rp2040_divider_read32(chip, address, value);
+        }
+    }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
         return rp2040_gpio_irq_read(chip, address, value);
@@ -636,53 +685,6 @@ rp2040_status rp2040_read32_mapped(rp2040 *chip, uint32_t address, uint32_t *val
                                                             chip->peripherals.usb_interrupt_force;
         return RP2040_OK;
     }
-    if (address == RP2040_SIO_BASE) {
-        *value = chip->active_core;
-        return RP2040_OK;
-    }
-    if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x50) {
-        rp2040_intercore_fifo *rx = &chip->intercore_fifo[1u - chip->active_core];
-        rp2040_intercore_fifo *tx = &chip->intercore_fifo[chip->active_core];
-        *value = chip->intercore_errors[chip->active_core] |
-                 (rx->count != 0 ? 1u : 0u) | (tx->count < 8 ? 2u : 0u);
-        return RP2040_OK;
-    }
-    if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x58) {
-        rp2040_intercore_fifo *rx = &chip->intercore_fifo[1u - chip->active_core];
-        if (rx->count == 0) {
-            chip->intercore_errors[chip->active_core] |= 8u;
-            *value = 0;
-        } else {
-            *value = rx->words[rx->head];
-            rx->head = (rx->head + 1u) % 8u;
-            --rx->count;
-        }
-        return RP2040_OK;
-    }
-    if (address == RP2040_SIO_BASE + 4) {
-        return rp2040_gpio_sio_read_inputs(chip, value);
-    }
-    if (address == RP2040_SIO_BASE + 0x10 || address == RP2040_SIO_BASE + 0x20) {
-        *value = address == RP2040_SIO_BASE + 0x10 ?
-                 chip->peripherals.gpio_sio_out : chip->peripherals.gpio_sio_oe;
-        return RP2040_OK;
-    }
-    if (address == RP2040_SIO_BASE + 8) {
-        return read_qspi_inputs(chip, value);
-    }
-    if (address == RP2040_SIO_BASE + 0x5c) {
-        *value = chip->peripherals.spinlocks;
-        return RP2040_OK;
-    }
-    if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
-        uint32_t bit = UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4);
-        *value = (chip->peripherals.spinlocks & bit) == 0 ? bit : 0;
-        chip->peripherals.spinlocks |= bit;
-        return RP2040_OK;
-    }
-    if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
-        return rp2040_divider_read32(chip, address, value);
-    }
     if (address == RP2040_TBMAN_BASE) {
         *value = 1; /* Physical RP2040 ASIC, not an FPGA. */
         return RP2040_OK;
@@ -795,6 +797,33 @@ rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t val
         rp2040_flush_deferred_rtc(chip);
     if ((address & 3u) != 0) {
         return rp2040_fault(chip, RP2040_UNALIGNED_ACCESS, address);
+    }
+    if (address >= RP2040_SIO_BASE && address < RP2040_SIO_BASE + 0x1000) {
+        if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x50) {
+            chip->intercore_errors[chip->active_core] = 0;
+            return RP2040_OK;
+        }
+        if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x54) {
+            rp2040_intercore_fifo *tx = &chip->intercore_fifo[chip->active_core];
+            if (tx->count == 8) {
+                chip->intercore_errors[chip->active_core] |= 4u;
+            } else {
+                tx->words[(tx->head + tx->count) % 8u] = value;
+                ++tx->count;
+            }
+            return RP2040_OK;
+        }
+        if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
+            return rp2040_divider_write32(chip, address, value);
+        }
+        if (address >= RP2040_SIO_BASE + 0x10 && address <= RP2040_SIO_BASE + 0x2c) {
+            rp2040_gpio_sio_write(chip, address, value);
+            return RP2040_OK;
+        }
+        if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
+            chip->peripherals.spinlocks &= ~(UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4));
+            return RP2040_OK;
+        }
     }
     if ((address & ~UINT32_C(0x3fff)) == RP2040_IO_BANK0_BASE &&
         (address & UINT32_C(0xfff)) >= 0xf0 && (address & UINT32_C(0xfff)) <= 0x15c)
@@ -927,31 +956,6 @@ rp2040_status rp2040_write32_mapped(rp2040 *chip, uint32_t address, uint32_t val
     }
     if (address >= RP2040_XIP_SSI_BASE && address < RP2040_XIP_SSI_BASE + 0x100) {
         return rp2040_ssi_write32(chip, address, value);
-    }
-    if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x50) {
-        chip->intercore_errors[chip->active_core] = 0;
-        return RP2040_OK;
-    }
-    if (chip->multicore_enabled && address == RP2040_SIO_BASE + 0x54) {
-        rp2040_intercore_fifo *tx = &chip->intercore_fifo[chip->active_core];
-        if (tx->count == 8) {
-            chip->intercore_errors[chip->active_core] |= 4u;
-        } else {
-            tx->words[(tx->head + tx->count) % 8u] = value;
-            ++tx->count;
-        }
-        return RP2040_OK;
-    }
-    if (address >= RP2040_SIO_BASE + 0x60 && address <= RP2040_SIO_BASE + 0x78) {
-        return rp2040_divider_write32(chip, address, value);
-    }
-    if (address >= RP2040_SIO_BASE + 0x10 && address <= RP2040_SIO_BASE + 0x2c) {
-        rp2040_gpio_sio_write(chip, address, value);
-        return RP2040_OK;
-    }
-    if (address >= RP2040_SIO_BASE + 0x100 && address < RP2040_SIO_BASE + 0x180) {
-        chip->peripherals.spinlocks &= ~(UINT32_C(1) << ((address - RP2040_SIO_BASE - 0x100) / 4));
-        return RP2040_OK;
     }
     if (address == RP2040_XIP_CTRL_BASE + 4) {
         return RP2040_OK;
