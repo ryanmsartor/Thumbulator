@@ -731,7 +731,13 @@ screens, audio, saves or full gameplay. The concrete failures were:
 
 - DemoRT selects its ARM-native `thumbyrt.mpy`, which the host runtime rejects.
   The module exports `productf`, which takes a light position and fills a
-  2,880-byte array with monochrome pixel values. A synthetic probe running the
+  2,880-byte array with monochrome pixel values. Setting the
+  `Mask emulator module` core option to `Disabled` exposes the general
+  `emulator` marker. DemoRT then selects its bundled pure-Python raytracer
+  instead of importing the ARM-native module. Five uncapped, zero-warmup runs
+  of 3,600 frames completed with a 0.026929-second median on this host. This
+  provides a playable compatibility path, but does not claim native-module
+  equivalence or physical-board timing. A synthetic probe running the
   local module on the pinned firmware under Thumbulator checks two positions,
   output bounds and compact output checksums; it does not establish physical
   board behavior. Enable it with `THUMBULATOR_DEMORT_SOURCE` pointing to the
@@ -744,7 +750,9 @@ screens, audio, saves or full gameplay. The concrete failures were:
   algorithm were not established. It also approximated the native module
   rather than implementing its fixed-point behavior. A compatible independent
   implementation with established source terms or ARM native execution remains
-  necessary; exposing the marker selects the game's existing Python fallback.
+  necessary for native-path equivalence. The supported Tetracheilostoma path
+  uses the game's existing Python fallback rather than adding game-specific
+  `thumbyrt` behavior to the core.
 - RocketCup's grayscale `Sprite` factory originally rejected keyword arguments,
   first seen for `key=1`. The factory now accepts the same arguments as the
   underlying sprite class, and an authentic 180-frame startup run completed.

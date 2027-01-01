@@ -62,9 +62,10 @@ respectively. Tetracheilostoma completed these samples. This run used zero
 input and did not check whether a game reached a title screen.
 A Tetracheilostoma-only sample used the same frame counts across 189 corpus
 directories: 183 completed; DemoRT stopped on an incompatible `.mpy`
-architecture, DiscDungeon raised `ValueError: invalid font dimensions` during
-warmup, three directories had no unique entrypoint, and ThumbCommander was
-out of scope. Completion does not verify a title screen.
+architecture with the default hidden-emulator setting, DiscDungeon raised
+`ValueError: invalid font dimensions` during warmup, three directories had no
+unique entrypoint, and ThumbCommander was out of scope. Completion does not
+verify a title screen.
 A DiscDungeon follow-up now accepts its zero-byte custom font and completes
 30 warmup plus 240 measured frames in Tetracheilostoma. With zero input, its
 source waits at the initial control prompt, so the menu/title path remains
@@ -114,7 +115,7 @@ references.
 | Crawler | T · FW | T · U |
 | Dance! | T · FW | T · U |
 | DarkEscape | T · FW | T · Reset |
-| DemoRT | L · Native, HW, no game trace | B · masked marker: incompatible thumbyrt.mpy architecture |
+| DemoRT | L · Native, HW, no game trace | L · with `Mask emulator module` set to `Disabled`, uses bundled Python fallback; ARM-native `thumbyrt.mpy` remains out of scope |
 | DiceRoll | L · HW, no game trace | L · Reset |
 | DiscDungeon | T · FW | V · title/menu and gameplay tested interactively; default empty-font fallback enabled |
 | DonutClicker | T · FW | T · U |
