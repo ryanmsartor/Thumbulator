@@ -51,6 +51,15 @@ bool tetracheilostoma_process_session_replay_restore(
 bool tetracheilostoma_process_session_replay_next(
     tetracheilostoma_process_session *session, uint32_t *buttons,
     uint32_t *clock_rate, bool *available);
+bool tetracheilostoma_process_session_replay_exhausted(
+    const tetracheilostoma_process_session *session);
+uint64_t tetracheilostoma_process_session_replay_framebuffer_hash(
+    const tetracheilostoma_process_session *session);
+void tetracheilostoma_process_session_replay_finish(
+    tetracheilostoma_process_session *session);
+void tetracheilostoma_process_session_replay_set_hashes(
+    tetracheilostoma_process_session *session, uint64_t framebuffer_hash,
+    uint64_t audio_hash);
 bool tetracheilostoma_process_session_checkpoint_capture(
     tetracheilostoma_process_session *session, uint8_t **data, size_t *length);
 bool tetracheilostoma_process_session_checkpoint_restore(

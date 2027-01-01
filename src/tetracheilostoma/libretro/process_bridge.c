@@ -170,7 +170,8 @@ present:
     state = tetracheilostoma_process_session_state(bridge->session);
     if ((state == TETRACHEILOSTOMA_PROCESS_READY ||
          state == TETRACHEILOSTOMA_PROCESS_FRAME_READY) &&
-        !bridge->checkpoint_pending)
+        !bridge->checkpoint_pending &&
+        !tetracheilostoma_process_session_replay_exhausted(bridge->session))
         return tetracheilostoma_process_session_resume_at_rate(bridge->session, buttons, bridge->clock_rate);
     if (bridge->checkpoint_pending &&
         (state == TETRACHEILOSTOMA_PROCESS_READY ||

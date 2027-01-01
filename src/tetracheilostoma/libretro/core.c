@@ -9,6 +9,7 @@
 #include "audio_filter.h"
 #include "process_bridge.h"
 #include "pacing.h"
+#include "replay.h"
 #ifdef THUMBULATOR_EMBEDDED_WORKER
 #include "worker_image.h"
 #endif
@@ -251,6 +252,20 @@ static void request_shutdown(const char *message, int error)
     if (environment != NULL) environment(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
 }
 
+static bool verify_replay_checkpoint(void)
+{
+    uint64_t expected;
+    if (session == NULL ||
+        !tetracheilostoma_process_session_replay_exhausted(session))
+        return true;
+    expected = tetracheilostoma_process_session_replay_framebuffer_hash(session);
+    if (expected != 0 &&
+        expected != tetracheilostoma_replay_hash(bridge.pixels, sizeof(bridge.pixels)))
+        return false;
+    tetracheilostoma_process_session_replay_finish(session);
+    return true;
+}
+
 static bool close_session(void)
 {
     int error, status;
@@ -260,6 +275,7 @@ static bool close_session(void)
         report(RETRO_LOG_ERROR, "could not terminate native worker", error);
         return false;
     }
+
     if (error != ECHILD)
         error = tetracheilostoma_process_session_wait_timeout(session, WORKER_SHUTDOWN_WAIT_MS, &status);
     if (error == ECHILD) {
@@ -683,6 +699,10 @@ RETRO_API void retro_run(void)
         request_shutdown("native worker communication failed", error);
         return;
     }
+    if (!verify_replay_checkpoint()) {
+        request_shutdown("replayed checkpoint framebuffer differs", 0);
+        return;
+    }
     if (bridge.has_result) {
         if (bridge.result != TETRACHEILOSTOMA_OK) request_shutdown("native game failed", 0);
         else {
@@ -732,6 +752,9 @@ static bool capture_checkpoint(void)
             tetracheilostoma_process_session_state(session);
         if (state == TETRACHEILOSTOMA_PROCESS_READY ||
             state == TETRACHEILOSTOMA_PROCESS_FRAME_READY) {
+            tetracheilostoma_process_session_replay_set_hashes(
+                session, tetracheilostoma_replay_hash(
+                    bridge.pixels, sizeof(bridge.pixels)), 0);
             if (!tetracheilostoma_process_session_checkpoint_capture(
                     session, &checkpoint_cache, &checkpoint_cache_length))
                 return false;

@@ -352,6 +352,36 @@ bool tetracheilostoma_process_session_replay_next(
     return true;
 }
 
+bool tetracheilostoma_process_session_replay_exhausted(
+    const tetracheilostoma_process_session *session)
+{
+    return session != NULL && session->replay_target.frame_count != 0 &&
+           session->replay_cursor >= session->replay_target.frame_count;
+}
+
+uint64_t tetracheilostoma_process_session_replay_framebuffer_hash(
+    const tetracheilostoma_process_session *session)
+{
+    return session == NULL ? 0 : session->replay_target.framebuffer_hash;
+}
+
+void tetracheilostoma_process_session_replay_finish(
+    tetracheilostoma_process_session *session)
+{
+    if (session == NULL) return;
+    tetracheilostoma_replay_destroy(&session->replay_target);
+    session->replay_cursor = 0;
+}
+
+void tetracheilostoma_process_session_replay_set_hashes(
+    tetracheilostoma_process_session *session, uint64_t framebuffer_hash,
+    uint64_t audio_hash)
+{
+    if (session == NULL) return;
+    session->replay.framebuffer_hash = framebuffer_hash;
+    session->replay.audio_hash = audio_hash;
+}
+
 bool tetracheilostoma_process_session_replay_write(
     tetracheilostoma_process_session *session, void *data, size_t size)
 {
