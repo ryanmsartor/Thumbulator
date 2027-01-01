@@ -33,13 +33,19 @@ static uint64_t get_u64(const uint8_t *input)
     return (uint64_t)get_u32(input) | (uint64_t)get_u32(input + 4) << 32;
 }
 
-uint64_t tetracheilostoma_replay_hash(const void *data, size_t length)
+uint64_t tetracheilostoma_replay_hash_step(uint64_t hash,
+                                           const void *data, size_t length)
 {
     const uint8_t *bytes = data;
-    uint64_t hash = UINT64_C(14695981039346656037);
     for (size_t i = 0; i < length; ++i)
         hash = (hash ^ bytes[i]) * UINT64_C(1099511628211);
     return hash;
+}
+
+uint64_t tetracheilostoma_replay_hash(const void *data, size_t length)
+{
+    return tetracheilostoma_replay_hash_step(
+        UINT64_C(14695981039346656037), data, length);
 }
 
 void tetracheilostoma_replay_init(tetracheilostoma_replay *replay, uint64_t source_hash,

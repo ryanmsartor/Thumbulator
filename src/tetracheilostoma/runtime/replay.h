@@ -33,6 +33,8 @@ typedef struct {
 } tetracheilostoma_replay;
 
 uint64_t tetracheilostoma_replay_hash(const void *data, size_t length);
+uint64_t tetracheilostoma_replay_hash_step(uint64_t hash,
+                                           const void *data, size_t length);
 void tetracheilostoma_replay_init(tetracheilostoma_replay *replay, uint64_t source_hash,
                                   uint64_t random_seed);
 bool tetracheilostoma_replay_append(tetracheilostoma_replay *replay,

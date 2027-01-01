@@ -386,6 +386,12 @@ uint64_t tetracheilostoma_process_session_replay_framebuffer_hash(
     return session == NULL ? 0 : session->replay_target.framebuffer_hash;
 }
 
+uint64_t tetracheilostoma_process_session_replay_audio_hash(
+    const tetracheilostoma_process_session *session)
+{
+    return session == NULL ? 0 : session->replay_target.audio_hash;
+}
+
 void tetracheilostoma_process_session_replay_finish(
     tetracheilostoma_process_session *session)
 {

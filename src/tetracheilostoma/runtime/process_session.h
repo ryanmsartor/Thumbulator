@@ -55,6 +55,8 @@ bool tetracheilostoma_process_session_replay_exhausted(
     const tetracheilostoma_process_session *session);
 uint64_t tetracheilostoma_process_session_replay_framebuffer_hash(
     const tetracheilostoma_process_session *session);
+uint64_t tetracheilostoma_process_session_replay_audio_hash(
+    const tetracheilostoma_process_session *session);
 void tetracheilostoma_process_session_replay_finish(
     tetracheilostoma_process_session *session);
 void tetracheilostoma_process_session_replay_set_hashes(

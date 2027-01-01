@@ -40,6 +40,7 @@ static size_t source_length;
 static char save_root[CORE_PATH_SIZE];
 static uint8_t *checkpoint_cache;
 static size_t checkpoint_cache_length;
+static uint64_t audio_output_hash = UINT64_C(14695981039346656037);
 static tetracheilostoma_game_files game_files;
 static uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE];
 static uint8_t large_font[THUMBULATOR_LARGE_FONT_SIZE];
@@ -98,9 +99,17 @@ static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, 
 static size_t RETRO_CALLCONV core_audio_output(const int16_t *samples, size_t frames)
 {
     size_t i;
+    size_t written;
     if (frames > CORE_AUDIO_FRAMES) return 0;
-    if (audio_batch != NULL) return audio_batch(samples, frames);
+    if (audio_batch != NULL) {
+        written = audio_batch(samples, frames);
+        audio_output_hash = tetracheilostoma_replay_hash_step(
+            audio_output_hash, samples, written * 2 * sizeof(*samples));
+        return written;
+    }
     for (i = 0; i < frames; ++i) audio_sample(samples[2 * i], samples[2 * i + 1]);
+    audio_output_hash = tetracheilostoma_replay_hash_step(
+        audio_output_hash, samples, frames * 2 * sizeof(*samples));
     return frames;
 }
 
@@ -128,6 +137,7 @@ static void RETRO_CALLCONV netpacket_receive(const void *buffer, size_t length,
                                              uint16_t client_id)
 {
     int error;
+    audio_output_hash = UINT64_C(14695981039346656037);
     const uint8_t *packet = buffer;
     size_t payload_length;
     if (!netpacket_active || packet == NULL || length < 4 || length > 516 ||
@@ -261,6 +271,9 @@ static bool verify_replay_checkpoint(void)
     expected = tetracheilostoma_process_session_replay_framebuffer_hash(session);
     if (expected != 0 &&
         expected != tetracheilostoma_replay_hash(bridge.pixels, sizeof(bridge.pixels)))
+        return false;
+    if (tetracheilostoma_process_session_replay_audio_hash(session) !=
+        audio_output_hash)
         return false;
     if (!tetracheilostoma_process_session_replay_storage_matches(session))
         return false;
@@ -756,7 +769,7 @@ static bool capture_checkpoint(void)
             state == TETRACHEILOSTOMA_PROCESS_FRAME_READY) {
             tetracheilostoma_process_session_replay_set_hashes(
                 session, tetracheilostoma_replay_hash(
-                    bridge.pixels, sizeof(bridge.pixels)), 0);
+                    bridge.pixels, sizeof(bridge.pixels)), audio_output_hash);
             if (!tetracheilostoma_process_session_checkpoint_capture(
                     session, &checkpoint_cache, &checkpoint_cache_length))
                 return false;
