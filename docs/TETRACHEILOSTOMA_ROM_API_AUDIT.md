@@ -133,7 +133,7 @@ Recommendation:
 A real adapter requires a transport decision, such as frontend commands,
 network sockets, or two cores. It is not a small API shim.
 
-### 3. `thumbyHardware` is incomplete
+### 3. `thumbyHardware` compatibility exports
 
 The native module currently exports:
 
@@ -153,26 +153,25 @@ The current corpus uses `swL` through `swB` and `reset` directly. `HWID` is
 used by bundled grayscale sources, but Tetracheilostoma normally intercepts
 the known grayscale module before that source executes.
 
-Recommendation:
+Implemented:
 
-- Export a conservative legacy Thumby `HWID` value. Document that it is a
-  compatibility identity, not detected physical hardware.
-- Export `swBuzzer` from the Pin/PWM model.
-- Export `IDPin` and `spi` as host-model objects where practical.
-- Add `i2c` only with a defined no-op or bus-error contract.
+- `HWID` is the conservative legacy value `0`; it is a compatibility identity,
+  not detected physical hardware.
+- `swBuzzer` is backed by `machine.PWM` on pin 28.
+- `IDPin` is pin 12 configured as input with pull-up; it reads high in the host
+  model.
+- `i2c` and `spi` are present and `None`, truthfully representing the absence
+  of peer buses in Tetracheilostoma.
+- `thumby.thumbyHardware` aliases the registered `thumbyHardware` module.
 
-These are lower priority than reset and link unless a direct hardware-import
-regression is observed.
-
-### 4. `thumby.thumbyHardware` is not attached
+### 4. `thumby.thumbyHardware`
 
 The ROM normally imports hardware symbols rather than attaching the module to
 `thumby`. One game nevertheless calls
-`thumby.thumbyHardware.reset()` in Thelda. Tetracheilostoma registers the
-separate `thumbyHardware` module but does not attach it to `thumby`.
+`thumby.thumbyHardware.reset()` in Thelda.
 
-Recommendation: attach the existing module to `thumby.thumbyHardware`. This is
-cheap and avoids a one-off source rewrite.
+Implemented: the registered `thumbyHardware` module is attached as
+`thumby.thumbyHardware`, avoiding a game-specific source rewrite.
 
 ### 5. `machine.I2C` is absent
 
