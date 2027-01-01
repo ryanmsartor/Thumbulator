@@ -27,6 +27,7 @@ typedef struct {
     char *path;
     uint8_t *data;
     size_t length;
+    bool directory;
 } snapshot_file;
 
 typedef struct {
@@ -34,8 +35,8 @@ typedef struct {
     size_t count, capacity, length;
 } snapshot_list;
 
-static int add_file(snapshot_list *list, const char *path, const uint8_t *data,
-                    size_t length)
+static int add_entry(snapshot_list *list, const char *path, const uint8_t *data,
+                     size_t length, bool directory)
 {
     size_t path_length = strlen(path) + 1;
     snapshot_file *files;
@@ -62,7 +63,7 @@ static int add_file(snapshot_list *list, const char *path, const uint8_t *data,
     }
     memcpy(copy_path, path, path_length);
     if (length != 0) memcpy(copy_data, data, length);
-    list->files[list->count++] = (snapshot_file){ copy_path, copy_data, length };
+    list->files[list->count++] = (snapshot_file){ copy_path, copy_data, length, directory };
     list->length += 12 + path_length + length;
     return 0;
 }
@@ -135,12 +136,14 @@ static int collect_directory(int directory, const char *prefix, snapshot_list *l
             int child = openat(directory, entry->d_name,
                                O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
             if (child < 0) { error = errno; break; }
+            error = add_entry(list, path, NULL, 0, true);
+            if (error != 0) { close(child); break; }
             error = collect_directory(child, path, list);
             close(child);
             if (error != 0) break;
         } else if (S_ISREG(status.st_mode)) {
             error = read_regular(directory, entry->d_name, &data, &length);
-            if (error == 0) error = add_file(list, path, data, length);
+            if (error == 0) error = add_entry(list, path, data, length, false);
             free(data);
             if (error != 0) break;
         } else {
@@ -155,6 +158,12 @@ static int collect_directory(int directory, const char *prefix, snapshot_list *l
 static void put_u32(uint8_t *data, uint32_t value)
 {
     for (unsigned i = 0; i < 4; ++i) data[i] = (uint8_t)(value >> (i * 8));
+}
+
+static int compare_files(const void *left, const void *right)
+{
+    const snapshot_file *a = left, *b = right;
+    return strcmp(a->path, b->path);
 }
 
 static uint32_t get_u32(const uint8_t *data)
@@ -178,6 +187,7 @@ int tetracheilostoma_storage_snapshot_capture(const char *root, uint8_t **data,
     error = collect_directory(directory, "", &list);
     close(directory);
     if (error != 0) { free_list(&list); return error; }
+    qsort(list.files, list.count, sizeof(*list.files), compare_files);
     total = 24 + list.length;
     output = malloc(total);
     if (output == NULL) { free_list(&list); return ENOMEM; }
@@ -190,7 +200,7 @@ int tetracheilostoma_storage_snapshot_capture(const char *root, uint8_t **data,
         size_t path_length = strlen(list.files[i].path) + 1;
         put_u32(output + offset, (uint32_t)path_length);
         put_u32(output + offset + 4, (uint32_t)list.files[i].length);
-        put_u32(output + offset + 8, 0);
+        put_u32(output + offset + 8, list.files[i].directory ? 1u : 0u);
         memcpy(output + offset + 12, list.files[i].path, path_length);
         offset += 12 + path_length;
         memcpy(output + offset, list.files[i].data, list.files[i].length);
@@ -249,40 +259,43 @@ static void remove_contents(int directory)
     closedir(stream);
 }
 
-static int write_snapshot_file(int root, const char *path, const uint8_t *data,
-                               size_t length)
+static int write_snapshot_entry(int root, const char *path, const uint8_t *data,
+                                size_t length, bool is_directory)
 {
     char component[SNAPSHOT_MAX_PATH + 1];
     const char *cursor = path;
-    int directory = dup(root), file = -1, error = 0;
-    if (directory < 0) return errno;
+    int directory_fd = dup(root), file = -1, error = 0;
+    if (directory_fd < 0) return errno;
     while ((cursor = strchr(cursor, '/')) != NULL) {
         size_t length_component = (size_t)(cursor - path);
         int next;
         memcpy(component, path, length_component);
         component[length_component] = '\0';
-        if (mkdirat(directory, component, 0700) != 0 && errno != EEXIST) {
+        if (mkdirat(directory_fd, component, 0700) != 0 && errno != EEXIST) {
             error = errno;
             break;
         }
-        next = openat(directory, component, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+        next = openat(directory_fd, component, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
         if (next < 0) { error = errno; break; }
-        close(directory);
-        directory = next;
+        close(directory_fd);
+        directory_fd = next;
         path = cursor + 1;
         cursor = path;
     }
-    if (error == 0)
-        file = openat(directory, path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
-    if (file < 0 && error == 0) error = errno;
-    for (size_t offset = 0; error == 0 && offset < length;) {
+    if (error == 0 && is_directory) {
+        if (mkdirat(directory_fd, path, 0700) != 0 && errno != EEXIST) error = errno;
+    } else if (error == 0) {
+        file = openat(directory_fd, path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+    }
+    if (!is_directory && file < 0 && error == 0) error = errno;
+    for (size_t offset = 0; !is_directory && error == 0 && offset < length;) {
         ssize_t count = write(file, data + offset, length - offset);
         if (count < 0 && errno == EINTR) continue;
         if (count <= 0) { error = count == 0 ? EIO : errno; break; }
         offset += (size_t)count;
     }
     if (file >= 0 && close(file) != 0 && error == 0) error = errno;
-    close(directory);
+    close(directory_fd);
     return error;
 }
 
@@ -308,15 +321,18 @@ bool tetracheilostoma_storage_snapshot_restore(const char *root,
         if (length - offset < 12) goto invalid;
         path_length = get_u32(data + offset);
         file_length = get_u32(data + offset + 4);
-        if (get_u32(data + offset + 8) != 0 ||
+        uint32_t type = get_u32(data + offset + 8);
+        if (type > 1 ||
             path_length > length - offset - 12 ||
             file_length > SNAPSHOT_MAX_FILE ||
             file_length > length - offset - 12 - path_length ||
             !valid_path(data + offset + 12, path_length)) goto invalid;
+        if (type == 1 && file_length != 0) goto invalid;
         files[i].path = malloc(path_length);
         if (files[i].path == NULL) goto invalid;
         memcpy(files[i].path, data + offset + 12, path_length);
         files[i].length = file_length;
+        files[i].directory = type == 1;
         offset += 12 + path_length;
         files[i].data = (uint8_t *)(data + offset);
         offset += file_length;
@@ -326,7 +342,8 @@ bool tetracheilostoma_storage_snapshot_restore(const char *root,
     if (directory < 0) goto invalid;
     remove_contents(directory);
     for (uint32_t i = 0; i < count; ++i) {
-        error = write_snapshot_file(directory, files[i].path, files[i].data, files[i].length);
+        error = write_snapshot_entry(directory, files[i].path, files[i].data,
+                                     files[i].length, files[i].directory);
         if (error != 0) break;
     }
     close(directory);

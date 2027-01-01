@@ -20,7 +20,6 @@ static int directory_at(int parent, const char *name)
     if (mkdirat(parent, name, 0700) != 0 && errno != EEXIST) return -1;
     return openat(parent, name, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
 }
-
 static int same_file(int left_dir, int right_dir, const char *name, bool *same)
 {
     char a[8192], b[8192];
@@ -238,17 +237,4 @@ done:
     if (games_fd >= 0) close(games_fd);
     if (root_fd >= 0) close(root_fd);
     return error;
-}
-
-int tetracheilostoma_game_storage_data_path(const tetracheilostoma_process_start *start,
-                                            const char *save_root, char *path,
-                                            size_t capacity)
-{
-    char name[256];
-    int error, written;
-    if (save_root == NULL || path == NULL || capacity == 0) return EINVAL;
-    error = game_name(start, name, sizeof(name));
-    if (error != 0) return error;
-    written = snprintf(path, capacity, "%s/../Games/%s/data", save_root, name);
-    return written < 0 || (size_t)written >= capacity ? ENAMETOOLONG : 0;
 }

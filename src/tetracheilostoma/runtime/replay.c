@@ -8,7 +8,7 @@
 
 static const uint8_t replay_magic[8] = { 'T', 'E', 'T', 'R', 'E', 'P', 'L', 'Y' };
 enum {
-    TETRACHEILOSTOMA_REPLAY_VERSION = 1,
+    TETRACHEILOSTOMA_REPLAY_VERSION = 2,
     TETRACHEILOSTOMA_REPLAY_FLAG_NONE = 0
 };
 
@@ -108,10 +108,11 @@ bool tetracheilostoma_replay_write(const tetracheilostoma_replay *replay,
     put_u64(bytes + 24, replay->random_seed);
     put_u64(bytes + 32, replay->framebuffer_hash);
     put_u64(bytes + 40, replay->audio_hash);
-    put_u32(bytes + 48, replay->checkpoint_frames);
-    put_u32(bytes + 52, (uint32_t)replay->frame_count);
-    put_u32(bytes + 56, TETRACHEILOSTOMA_REPLAY_FLAG_NONE);
-    put_u32(bytes + 60, 0);
+    put_u64(bytes + 48, replay->storage_hash);
+    put_u32(bytes + 56, replay->checkpoint_frames);
+    put_u32(bytes + 60, (uint32_t)replay->frame_count);
+    put_u32(bytes + 64, TETRACHEILOSTOMA_REPLAY_FLAG_NONE);
+    put_u32(bytes + 68, 0);
     for (size_t i = 0; i < replay->frame_count; ++i) {
         size_t offset = TETRACHEILOSTOMA_REPLAY_HEADER_SIZE +
                         i * TETRACHEILOSTOMA_REPLAY_RECORD_SIZE;
@@ -133,13 +134,13 @@ bool tetracheilostoma_replay_read(const void *data, size_t size,
         return false;
     version = get_u32(bytes + 8);
     header_size = get_u32(bytes + 12);
-    checkpoint_frames = get_u32(bytes + 48);
-    count = get_u32(bytes + 52);
-    flags = get_u32(bytes + 56);
+    checkpoint_frames = get_u32(bytes + 56);
+    count = get_u32(bytes + 60);
+    flags = get_u32(bytes + 64);
     if (version != TETRACHEILOSTOMA_REPLAY_VERSION ||
         header_size != TETRACHEILOSTOMA_REPLAY_HEADER_SIZE ||
         flags != TETRACHEILOSTOMA_REPLAY_FLAG_NONE ||
-        get_u32(bytes + 60) != 0 || count > TETRACHEILOSTOMA_REPLAY_MAX_FRAMES ||
+        get_u32(bytes + 68) != 0 || count > TETRACHEILOSTOMA_REPLAY_MAX_FRAMES ||
         size != TETRACHEILOSTOMA_REPLAY_HEADER_SIZE +
                 (size_t)count * TETRACHEILOSTOMA_REPLAY_RECORD_SIZE)
         return false;
@@ -160,6 +161,7 @@ bool tetracheilostoma_replay_read(const void *data, size_t size,
         .random_seed = get_u64(bytes + 24),
         .framebuffer_hash = get_u64(bytes + 32),
         .audio_hash = get_u64(bytes + 40),
+        .storage_hash = get_u64(bytes + 48),
         .checkpoint_frames = checkpoint_frames,
         .frames = frames,
         .frame_count = count,

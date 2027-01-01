@@ -11,6 +11,7 @@
 #include "storage_snapshot.h"
 #include "game_storage.h"
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -26,6 +27,8 @@ struct tetracheilostoma_process_session {
     uint64_t last_heartbeat_ns;
     char *filesystem_root;
     char *storage_root;
+    uint8_t *storage_initial;
+    size_t storage_initial_length;
     tetracheilostoma_replay replay;
     tetracheilostoma_replay replay_target;
     size_t replay_cursor;
@@ -105,21 +108,39 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
     if (game_directory[0] != '\0') {
         if (save_root != NULL) {
             char storage_path[4096];
-            if (tetracheilostoma_game_storage_data_path(start, save_root,
-                                                        storage_path, sizeof(storage_path)) == 0) {
-                session->storage_root = strdup(storage_path);
-                if (session->storage_root == NULL) {
-                    free(session->filesystem_root);
-                    free(session);
-                    free(payload);
-                    tetracheilostoma_worker_files_remove_directory(game_directory);
-                    return ENOMEM;
-                }
+            int path_error = snprintf(storage_path, sizeof(storage_path),
+                                      "%s/..", save_root);
+            path_error = path_error < 0 || (size_t)path_error >= sizeof(storage_path) ?
+                         ENAMETOOLONG : 0;
+            if (path_error != 0) {
+                free(session);
+                free(payload);
+                tetracheilostoma_worker_files_remove_directory(game_directory);
+                return path_error;
+            }
+            session->storage_root = strdup(storage_path);
+            if (session->storage_root == NULL) {
+                free(session);
+                free(payload);
+                tetracheilostoma_worker_files_remove_directory(game_directory);
+                return ENOMEM;
+            }
+            int snapshot_error = tetracheilostoma_storage_snapshot_capture(
+                session->storage_root, &session->storage_initial,
+                &session->storage_initial_length);
+            if (snapshot_error != 0) {
+                free(session->storage_root);
+                free(session);
+                free(payload);
+                tetracheilostoma_worker_files_remove_directory(game_directory);
+                return snapshot_error;
             }
         }
         size_t root_length = strlen(game_directory) + 1;
         session->filesystem_root = malloc(root_length);
         if (session->filesystem_root == NULL) {
+            free(session->storage_initial);
+            free(session->storage_root);
             free(session);
             free(payload);
             tetracheilostoma_worker_files_remove_directory(game_directory);
@@ -403,12 +424,22 @@ bool tetracheilostoma_process_session_checkpoint_capture(
     *length = 0;
     replay_length = tetracheilostoma_process_session_replay_size(session);
     replay = malloc(replay_length);
-    if (replay == NULL ||
-        !tetracheilostoma_process_session_replay_write(session, replay, replay_length))
-        goto failed;
-    if (session->storage_root != NULL &&
-        tetracheilostoma_storage_snapshot_capture(session->storage_root,
-                                                  &storage, &storage_length) != 0)
+    if (replay == NULL) goto failed;
+    if (session->storage_root != NULL) {
+        uint8_t *current_storage = NULL;
+        size_t current_storage_length = 0;
+        if (tetracheilostoma_storage_snapshot_capture(
+                session->storage_root, &current_storage,
+                &current_storage_length) != 0)
+            goto failed;
+        session->replay.storage_hash = tetracheilostoma_replay_hash(
+            current_storage, current_storage_length);
+        storage = session->storage_initial;
+        storage_length = session->storage_initial_length;
+        free(current_storage);
+    }
+    if (!tetracheilostoma_process_session_replay_write(
+            session, replay, replay_length))
         goto failed;
     checkpoint_length = tetracheilostoma_checkpoint_size(replay_length, storage_length);
     checkpoint = malloc(checkpoint_length);
@@ -418,13 +449,11 @@ bool tetracheilostoma_process_session_checkpoint_capture(
                                            storage, storage_length))
         goto failed;
     free(replay);
-    free(storage);
     *data = checkpoint;
     *length = checkpoint_length;
     return true;
 failed:
     free(replay);
-    free(storage);
     free(checkpoint);
     return false;
 }
@@ -445,9 +474,29 @@ bool tetracheilostoma_process_session_checkpoint_restore(
     if (!tetracheilostoma_process_session_replay_restore(
             session, replay, replay_length))
         return false;
-    return session->storage_root == NULL ||
-           tetracheilostoma_storage_snapshot_restore(
-               session->storage_root, storage, storage_length);
+    if (session->storage_root != NULL &&
+        !tetracheilostoma_storage_snapshot_restore(
+            session->storage_root, storage, storage_length)) {
+        return false;
+    }
+    return true;
+}
+
+bool tetracheilostoma_process_session_replay_storage_matches(
+    tetracheilostoma_process_session *session)
+{
+    uint8_t *current = NULL;
+    size_t length = 0;
+    bool matches;
+    if (session == NULL || session->storage_root == NULL)
+        return session != NULL && session->replay_target.storage_hash == 0;
+    if (tetracheilostoma_storage_snapshot_capture(
+            session->storage_root, &current, &length) != 0)
+        return false;
+    matches = tetracheilostoma_replay_hash(current, length) ==
+              session->replay_target.storage_hash;
+    free(current);
+    return matches;
 }
 
 int tetracheilostoma_process_session_set_control(tetracheilostoma_process_session *session,
@@ -542,6 +591,7 @@ int tetracheilostoma_process_session_close(tetracheilostoma_process_session *ses
     tetracheilostoma_worker_files_remove_directory(session->filesystem_root);
     free(session->filesystem_root);
     free(session->storage_root);
+    free(session->storage_initial);
     tetracheilostoma_replay_destroy(&session->replay);
     tetracheilostoma_replay_destroy(&session->replay_target);
     free(session);
@@ -558,6 +608,7 @@ int tetracheilostoma_process_session_abandon(tetracheilostoma_process_session *s
     }
     free(session->filesystem_root);
     free(session->storage_root);
+    free(session->storage_initial);
     tetracheilostoma_replay_destroy(&session->replay);
     tetracheilostoma_replay_destroy(&session->replay_target);
     if (session->child.socket_fd >= 0) {

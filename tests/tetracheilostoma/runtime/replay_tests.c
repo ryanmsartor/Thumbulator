@@ -27,6 +27,7 @@ int main(void)
     CHECK(tetracheilostoma_replay_append(&replay, 7, 2));
     replay.framebuffer_hash = UINT64_C(0xaaaaaaaa55555555);
     replay.audio_hash = UINT64_C(0x0123456789abcdef);
+    replay.storage_hash = UINT64_C(0xfedcba9876543210);
     replay.checkpoint_frames = 2;
     size = tetracheilostoma_replay_size(&replay);
     CHECK(size == TETRACHEILOSTOMA_REPLAY_HEADER_SIZE + 2 * TETRACHEILOSTOMA_REPLAY_RECORD_SIZE);
@@ -38,6 +39,7 @@ int main(void)
           decoded.random_seed == replay.random_seed &&
           decoded.framebuffer_hash == replay.framebuffer_hash &&
           decoded.audio_hash == replay.audio_hash &&
+          decoded.storage_hash == replay.storage_hash &&
           decoded.checkpoint_frames == replay.checkpoint_frames &&
           decoded.frame_count == replay.frame_count);
     CHECK(decoded.frames[0].buttons == 0 && decoded.frames[0].clock_rate == 1 &&

@@ -262,6 +262,8 @@ static bool verify_replay_checkpoint(void)
     if (expected != 0 &&
         expected != tetracheilostoma_replay_hash(bridge.pixels, sizeof(bridge.pixels)))
         return false;
+    if (!tetracheilostoma_process_session_replay_storage_matches(session))
+        return false;
     tetracheilostoma_process_session_replay_finish(session);
     return true;
 }

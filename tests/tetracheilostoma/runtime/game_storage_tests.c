@@ -47,16 +47,21 @@ int main(void)
     snprintf(snapshot_root, sizeof(snapshot_root), "%s/snapshot", parent);
     snprintf(nested, sizeof(nested), "%s/nested", snapshot_root);
     CHECK(mkdir(snapshot_root, 0700) == 0 && mkdir(nested, 0700) == 0);
+    snprintf(nested, sizeof(nested), "%s/empty", snapshot_root);
+    CHECK(mkdir(nested, 0700) == 0);
     snprintf(path, sizeof(path), "%s/root.txt", snapshot_root); CHECK(write_text(path, "root"));
     snprintf(path, sizeof(path), "%s/nested/value.txt", snapshot_root); CHECK(write_text(path, "nested"));
     CHECK(tetracheilostoma_storage_snapshot_capture(snapshot_root, &snapshot, &snapshot_length) == 0);
     snprintf(path, sizeof(path), "%s/root.txt", snapshot_root); CHECK(write_text(path, "changed"));
     snprintf(path, sizeof(path), "%s/nested/value.txt", snapshot_root); CHECK(unlink(path) == 0);
     snprintf(path, sizeof(path), "%s/new.txt", snapshot_root); CHECK(write_text(path, "new"));
+    snprintf(path, sizeof(path), "%s/empty", snapshot_root); CHECK(rmdir(path) == 0);
     CHECK(tetracheilostoma_storage_snapshot_restore(snapshot_root, snapshot, snapshot_length));
     snprintf(path, sizeof(path), "%s/root.txt", snapshot_root); CHECK(has_text(path, "root"));
     snprintf(path, sizeof(path), "%s/nested/value.txt", snapshot_root); CHECK(has_text(path, "nested"));
     snprintf(path, sizeof(path), "%s/new.txt", snapshot_root); CHECK(access(path, F_OK) != 0);
+    snprintf(path, sizeof(path), "%s/empty", snapshot_root);
+    CHECK(access(path, F_OK) == 0);
     snapshot[8] ^= 1;
     CHECK(!tetracheilostoma_storage_snapshot_restore(snapshot_root, snapshot, snapshot_length));
     snprintf(path, sizeof(path), "%s/root.txt", snapshot_root); CHECK(has_text(path, "root"));
@@ -65,9 +70,6 @@ int main(void)
     CHECK(tetracheilostoma_worker_files_stage(&start, staged, sizeof(staged)) == 0);
     CHECK(tetracheilostoma_game_storage_prepare(&start, staged, save_root, import, sizeof(import)) == 0);
     CHECK(strcmp(import, "/Games/Demo") == 0);
-    CHECK(tetracheilostoma_game_storage_data_path(
-              &start, save_root, path, sizeof(path)) == 0);
-    CHECK(strstr(path, "/Games/Demo/data") != NULL);
     snprintf(path, sizeof(path), "%s/Games/Demo/asset.txt", staged); CHECK(has_text(path, "original"));
     CHECK(write_text(path, "modified"));
     snprintf(path, sizeof(path), "%s/Games/Demo/sub/save.cfg", staged); CHECK(write_text(path, "saved"));

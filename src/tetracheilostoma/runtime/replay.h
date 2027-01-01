@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 enum {
-    TETRACHEILOSTOMA_REPLAY_HEADER_SIZE = 64,
+    TETRACHEILOSTOMA_REPLAY_HEADER_SIZE = 72,
     TETRACHEILOSTOMA_REPLAY_RECORD_SIZE = 8,
     TETRACHEILOSTOMA_REPLAY_MAX_FRAMES = 1000000
 };
@@ -24,6 +24,7 @@ typedef struct {
     uint64_t random_seed;
     uint64_t framebuffer_hash;
     uint64_t audio_hash;
+    uint64_t storage_hash;
     uint32_t checkpoint_frames;
     tetracheilostoma_replay_frame *frames;
     size_t frame_count;
