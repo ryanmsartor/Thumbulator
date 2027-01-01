@@ -103,7 +103,7 @@ Implemented: `thumby.reset` aliases the existing `machine.reset` function. The
 runtime test verifies object identity and exercises the normal source restart
 path, including a frame rendered after the reset.
 
-### 2. `thumby.link` has no replacement
+### 2. `thumby.link` transport
 
 The ROM exports a `thumbyLink.LinkClass` instance. Its emulator branch only
 defines no-op `send` and `receive` methods, while hardware mode implements a
@@ -120,18 +120,27 @@ transport. This leaves the `thumby.link` import entirely unhandled.
 Six games contain 32 direct uses, including Keyboard, TarGoal, Tennis,
 Tiny Monster Trainer, TreeTasker, and WallRacer.
 
-Recommendation:
+Implemented:
 
-1. Provide a stub `thumbyLink` matching the ROM's emulator branch:
-   `init()` succeeds, `send()` returns `False` or `None`, and `receive()`
-   returns `None`.
-2. Attach that instance as `thumby.link`.
-3. Explicitly classify hardware peer-to-peer play as unsupported until a
-   transport exists.
-4. Do not silently pretend that a sent packet reached another device.
+- `thumbyLink.link` and `thumby.link` are the same native packet object.
+- `init()` succeeds without hardware initialization.
+- `send(data)` accepts at most 512 bytes and returns `True` when queued for a
+  connected peer, otherwise `False`.
+- `receive()` returns the next complete `bytes` payload, or `None`.
+- Tetracheilostoma registers libretro's reliable netpacket interface with
+  protocol identifier `Thumbulator-Link/1`.
+- Exactly one peer is accepted. Packets are versioned and framed as `TL` plus a
+  little-endian payload length and the original game payload.
+- The worker, process socket, frontend bridge, and netpacket callbacks use
+  bounded queues. Queue overflow is surfaced as an error rather than silently
+  dropping a completed packet.
+- Disconnect status is ordered after already-flushed packets and before
+  reconnect traffic, so worker queues are cleared at the connection boundary.
 
-A real adapter requires a transport decision, such as frontend commands,
-network sockets, or two cores. It is not a small API shim.
+This is asynchronous, application-level multiplayer rather than deterministic
+lockstep netplay. Each Thumby instance retains independent timing and game
+state; games continue to implement their own handshake and synchronization.
+Raw `machine.UART(0)` games are not yet routed through this transport.
 
 ### 3. `thumbyHardware` compatibility exports
 

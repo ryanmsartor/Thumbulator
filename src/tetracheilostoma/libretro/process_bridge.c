@@ -122,6 +122,18 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
                 break;
             }
             if (!tetracheilostoma_poly_enqueue(&bridge->poly, &poly)) return EPROTO;
+        } else if (event.type == TETRACHEILOSTOMA_PROCESS_LINK_SEND) {
+            uint8_t packet[516];
+            if (event.length > 512) return EPROTO;
+            packet[0] = 0x54;
+            packet[1] = 0x4c;
+            packet[2] = (uint8_t)event.length;
+            packet[3] = (uint8_t)(event.length >> 8);
+            memcpy(packet + 4, event.payload, event.length);
+            if (bridge->link_connected && bridge->link_send != NULL)
+                bridge->link_send(RETRO_NETPACKET_RELIABLE | RETRO_NETPACKET_FLUSH_HINT,
+                                  packet, event.length + 4,
+                                  RETRO_NETPACKET_BROADCAST);
         } else if (event.type == TETRACHEILOSTOMA_PROCESS_BRIGHTNESS) {
             if (event.payload[0] > 127) return EPROTO;
             bridge->brightness = event.payload[0];
@@ -137,6 +149,7 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
             bridge->has_result = true;
             break;
         }
+
     }
 present:
     video(bridge->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge->pixels[0]));
@@ -144,6 +157,29 @@ present:
     if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
         return tetracheilostoma_process_session_resume_at_rate(bridge->session, buttons, bridge->clock_rate);
     return 0;
+}
+
+void tetracheilostoma_libretro_process_bridge_link_start(
+    tetracheilostoma_libretro_process_bridge *bridge, bool connected,
+    retro_netpacket_send_t send)
+{
+    if (bridge == NULL || bridge->session == NULL) return;
+    bridge->link_connected = connected;
+    bridge->link_send = send;
+    (void)tetracheilostoma_process_session_link_status(bridge->session, connected);
+}
+
+int tetracheilostoma_libretro_process_bridge_link_receive(
+    tetracheilostoma_libretro_process_bridge *bridge, const void *data, size_t length)
+{
+    const uint8_t *packet = data;
+    size_t payload_length;
+    if (bridge == NULL || bridge->session == NULL || packet == NULL || length < 4 ||
+        packet[0] != 0x54 || packet[1] != 0x4c) return EINVAL;
+    payload_length = (size_t)packet[2] | (size_t)packet[3] << 8;
+    if (payload_length > 512 || payload_length + 4 != length) return EPROTO;
+    return tetracheilostoma_process_session_link_receive(
+        bridge->session, packet + 4, payload_length);
 }
 
 int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge)

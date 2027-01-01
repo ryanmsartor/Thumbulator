@@ -10,6 +10,7 @@
 #include "hardware_compat.h"
 #include "source_compat.h"
 #include "grayscale_compat.h"
+#include "link.h"
 #include "font_assets.h"
 #include "usermods/vm_hook/vm_hook.h"
 #include "extmod/vfs.h"
@@ -129,6 +130,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
             tetracheilostoma_hardware_compat_register();
             tetracheilostoma_audio_register(config);
             tetracheilostoma_sprite_register();
+            tetracheilostoma_link_register(config);
             tetracheilostoma_saves_register(config->filesystem_root, config->filesystem_root != NULL || config->allow_host_filesystem);
             tetracheilostoma_grayscale_compat_register();
             tetracheilostoma_ssd1306_compat_register();

@@ -31,6 +31,17 @@ static bool resume_pending;
 static uint8_t audio_samples[TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES * 2];
 static size_t audio_sample_count;
 
+enum {
+    TETRACHEILOSTOMA_LINK_MAX_PAYLOAD = 512,
+    TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY = 8
+};
+static pthread_mutex_t link_mutex = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t link_queue[TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY]
+                          [TETRACHEILOSTOMA_LINK_MAX_PAYLOAD];
+static size_t link_lengths[TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY];
+static size_t link_head, link_count;
+static atomic_bool link_connected;
+
 typedef struct {
     atomic_uint buttons;
 } worker_context;
@@ -39,15 +50,41 @@ static bool read_exact(void *data, size_t length);
 
 static void *control_loop(void *opaque)
 {
-    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE], payload[8];
+    uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE];
+    uint8_t payload[TETRACHEILOSTOMA_LINK_MAX_PAYLOAD];
     tetracheilostoma_process_message type;
     uint32_t length, rate, buttons;
     worker_context *context = opaque;
     for (;;) {
         if (!read_exact(header, sizeof(header)) ||
             !tetracheilostoma_process_header_read(header, &type, &length) ||
-            (type != TETRACHEILOSTOMA_PROCESS_CONTROL && type != TETRACHEILOSTOMA_PROCESS_RESUME) ||
+            (type != TETRACHEILOSTOMA_PROCESS_CONTROL &&
+             type != TETRACHEILOSTOMA_PROCESS_RESUME &&
+             type != TETRACHEILOSTOMA_PROCESS_LINK_RECEIVE &&
+             type != TETRACHEILOSTOMA_PROCESS_LINK_STATUS) ||
+            length > sizeof(payload) ||
             !read_exact(payload, length)) _exit(1);
+        if (type == TETRACHEILOSTOMA_PROCESS_LINK_STATUS) {
+            if (length != 1 || payload[0] > 1) _exit(1);
+            atomic_store_explicit(&link_connected, payload[0] != 0, memory_order_relaxed);
+            if (payload[0] == 0) {
+                if (pthread_mutex_lock(&link_mutex) != 0) _exit(1);
+                link_head = link_count = 0;
+                pthread_mutex_unlock(&link_mutex);
+            }
+            continue;
+        }
+        if (type == TETRACHEILOSTOMA_PROCESS_LINK_RECEIVE) {
+            if (length > TETRACHEILOSTOMA_LINK_MAX_PAYLOAD ||
+                pthread_mutex_lock(&link_mutex) != 0) _exit(1);
+            if (link_count == TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY) _exit(1);
+            size_t index = (link_head + link_count) % TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY;
+            memcpy(link_queue[index], payload, length);
+            link_lengths[index] = length;
+            ++link_count;
+            pthread_mutex_unlock(&link_mutex);
+            continue;
+        }
         rate = type == TETRACHEILOSTOMA_PROCESS_CONTROL ? tetracheilostoma_process_get_u32(payload) :
                length == 8 ? tetracheilostoma_process_get_u32(payload + 4) : TETRACHEILOSTOMA_CLOCK_ONE;
         if (rate < TETRACHEILOSTOMA_CLOCK_MIN) _exit(1);
@@ -179,6 +216,40 @@ static bool buttons(void *context, uint32_t *value)
     return true;
 }
 
+static bool send_link(void *context, const uint8_t *data, size_t length)
+{
+    (void)context;
+    return length <= TETRACHEILOSTOMA_LINK_MAX_PAYLOAD &&
+           atomic_load_explicit(&link_connected, memory_order_relaxed) &&
+           send_message(TETRACHEILOSTOMA_PROCESS_LINK_SEND, data, (uint32_t)length);
+}
+
+static bool receive_link(void *context, uint8_t *data, size_t capacity, size_t *length)
+{
+    (void)context;
+    bool available = false;
+    if (length == NULL || capacity < TETRACHEILOSTOMA_LINK_MAX_PAYLOAD ||
+        pthread_mutex_lock(&link_mutex) != 0) return false;
+    if (link_count != 0) {
+        size_t incoming = link_lengths[link_head];
+        if (incoming <= capacity) {
+            memcpy(data, link_queue[link_head], incoming);
+            *length = incoming;
+            link_head = (link_head + 1) % TETRACHEILOSTOMA_LINK_QUEUE_CAPACITY;
+            --link_count;
+            available = true;
+        }
+    }
+    pthread_mutex_unlock(&link_mutex);
+    return available;
+}
+
+static bool link_is_connected(void *context)
+{
+    (void)context;
+    return atomic_load_explicit(&link_connected, memory_order_relaxed);
+}
+
 static _Thread_local uint32_t last_input_generation;
 
 static bool sampled_buttons(void *context, uint32_t *value)
@@ -303,6 +374,7 @@ int main(void)
         free(payload);
         return 1;
     }
+    atomic_store_explicit(&link_connected, start.link_connected, memory_order_relaxed);
     {
         pthread_t control_thread;
         int error = pthread_create(&control_thread, NULL, control_loop, &context);
@@ -389,6 +461,9 @@ int main(void)
                                          .pwm_sample = queue_pwm_sample,
                                          .hide_emulator_module = !start.expose_emulator_module,
                                          .empty_font_fallback = start.empty_font_fallback,
+                                         .link_send = send_link,
+                                         .link_receive = receive_link,
+                                         .link_connected = link_is_connected,
                                          .polysynth_compat = polysynth, .poly_event = send_poly_event,
                                          .ssd1306grey_compat = tetracheilostoma_ssd1306grey_supported(runtime_root, runtime_import),
                                          .dualplane_compat = tetracheilostoma_dualplane_supported(runtime_root, runtime_import),

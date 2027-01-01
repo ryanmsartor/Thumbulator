@@ -5,6 +5,7 @@
 #include "audio_state.h"
 #include "process_bridge.h"
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #define CHECK(condition) do { \
@@ -15,6 +16,11 @@
 } while (0)
 
 static bool first, second, third, sound, pressed = true;
+static tetracheilostoma_libretro_process_bridge *link_bridge;
+static bool link_sent;
+static bool link_callback_error;
+static uint8_t link_packet[516];
+static size_t link_packet_length;
 static void RETRO_CALLCONV poll_input(void) {}
 static int16_t RETRO_CALLCONV input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 {
@@ -43,6 +49,23 @@ static size_t RETRO_CALLCONV accept_remaining(const int16_t *samples, size_t fra
 {
     sound = frames == 2 && samples[0] == -8192 && samples[2] == -8192;
     return frames;
+}
+
+static void RETRO_CALLCONV netpacket_send(int flags, const void *data, size_t length,
+                                          uint16_t client_id)
+{
+    static const uint8_t reply[] = { 0x54, 0x4c, 2, 0, 'i', 'n' };
+    if (client_id != RETRO_NETPACKET_BROADCAST ||
+        (flags & RETRO_NETPACKET_RELIABLE) == 0 || length > sizeof(link_packet)) {
+        link_callback_error = true;
+        return;
+    }
+    memcpy(link_packet, data, length);
+    link_packet_length = length;
+    link_sent = true;
+    if (tetracheilostoma_libretro_process_bridge_link_receive(
+            link_bridge, reply, sizeof(reply)) != 0)
+        link_callback_error = true;
 }
 
 static int check_audio_state_edges(void)
@@ -126,6 +149,7 @@ static int check_release_without_frame(const char *worker)
         CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
         nanosleep(&delay, NULL);
     }
+
     pressed = true;
     for (i = 0; i < 3000 && !first; ++i) {
         CHECK(tetracheilostoma_libretro_process_bridge_step(&bridge, poll_input, input_state, video) == 0);
@@ -160,6 +184,48 @@ static int check_release_without_frame(const char *worker)
         if (!done) nanosleep(&delay, NULL);
     }
     CHECK(done && tetracheilostoma_process_session_close(session) == 0);
+    return 0;
+}
+
+static int check_link_bridge(const char *worker)
+{
+    static const char source[] =
+        "import thumby\n"
+        "assert thumby.link.send(b'out')\n"
+        "while thumby.link.receive() != b'in': pass\n"
+        "thumby.display.setPixel(0, 0, 1)\n"
+        "thumby.display.update()\n";
+    tetracheilostoma_process_start start = {
+        .name = "link.py", .source = source, .source_length = sizeof(source) - 1,
+        .link_connected = true
+    };
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_libretro_process_bridge bridge;
+    const struct timespec delay = { 0, 1000000 };
+    bool done = false;
+    int status;
+    first = link_sent = link_callback_error = false;
+    link_packet_length = 0;
+    CHECK(tetracheilostoma_process_session_create(worker, &start, &session) == 0);
+    CHECK(tetracheilostoma_libretro_process_bridge_init(&bridge, session, 1000));
+    link_bridge = &bridge;
+    tetracheilostoma_libretro_process_bridge_link_start(&bridge, true, netpacket_send);
+    for (unsigned i = 0; i < 3000 && !first; ++i) {
+        CHECK(tetracheilostoma_libretro_process_bridge_step(
+                  &bridge, poll_input, input_state, video) == 0);
+        if (!first) nanosleep(&delay, NULL);
+    }
+    CHECK(first && link_sent && !link_callback_error && link_packet_length == 7);
+    CHECK(link_packet[0] == 0x54 && link_packet[1] == 0x4c &&
+          link_packet[2] == 3 && link_packet[3] == 0 &&
+          memcmp(link_packet + 4, "out", 3) == 0);
+    CHECK(tetracheilostoma_libretro_process_bridge_stop(&bridge) == 0);
+    for (unsigned i = 0; i < 3000 && !done; ++i) {
+        CHECK(tetracheilostoma_process_session_reap(session, &done, &status) == 0);
+        if (!done) nanosleep(&delay, NULL);
+    }
+    CHECK(done && tetracheilostoma_process_session_close(session) == 0);
+    link_bridge = NULL;
     return 0;
 }
 
@@ -225,5 +291,6 @@ int main(int argc, char **argv)
     }
     CHECK(done && tetracheilostoma_process_session_close(session) == 0);
     CHECK(check_release_without_frame(argv[1]) == 0);
+    CHECK(check_link_bridge(argv[1]) == 0);
     return 0;
 }

@@ -104,6 +104,49 @@ static int wait_through_sleep(const char *worker)
     return 0;
 }
 
+static int link_roundtrip(const char *worker)
+{
+    static const char source[] =
+        "import thumby\n"
+        "assert thumby.link.send(b'out')\n"
+        "while thumby.link.receive() != b'in':\n"
+        "    pass\n"
+        "thumby.display.setPixel(0, 0, 1)\n"
+        "thumby.display.update()\n";
+    tetracheilostoma_process_start start = {
+        .name = "link.py", .source = source, .source_length = sizeof(source) - 1,
+        .link_connected = true
+    };
+    tetracheilostoma_process_session *session;
+    tetracheilostoma_process_event event;
+    bool got, sent = false, received = false;
+    int status;
+    CHECK(tetracheilostoma_process_session_create(worker, &start, &session) == 0);
+    CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_READY, &event, &got));
+    CHECK(tetracheilostoma_process_session_resume(session, 0) == 0);
+    for (unsigned i = 0; i < 3000 && !received; ++i) {
+        struct timespec delay = { 0, 1000000 };
+        int pump_error = tetracheilostoma_process_session_pump(session, &event, &got);
+        if (pump_error != 0)
+            fprintf(stderr, "link pump error=%d state=%d\n", pump_error,
+                    tetracheilostoma_process_session_state(session));
+        CHECK(pump_error == 0);
+        if (got && event.type == TETRACHEILOSTOMA_PROCESS_LINK_SEND) {
+            CHECK(event.length == 3 && memcmp(event.payload, "out", 3) == 0);
+            sent = true;
+            CHECK(tetracheilostoma_process_session_link_receive(session, "in", 2) == 0);
+        } else if (got && event.type == TETRACHEILOSTOMA_PROCESS_FRAME) {
+            received = sent;
+        }
+        nanosleep(&delay, NULL);
+    }
+    CHECK(sent && received);
+    CHECK(tetracheilostoma_process_session_stop(session) == 0);
+    CHECK(tetracheilostoma_process_session_wait_timeout(session, 3000, &status) == 0);
+    CHECK(tetracheilostoma_process_session_close(session) == 0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static const char source[] =
@@ -203,6 +246,7 @@ int main(int argc, char **argv)
           tetracheilostoma_process_get_u32(event.payload) == TETRACHEILOSTOMA_OK);
     CHECK(tetracheilostoma_process_session_close(session) == 0);
     CHECK(wait_through_sleep(worker) == 0);
+    CHECK(link_roundtrip(worker) == 0);
     CHECK(forced_stop(worker,
                       "import thumby\nthumby.audio.play(440, 5)\n"
                       "while True:\n"

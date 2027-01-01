@@ -51,6 +51,8 @@ static unsigned system_dir_mode;
 static const char *palette_value = "Default";
 static uint32_t first_pixel, second_pixel;
 static char last_message[512];
+static struct retro_netpacket_callback netpacket_callback;
+static bool netpacket_registered;
 
 static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *format, ...)
 {
@@ -59,8 +61,21 @@ static void RETRO_CALLCONV log_message(enum retro_log_level level, const char *f
     if (level == RETRO_LOG_WARN) ++warnings;
 }
 
+static void RETRO_CALLCONV netpacket_send_test(int flags, const void *data,
+                                               size_t length, uint16_t client_id)
+{
+    (void)flags; (void)data; (void)length; (void)client_id;
+}
+
+static void RETRO_CALLCONV netpacket_poll_test(void) {}
+
 static bool RETRO_CALLCONV environment(unsigned command, void *data)
 {
+    if (command == RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE) {
+        netpacket_callback = *(const struct retro_netpacket_callback *)data;
+        netpacket_registered = true;
+        return true;
+    }
     if (command == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION) {
         *(unsigned *)data = options_version;
         return true;
@@ -306,6 +321,21 @@ int main(int argc, char **argv)
     CHECK(file != NULL && fwrite(font, 1, sizeof(font), file) == sizeof(font) && fclose(file) == 0);
     retro_set_environment(environment);
     CHECK(legacy_options_valid);
+    CHECK(netpacket_registered && netpacket_callback.start != NULL &&
+          netpacket_callback.receive != NULL && netpacket_callback.stop != NULL &&
+          netpacket_callback.poll != NULL && netpacket_callback.connected != NULL &&
+          netpacket_callback.disconnected != NULL &&
+          strcmp(netpacket_callback.protocol_version, "Thumbulator-Link/1") == 0);
+    netpacket_callback.start(0, netpacket_send_test, netpacket_poll_test);
+    {
+        static const uint8_t late_packet[] = { 0x54, 0x4c, 1, 0, 42 };
+        netpacket_callback.receive(late_packet, sizeof(late_packet), 1);
+    }
+    CHECK(netpacket_callback.connected(2));
+    CHECK(!netpacket_callback.connected(3));
+    netpacket_callback.disconnected(2);
+    CHECK(netpacket_callback.connected(3));
+    netpacket_callback.stop();
     options_version = 2;
     retro_set_environment(environment);
     CHECK(modern_options_valid);

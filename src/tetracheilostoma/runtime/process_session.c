@@ -21,6 +21,16 @@ struct tetracheilostoma_process_session {
     bool heartbeat_pending;
     uint64_t last_heartbeat_ns;
     char *filesystem_root;
+    struct {
+        uint8_t data[512];
+        size_t length;
+        uint32_t generation;
+    } link_packets[8];
+    size_t link_head, link_count;
+    bool requested_link_connected, sent_link_connected;
+    bool link_message_pending;
+    bool link_status_pending, queued_link_connected, force_link_disconnected;
+    uint32_t link_generation, queued_link_generation;
 };
 
 static uint64_t monotonic_ns(void)
@@ -174,6 +184,49 @@ int tetracheilostoma_process_session_pump(tetracheilostoma_process_session *sess
     error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
     if (error != 0) return output_error(session, error, event, available);
     if (!complete) return 0;
+    if (session->link_message_pending) {
+        if (session->link_status_pending)
+            session->sent_link_connected = session->queued_link_connected;
+        else if (session->link_count != 0 &&
+                 session->link_packets[session->link_head].generation ==
+                     session->queued_link_generation) {
+            session->link_head = (session->link_head + 1) % 8;
+            --session->link_count;
+        }
+        session->link_message_pending = false;
+        session->link_status_pending = false;
+    }
+    if (session->sent_link_connected !=
+            (session->force_link_disconnected ? false : session->requested_link_connected)) {
+        bool connected = session->force_link_disconnected ?
+                         false : session->requested_link_connected;
+        uint8_t wire_connected = connected ? 1 : 0;
+        error = tetracheilostoma_process_transport_queue(
+            &session->transport, TETRACHEILOSTOMA_PROCESS_LINK_STATUS, &wire_connected, 1);
+        if (error == EBUSY) return 0;
+        if (error != 0) return fail(session, error);
+        session->link_message_pending = true;
+        session->link_status_pending = true;
+        session->queued_link_connected = connected;
+        if (!connected) session->force_link_disconnected = false;
+        error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
+        if (error != 0) return output_error(session, error, event, available);
+        return 0;
+    }
+    if (session->link_count != 0) {
+        size_t index = session->link_head;
+        error = tetracheilostoma_process_transport_queue(
+            &session->transport, TETRACHEILOSTOMA_PROCESS_LINK_RECEIVE,
+            session->link_packets[index].data,
+            (uint32_t)session->link_packets[index].length);
+        if (error == EBUSY) return 0;
+        if (error != 0) return fail(session, error);
+        session->link_message_pending = true;
+        session->queued_link_generation = session->link_packets[index].generation;
+        error = tetracheilostoma_process_transport_flush(&session->transport, &complete);
+        if (error != 0) return output_error(session, error, event, available);
+        return 0;
+    }
     if (session->state == TETRACHEILOSTOMA_PROCESS_STARTING) {
         session->state = TETRACHEILOSTOMA_PROCESS_READY;
         return 0;
@@ -239,6 +292,34 @@ int tetracheilostoma_process_session_set_control(tetracheilostoma_process_sessio
     session->requested_buttons = buttons;
     session->requested_rate = clock_rate;
     session->heartbeat_pending = true;
+    return 0;
+}
+
+int tetracheilostoma_process_session_link_receive(tetracheilostoma_process_session *session,
+                                                  const void *data, size_t length)
+{
+    size_t index;
+    if (session == NULL || data == NULL || length > 512) return EINVAL;
+    if (session->link_count == 8) return ENOSPC;
+    index = (session->link_head + session->link_count) % 8;
+    memcpy(session->link_packets[index].data, data, length);
+    session->link_packets[index].length = length;
+    session->link_packets[index].generation = session->link_generation;
+    ++session->link_count;
+    return 0;
+}
+
+int tetracheilostoma_process_session_link_status(tetracheilostoma_process_session *session,
+                                                 bool connected)
+{
+    if (session == NULL) return EINVAL;
+    if (!connected) {
+        session->link_head = session->link_count = 0;
+        ++session->link_generation;
+        if (session->sent_link_connected || session->queued_link_connected)
+            session->force_link_disconnected = true;
+    }
+    session->requested_link_connected = connected;
     return 0;
 }
 

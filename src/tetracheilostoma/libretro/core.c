@@ -47,11 +47,31 @@ extern const uint8_t tetracheilostoma_worker_image_start[], tetracheilostoma_wor
 #endif
 static bool runtime_failed, audio_backpressure, joypad_connected;
 static bool fastforward_warning;
+static bool netpacket_active, netpacket_peer_connected;
+static uint16_t netpacket_peer_id;
+static retro_netpacket_send_t netpacket_send;
+static retro_netpacket_poll_receive_t netpacket_poll_receive;
 static thumbulator_libretro_fastforward fastforward;
 static thumbulator_palette palette;
 static thumbulator_libretro_audio_filter audio_filter;
 static thumbulator_audio_filter_settings audio_filter_settings;
 static tetracheilostoma_pacing pacing;
+static void RETRO_CALLCONV netpacket_start(uint16_t client_id,
+                                           retro_netpacket_send_t send_fn,
+                                           retro_netpacket_poll_receive_t poll_receive_fn);
+static void RETRO_CALLCONV netpacket_receive(const void *buffer, size_t length,
+                                             uint16_t client_id);
+static void RETRO_CALLCONV netpacket_stop(void);
+static void RETRO_CALLCONV netpacket_poll(void);
+static bool RETRO_CALLCONV netpacket_connected(uint16_t client_id);
+static void RETRO_CALLCONV netpacket_disconnected(uint16_t client_id);
+
+static const struct retro_netpacket_callback netpacket_callback = {
+    netpacket_start, netpacket_receive, netpacket_stop, netpacket_poll,
+    netpacket_connected, netpacket_disconnected, "Thumbulator-Link/1"
+};
+static void report(enum retro_log_level level, const char *message, int error);
+static void request_shutdown(const char *message, int error);
 static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
@@ -78,6 +98,76 @@ static int16_t RETRO_CALLCONV core_input_state(unsigned port, unsigned device, u
 {
     if (!joypad_connected) return 0;
     return input_state(port, device, index, id);
+}
+
+static void RETRO_CALLCONV netpacket_start(uint16_t client_id,
+                                           retro_netpacket_send_t send_fn,
+                                           retro_netpacket_poll_receive_t poll_receive_fn)
+{
+    netpacket_active = true;
+    netpacket_send = send_fn;
+    netpacket_poll_receive = poll_receive_fn;
+    netpacket_peer_connected = client_id != 0;
+    netpacket_peer_id = client_id != 0 ? 0 : RETRO_NETPACKET_BROADCAST;
+    if (session != NULL)
+        tetracheilostoma_libretro_process_bridge_link_start(
+            &bridge, netpacket_peer_connected, netpacket_send);
+}
+
+static void RETRO_CALLCONV netpacket_receive(const void *buffer, size_t length,
+                                             uint16_t client_id)
+{
+    int error;
+    const uint8_t *packet = buffer;
+    size_t payload_length;
+    if (!netpacket_active || packet == NULL || length < 4 || length > 516 ||
+        packet[0] != 0x54 || packet[1] != 0x4c) return;
+    payload_length = (size_t)packet[2] | (size_t)packet[3] << 8;
+    if (payload_length > 512 || payload_length + 4 != length ||
+        !netpacket_peer_connected || client_id != netpacket_peer_id)
+        return;
+    if (session == NULL) return;
+    error = tetracheilostoma_libretro_process_bridge_link_receive(&bridge, buffer, length);
+    if (error == ENOSPC) request_shutdown("link receive queue overflow", error);
+    else if (error != 0 && error != EINVAL && error != EPROTO)
+        request_shutdown("could not queue link packet", error);
+}
+
+static void RETRO_CALLCONV netpacket_stop(void)
+{
+    netpacket_active = false;
+    netpacket_peer_connected = false;
+    netpacket_send = NULL;
+    netpacket_poll_receive = NULL;
+    if (session != NULL)
+        tetracheilostoma_libretro_process_bridge_link_start(&bridge, false, NULL);
+}
+
+static void RETRO_CALLCONV netpacket_poll(void)
+{
+    if (netpacket_poll_receive != NULL) netpacket_poll_receive();
+}
+
+static bool RETRO_CALLCONV netpacket_connected(uint16_t client_id)
+{
+    if (!netpacket_active || (netpacket_peer_connected && netpacket_peer_id != client_id))
+        return false;
+    netpacket_peer_connected = true;
+    netpacket_peer_id = client_id;
+    if (session != NULL)
+        tetracheilostoma_libretro_process_bridge_link_start(
+            &bridge, true, netpacket_send);
+    return true;
+}
+
+static void RETRO_CALLCONV netpacket_disconnected(uint16_t client_id)
+{
+    if (!netpacket_peer_connected || netpacket_peer_id != client_id) return;
+    netpacket_peer_connected = false;
+    netpacket_peer_id = RETRO_NETPACKET_BROADCAST;
+    if (session != NULL)
+        tetracheilostoma_libretro_process_bridge_link_start(
+            &bridge, false, netpacket_send);
 }
 
 static void report(enum retro_log_level level, const char *message, int error)
@@ -203,7 +293,8 @@ static bool start_session(void)
     tetracheilostoma_process_start start = {
         .name = name_copy, .source = source_copy, .source_length = source_length,
         .font = font, .font_length = sizeof(font), .files = game_files.items,
-        .file_count = game_files.count, .empty_font_fallback = true
+        .file_count = game_files.count, .empty_font_fallback = true,
+        .link_connected = netpacket_peer_connected
     };
     int error;
     struct retro_variable marker = { "tetracheilostoma_mask_emulator", NULL };
@@ -267,6 +358,9 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
 {
     environment = cb;
     thumbulator_libretro_options_register(cb);
+    if (environment != NULL)
+        environment(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE,
+                    (void *)&netpacket_callback);
 }
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_refresh = cb; }
 RETRO_API void retro_set_audio_sample(retro_audio_sample_t cb) { audio_sample = cb; }
@@ -309,6 +403,10 @@ RETRO_API void retro_unload_game(void)
 RETRO_API void retro_deinit(void)
 {
     retro_unload_game();
+    netpacket_active = false;
+    netpacket_peer_connected = false;
+    netpacket_send = NULL;
+    netpacket_poll_receive = NULL;
     if (session != NULL) {
         int error = tetracheilostoma_process_session_abandon(session);
         if (error != 0) report(RETRO_LOG_ERROR, "could not release native worker resources", error);

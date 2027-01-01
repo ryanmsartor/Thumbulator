@@ -30,6 +30,8 @@ typedef struct {
     bool has_pending_poly_event;
     tetracheilostoma_status result;
     bool has_result;
+    retro_netpacket_send_t link_send;
+    bool link_connected;
 } tetracheilostoma_libretro_process_bridge;
 
 /* The caller owns the session and must negotiate XRGB8888 video. */
@@ -40,6 +42,11 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
 int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_process_bridge *bridge,
                                              retro_input_poll_t input_poll, retro_input_state_t input_state,
                                              retro_video_refresh_t video);
+void tetracheilostoma_libretro_process_bridge_link_start(
+    tetracheilostoma_libretro_process_bridge *bridge, bool connected,
+    retro_netpacket_send_t send);
+int tetracheilostoma_libretro_process_bridge_link_receive(
+    tetracheilostoma_libretro_process_bridge *bridge, const void *data, size_t length);
 int tetracheilostoma_libretro_process_bridge_stop(tetracheilostoma_libretro_process_bridge *bridge);
 /* On BACKPRESSURE or INVALID_RESPONSE, flush the retained block before
  * generating another. PENDING means no new block was generated. */

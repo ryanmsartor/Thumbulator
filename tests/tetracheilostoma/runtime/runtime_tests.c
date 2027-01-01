@@ -5,6 +5,7 @@
 #include "runtime.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #define CHECK(condition) do { \
@@ -58,6 +59,37 @@ typedef struct {
     unsigned frames;
     bool valid;
 } game_state;
+
+typedef struct {
+    bool connected;
+    uint8_t sent[512], received[512];
+    size_t sent_length, received_length;
+} link_state;
+
+static bool link_send(void *context, const uint8_t *data, size_t length)
+{
+    link_state *state = context;
+    if (!state->connected || length > sizeof(state->sent)) return false;
+    memcpy(state->sent, data, length);
+    state->sent_length = length;
+    return true;
+}
+
+static bool link_receive(void *context, uint8_t *data, size_t capacity, size_t *length)
+{
+    link_state *state = context;
+    if (!state->connected || state->received_length == 0 ||
+        state->received_length > capacity) return false;
+    memcpy(data, state->received, state->received_length);
+    *length = state->received_length;
+    state->received_length = 0;
+    return true;
+}
+
+static bool link_connected(void *context)
+{
+    return ((link_state *)context)->connected;
+}
 
 static bool game_present(void *context, const thumby_framebuffer *buffer)
 {
@@ -418,6 +450,38 @@ static int test_machine_soft_reset(void)
           "from machine import soft_reset\n"
           "soft_reset()\n"
           "raise ValueError('execution continued after soft_reset')\n") == TETRACHEILOSTOMA_OK);
+    return 0;
+}
+
+static int test_link_api(void)
+{
+    thumby_framebuffer buffer = { 0 };
+    link_state state = { 0 };
+    memcpy(state.received, "hello", 5);
+    state.received_length = 5;
+    tetracheilostoma_config config = {
+        .framebuffer = &buffer, .context = &state,
+        .link_send = link_send, .link_receive = link_receive,
+        .link_connected = link_connected
+    };
+    CHECK(tetracheilostoma_run(&config,
+          "import thumby\n"
+          "from thumbyLink import link\n"
+          "assert link is thumby.link\n"
+          "link.init()\n"
+          "assert link.send(b'abc') is False and link.receive() is None\n") ==
+          TETRACHEILOSTOMA_OK);
+    state.connected = true;
+    CHECK(tetracheilostoma_run(&config,
+          "import thumby\n"
+          "assert thumby.link.send(b'abc') is True\n"
+          "assert thumby.link.receive() == b'hello'\n"
+          "assert thumby.link.receive() is None\n"
+          "try: thumby.link.send(bytes(513))\n"
+          "except ValueError: pass\n"
+          "else: raise AssertionError\n") == TETRACHEILOSTOMA_OK);
+    CHECK(state.sent_length == 3 && memcmp(state.sent, "abc", 3) == 0 &&
+          state.received_length == 0);
     return 0;
 }
 
@@ -1135,7 +1199,7 @@ int main(void)
     return test_game_loop() || test_native_decorator_fallback() ||
            test_viper_buffers() || test_viper_shift_primitives() || test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
-           test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
+           test_interrupt() || test_machine_reset() || test_machine_soft_reset() || test_link_api() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||
            test_machine_mem_sio_gpio_out() ||
            test_machine_adc() || test_machine_button_pin() || test_machine_idle() ||

@@ -38,6 +38,10 @@ int tetracheilostoma_process_session_resume_at_rate(tetracheilostoma_process_ses
 /* Update the latest sampled input and rate, including while the worker runs. */
 int tetracheilostoma_process_session_set_control(tetracheilostoma_process_session *session,
                                                 uint32_t buttons, uint32_t clock_rate);
+int tetracheilostoma_process_session_link_receive(tetracheilostoma_process_session *session,
+                                                  const void *data, size_t length);
+int tetracheilostoma_process_session_link_status(tetracheilostoma_process_session *session,
+                                                 bool connected);
 int tetracheilostoma_process_session_stop(tetracheilostoma_process_session *session);
 int tetracheilostoma_process_session_reap(tetracheilostoma_process_session *session, bool *done, int *wait_status);
 /* Blocking, potentially unbounded. Only call after stop or natural exit. */

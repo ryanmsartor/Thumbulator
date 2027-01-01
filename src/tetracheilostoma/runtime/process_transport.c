@@ -79,7 +79,9 @@ int tetracheilostoma_process_transport_queue(tetracheilostoma_process_transport 
     uint8_t header[TETRACHEILOSTOMA_PROCESS_HEADER_SIZE];
     if (transport == NULL || transport->fd < 0 || payload == NULL ||
         (type != TETRACHEILOSTOMA_PROCESS_START && type != TETRACHEILOSTOMA_PROCESS_RESUME &&
-         type != TETRACHEILOSTOMA_PROCESS_CONTROL) ||
+         type != TETRACHEILOSTOMA_PROCESS_CONTROL &&
+         type != TETRACHEILOSTOMA_PROCESS_LINK_RECEIVE &&
+         type != TETRACHEILOSTOMA_PROCESS_LINK_STATUS) ||
         !tetracheilostoma_process_header_write(header, type, length)) return EINVAL;
     if (transport->out != NULL) return EBUSY;
     transport->out_length = sizeof(header) + (size_t)length;
@@ -155,6 +157,7 @@ int tetracheilostoma_process_transport_receive(tetracheilostoma_process_transpor
             if (reader->type != TETRACHEILOSTOMA_PROCESS_FRAME && reader->type != TETRACHEILOSTOMA_PROCESS_TONE &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_AUDIO &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_POLY &&
+                reader->type != TETRACHEILOSTOMA_PROCESS_LINK_SEND &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_BRIGHTNESS &&
                 reader->type != TETRACHEILOSTOMA_PROCESS_FINISH) return EPROTO;
             event->type = reader->type;

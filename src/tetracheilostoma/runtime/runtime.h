@@ -22,6 +22,10 @@ typedef bool (*tetracheilostoma_tone_fn)(void *context, uint32_t frequency_hz, u
 typedef bool (*tetracheilostoma_stop_tone_fn)(void *context);
 /* Queue one duty-cycle sample from the buzzer PWM stream. */
 typedef bool (*tetracheilostoma_pwm_sample_fn)(void *context, uint16_t duty_u16);
+typedef bool (*tetracheilostoma_link_send_fn)(void *context, const uint8_t *data, size_t length);
+typedef bool (*tetracheilostoma_link_receive_fn)(void *context, uint8_t *data, size_t capacity,
+                                                size_t *length);
+typedef bool (*tetracheilostoma_link_connected_fn)(void *context);
 
 typedef struct {
     const char *path;
@@ -64,6 +68,9 @@ typedef struct {
     bool empty_font_fallback;
     /* Optional event-aware implementation for machine.idle(). */
     tetracheilostoma_idle_fn idle;
+    tetracheilostoma_link_send_fn link_send;
+    tetracheilostoma_link_receive_fn link_receive;
+    tetracheilostoma_link_connected_fn link_connected;
 } tetracheilostoma_config;
 
 typedef enum {

@@ -733,8 +733,11 @@ screens, audio, saves or full gameplay. The concrete failures were:
   compared against Tetracheilostoma's registered modules. The complete API-gap
   inventory, priorities, and reproduction command are in
   [TETRACHEILOSTOMA_ROM_API_AUDIT.md](TETRACHEILOSTOMA_ROM_API_AUDIT.md).
-  The highest-value unhandled ROM surfaces are top-level `thumby.reset` and
-  `thumby.link`.
+  Top-level `thumby.reset` is now supported. `thumby.link` transports
+  complete payloads through libretro's reliable netpacket interface, with a
+  bounded worker/process queue and a two-participant limit. This is
+  asynchronous link-cable support, not deterministic netplay or raw UART
+  emulation.
 - DemoRT selects its ARM-native `thumbyrt.mpy`, which the host runtime rejects.
   The module exports `productf`, which takes a light position and fills a
   2,880-byte array with monochrome pixel values. Setting the

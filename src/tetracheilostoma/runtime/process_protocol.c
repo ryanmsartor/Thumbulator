@@ -40,6 +40,11 @@ static bool valid_header(uint32_t type, uint32_t length)
         return length == 1;
     case TETRACHEILOSTOMA_PROCESS_AUDIO:
         return length >= 2 && length <= TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES * 2 && length % 2 == 0;
+    case TETRACHEILOSTOMA_PROCESS_LINK_SEND:
+    case TETRACHEILOSTOMA_PROCESS_LINK_RECEIVE:
+        return length <= 512;
+    case TETRACHEILOSTOMA_PROCESS_LINK_STATUS:
+        return length == 1;
     default:
         return false;
     }
@@ -143,7 +148,8 @@ bool tetracheilostoma_process_start_write(const tetracheilostoma_process_start *
                                (uint32_t)(strlen(start->filesystem_import_path) + 1));
     tetracheilostoma_process_put_u32(payload + 32,
         (start->expose_emulator_module ? UINT32_C(1) : 0) |
-        (start->empty_font_fallback ? UINT32_C(2) : 0));
+        (start->empty_font_fallback ? UINT32_C(2) : 0) |
+        (start->link_connected ? UINT32_C(4) : 0));
     memcpy(payload + TETRACHEILOSTOMA_PROCESS_START_PREFIX, start->name, name_length);
     offset = TETRACHEILOSTOMA_PROCESS_START_PREFIX + name_length;
     memcpy(payload + offset, start->source, start->source_length);
@@ -187,7 +193,7 @@ bool tetracheilostoma_process_start_read(const uint8_t *payload, size_t size, te
     file_count = tetracheilostoma_process_get_u32(payload + 20);
     root_length = tetracheilostoma_process_get_u32(payload + 24);
     import_length = tetracheilostoma_process_get_u32(payload + 28);
-    if ((tetracheilostoma_process_get_u32(payload + 32) & ~UINT32_C(3)) != 0) return false;
+    if ((tetracheilostoma_process_get_u32(payload + 32) & ~UINT32_C(7)) != 0) return false;
     data_length = size - TETRACHEILOSTOMA_PROCESS_START_PREFIX;
     data = payload + TETRACHEILOSTOMA_PROCESS_START_PREFIX;
     if (name_length < 2 || name_length > data_length || source_length > data_length - name_length ||
@@ -242,7 +248,8 @@ bool tetracheilostoma_process_start_read(const uint8_t *payload, size_t size, te
         .file_table = data + name_length + source_length + font_length + root_length + import_length,
         .file_table_length = data_length - name_length - source_length - font_length - root_length - import_length,
         .expose_emulator_module = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(1)) != 0,
-        .empty_font_fallback = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(2)) != 0
+        .empty_font_fallback = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(2)) != 0,
+        .link_connected = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(4)) != 0
     };
     return true;
 }

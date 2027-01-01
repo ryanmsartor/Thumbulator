@@ -14,7 +14,7 @@ enum {
     TETRACHEILOSTOMA_PROCESS_MAX_START = 1024 * 1024,
     TETRACHEILOSTOMA_PROCESS_START_PREFIX = 36,
     TETRACHEILOSTOMA_PROCESS_START_MAGIC = 1, /* Invalid as a legacy name length. */
-    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 12
+    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 13
 };
 
 typedef enum {
@@ -26,7 +26,10 @@ typedef enum {
     TETRACHEILOSTOMA_PROCESS_FINISH,
     TETRACHEILOSTOMA_PROCESS_BRIGHTNESS,
     TETRACHEILOSTOMA_PROCESS_CONTROL,
-    TETRACHEILOSTOMA_PROCESS_POLY
+    TETRACHEILOSTOMA_PROCESS_POLY,
+    TETRACHEILOSTOMA_PROCESS_LINK_SEND,
+    TETRACHEILOSTOMA_PROCESS_LINK_RECEIVE,
+    TETRACHEILOSTOMA_PROCESS_LINK_STATUS
 } tetracheilostoma_process_message;
 
 enum { TETRACHEILOSTOMA_PROCESS_AUDIO_SAMPLES = 128 };
@@ -59,6 +62,7 @@ typedef struct {
     /* Zero-initialized start descriptors mask the editor emulator module. */
     bool expose_emulator_module;
     bool empty_font_fallback;
+    bool link_connected;
 } tetracheilostoma_process_start;
 
 /* Start views borrow the payload; name is NUL-terminated, source is not. */

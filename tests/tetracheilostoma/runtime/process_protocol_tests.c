@@ -34,6 +34,12 @@ int main(void)
     CHECK(tetracheilostoma_process_header_read(header, &type, &length) &&
           type == TETRACHEILOSTOMA_PROCESS_POLY && length == TETRACHEILOSTOMA_POLY_EVENT_SIZE);
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_POLY, TETRACHEILOSTOMA_POLY_EVENT_SIZE - 1));
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_SEND, 512));
+    CHECK(tetracheilostoma_process_header_read(header, &type, &length) &&
+          type == TETRACHEILOSTOMA_PROCESS_LINK_SEND && length == 512);
+    CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_SEND, 513));
+    CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_STATUS, 1));
+    CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_LINK_STATUS, 2));
     CHECK(!tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, TETRACHEILOSTOMA_PROCESS_MAX_START + 1));
     CHECK(tetracheilostoma_process_header_write(header, TETRACHEILOSTOMA_PROCESS_START, TETRACHEILOSTOMA_PROCESS_START_PREFIX));
     tetracheilostoma_process_put_u32(header, 99);
@@ -52,7 +58,8 @@ int main(void)
         CHECK(tetracheilostoma_process_get_u32(payload) == TETRACHEILOSTOMA_PROCESS_START_MAGIC);
         CHECK(tetracheilostoma_process_get_u32(payload + 4) == TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION);
         CHECK(tetracheilostoma_process_start_read(payload, size, &decoded));
-        CHECK(!decoded.expose_emulator_module && !decoded.empty_font_fallback);
+        CHECK(!decoded.expose_emulator_module && !decoded.empty_font_fallback &&
+              !decoded.link_connected);
         tetracheilostoma_process_start exposed = start;
         exposed.expose_emulator_module = true;
         CHECK(tetracheilostoma_process_start_write(&exposed, payload, size));
@@ -73,6 +80,9 @@ int main(void)
         CHECK(tetracheilostoma_process_start_read(payload, size, &decoded) &&
               decoded.expose_emulator_module && decoded.empty_font_fallback);
         tetracheilostoma_process_put_u32(payload + 32, 4);
+        CHECK(tetracheilostoma_process_start_read(payload, size, &decoded) &&
+              decoded.link_connected);
+        tetracheilostoma_process_put_u32(payload + 32, 8);
         CHECK(!tetracheilostoma_process_start_read(payload, size, &decoded));
         tetracheilostoma_process_put_u32(payload + 32, 0);
         CHECK(tetracheilostoma_process_start_read(payload, size, &decoded));
