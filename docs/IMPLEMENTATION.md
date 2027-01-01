@@ -729,6 +729,12 @@ bundled libraries. Twenty completed the frontend run; PSdemo additionally
 reported a background-thread exception. Completion is not evidence of playable
 screens, audio, saves or full gameplay. The concrete failures were:
 
+- The pinned Code Editor ROM library and current corpus were statically
+  compared against Tetracheilostoma's registered modules. The complete API-gap
+  inventory, priorities, and reproduction command are in
+  [TETRACHEILOSTOMA_ROM_API_AUDIT.md](TETRACHEILOSTOMA_ROM_API_AUDIT.md).
+  The highest-value unhandled ROM surfaces are top-level `thumby.reset` and
+  `thumby.link`.
 - DemoRT selects its ARM-native `thumbyrt.mpy`, which the host runtime rejects.
   The module exports `productf`, which takes a light position and fills a
   2,880-byte array with monochrome pixel values. Setting the
