@@ -9,4 +9,7 @@
 int tetracheilostoma_game_storage_prepare(const tetracheilostoma_process_start *start,
                                           const char *root, const char *save_root,
                                           char *import_path, size_t import_capacity);
+int tetracheilostoma_game_storage_data_path(const tetracheilostoma_process_start *start,
+                                            const char *save_root, char *path,
+                                            size_t capacity);
 #endif

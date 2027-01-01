@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
 
@@ -36,6 +37,8 @@ static tetracheilostoma_libretro_process_bridge bridge;
 static char *source_copy, *name_copy;
 static size_t source_length;
 static char save_root[CORE_PATH_SIZE];
+static uint8_t *checkpoint_cache;
+static size_t checkpoint_cache_length;
 static tetracheilostoma_game_files game_files;
 static uint8_t small_font[THUMBULATOR_SMALL_FONT_SIZE];
 static uint8_t large_font[THUMBULATOR_LARGE_FONT_SIZE];
@@ -72,6 +75,12 @@ static const struct retro_netpacket_callback netpacket_callback = {
 };
 static void report(enum retro_log_level level, const char *message, int error);
 static void request_shutdown(const char *message, int error);
+static void discard_checkpoint_cache(void)
+{
+    free(checkpoint_cache);
+    checkpoint_cache = NULL;
+    checkpoint_cache_length = 0;
+}
 static void RETRO_CALLCONV core_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch)
 {
     static uint32_t colored[THUMBY_WIDTH * THUMBY_HEIGHT];
@@ -387,6 +396,7 @@ RETRO_API void retro_init(void)
 RETRO_API void retro_unload_game(void)
 {
     update_fastforward(false);
+    discard_checkpoint_cache();
     if (!close_session()) {
         runtime_failed = true;
         return;
@@ -403,6 +413,7 @@ RETRO_API void retro_unload_game(void)
 RETRO_API void retro_deinit(void)
 {
     retro_unload_game();
+    discard_checkpoint_cache();
     netpacket_active = false;
     netpacket_peer_connected = false;
     netpacket_send = NULL;
@@ -634,6 +645,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
 RETRO_API void retro_reset(void)
 {
     if (session == NULL) return;
+    discard_checkpoint_cache();
     if (!close_session() || !start_session()) request_shutdown(NULL, 0);
 }
 
@@ -642,6 +654,7 @@ RETRO_API void retro_run(void)
     thumbulator_libretro_audio_status audio_status;
     bool options_updated = false;
     int error;
+    discard_checkpoint_cache();
     if (runtime_failed) reap_shutdown_session();
     if (environment != NULL && environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated) {
         if (!thumbulator_libretro_options_read(environment, &palette))
@@ -709,9 +722,67 @@ RETRO_API void retro_run(void)
     }
 }
 
-RETRO_API size_t retro_serialize_size(void) { return 0; }
-RETRO_API bool retro_serialize(void *data, size_t len) { (void)data; (void)len; return false; }
-RETRO_API bool retro_unserialize(const void *data, size_t len) { (void)data; (void)len; return false; }
+static bool capture_checkpoint(void)
+{
+    const struct timespec delay = { 0, 1000000 };
+    if (session == NULL || runtime_failed || checkpoint_cache != NULL) return false;
+    tetracheilostoma_libretro_process_bridge_request_checkpoint(&bridge);
+    for (unsigned i = 0; i < 10000; ++i) {
+        tetracheilostoma_process_state state =
+            tetracheilostoma_process_session_state(session);
+        if (state == TETRACHEILOSTOMA_PROCESS_READY ||
+            state == TETRACHEILOSTOMA_PROCESS_FRAME_READY) {
+            if (!tetracheilostoma_process_session_checkpoint_capture(
+                    session, &checkpoint_cache, &checkpoint_cache_length))
+                return false;
+            return true;
+        }
+        if (state == TETRACHEILOSTOMA_PROCESS_FAILED ||
+            state == TETRACHEILOSTOMA_PROCESS_FINISHED) return false;
+        if (tetracheilostoma_libretro_process_bridge_step(
+                &bridge, core_input_poll, core_input_state, core_video_refresh) != 0)
+            return false;
+        nanosleep(&delay, NULL);
+    }
+    return false;
+}
+
+RETRO_API size_t retro_serialize_size(void)
+{
+    if (checkpoint_cache == NULL) (void)capture_checkpoint();
+    return checkpoint_cache_length;
+}
+
+RETRO_API bool retro_serialize(void *data, size_t len)
+{
+    if (checkpoint_cache == NULL && !capture_checkpoint()) return false;
+    if (data == NULL || len != checkpoint_cache_length) return false;
+    memcpy(data, checkpoint_cache, checkpoint_cache_length);
+    return true;
+}
+
+RETRO_API bool retro_unserialize(const void *data, size_t len)
+{
+    const struct timespec delay = { 0, 1000000 };
+    if (data == NULL || len == 0 || !close_session() || !start_session()) return false;
+    discard_checkpoint_cache();
+    tetracheilostoma_libretro_process_bridge_request_checkpoint(&bridge);
+    for (unsigned i = 0; i < 10000; ++i) {
+        tetracheilostoma_process_state state =
+            tetracheilostoma_process_session_state(session);
+        if (state == TETRACHEILOSTOMA_PROCESS_READY) {
+            return tetracheilostoma_process_session_checkpoint_restore(
+                session, data, len);
+        }
+        if (state == TETRACHEILOSTOMA_PROCESS_FAILED ||
+            state == TETRACHEILOSTOMA_PROCESS_FINISHED ||
+            tetracheilostoma_libretro_process_bridge_step(
+                &bridge, core_input_poll, core_input_state, core_video_refresh) != 0)
+            return false;
+        nanosleep(&delay, NULL);
+    }
+    return false;
+}
 RETRO_API void retro_cheat_reset(void) {}
 RETRO_API void retro_cheat_set(unsigned index, bool enabled, const char *code)
 {

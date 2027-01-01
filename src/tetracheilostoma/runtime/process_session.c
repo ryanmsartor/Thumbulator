@@ -7,6 +7,9 @@
 #include "game_storage.h"
 #include "worker_clock.h"
 #include "replay.h"
+#include "checkpoint.h"
+#include "storage_snapshot.h"
+#include "game_storage.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +25,7 @@ struct tetracheilostoma_process_session {
     bool heartbeat_pending;
     uint64_t last_heartbeat_ns;
     char *filesystem_root;
+    char *storage_root;
     tetracheilostoma_replay replay;
     tetracheilostoma_replay replay_target;
     size_t replay_cursor;
@@ -99,6 +103,20 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
         return ENOMEM;
     }
     if (game_directory[0] != '\0') {
+        if (save_root != NULL) {
+            char storage_path[4096];
+            if (tetracheilostoma_game_storage_data_path(start, save_root,
+                                                        storage_path, sizeof(storage_path)) == 0) {
+                session->storage_root = strdup(storage_path);
+                if (session->storage_root == NULL) {
+                    free(session->filesystem_root);
+                    free(session);
+                    free(payload);
+                    tetracheilostoma_worker_files_remove_directory(game_directory);
+                    return ENOMEM;
+                }
+            }
+        }
         size_t root_length = strlen(game_directory) + 1;
         session->filesystem_root = malloc(root_length);
         if (session->filesystem_root == NULL) {
@@ -342,6 +360,66 @@ bool tetracheilostoma_process_session_replay_write(
     return tetracheilostoma_replay_write(&session->replay, data, size);
 }
 
+bool tetracheilostoma_process_session_checkpoint_capture(
+    tetracheilostoma_process_session *session, uint8_t **data, size_t *length)
+{
+    uint8_t *replay = NULL, *storage = NULL, *checkpoint = NULL;
+    size_t replay_length, storage_length = 0, checkpoint_length;
+    if (session == NULL || data == NULL || length == NULL ||
+        session->state == TETRACHEILOSTOMA_PROCESS_STARTING ||
+        session->state == TETRACHEILOSTOMA_PROCESS_RUNNING)
+        return false;
+    *data = NULL;
+    *length = 0;
+    replay_length = tetracheilostoma_process_session_replay_size(session);
+    replay = malloc(replay_length);
+    if (replay == NULL ||
+        !tetracheilostoma_process_session_replay_write(session, replay, replay_length))
+        goto failed;
+    if (session->storage_root != NULL &&
+        tetracheilostoma_storage_snapshot_capture(session->storage_root,
+                                                  &storage, &storage_length) != 0)
+        goto failed;
+    checkpoint_length = tetracheilostoma_checkpoint_size(replay_length, storage_length);
+    checkpoint = malloc(checkpoint_length);
+    if (checkpoint == NULL ||
+        !tetracheilostoma_checkpoint_write(checkpoint, checkpoint_length,
+                                           replay, replay_length,
+                                           storage, storage_length))
+        goto failed;
+    free(replay);
+    free(storage);
+    *data = checkpoint;
+    *length = checkpoint_length;
+    return true;
+failed:
+    free(replay);
+    free(storage);
+    free(checkpoint);
+    return false;
+}
+
+bool tetracheilostoma_process_session_checkpoint_restore(
+    tetracheilostoma_process_session *session, const uint8_t *data, size_t length)
+{
+    const uint8_t *replay, *storage;
+    size_t replay_length, storage_length;
+    if (session == NULL ||
+        session->state == TETRACHEILOSTOMA_PROCESS_STARTING ||
+        session->state == TETRACHEILOSTOMA_PROCESS_RUNNING ||
+        !tetracheilostoma_checkpoint_read(data, length, &replay, &replay_length,
+                                          &storage, &storage_length))
+        return false;
+    if ((session->storage_root == NULL) != (storage_length == 0))
+        return false;
+    if (!tetracheilostoma_process_session_replay_restore(
+            session, replay, replay_length))
+        return false;
+    return session->storage_root == NULL ||
+           tetracheilostoma_storage_snapshot_restore(
+               session->storage_root, storage, storage_length);
+}
+
 int tetracheilostoma_process_session_set_control(tetracheilostoma_process_session *session,
                                                 uint32_t buttons, uint32_t clock_rate)
 {
@@ -433,6 +511,7 @@ int tetracheilostoma_process_session_close(tetracheilostoma_process_session *ses
     tetracheilostoma_process_transport_deinit(&session->transport);
     tetracheilostoma_worker_files_remove_directory(session->filesystem_root);
     free(session->filesystem_root);
+    free(session->storage_root);
     tetracheilostoma_replay_destroy(&session->replay);
     tetracheilostoma_replay_destroy(&session->replay_target);
     free(session);
@@ -448,6 +527,7 @@ int tetracheilostoma_process_session_abandon(tetracheilostoma_process_session *s
         tetracheilostoma_worker_files_remove_directory(session->filesystem_root);
     }
     free(session->filesystem_root);
+    free(session->storage_root);
     tetracheilostoma_replay_destroy(&session->replay);
     tetracheilostoma_replay_destroy(&session->replay_target);
     if (session->child.socket_fd >= 0) {

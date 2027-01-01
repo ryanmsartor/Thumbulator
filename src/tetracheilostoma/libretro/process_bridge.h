@@ -32,6 +32,7 @@ typedef struct {
     bool has_result;
     retro_netpacket_send_t link_send;
     bool link_connected;
+    bool checkpoint_pending;
 } tetracheilostoma_libretro_process_bridge;
 
 /* The caller owns the session and must negotiate XRGB8888 video. */
@@ -42,6 +43,8 @@ bool tetracheilostoma_libretro_process_bridge_init(tetracheilostoma_libretro_pro
 int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_process_bridge *bridge,
                                              retro_input_poll_t input_poll, retro_input_state_t input_state,
                                              retro_video_refresh_t video);
+void tetracheilostoma_libretro_process_bridge_request_checkpoint(
+    tetracheilostoma_libretro_process_bridge *bridge);
 void tetracheilostoma_libretro_process_bridge_link_start(
     tetracheilostoma_libretro_process_bridge *bridge, bool connected,
     retro_netpacket_send_t send);

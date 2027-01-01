@@ -463,6 +463,20 @@ int main(int argc, char **argv)
     }
     CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 &&
           (!game_mode || invader_mode || sound));
+    {
+        size_t checkpoint_size = retro_serialize_size();
+        uint8_t *checkpoint = malloc(checkpoint_size);
+        CHECK(checkpoint_size != 0 && checkpoint != NULL);
+        CHECK(retro_serialize(checkpoint, checkpoint_size));
+        CHECK(retro_unserialize(checkpoint, checkpoint_size));
+        first = false;
+        for (i = 0; i < 3000 && !first; ++i) {
+            retro_run();
+            if (!first) nanosleep(&delay, NULL);
+        }
+        CHECK(first && shutdowns == 0);
+        free(checkpoint);
+    }
     hold_r2 = true;
     retro_run();
     CHECK(fastforwarding && fastforward_updates == 1);

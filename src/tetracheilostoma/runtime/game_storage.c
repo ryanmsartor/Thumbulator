@@ -239,3 +239,16 @@ done:
     if (root_fd >= 0) close(root_fd);
     return error;
 }
+
+int tetracheilostoma_game_storage_data_path(const tetracheilostoma_process_start *start,
+                                            const char *save_root, char *path,
+                                            size_t capacity)
+{
+    char name[256];
+    int error, written;
+    if (save_root == NULL || path == NULL || capacity == 0) return EINVAL;
+    error = game_name(start, name, sizeof(name));
+    if (error != 0) return error;
+    written = snprintf(path, capacity, "%s/../Games/%s/data", save_root, name);
+    return written < 0 || (size_t)written >= capacity ? ENAMETOOLONG : 0;
+}

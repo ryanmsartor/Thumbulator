@@ -63,10 +63,24 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
     tetracheilostoma_process_state state;
     uint32_t buttons;
     unsigned i;
+    uint32_t replay_buttons = 0, replay_rate = 0;
+    bool replay_available = false;
     if (bridge == NULL || bridge->session == NULL || input_poll == NULL || input_state == NULL || video == NULL)
         return EINVAL;
-    input_poll();
-    if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
+    state = tetracheilostoma_process_session_state(bridge->session);
+    if (!bridge->checkpoint_pending &&
+        (state == TETRACHEILOSTOMA_PROCESS_READY ||
+         state == TETRACHEILOSTOMA_PROCESS_FRAME_READY) &&
+        !tetracheilostoma_process_session_replay_next(
+            bridge->session, &replay_buttons, &replay_rate, &replay_available))
+        return EINVAL;
+    if (replay_available) {
+        buttons = replay_buttons;
+        bridge->clock_rate = replay_rate;
+    } else {
+        input_poll();
+        if (!thumbulator_libretro_buttons(input_state, &buttons)) return EINVAL;
+    }
     if (tetracheilostoma_process_session_set_control(bridge->session, buttons, bridge->clock_rate) != 0) return EINVAL;
     if (bridge->has_pending_poly_event) {
         if (bridge->poly.count == TETRACHEILOSTOMA_POLY_QUEUE) goto present;
@@ -154,9 +168,21 @@ int tetracheilostoma_libretro_process_bridge_step(tetracheilostoma_libretro_proc
 present:
     video(bridge->pixels, THUMBY_WIDTH, THUMBY_HEIGHT, THUMBY_WIDTH * sizeof(bridge->pixels[0]));
     state = tetracheilostoma_process_session_state(bridge->session);
-    if (state == TETRACHEILOSTOMA_PROCESS_READY || state == TETRACHEILOSTOMA_PROCESS_FRAME_READY)
+    if ((state == TETRACHEILOSTOMA_PROCESS_READY ||
+         state == TETRACHEILOSTOMA_PROCESS_FRAME_READY) &&
+        !bridge->checkpoint_pending)
         return tetracheilostoma_process_session_resume_at_rate(bridge->session, buttons, bridge->clock_rate);
+    if (bridge->checkpoint_pending &&
+        (state == TETRACHEILOSTOMA_PROCESS_READY ||
+         state == TETRACHEILOSTOMA_PROCESS_FRAME_READY))
+        bridge->checkpoint_pending = false;
     return 0;
+}
+
+void tetracheilostoma_libretro_process_bridge_request_checkpoint(
+    tetracheilostoma_libretro_process_bridge *bridge)
+{
+    if (bridge != NULL) bridge->checkpoint_pending = true;
 }
 
 void tetracheilostoma_libretro_process_bridge_link_start(

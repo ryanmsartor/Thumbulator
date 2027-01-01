@@ -51,6 +51,10 @@ bool tetracheilostoma_process_session_replay_restore(
 bool tetracheilostoma_process_session_replay_next(
     tetracheilostoma_process_session *session, uint32_t *buttons,
     uint32_t *clock_rate, bool *available);
+bool tetracheilostoma_process_session_checkpoint_capture(
+    tetracheilostoma_process_session *session, uint8_t **data, size_t *length);
+bool tetracheilostoma_process_session_checkpoint_restore(
+    tetracheilostoma_process_session *session, const uint8_t *data, size_t length);
 int tetracheilostoma_process_session_stop(tetracheilostoma_process_session *session);
 int tetracheilostoma_process_session_reap(tetracheilostoma_process_session *session, bool *done, int *wait_status);
 /* Blocking, potentially unbounded. Only call after stop or natural exit. */

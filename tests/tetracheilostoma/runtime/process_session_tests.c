@@ -240,6 +240,32 @@ int main(int argc, char **argv)
           tetracheilostoma_process_get_u32(event.payload + 1) == 250);
     CHECK(wait_state(session, TETRACHEILOSTOMA_PROCESS_FRAME_READY, &event, &got) && got &&
           event.type == TETRACHEILOSTOMA_PROCESS_FRAME && (event.payload[1] & 4) != 0);
+    {
+        uint8_t *checkpoint;
+        size_t checkpoint_length;
+        tetracheilostoma_process_session *restored_session;
+        uint32_t restored_buttons, restored_rate;
+        bool available;
+        CHECK(tetracheilostoma_process_session_checkpoint_capture(
+                  session, &checkpoint, &checkpoint_length));
+        CHECK(tetracheilostoma_process_session_create(worker, &start, &restored_session) == 0);
+        CHECK(wait_state(restored_session, TETRACHEILOSTOMA_PROCESS_READY,
+                         &event, &got) && !got);
+        CHECK(tetracheilostoma_process_session_checkpoint_restore(
+                  restored_session, checkpoint, checkpoint_length));
+        CHECK(tetracheilostoma_process_session_replay_next(
+                  restored_session, &restored_buttons, &restored_rate, &available) &&
+              available && restored_buttons == 0 &&
+              restored_rate == TETRACHEILOSTOMA_CLOCK_ONE);
+        CHECK(tetracheilostoma_process_session_replay_next(
+                  restored_session, &restored_buttons, &restored_rate, &available) &&
+              !available);
+        CHECK(tetracheilostoma_process_session_stop(restored_session) == 0);
+        CHECK(tetracheilostoma_process_session_wait_timeout(
+                  restored_session, 3000, &wait_status) == 0);
+        CHECK(tetracheilostoma_process_session_close(restored_session) == 0);
+        free(checkpoint);
+    }
     CHECK(tetracheilostoma_process_session_resume(session, THUMBULATOR_BUTTON_A) == 0);
     {
         size_t replay_size = tetracheilostoma_process_session_replay_size(session);

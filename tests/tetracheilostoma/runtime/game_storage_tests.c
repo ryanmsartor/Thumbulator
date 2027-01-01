@@ -65,6 +65,9 @@ int main(void)
     CHECK(tetracheilostoma_worker_files_stage(&start, staged, sizeof(staged)) == 0);
     CHECK(tetracheilostoma_game_storage_prepare(&start, staged, save_root, import, sizeof(import)) == 0);
     CHECK(strcmp(import, "/Games/Demo") == 0);
+    CHECK(tetracheilostoma_game_storage_data_path(
+              &start, save_root, path, sizeof(path)) == 0);
+    CHECK(strstr(path, "/Games/Demo/data") != NULL);
     snprintf(path, sizeof(path), "%s/Games/Demo/asset.txt", staged); CHECK(has_text(path, "original"));
     CHECK(write_text(path, "modified"));
     snprintf(path, sizeof(path), "%s/Games/Demo/sub/save.cfg", staged); CHECK(write_text(path, "saved"));
