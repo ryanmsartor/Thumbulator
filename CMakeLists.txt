@@ -18,6 +18,11 @@ function(thumbulator_enable_ipo target)
         set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE)
         set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE)
     endif()
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options("${target}" PRIVATE
+            $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-fno-semantic-interposition>
+            $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-fno-plt>)
+    endif()
 endfunction()
 
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tetracheilostoma_version.txt" TETRACHEILOSTOMA_VERSION_FULL
