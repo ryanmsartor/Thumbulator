@@ -15,6 +15,8 @@ void tetracheilostoma_hardware_compat_register(void)
         mp_obj_t button = mp_load_attr(thumby, qstr_from_str(button_names[i]));
         tetracheilostoma_add_attribute(hardware, pin_names[i], mp_load_attr(button, qstr_from_str("pin")));
     }
-    tetracheilostoma_add_attribute(hardware, "reset", mp_load_attr(machine, qstr_from_str("reset")));
+    mp_obj_t reset = mp_load_attr(machine, qstr_from_str("reset"));
+    tetracheilostoma_add_attribute(hardware, "reset", reset);
+    tetracheilostoma_add_attribute(thumby, "reset", reset);
     tetracheilostoma_add_attribute(hardware, "__version__", mp_obj_new_str("2.0", 3));
 }

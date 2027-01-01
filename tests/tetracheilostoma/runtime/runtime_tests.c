@@ -398,8 +398,11 @@ static int test_machine_reset(void)
     CHECK(tetracheilostoma_run(&config,
           "import machine\n"
           "import thumby\n"
+          "import thumbyHardware\n"
+          "assert thumby.reset is machine.reset\n"
+          "assert thumby.reset is thumbyHardware.reset\n"
           "if not thumby.buttonA.pressed():\n"
-          "    machine.reset()\n"
+          "    thumby.reset()\n"
           "thumby.display.setPixel(0, 0, 1)\n"
           "thumby.display.update()\n") == TETRACHEILOSTOMA_OK);
     CHECK(state.frames == 1 && buffer.pixels[0] == 1);

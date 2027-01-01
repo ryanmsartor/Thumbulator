@@ -99,10 +99,9 @@ the corpus contains 56 calls in 51 files. Tetracheilostoma implements
 `machine.reset` and `thumbyHardware.reset`, but the registered `thumby` module
 does not contain `reset`.
 
-Recommendation: alias `thumby.reset` to the existing `machine.reset`
-implementation. This is a broad, low-risk compatibility improvement. Add a
-runtime test that calls `thumby.reset`, verifies the worker exits through the
-normal reset path, and confirms the expected frontend reload/restart behavior.
+Implemented: `thumby.reset` aliases the existing `machine.reset` function. The
+runtime test verifies object identity and exercises the normal source restart
+path, including a frame rendered after the reset.
 
 ### 2. `thumby.link` has no replacement
 
