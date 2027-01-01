@@ -767,18 +767,20 @@ int main(int argc, char **argv)
             for (i = 0; i < 3000 && !first; ++i) { retro_run(); nanosleep(&delay, NULL); }
             CHECK(first);
             if (pass == 0) {
-                size_t checkpoint_size = retro_serialize_size();
-                uint8_t *checkpoint = malloc(checkpoint_size);
-                CHECK(checkpoint_size != 0 && checkpoint != NULL);
-                CHECK(retro_serialize(checkpoint, checkpoint_size));
-                CHECK(retro_unserialize(checkpoint, checkpoint_size));
-                first = false;
-                for (i = 0; i < 3000 && !first; ++i) {
-                    retro_run();
-                    nanosleep(&delay, NULL);
+                for (unsigned restore = 0; restore < 2; ++restore) {
+                    size_t checkpoint_size = retro_serialize_size();
+                    uint8_t *checkpoint = malloc(checkpoint_size);
+                    CHECK(checkpoint_size != 0 && checkpoint != NULL);
+                    CHECK(retro_serialize(checkpoint, checkpoint_size));
+                    CHECK(retro_unserialize(checkpoint, checkpoint_size));
+                    first = false;
+                    for (i = 0; i < 3000 && !first; ++i) {
+                        retro_run();
+                        nanosleep(&delay, NULL);
+                    }
+                    CHECK(first && shutdowns == 0);
+                    free(checkpoint);
                 }
-                CHECK(first && shutdowns == 0);
-                free(checkpoint);
             }
             if (pass != 0) retro_unload_game();
         }

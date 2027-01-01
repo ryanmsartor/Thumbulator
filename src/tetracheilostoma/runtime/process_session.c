@@ -468,6 +468,7 @@ bool tetracheilostoma_process_session_checkpoint_restore(
     tetracheilostoma_process_session *session, const uint8_t *data, size_t length)
 {
     const uint8_t *replay, *storage;
+    uint8_t *initial = NULL;
     size_t replay_length, storage_length;
     if (session == NULL ||
         session->state == TETRACHEILOSTOMA_PROCESS_STARTING ||
@@ -480,10 +481,21 @@ bool tetracheilostoma_process_session_checkpoint_restore(
     if (!tetracheilostoma_process_session_replay_restore(
             session, replay, replay_length))
         return false;
+    if (session->storage_root != NULL) {
+        initial = malloc(storage_length == 0 ? 1 : storage_length);
+        if (initial == NULL) return false;
+        if (storage_length != 0) memcpy(initial, storage, storage_length);
+    }
     if (session->storage_root != NULL &&
         !tetracheilostoma_storage_snapshot_restore(
             session->storage_root, storage, storage_length)) {
+        free(initial);
         return false;
+    }
+    if (session->storage_root != NULL) {
+        free(session->storage_initial);
+        session->storage_initial = initial;
+        session->storage_initial_length = storage_length;
     }
     return true;
 }
