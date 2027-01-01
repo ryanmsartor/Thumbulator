@@ -50,6 +50,26 @@ time includes the frontend and worker threads. CPU time is not achieved frame
 rate, and these runs do not establish behavior equivalence or compatibility.
 The two CSV formats measure different things and should not be compared.
 
+For uncapped Tetracheilostoma wall-time comparisons, build
+`tetracheilostoma_wall_benchmark`. It runs the production worker without the
+60 Hz frontend pacing used by the CPU-time runner and reports monotonic wall
+time for the measured frames only. On this host, five interleaved pairs per
+game with no warmup and 3,600 measured frames reduced the sum of per-game
+medians from 2.692152 to 2.537239 seconds (5.754%) across the 184 in-scope
+matching games that completed. The arithmetic mean reduction was 5.245%,
+the median was 5.498%, and 170 games improved. DemoRT was attempted in both
+builds but stopped before 3,600 frames on its existing `incompatible .mpy arch`
+path, so it is not included in these totals. Use repeated medians because the
+uncapped samples remain sensitive to scheduling noise.
+
+Tetracheilostoma production IPO is controlled by `TETRACHEILOSTOMA_ENABLE_IPO`.
+It enables CMake IPO on the frontend, runtime, worker, and libretro targets,
+plus non-interposition and no-PLT flags for Tetracheilostoma and its separately
+built MicroPython objects. MicroPython's archive is deliberately not compiled
+with LTO: an attempted cross-archive LTO build produced GCC
+`-Wlto-type-mismatch` warnings for `mp_state_ctx` across the MicroPython and
+Tetracheilostoma translation-unit boundary.
+
 The `thumbulator_jit_benchmark` synthetic target reports both regular batch
 execution and the production cycle-budget sequence (`cycle JIT` followed by
 the budget interpreter fallback). Keep both rows when evaluating scheduler or

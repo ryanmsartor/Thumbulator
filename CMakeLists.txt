@@ -59,6 +59,20 @@ endif()
 option(TETRACHEILOSTOMA_BUILD_RUNTIME "Build the MicroPython runtime and worker" OFF)
 option(TETRACHEILOSTOMA_BUILD_LIBRETRO "Build the Tetracheilostoma libretro core" OFF)
 option(TETRACHEILOSTOMA_VM_PROFILE "Enable diagnostic MicroPython opcode and runtime-call counters" OFF)
+option(TETRACHEILOSTOMA_ENABLE_IPO
+       "Enable interprocedural optimization for Tetracheilostoma production builds" ON)
+function(tetracheilostoma_enable_production_optimization target)
+    if(TETRACHEILOSTOMA_ENABLE_IPO AND THUMBULATOR_IPO_SUPPORTED)
+        set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+        set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE)
+        set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE)
+    endif()
+    if(TETRACHEILOSTOMA_ENABLE_IPO AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options("${target}" PRIVATE
+            $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-fno-semantic-interposition>
+            $<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-fno-plt>)
+    endif()
+endfunction()
 set(TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE "0" CACHE STRING
     "MicroPython map lookup cache entries; 0 keeps the upstream default")
 if(NOT TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE MATCHES "^[0-9]+$")
@@ -129,6 +143,16 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
         string(APPEND TETRACHEILOSTOMA_MP_EXTRA_CFLAGS
                " -DMICROPY_OPT_MAP_LOOKUP_CACHE_SIZE=${TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE}")
     endif()
+    if(TETRACHEILOSTOMA_ENABLE_IPO AND THUMBULATOR_IPO_SUPPORTED AND
+       CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND
+       CMAKE_BUILD_TYPE MATCHES "^(Release|RelWithDebInfo|MinSizeRel)$")
+        string(APPEND TETRACHEILOSTOMA_MP_EXTRA_CFLAGS
+               " -fno-semantic-interposition -fno-plt")
+        set(TETRACHEILOSTOMA_MP_EXTRA_LDFLAGS
+            "-fno-semantic-interposition -fno-plt")
+    else()
+        set(TETRACHEILOSTOMA_MP_EXTRA_LDFLAGS "")
+    endif()
     set(TETRACHEILOSTOMA_MP_EXE "${TETRACHEILOSTOMA_MP_BUILD}/micropython")
     set(TETRACHEILOSTOMA_MP_LIB "${TETRACHEILOSTOMA_MP_BUILD}/libmicropython.a")
     get_filename_component(TETRACHEILOSTOMA_CC_NAME "${CMAKE_C_COMPILER}" NAME)
@@ -146,6 +170,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
                 MICROPY_PY_SOCKET=0 MICROPY_PY_TERMIOS=0
                 MICROPY_USE_READLINE=0 "USER_C_MODULES=${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods"
                 "CFLAGS_EXTRA=-DMICROPY_NLR_SETJMP=1 ${TETRACHEILOSTOMA_MP_EXTRA_CFLAGS} -include ${PROJECT_SOURCE_DIR}/src/tetracheilostoma/runtime/usermods/vm_hook/vm_hook.h"
+                "LDFLAGS_EXTRA=${TETRACHEILOSTOMA_MP_EXTRA_LDFLAGS}"
                 "CWARN=-Wall -Wextra -Wno-unused-parameter"
                 "LIBMICROPYTHON=${TETRACHEILOSTOMA_MP_LIB}" all "${TETRACHEILOSTOMA_MP_LIB}"
         BYPRODUCTS "${TETRACHEILOSTOMA_MP_EXE}" "${TETRACHEILOSTOMA_MP_LIB}"
@@ -163,6 +188,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
                    src/tetracheilostoma/runtime/dualplane_identity.c)
     target_link_libraries(tetracheilostoma_frontend PUBLIC thumby_shared)
     set_target_properties(tetracheilostoma_frontend PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+    tetracheilostoma_enable_production_optimization(tetracheilostoma_frontend)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_sources(tetracheilostoma_frontend PRIVATE src/tetracheilostoma/runtime/worker_image.c)
     endif()
@@ -176,6 +202,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     target_compile_definitions(tetracheilostoma_runtime PRIVATE UNIX MICROPY_NLR_SETJMP=1)
     target_compile_features(tetracheilostoma_runtime PUBLIC c_std_11)
     target_link_libraries(tetracheilostoma_runtime PUBLIC tetracheilostoma_frontend "${TETRACHEILOSTOMA_MP_LIB}" Threads::Threads m)
+    tetracheilostoma_enable_production_optimization(tetracheilostoma_runtime)
     option(TETRACHEILOSTOMA_SANDBOX_PROBE "Build the isolated in-process stop investigation" OFF)
     if(TETRACHEILOSTOMA_SANDBOX_PROBE)
         add_executable(tetracheilostoma_stop_probe tests/tetracheilostoma/sandbox_probe/stop_probe.c)
@@ -183,6 +210,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
     endif()
     add_executable(tetracheilostoma_worker src/tetracheilostoma/runtime/worker_main.c)
     target_link_libraries(tetracheilostoma_worker PRIVATE tetracheilostoma_runtime)
+    tetracheilostoma_enable_production_optimization(tetracheilostoma_worker)
     if(TETRACHEILOSTOMA_VM_PROFILE)
         target_compile_definitions(tetracheilostoma_worker PRIVATE TETRACHEILOSTOMA_VM_PROFILE=1)
     endif()
@@ -212,6 +240,7 @@ if(TETRACHEILOSTOMA_BUILD_RUNTIME)
         endif()
         target_link_libraries(tetracheilostoma_libretro PRIVATE tetracheilostoma_frontend)
         set_target_properties(tetracheilostoma_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+        tetracheilostoma_enable_production_optimization(tetracheilostoma_libretro)
         target_compile_definitions(tetracheilostoma_libretro PRIVATE
                                    TETRACHEILOSTOMA_VERSION="${TETRACHEILOSTOMA_VERSION_FULL}")
         include(cmake/ConfigureCoreInfo.cmake)
@@ -635,6 +664,11 @@ if(BUILD_TESTING)
                 target_include_directories(tetracheilostoma_frame_benchmark PRIVATE src/shared/libretro)
                 target_compile_definitions(tetracheilostoma_frame_benchmark PRIVATE TETRACHEILOSTOMA_CORPUS_BENCHMARK=1)
                 target_link_libraries(tetracheilostoma_frame_benchmark PRIVATE tetracheilostoma_libretro)
+                add_executable(tetracheilostoma_wall_benchmark tests/shared/libretro/corpus_benchmark.c)
+                target_include_directories(tetracheilostoma_wall_benchmark PRIVATE src/shared/libretro)
+                target_compile_definitions(tetracheilostoma_wall_benchmark PRIVATE
+                                           TETRACHEILOSTOMA_WALL_BENCHMARK=1)
+                target_link_libraries(tetracheilostoma_wall_benchmark PRIVATE tetracheilostoma_libretro)
                 add_test(NAME tetracheilostoma_corpus_cpu
                          COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/tetracheilostoma/libretro/corpus_cpu_tests.py"
                                  $<TARGET_FILE:tetracheilostoma_frame_benchmark> "${PROJECT_SOURCE_DIR}/deps/thumby-code-editor")

@@ -52,7 +52,7 @@ static bool read_clock(clockid_t clock, uint64_t *value)
     return true;
 }
 
-#ifdef TETRACHEILOSTOMA_CORPUS_BENCHMARK
+#if defined(TETRACHEILOSTOMA_CORPUS_BENCHMARK)
 /* The benchmark process owns exactly one child: the production worker. */
 static bool worker_cpu_clock(clockid_t *clock)
 {
@@ -67,7 +67,9 @@ static bool worker_cpu_clock(clockid_t *clock)
     fclose(file);
     return found && clock_getcpuclockid((pid_t)child, clock) == 0;
 }
+#endif
 
+#ifdef TETRACHEILOSTOMA_CORPUS_BENCHMARK
 /* Drive a production Tetra core at its advertised 60 Hz. */
 static bool run_frames(unsigned long count, uint64_t *deadline, unsigned long *done)
 {
@@ -110,12 +112,14 @@ int main(int argc, char **argv)
     FILE *file = NULL;
     long size;
     unsigned long warmup, frames, done;
-    uint64_t start_self, end_self, start_worker = 0, end_worker = 0, deadline = 0;
+    uint64_t start_self, end_self, start_worker = 0, end_worker = 0, start_wall = 0, end_wall = 0, deadline = 0;
     int result_fd = -1, null_fd = -1, result = 1;
     bool loaded = false;
     struct sigaction action = { 0 };
+#if defined(TETRACHEILOSTOMA_CORPUS_BENCHMARK) || defined(TETRACHEILOSTOMA_WALL_BENCHMARK)
 #ifdef TETRACHEILOSTOMA_CORPUS_BENCHMARK
     clockid_t child_clock;
+#endif
     const char *required_backend = "Tetracheilostoma";
 #else
     const char *required_backend = NULL;
@@ -157,18 +161,32 @@ int main(int argc, char **argv)
     if (!read_clock(CLOCK_MONOTONIC, &deadline)) { fprintf(stderr, "cannot read monotonic clock\n"); goto deinit; }
 #endif
     if (!run_frames(warmup, &deadline, &done)) { fprintf(stderr, "content stopped during warmup after %lu frames\n", done); goto deinit; }
+#if defined(TETRACHEILOSTOMA_WALL_BENCHMARK)
+    if (!read_clock(CLOCK_MONOTONIC, &start_wall)) { fprintf(stderr, "cannot read monotonic clock\n"); goto deinit; }
+#else
     if (!read_clock(CLOCK_PROCESS_CPUTIME_ID, &start_self)) { fprintf(stderr, "cannot read process CPU clock\n"); goto deinit; }
 #ifdef TETRACHEILOSTOMA_CORPUS_BENCHMARK
     if (!read_clock(child_clock, &start_worker)) { fprintf(stderr, "cannot read worker CPU clock\n"); goto deinit; }
 #endif
+#endif
     if (!run_frames(frames, &deadline, &done)) { fprintf(stderr, "content stopped after %lu measured frames\n", done); goto deinit; }
+#if defined(TETRACHEILOSTOMA_WALL_BENCHMARK)
+    if (!read_clock(CLOCK_MONOTONIC, &end_wall) || end_wall < start_wall) {
+        fprintf(stderr, "invalid wall clock reading\n"); goto deinit;
+    }
+#else
 #ifdef TETRACHEILOSTOMA_CORPUS_BENCHMARK
     if (!read_clock(child_clock, &end_worker)) { fprintf(stderr, "worker stopped before measurement ended\n"); goto deinit; }
 #endif
     if (!read_clock(CLOCK_PROCESS_CPUTIME_ID, &end_self) || end_self < start_self || end_worker < start_worker) {
         fprintf(stderr, "invalid CPU clock reading\n"); goto deinit;
     }
+#endif
+#if defined(TETRACHEILOSTOMA_WALL_BENCHMARK)
+    if (dprintf(result_fd, "%llu\n", (unsigned long long)(end_wall - start_wall)) < 0) goto deinit;
+#else
     if (dprintf(result_fd, "%llu\n", (unsigned long long)(end_self - start_self + end_worker - start_worker)) < 0) goto deinit;
+#endif
     result = 0;
 deinit:
     if (loaded) retro_unload_game();
