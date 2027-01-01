@@ -9,6 +9,17 @@ string(REGEX REPLACE "^([0-9]+\\.[0-9]+\\.[0-9]+).*" "\\1"
        THUMBULATOR_PROJECT_VERSION "${THUMBULATOR_VERSION_FULL}")
 project(thumbulator VERSION "${THUMBULATOR_PROJECT_VERSION}" LANGUAGES C)
 
+include(CheckIPOSupported)
+check_ipo_supported(RESULT THUMBULATOR_IPO_SUPPORTED)
+option(THUMBULATOR_ENABLE_IPO "Enable interprocedural optimization for Thumbulator production builds" ON)
+function(thumbulator_enable_ipo target)
+    if(THUMBULATOR_ENABLE_IPO AND THUMBULATOR_IPO_SUPPORTED)
+        set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+        set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE)
+        set_property(TARGET "${target}" PROPERTY INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE)
+    endif()
+endfunction()
+
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/tetracheilostoma_version.txt" TETRACHEILOSTOMA_VERSION_FULL
     LIMIT_COUNT 1)
 string(STRIP "${TETRACHEILOSTOMA_VERSION_FULL}" TETRACHEILOSTOMA_VERSION_FULL)
@@ -20,6 +31,7 @@ add_library(thumby_shared STATIC src/shared/thumby/framebuffer.c src/shared/thum
 target_include_directories(thumby_shared PUBLIC src/shared/thumby)
 target_compile_features(thumby_shared PUBLIC c_std_11)
 set_target_properties(thumby_shared PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+thumbulator_enable_ipo(thumby_shared)
 
 option(THUMBULATOR_BUILD_HARDWARE "Build the Thumbulator hardware-emulation model" ON)
 option(THUMBULATOR_DIRECT_THREADED "Use direct-threaded Thumb instruction dispatch" ON)
@@ -36,6 +48,7 @@ if(THUMBULATOR_BUILD_HARDWARE)
     endif()
     target_link_libraries(thumbulator_core PUBLIC thumby_shared)
     set_target_properties(thumbulator_core PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+    thumbulator_enable_ipo(thumbulator_core)
 endif()
 
 option(TETRACHEILOSTOMA_BUILD_RUNTIME "Build the MicroPython runtime and worker" OFF)
@@ -223,6 +236,7 @@ if(THUMBULATOR_BUILD_LIBRETRO)
                                deps/micropython/lib/littlefs)
     target_link_libraries(thumbulator_libretro PRIVATE thumbulator_core)
     set_target_properties(thumbulator_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+    thumbulator_enable_ipo(thumbulator_libretro)
     target_compile_definitions(thumbulator_libretro PRIVATE
                                THUMBULATOR_VERSION="${THUMBULATOR_VERSION_FULL}")
     configure_file("${PROJECT_SOURCE_DIR}/thumbulator_libretro.info.in"

@@ -71,6 +71,11 @@ warmup; profiling adds overhead and is for locating hot operations, not timing.
 `TETRACHEILOSTOMA_MAP_LOOKUP_CACHE_SIZE` can override the upstream default for
 cache-size comparisons; use a separate build directory for each value.
 
+Thumbulator Release, RelWithDebInfo, and MinSizeRel builds enable supported
+compiler interprocedural optimization by default. Set
+`THUMBULATOR_ENABLE_IPO=OFF` to retain the non-IPO production build for
+toolchain comparisons or debugging.
+
 For small performance changes, use production builds and repeated interleaved
 samples. Keep content, inputs, reset checkpoints, and stop conditions identical.
 Report host, compiler and flags, sample count, order, and whether startup is
@@ -92,6 +97,7 @@ separately; percentages are host and workload specific and are not additive.
 | Reuse memory eligibility for instruction timing | Two interleaved JIT pairs per game, same frame counts: reductions of 4.92%, 4.38%, 7.12%, and 6.03%, respectively (5.61% mean). An exhaustive opcode/timing check and four timed-firmware traces matched. |
 | Combine budget eligibility and cycle decode | Two interleaved production JIT pairs per game with 30 warmup and 120 measured frames: mean CPU reductions of 1.10% for 1nvader, 3.27% for Fifteen, 2.87% for TinyBlocks, and 3.03% for Thumbdoku (2.57% overall). Exhaustive opcode/cycle, JIT, and machine-time checks passed. |
 | Dispatch SIO before general peripherals | Two interleaved production JIT pairs per game with 30 warmup and 120 measured frames: mean CPU reductions of 0.54% for 1nvader, 0.95% for Fifteen, 0.89% for TinyBlocks, and 1.10% for Thumbdoku (0.87% overall). JIT and multicore SIO/divider checks passed. |
+| Enable production IPO | Two interleaved Release JIT pairs with 30 warmup and 120 measured frames: mean CPU reductions of 15.25% for 1nvader, 8.42% for Fifteen, 5.05% for TinyBlocks, and 5.97% for Thumbdoku (8.67% overall). IPO support is detected by CMake and can be disabled without changing emulation source. |
 | Group simple peripheral flags in the one-clock check | Five interleaved JIT pairs per game, 30 warmup and 240 measured frames: reductions of 1.26% for 1nvader, 0.34% for TinyBlocks, and 1.35% for Thumbdoku; Fifteen was 0.08% slower (0.72% mean reduction). Machine-time tests and four timed-firmware traces matched. |
 | Bounded register runs on H700 | Seven interleaved synthetic samples on an RG Cube XX: median milliseconds per million instructions fell from 90.83 to 28.52 for a branch loop, 98.48 to 25.20 for a mixed register loop, and 118.21 to 25.77 with a distant alarm. These synthetic results do not measure full game pacing. |
 
@@ -130,6 +136,13 @@ path that actually invokes each conversion before extending these optimizations.
   increased CPU time by 2.2%, 2.5%, 3.9%, and 4.2% across the four authentic
   game workloads. Keep the three-instruction minimum; native-call overhead
   dominates these shorter runs.
+- Moving SPI FIFO and interrupt dispatch ahead of other peripherals did not
+  produce a repeatable gain across the four-game workload; Fifteen and
+  TinyBlocks regressed in the reversed pair. Keep the lower-overhead SIO-first
+  branch without adding more exact-address checks to every mapped access.
+- Removing cycle-JIT observer guards after `budget_idle` did not improve the
+  four-game samples and regressed three titles in both pairs. Retain the local
+  guards rather than relying on this caller invariant implicitly.
 - Moving high-register eligibility checks ahead of common dispatch cases made
   production JIT runs 1.83% slower on average; a grouped early check was also
   slower. The conditional-branch bit-mask rewrite was 1.88% slower. Measure the
