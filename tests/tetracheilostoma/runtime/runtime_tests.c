@@ -3,6 +3,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "runtime.h"
+#include "replay.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -160,6 +161,12 @@ static bool record_stop(void *context)
 {
     unsigned *calls = context;
     *calls += 10;
+    return true;
+}
+
+static bool capture_frame(void *context, const thumby_framebuffer *buffer)
+{
+    *(thumby_framebuffer *)context = *buffer;
     return true;
 }
 
@@ -482,6 +489,40 @@ static int test_link_api(void)
           "else: raise AssertionError\n") == TETRACHEILOSTOMA_OK);
     CHECK(state.sent_length == 3 && memcmp(state.sent, "abc", 3) == 0 &&
           state.received_length == 0);
+    return 0;
+}
+
+static int test_deterministic_random(void)
+{
+    static const char source[] =
+        "import random, thumby\n"
+        "random.seed(None)\n"
+        "for i in range(360):\n"
+        "    thumby.display.display.buffer[i] = random.getrandbits(8)\n"
+        "thumby.display.update()\n";
+    thumby_framebuffer first, second, different;
+    tetracheilostoma_config config = {
+        .framebuffer = &first, .present = capture_frame, .context = &first,
+        .random_seed = UINT64_C(0x123456789abcdef0)
+    };
+    CHECK(tetracheilostoma_run_source(&config, "random.py", source,
+                                      sizeof(source) - 1) == TETRACHEILOSTOMA_OK);
+    config.framebuffer = &second;
+    config.context = &second;
+    CHECK(tetracheilostoma_run_source(&config, "random.py", source,
+                                      sizeof(source) - 1) == TETRACHEILOSTOMA_OK);
+    if (memcmp(first.pixels, second.pixels, sizeof(first.pixels)) != 0) {
+        fprintf(stderr, "random hashes: %016llx %016llx\n",
+                (unsigned long long)tetracheilostoma_replay_hash(first.pixels, sizeof(first.pixels)),
+                (unsigned long long)tetracheilostoma_replay_hash(second.pixels, sizeof(second.pixels)));
+        return 1;
+    }
+    config.framebuffer = &different;
+    config.context = &different;
+    config.random_seed ^= UINT64_C(0xfedcba9876543210);
+    CHECK(tetracheilostoma_run_source(&config, "random.py", source,
+                                      sizeof(source) - 1) == TETRACHEILOSTOMA_OK);
+    CHECK(memcmp(first.pixels, different.pixels, sizeof(first.pixels)) != 0);
     return 0;
 }
 
@@ -1199,7 +1240,8 @@ int main(void)
     return test_game_loop() || test_native_decorator_fallback() ||
            test_viper_buffers() || test_viper_shift_primitives() || test_viper_smoothstep_reference() || test_sprite() || test_text() ||
            test_audio() || test_fps() ||
-           test_interrupt() || test_machine_reset() || test_machine_soft_reset() || test_link_api() ||
+           test_interrupt() || test_machine_reset() || test_machine_soft_reset() ||
+           test_link_api() || test_deterministic_random() ||
            test_machine_unique_id_is_unsupported() || test_machine_mem_is_unsupported() ||
            test_machine_mem_sio_gpio_out() ||
            test_machine_adc() || test_machine_button_pin() || test_machine_idle() ||

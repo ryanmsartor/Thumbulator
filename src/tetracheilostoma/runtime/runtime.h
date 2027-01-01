@@ -66,6 +66,7 @@ typedef struct {
     bool (*poly_event)(void *context, const tetracheilostoma_poly_event *event);
     /* Replace empty custom fonts with a canonical font when dimensions match. */
     bool empty_font_fallback;
+    uint64_t random_seed;
     /* Optional event-aware implementation for machine.idle(). */
     tetracheilostoma_idle_fn idle;
     tetracheilostoma_link_send_fn link_send;

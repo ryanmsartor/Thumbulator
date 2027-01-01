@@ -150,6 +150,8 @@ bool tetracheilostoma_process_start_write(const tetracheilostoma_process_start *
         (start->expose_emulator_module ? UINT32_C(1) : 0) |
         (start->empty_font_fallback ? UINT32_C(2) : 0) |
         (start->link_connected ? UINT32_C(4) : 0));
+    tetracheilostoma_process_put_u32(payload + 36, (uint32_t)start->random_seed);
+    tetracheilostoma_process_put_u32(payload + 40, (uint32_t)(start->random_seed >> 32));
     memcpy(payload + TETRACHEILOSTOMA_PROCESS_START_PREFIX, start->name, name_length);
     offset = TETRACHEILOSTOMA_PROCESS_START_PREFIX + name_length;
     memcpy(payload + offset, start->source, start->source_length);
@@ -249,7 +251,9 @@ bool tetracheilostoma_process_start_read(const uint8_t *payload, size_t size, te
         .file_table_length = data_length - name_length - source_length - font_length - root_length - import_length,
         .expose_emulator_module = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(1)) != 0,
         .empty_font_fallback = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(2)) != 0,
-        .link_connected = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(4)) != 0
+        .link_connected = (tetracheilostoma_process_get_u32(payload + 32) & UINT32_C(4)) != 0,
+        .random_seed = (uint64_t)tetracheilostoma_process_get_u32(payload + 36) |
+                       (uint64_t)tetracheilostoma_process_get_u32(payload + 40) << 32
     };
     return true;
 }

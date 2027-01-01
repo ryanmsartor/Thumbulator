@@ -5,6 +5,23 @@
 #include "py/runtime.h"
 #include "py/bc0.h"
 #include "py/objfun.h"
+#include "../../random_compat.h"
+
+static uint64_t random_state;
+
+void tetracheilostoma_random_seed(uint64_t seed)
+{
+    random_state = seed == 0 ? UINT64_C(0x9e3779b97f4a7c15) : seed;
+}
+
+unsigned long tetracheilostoma_mp_random_seed(void)
+{
+    random_state ^= random_state >> 12;
+    random_state ^= random_state << 25;
+    random_state ^= random_state >> 27;
+    return (unsigned long)((random_state * UINT64_C(2685821657736338717)) >>
+                           (sizeof(unsigned long) == 8 ? 0 : 32));
+}
 
 #if defined(TETRACHEILOSTOMA_VM_PROFILE)
 #include <stdio.h>

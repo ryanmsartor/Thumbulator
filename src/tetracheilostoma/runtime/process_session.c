@@ -62,6 +62,10 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
     error = tetracheilostoma_worker_files_stage_with_saves(start, save_root, game_directory, sizeof(game_directory));
     if (error != 0) return error;
     wire_start = *start;
+    if (wire_start.random_seed == 0) {
+        uint64_t source_hash = tetracheilostoma_replay_hash(start->source, start->source_length);
+        wire_start.random_seed = source_hash ^ UINT64_C(0x6a09e667f3bcc909);
+    }
     if (game_directory[0] != '\0') {
         error = tetracheilostoma_game_storage_prepare(start, game_directory, save_root,
                                                       import_path, sizeof(import_path));
@@ -109,8 +113,7 @@ int tetracheilostoma_process_session_create_with_saves(const char *worker, const
     session->clock_rate = session->requested_rate = TETRACHEILOSTOMA_CLOCK_ONE;
     {
         uint64_t source_hash = tetracheilostoma_replay_hash(start->source, start->source_length);
-        tetracheilostoma_replay_init(&session->replay, source_hash,
-                                     source_hash ^ UINT64_C(0x6a09e667f3bcc909));
+        tetracheilostoma_replay_init(&session->replay, source_hash, wire_start.random_seed);
     }
     args[0] = "thumbulator-native-worker";
     args[1] = NULL;

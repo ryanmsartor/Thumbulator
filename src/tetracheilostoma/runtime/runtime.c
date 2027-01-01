@@ -11,6 +11,7 @@
 #include "source_compat.h"
 #include "grayscale_compat.h"
 #include "link.h"
+#include "random_compat.h"
 #include "font_assets.h"
 #include "usermods/vm_hook/vm_hook.h"
 #include "extmod/vfs.h"
@@ -89,6 +90,7 @@ tetracheilostoma_status tetracheilostoma_run_source(const tetracheilostoma_confi
 #if MICROPY_PY_THREAD
         mp_thread_init();
 #endif
+        tetracheilostoma_random_seed(config->random_seed);
         mp_stack_ctrl_init();
         mp_stack_set_limit(40000 * (sizeof(void *) / 4));
         gc_init(heap, (char *)heap + HEAP_SIZE);

@@ -461,6 +461,7 @@ int main(void)
                                          .pwm_sample = queue_pwm_sample,
                                          .hide_emulator_module = !start.expose_emulator_module,
                                          .empty_font_fallback = start.empty_font_fallback,
+                                         .random_seed = start.random_seed,
                                          .link_send = send_link,
                                          .link_receive = receive_link,
                                          .link_connected = link_is_connected,

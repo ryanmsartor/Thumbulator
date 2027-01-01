@@ -12,9 +12,9 @@
 enum {
     TETRACHEILOSTOMA_PROCESS_HEADER_SIZE = 8,
     TETRACHEILOSTOMA_PROCESS_MAX_START = 1024 * 1024,
-    TETRACHEILOSTOMA_PROCESS_START_PREFIX = 36,
+    TETRACHEILOSTOMA_PROCESS_START_PREFIX = 44,
     TETRACHEILOSTOMA_PROCESS_START_MAGIC = 1, /* Invalid as a legacy name length. */
-    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 13
+    TETRACHEILOSTOMA_PROCESS_PROTOCOL_VERSION = 14
 };
 
 typedef enum {
@@ -63,6 +63,7 @@ typedef struct {
     bool expose_emulator_module;
     bool empty_font_fallback;
     bool link_connected;
+    uint64_t random_seed;
 } tetracheilostoma_process_start;
 
 /* Start views borrow the payload; name is NUL-terminated, source is not. */

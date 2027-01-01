@@ -60,6 +60,12 @@ int main(void)
         CHECK(tetracheilostoma_process_start_read(payload, size, &decoded));
         CHECK(!decoded.expose_emulator_module && !decoded.empty_font_fallback &&
               !decoded.link_connected);
+        CHECK(decoded.random_seed == 0);
+        tetracheilostoma_process_start seeded = start;
+        seeded.random_seed = UINT64_C(0x123456789abcdef0);
+        CHECK(tetracheilostoma_process_start_write(&seeded, payload, size));
+        CHECK(tetracheilostoma_process_start_read(payload, size, &decoded) &&
+              decoded.random_seed == seeded.random_seed);
         tetracheilostoma_process_start exposed = start;
         exposed.expose_emulator_module = true;
         CHECK(tetracheilostoma_process_start_write(&exposed, payload, size));

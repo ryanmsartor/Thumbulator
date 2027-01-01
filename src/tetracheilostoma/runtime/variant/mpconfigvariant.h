@@ -10,7 +10,8 @@
 #define MICROPY_PY_URANDOM_EXTRA_FUNCS (1)
 
 /* Allow random.seed() and random.seed(None) to use the Unix port's entropy. */
-#define MICROPY_PY_URANDOM_SEED_INIT_FUNC (mp_urandom_seed_init())
+#include "../random_compat.h"
+#define MICROPY_PY_URANDOM_SEED_INIT_FUNC (tetracheilostoma_mp_random_seed())
 
 /* Match the Thumby MicroPython regex substitution API. */
 #undef MICROPY_PY_URE_SUB
