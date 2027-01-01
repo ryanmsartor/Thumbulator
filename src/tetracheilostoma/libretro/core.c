@@ -10,6 +10,7 @@
 #include "process_bridge.h"
 #include "pacing.h"
 #include "replay.h"
+#include "checkpoint.h"
 #ifdef THUMBULATOR_EMBEDDED_WORKER
 #include "worker_image.h"
 #endif
@@ -787,6 +788,7 @@ static bool capture_checkpoint(void)
 
 RETRO_API size_t retro_serialize_size(void)
 {
+    if (netpacket_peer_connected) return 0;
     if (checkpoint_cache == NULL) (void)capture_checkpoint();
     return checkpoint_cache_length;
 }
@@ -802,7 +804,22 @@ RETRO_API bool retro_serialize(void *data, size_t len)
 RETRO_API bool retro_unserialize(const void *data, size_t len)
 {
     const struct timespec delay = { 0, 1000000 };
-    if (data == NULL || len == 0 || !close_session() || !start_session()) return false;
+    const uint8_t *serialized_replay, *serialized_storage;
+    size_t serialized_replay_length, serialized_storage_length;
+    tetracheilostoma_replay replay;
+    bool valid;
+    tetracheilostoma_replay_init(&replay, 0, 0);
+    valid = data != NULL && len != 0 &&
+            source_copy != NULL &&
+            tetracheilostoma_checkpoint_read(data, len, &serialized_replay,
+                                             &serialized_replay_length,
+                                             &serialized_storage,
+                                             &serialized_storage_length) &&
+            tetracheilostoma_replay_read(serialized_replay,
+                                         serialized_replay_length, &replay) &&
+            replay.source_hash == tetracheilostoma_replay_hash(source_copy, source_length);
+    tetracheilostoma_replay_destroy(&replay);
+    if (!valid || netpacket_peer_connected || !close_session() || !start_session()) return false;
     discard_checkpoint_cache();
     tetracheilostoma_libretro_process_bridge_request_checkpoint(&bridge);
     for (unsigned i = 0; i < 10000; ++i) {

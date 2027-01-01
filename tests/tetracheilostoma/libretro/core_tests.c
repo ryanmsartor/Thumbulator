@@ -464,10 +464,17 @@ int main(int argc, char **argv)
     CHECK(first && pixels_valid && audio_valid && polls != 0 && shutdowns == 0 &&
           (!game_mode || invader_mode || sound));
     {
+        netpacket_callback.start(0, netpacket_send_test, netpacket_poll_test);
+        CHECK(netpacket_callback.connected(1));
+        CHECK(retro_serialize_size() == 0);
+        netpacket_callback.stop();
         size_t checkpoint_size = retro_serialize_size();
         uint8_t *checkpoint = malloc(checkpoint_size);
         CHECK(checkpoint_size != 0 && checkpoint != NULL);
         CHECK(retro_serialize(checkpoint, checkpoint_size));
+        checkpoint[0] ^= 1;
+        CHECK(!retro_unserialize(checkpoint, checkpoint_size));
+        checkpoint[0] ^= 1;
         CHECK(retro_unserialize(checkpoint, checkpoint_size));
         first = false;
         for (i = 0; i < 3000 && !first; ++i) {
